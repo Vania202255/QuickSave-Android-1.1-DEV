@@ -83,7 +83,7 @@ internal sealed class RuntimeSnapshotState
                 }
                 else if (reboundCount > 0)
                 {
-                    ModLog.Info("Rebound " + reboundCount.ToString(CultureInfo.InvariantCulture) + " generated floor cache entr(y/ies) to deserialized snapshot instances.");
+                    ModLog.Info("Resolved " + reboundCount.ToString(CultureInfo.InvariantCulture) + " generated floor cache entr(y/ies) to deserialized snapshot instances.");
                 }
 
                 foreach (DynamicLocationSummary expected in this.DynamicLocations)
