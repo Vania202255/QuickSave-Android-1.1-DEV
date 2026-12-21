@@ -75,20 +75,54 @@ internal sealed class RuntimeSnapshotState
             { this.DynamicStateComplete = false; this.DynamicStateError = "This generation predates dynamic-floor snapshots; the active generated floor cannot be verified."; }
             else if (!this.DynamicStateLegacy)
             {
+                if (!DynamicLocationDiagnostics.TryRebindActiveCaches(this.DynamicLocations, out int reboundCount, out string rebindError))
+                {
+                    this.DynamicStateComplete = false;
+                    this.DynamicStateError = rebindError;
+                    ModLog.Warn("Generated-floor cache rebind was incomplete: " + rebindError);
+                }
+                else if (reboundCount > 0)
+                {
+                    ModLog.Info("Rebound " + reboundCount.ToString(CultureInfo.InvariantCulture) + " generated floor cache entr(y/ies) to deserialized snapshot instances.");
+                }
+
                 foreach (DynamicLocationSummary expected in this.DynamicLocations)
                 {
                     GameLocation? active = DynamicLocationDiagnostics.FindActive(expected.Name);
-                    if (active == null) { this.DynamicStateComplete = false; this.DynamicStateError = "Generated location was not restored by the game loader: " + expected.Name; break; }
+                    if (active == null)
+                    {
+                        this.DynamicStateComplete = false;
+                        if (this.DynamicStateError.Length == 0)
+                            this.DynamicStateError = "Generated location was not rebound into the game's active cache: " + expected.Name;
+                        continue;
+                    }
+
                     DynamicLocationSummary actual = DynamicLocationDiagnostics.Capture(active);
                     if (!expected.MatchesRuntimeState(actual))
-                    { this.DynamicStateComplete = false; this.DynamicStateError = "Generated location state mismatch for " + expected.Name + "; saved [" + expected.Describe() + "], loaded [" + actual.Describe() + "]"; break; }
+                    {
+                        this.DynamicStateComplete = false;
+                        if (this.DynamicStateError.Length == 0)
+                            this.DynamicStateError = "Generated location state mismatch for " + expected.Name + "; saved [" + expected.Describe() + "], loaded [" + actual.Describe() + "]";
+                    }
                 }
+
                 if (this.DynamicStateComplete && DynamicLocationDiagnostics.IsDynamicName(this.LocationName) &&
                     !this.DynamicLocations.Exists(location => string.Equals(location.Name, this.LocationName, StringComparison.OrdinalIgnoreCase)))
-                { this.DynamicStateComplete = false; this.DynamicStateError = "The current generated floor is missing from the sealed snapshot: " + this.LocationName; }
+                {
+                    this.DynamicStateComplete = false;
+                    this.DynamicStateError = "The current generated floor is missing from the sealed snapshot: " + this.LocationName;
+                }
             }
-            GameLocation? location = DynamicLocationDiagnostics.FindActive(this.LocationName) ?? Game1.getLocationFromName(this.LocationName);
-            if (location == null) throw new InvalidOperationException("saved location is not available after load: " + this.LocationName);
+
+            // Never call Game1.getLocationFromName for a generated floor when its saved
+            // instance is missing: GetMine/GetLevel may generate a new floor and hide data loss.
+            GameLocation? location = DynamicLocationDiagnostics.IsDynamicName(this.LocationName)
+                ? (DynamicLocationDiagnostics.FindActive(this.LocationName) ?? DynamicLocationDiagnostics.FindLoadedDynamic(this.LocationName))
+                : Game1.getLocationFromName(this.LocationName);
+            if (location == null)
+                throw new InvalidOperationException(DynamicLocationDiagnostics.IsDynamicName(this.LocationName)
+                    ? "saved generated floor instance is unavailable; refusing to generate a replacement: " + this.LocationName
+                    : "saved location is not available after load: " + this.LocationName);
             Game1.currentLocation = location; player.currentLocation = location;
             if (location.map != null && Game1.mapDisplayDevice != null) location.map.LoadTileSheets(Game1.mapDisplayDevice);
             player.Position = new Vector2(this.PlayerX, this.PlayerY); player.faceDirection(this.FacingDirection); Game1.timeOfDay = this.TimeOfDay;
