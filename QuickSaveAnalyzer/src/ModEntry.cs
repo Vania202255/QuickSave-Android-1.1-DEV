@@ -41,7 +41,7 @@ public sealed class ModEntry : Mod
             {
                 SessionId = Guid.NewGuid().ToString("N"),
                 StartedUtc = DateTime.UtcNow,
-                GameVersion = Constants.GameVersion,
+                GameVersion = "Unknown (not exposed by the referenced SMAPI API)",
                 SmapiVersion = Constants.ApiVersion.ToString(),
                 Platform = Constants.TargetPlatform.ToString()
             };
