@@ -60,7 +60,9 @@ internal static class DynamicLocationDiagnostics
 
         return new DynamicLocationSummary
         {
-            Name = location.NameOrUniqueName,
+            // Generated-floor APIs resolve by GameLocation.Name (GetMine/GetLevel),
+            // not NameOrUniqueName. Store that exact lookup key in the runtime manifest.
+            Name = location.Name,
             Kind = kind,
             MapPath = location.mapPath.Value ?? string.Empty,
             Level = level,
