@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.3.0-test.1",
-  "Description": "Test build: snapshots active MineShaft and VolcanoDungeon floors, verifies restored location collections and layout metadata, and records detailed diagnostics. Android runtime validation still required.",
+  "Version": "1.3.0-test.3",
+  "Description": "Test build: snapshots generated mine/volcano floors, resolves generated floors through the same active caches used by vanilla loading, refuses to regenerate missing floors, and verifies restored location state. Android runtime validation still required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",

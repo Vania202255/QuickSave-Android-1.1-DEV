@@ -371,16 +371,32 @@ internal static class SnapshotBuilder
     /// </summary>
     private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, List<DynamicLocationSummary> expectedDynamicLocations)
     {
+        // Validate under the same game-mode guard used by Stardew's real save loader.
+        // Some serialized NetFields (notably IslandWest.SandDuggy.whacked) fire change
+        // callbacks during XML deserialization. Those callbacks assume the live location
+        // has already initialized runtime-only fields such as SandDuggy.holeLocations.
+        // The round-trip probe has no such live location graph, so running it in gameplay
+        // mode can throw even when the XML is valid. Game mode 6 suppresses those callbacks
+        // exactly as the vanilla load pipeline does; restore the caller's mode afterwards.
+        byte previousGameMode = Game1.gameMode;
         SaveGame? world;
-        using (var stream = new MemoryStream(dataBytes, writable: false))
-        {
-            world = SaveSerializer.Deserialize<SaveGame>(stream);
-        }
-
         Farmer? farmer;
-        using (var stream = new MemoryStream(infoBytes, writable: false))
+        try
         {
-            farmer = SaveSerializer.Deserialize<Farmer>(stream);
+            Game1.gameMode = 6;
+            using (var stream = new MemoryStream(dataBytes, writable: false))
+            {
+                world = SaveSerializer.Deserialize<SaveGame>(stream);
+            }
+
+            using (var stream = new MemoryStream(infoBytes, writable: false))
+            {
+                farmer = SaveSerializer.Deserialize<Farmer>(stream);
+            }
+        }
+        finally
+        {
+            Game1.gameMode = previousGameMode;
         }
 
         if (world == null || farmer == null)
