@@ -174,7 +174,7 @@ internal sealed class SaveService
                 throw new SaveAbortedException("unsupported mod types in the save graph (" + audit.Findings.Count.ToString(CultureInfo.InvariantCulture) + "): " + detail);
             }
 
-            // 4. Build and serialize the vanilla save snapshot.
+            // 4. Build and serialize the vanilla save snapshot. Dynamic dungeon floors are added explicitly.
             SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
             ModLog.Info("[" + attempt + "] dynamic location snapshot: count=" + payload.Summary.DynamicLocations.Count.ToString(CultureInfo.InvariantCulture)
                 + (payload.Summary.DynamicLocations.Count == 0 ? string.Empty : " | " + string.Join(" | ", payload.Summary.DynamicLocations.Select(location => location.Describe()))));
