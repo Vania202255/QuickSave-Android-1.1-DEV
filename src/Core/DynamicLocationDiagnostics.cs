@@ -77,10 +77,11 @@ internal static class DynamicLocationDiagnostics
     }
 
     /// <summary>
-    /// Rebinds the game's generated-floor caches to the objects deserialized from the
-    /// QuickSave SaveGame.locations list. The game resolves UndergroundMine/VolcanoDungeon
-    /// names through these static caches; leaving an older cached instance in place makes
-    /// GetMine/GetLevel return stale state or generate a fresh floor.
+    /// Resolves generated floors using the same caches as Stardew's GetMine/GetLevel APIs.
+    /// Vanilla SaveGame.loadDataToLocations resolves each serialized generated location by
+    /// calling Game1.getLocationFromName, which obtains the live instance from activeMines
+    /// or activeLevels and copies the serialized collections into that instance. These
+    /// locations are not required to be present in Game1.locations.
     /// </summary>
     public static bool TryRebindActiveCaches(IEnumerable<DynamicLocationSummary> expectedLocations, out int reboundCount, out string error)
     {
@@ -89,51 +90,48 @@ internal static class DynamicLocationDiagnostics
 
         foreach (DynamicLocationSummary expected in expectedLocations)
         {
-            if (expected.Kind == "MineShaft")
+            GameLocation? active = FindActive(expected.Name);
+            if (active == null)
             {
-                MineShaft? loaded = FindLoaded<MineShaft>(expected.Name);
-                if (loaded == null)
+                // Some game/mod combinations may expose the generated instance through the
+                // regular location list instead. Only adopt that exact loaded object; never
+                // generate a replacement floor from a name-only lookup.
+                active = FindLoadedDynamic(expected.Name);
+                if (active == null)
                 {
-                    error = "Serialized MineShaft is missing from the loaded location list: " + expected.Name;
+                    error = "Vanilla load did not expose the saved generated location in its active cache or loaded location list: "
+                        + expected.Name
+                        + " (mine cache=" + MineShaft.activeMines.Count.ToString()
+                        + ", volcano cache=" + VolcanoDungeon.activeLevels.Count.ToString() + ")";
                     return false;
                 }
 
-                List<MineShaft> stale = MineShaft.activeMines
-                    .Where(mine => string.Equals(mine.NameOrUniqueName, expected.Name, StringComparison.OrdinalIgnoreCase) && !ReferenceEquals(mine, loaded))
-                    .ToList();
-                foreach (MineShaft mine in stale)
-                    MineShaft.activeMines.Remove(mine);
-
-                if (!MineShaft.activeMines.Any(mine => ReferenceEquals(mine, loaded)))
+                if (active is MineShaft loadedMine && expected.Kind == "MineShaft")
                 {
-                    MineShaft.activeMines.Add(loaded);
-                    reboundCount++;
+                    if (!MineShaft.activeMines.Any(mine => ReferenceEquals(mine, loadedMine)))
+                    {
+                        MineShaft.activeMines.Add(loadedMine);
+                        reboundCount++;
+                    }
                 }
-            }
-            else if (expected.Kind == "VolcanoDungeon")
-            {
-                VolcanoDungeon? loaded = FindLoaded<VolcanoDungeon>(expected.Name);
-                if (loaded == null)
+                else if (active is VolcanoDungeon loadedVolcano && expected.Kind == "VolcanoDungeon")
                 {
-                    error = "Serialized VolcanoDungeon is missing from the loaded location list: " + expected.Name;
+                    if (!VolcanoDungeon.activeLevels.Any(level => ReferenceEquals(level, loadedVolcano)))
+                    {
+                        VolcanoDungeon.activeLevels.Add(loadedVolcano);
+                        reboundCount++;
+                    }
+                }
+                else
+                {
+                    error = "Loaded generated location type does not match the snapshot for " + expected.Name;
                     return false;
                 }
-
-                List<VolcanoDungeon> stale = VolcanoDungeon.activeLevels
-                    .Where(level => string.Equals(level.NameOrUniqueName, expected.Name, StringComparison.OrdinalIgnoreCase) && !ReferenceEquals(level, loaded))
-                    .ToList();
-                foreach (VolcanoDungeon level in stale)
-                    VolcanoDungeon.activeLevels.Remove(level);
-
-                if (!VolcanoDungeon.activeLevels.Any(level => ReferenceEquals(level, loaded)))
-                {
-                    VolcanoDungeon.activeLevels.Add(loaded);
-                    reboundCount++;
-                }
             }
-            else
+            else if ((expected.Kind == "MineShaft" && active is not MineShaft)
+                || (expected.Kind == "VolcanoDungeon" && active is not VolcanoDungeon))
             {
-                error = "Unsupported generated location kind '" + expected.Kind + "' for " + expected.Name;
+                error = "Active generated location type does not match the snapshot for " + expected.Name;
                 return false;
             }
         }
