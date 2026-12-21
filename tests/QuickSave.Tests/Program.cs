@@ -269,9 +269,13 @@ internal static class Program
     {
         string root = NewDir("staging-owner-root");
 
-        string validName = LoadStagingOwnership.CreateName();
+        const ulong testSaveId = 434910128UL;
+        string validName = LoadStagingOwnership.CreateName(testSaveId);
         Assert(LoadStagingOwnership.IsGeneratedName(validName), "generated temp name is recognized");
-        Assert(!validName.Contains("_"), "generated temp name avoids underscore save-name parsing");
+        Assert(validName.EndsWith("_" + testSaveId.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), "generated temp name preserves the Stardew save ID");
+        Assert(LoadStagingOwnership.IsGeneratedName("QuickSaveAndroidLoadTemp" + new string('a', 32)), "legacy GUID-only staging names remain recognizable for safe cleanup");
+        Assert(!LoadStagingOwnership.IsGeneratedName("QuickSaveAndroidLoadTemp" + new string('a', 32) + "_not-a-save-id"), "invalid save ID suffix is rejected");
+        Assert(!LoadStagingOwnership.IsGeneratedName("QuickSaveAndroidLoadTemp" + new string('a', 32) + "_0"), "zero save ID suffix is rejected");
         string validDir = Path.Combine(root, validName);
         Directory.CreateDirectory(validDir);
         LoadStagingOwnership.WriteMarker(validDir, validName, "attempt-A");
@@ -280,14 +284,14 @@ internal static class Program
         Assert(LoadStagingOwnership.TryDelete(validDir, root, "attempt-A", out string validError), "owned staging folder can be deleted: " + validError);
         Assert(!Directory.Exists(validDir), "owned staging folder removed");
 
-        string noMarkerName = LoadStagingOwnership.CreateName();
+        string noMarkerName = LoadStagingOwnership.CreateName(testSaveId);
         string noMarkerDir = Path.Combine(root, noMarkerName);
         Directory.CreateDirectory(noMarkerDir);
         File.WriteAllText(Path.Combine(noMarkerDir, noMarkerName), "foreign-data");
         Assert(!LoadStagingOwnership.TryDelete(noMarkerDir, root, null, out _), "folder without marker is not deleted");
         Assert(Directory.Exists(noMarkerDir), "unowned folder remains intact");
 
-        string foreignName = LoadStagingOwnership.CreateName();
+        string foreignName = LoadStagingOwnership.CreateName(testSaveId);
         string foreignDir = Path.Combine(root, foreignName);
         Directory.CreateDirectory(foreignDir);
         KeyValueFile.WriteAtomic(Path.Combine(foreignDir, LoadStagingOwnership.MarkerFileName), new Dictionary<string, string>
@@ -301,14 +305,14 @@ internal static class Program
         Assert(!LoadStagingOwnership.TryDelete(foreignDir, root, null, out _), "foreign owner marker is not accepted");
         Assert(Directory.Exists(foreignDir), "foreign owner folder remains intact");
 
-        string wrongAttemptName = LoadStagingOwnership.CreateName();
+        string wrongAttemptName = LoadStagingOwnership.CreateName(testSaveId);
         string wrongAttemptDir = Path.Combine(root, wrongAttemptName);
         Directory.CreateDirectory(wrongAttemptDir);
         LoadStagingOwnership.WriteMarker(wrongAttemptDir, wrongAttemptName, "attempt-A");
         Assert(!LoadStagingOwnership.TryDelete(wrongAttemptDir, root, "attempt-B", out _), "another attempt cannot delete staging");
         Assert(Directory.Exists(wrongAttemptDir), "wrong-attempt folder remains intact");
 
-        string extraName = LoadStagingOwnership.CreateName();
+        string extraName = LoadStagingOwnership.CreateName(testSaveId);
         string extraDir = Path.Combine(root, extraName);
         Directory.CreateDirectory(extraDir);
         LoadStagingOwnership.WriteMarker(extraDir, extraName, "attempt-C");
@@ -317,7 +321,7 @@ internal static class Program
         Assert(Directory.Exists(extraDir), "folder with unexpected file remains intact");
 
         string outsideRoot = NewDir("staging-outside-root");
-        string outsideName = LoadStagingOwnership.CreateName();
+        string outsideName = LoadStagingOwnership.CreateName(testSaveId);
         string outsideDir = Path.Combine(outsideRoot, outsideName);
         Directory.CreateDirectory(outsideDir);
         LoadStagingOwnership.WriteMarker(outsideDir, outsideName, "attempt-D");
@@ -325,7 +329,7 @@ internal static class Program
         Assert(Directory.Exists(outsideDir), "outside folder remains intact");
 
         string symlinkTarget = NewDir("staging-symlink-target");
-        string symlinkName = LoadStagingOwnership.CreateName();
+        string symlinkName = LoadStagingOwnership.CreateName(testSaveId);
         string symlinkPath = Path.Combine(root, symlinkName);
         try
         {
