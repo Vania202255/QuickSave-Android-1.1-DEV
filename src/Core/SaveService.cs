@@ -514,7 +514,7 @@ internal sealed class SaveService
             // IMPORTANT: SaveGame.Load sets Game1 save name from the filename (first '_' segment).
             // The temp name must not start with '_' and must not look like a real slot. We also
             // capture and restore the original save name so vanilla save identity is not polluted.
-            string tempLoadName = LoadStagingOwnership.CreateName();
+            string tempLoadName = LoadStagingOwnership.CreateName(Game1.uniqueIDForThisGame);
             string savesRoot = this.savesRootProvider();
             string tempLoadDir = Path.Combine(savesRoot, tempLoadName);
             string capturedOriginal = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
