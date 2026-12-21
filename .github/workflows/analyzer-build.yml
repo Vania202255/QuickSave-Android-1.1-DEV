@@ -1,0 +1,44 @@
+name: QuickSave Analyzer build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/quicksave-analyzer-standalone]
+    paths:
+      - 'QuickSaveAnalyzer/**'
+      - 'lib/**'
+      - '.github/workflows/analyzer-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Compile analyzer
+        run: dotnet build QuickSaveAnalyzer/QuickSaveAnalyzer.csproj --configuration Release
+      - name: Assemble install candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s QuickSaveAnalyzer/bin/Release/QuickSaveAnalyzer.dll
+          mkdir -p artifacts/QuickSaveAnalyzer
+          cp QuickSaveAnalyzer/bin/Release/QuickSaveAnalyzer.dll artifacts/QuickSaveAnalyzer/
+          cp QuickSaveAnalyzer/manifest.json artifacts/QuickSaveAnalyzer/
+          cp QuickSaveAnalyzer/README_RU.md artifacts/QuickSaveAnalyzer/
+          (cd artifacts && zip -qr QuickSaveAnalyzer_0.1.0-alpha.1.zip QuickSaveAnalyzer)
+          sha256sum artifacts/QuickSaveAnalyzer_0.1.0-alpha.1.zip > artifacts/QuickSaveAnalyzer_0.1.0-alpha.1.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuickSaveAnalyzer_0.1.0-alpha.1
+          path: |
+            artifacts/QuickSaveAnalyzer_0.1.0-alpha.1.zip
+            artifacts/QuickSaveAnalyzer_0.1.0-alpha.1.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

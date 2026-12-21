@@ -1,0 +1,10 @@
+{
+  "Name": "QuickSave Analyzer",
+  "Author": "QuickSave Android contributors",
+  "Version": "0.1.0-alpha.1",
+  "Description": "Standalone diagnostic companion for QuickSave Android. Writes a session report when returning to title and on graceful shutdown.",
+  "UniqueID": "DLX.QuickSaveAnalyzer",
+  "EntryDll": "QuickSaveAnalyzer.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": []
+}
