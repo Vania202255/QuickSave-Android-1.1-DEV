@@ -1,0 +1,10 @@
+{
+  "Name": "QuickSave Android",
+  "Author": "QuickSave Android contributors",
+  "Version": "1.1.0-alpha.1",
+  "Description": "Development rebuild: transactional quick saves with explicit in-day time, location and player-position restoration. Not runtime-validated.",
+  "UniqueID": "DLX.QuickSave",
+  "EntryDll": "QuickSave.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": []
+}

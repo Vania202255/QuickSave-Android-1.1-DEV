@@ -1,0 +1,1158 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using QuickSave.Core;
+
+namespace QuickSave.Tests;
+
+/// <summary>
+/// Offline logic tests for QuickSave Android 1.1 DEV. They exercise the exact pure source
+/// files compiled into the mod (hashing, key-value metadata, XML probing, generation
+/// verification, crash recovery, transactions, FTM sidecar snapshots/restore, busy guard).
+/// They do NOT run Stardew Valley or SMAPI.
+/// </summary>
+internal static class Program
+{
+    private const string Slot = "TestFarm_1234567890";
+    private static readonly List<string> Failed = new List<string>();
+    private static int passed;
+    private static string baseDir = string.Empty;
+
+    private static int Main()
+    {
+        // Every test run gets a private unique temp root. Never delete a fixed/shared directory.
+        baseDir = Directory.CreateTempSubdirectory("quicksave-tests-").FullName;
+        ModLog.Configure(null, (message, level) => { });
+
+        Run("hashing known vector", TestHashing);
+        Run("file path safety", TestPathSafety);
+        Run("durable write", TestDurableWrite);
+        Run("key-value escaping and parsing", TestKeyValue);
+        Run("busy guard single flight", TestBusyGuard);
+        Run("XML root probe", TestXmlProbe);
+        Run("load staging deletion requires exact ownership marker", TestLoadStagingOwnership);
+        Run("generation build and verify includes runtime state", TestGenerationVerify);
+        Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
+        Run("invalid runtime metadata is rejected", TestInvalidRuntimeMetadataRejected);
+        Run("format 2 without runtime state is rejected", TestFormat2MissingRuntimeStateRejected);
+        Run("invalid FTM owner count is rejected", TestInvalidFtmOwnerCountRejected);
+        Run("unsafe FTM owner path is rejected", TestUnsafeFtmOwnerPathRejected);
+        Run("signed generation with wrong XML root is rejected", TestWrongRootRejected);
+        Run("commit first generation", TestCommitFirst);
+        Run("commit rotates generations and cleans trash", TestCommitRotate);
+        Run("commit over damaged active moves it to corrupt", TestDiscardCommit);
+        Run("prepared journal recovery removes staging", TestRecoverPrepared);
+        Run("orphan staging removed without journal", TestOrphanStaging);
+        Run("recovery rolls COMMITTING forward before moves", TestRollForwardBeforeMoves);
+        Run("recovery rolls COMMITTING forward after previous stashed", TestRollForwardAfterPrevStash);
+        Run("recovery rolls COMMITTING forward after active rotated", TestRollForwardAfterActiveRotate);
+        Run("recovery finalizes already committed active", TestRecoveryAlreadyCommitted);
+        Run("recovery rolls back with invalid staging", TestRollbackInvalidStaging);
+        Run("recovery rolls back after active rotated", TestRollbackAfterActiveRotate);
+        Run("recovery rolls back discard when staging invalid", TestRollbackDiscard);
+        Run("recovery handles unreadable journal conservatively", TestUnreadableJournal);
+        Run("unreadable journal promotes previous when active missing", TestUnreadableJournalPromote);
+        Run("load selection prefers active, falls back to previous", TestLoadSelection);
+        Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
+        Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
+        Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
+        Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
+        Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
+        Run("root Mods manifest does not hide nested FTM folders", TestFtmRootManifestDoesNotHideNestedOwners);
+        Run("FTM capture, store and restore with quarantine and rollback", TestFtmRestore);
+        Run("FTM tampered payload is rejected before touching live files", TestFtmTamper);
+        Run("FTM manifest rejects unsafe entries", TestFtmManifestSafety);
+        Run("FTM missing owner folder is skipped", TestFtmMissingOwner);
+        Run("startup RecoverAll processes every slot", TestRecoverAll);
+
+        Console.WriteLine();
+        Console.WriteLine("=== QuickSave offline logic tests ===");
+        Console.WriteLine("PASSED=" + passed.ToString());
+        Console.WriteLine("FAILED=" + Failed.Count.ToString());
+        foreach (string failure in Failed)
+        {
+            Console.WriteLine("FAIL: " + failure);
+        }
+
+        Console.WriteLine("RESULT=" + (Failed.Count == 0 ? "PASS" : "FAIL"));
+        if (Failed.Count == 0)
+        {
+            try { Directory.Delete(baseDir, recursive: true); }
+            catch (Exception ex) { Console.WriteLine("WARN: test temp cleanup failed: " + ex.Message); }
+        }
+        else
+        {
+            Console.WriteLine("TEST_ARTIFACTS=" + baseDir);
+        }
+        return Failed.Count == 0 ? 0 : 1;
+    }
+
+    // ------------------------------------------------------------------
+    // Minimal test framework
+    // ------------------------------------------------------------------
+
+    private static void Run(string name, Action test)
+    {
+        try
+        {
+            test();
+            passed++;
+            Console.WriteLine("PASS " + name);
+        }
+        catch (Exception ex)
+        {
+            Failed.Add(name + " -> " + ex.Message);
+            Console.WriteLine("FAIL " + name + " -> " + ex.Message);
+        }
+    }
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new Exception(message);
+        }
+    }
+
+    private static void AssertEqual<T>(T expected, T actual, string message)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        {
+            throw new Exception(message + " (expected=" + expected + ", actual=" + actual + ")");
+        }
+    }
+
+    private static void AssertThrows<TException>(Action action, string message)
+        where TException : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TException)
+        {
+            return;
+        }
+
+        throw new Exception(message + " (no " + typeof(TException).Name + " thrown)");
+    }
+
+    private static string NewDir(string name)
+    {
+        string dir = Path.Combine(baseDir, name + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private static GenerationBuild Build(
+        string slot,
+        string nonce,
+        string txId,
+        string dataXml = "<SaveGame><day>1</day></SaveGame>",
+        string infoXml = "<Farmer><name>Bob</name></Farmer>",
+        FtmSidecarSet? ftm = null)
+    {
+        byte[] data = Encoding.UTF8.GetBytes(dataXml);
+        byte[] info = Encoding.UTF8.GetBytes(infoXml);
+        var summary = new GenerationSummary
+        {
+            SaveName = "TestFarm",
+            FarmName = "TestFarm",
+            PlayerName = "Bob",
+            Day = 1,
+            Season = "spring",
+            Year = 1,
+            GameVersion = "1.6.15.2",
+            GameVersionLabel = "1.6.15",
+            UniqueId = 1234567890,
+            TimeOfDay = 1430,
+            LocationName = "Farm",
+            PlayerX = 123.5f,
+            PlayerY = 456.25f,
+            FacingDirection = 2,
+            FtmOwnerCount = 2,
+            FtmOwnerPaths = new[] { "FarmTypeManager", "Packs/MyPack" },
+            DataProbe = XmlRootProbe.Probe(data),
+            InfoProbe = XmlRootProbe.Probe(info),
+        };
+        return GenerationFiles.Build(slot, nonce, txId, data, info, ftm ?? new FtmSidecarSet(), summary);
+    }
+
+    private static void WriteStaging(string dir, GenerationBuild build)
+    {
+        Directory.CreateDirectory(dir);
+        foreach (var pair in build.Files)
+        {
+            string target = FileOps.ResolveUnder(dir, pair.Key);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllBytes(target, pair.Value);
+        }
+
+        File.WriteAllBytes(Path.Combine(dir, GenerationFiles.ReadyFileName), build.ReadyBytes);
+    }
+
+    private static Dictionary<string, string> CommittingJournal(
+        SlotStore store,
+        string slot,
+        string nonce,
+        string txId,
+        GenerationBuild build,
+        string action,
+        bool oldValid,
+        bool stashPrev,
+        string trashPrevRel,
+        string corruptRel)
+    {
+        return new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["format"] = "1",
+            ["kind"] = "transaction",
+            ["slot"] = slot,
+            ["txId"] = txId,
+            ["nonce"] = nonce,
+            ["phase"] = "COMMITTING",
+            ["stagingDir"] = store.Rel(store.StagingDir(slot)),
+            ["activeDir"] = store.Rel(store.ActiveDir(slot)),
+            ["previousDir"] = store.Rel(store.PreviousDir(slot)),
+            ["action"] = action,
+            ["oldValid"] = oldValid ? "1" : "0",
+            ["oldNonce"] = string.Empty,
+            ["stashPrev"] = stashPrev ? "1" : "0",
+            ["trashPrevDir"] = trashPrevRel,
+            ["corruptDir"] = corruptRel,
+            ["newDataSha256"] = KeyValueFile.Get(build.Meta, "dataSha256"),
+            ["newInfoSha256"] = KeyValueFile.Get(build.Meta, "infoSha256"),
+            ["newFtmManifestSha256"] = KeyValueFile.Get(build.Meta, "ftmManifestSha256"),
+            ["createdUtc"] = "2026-12-19T00:00:00.000Z",
+        };
+    }
+
+    private static SlotStore NewStoreWithTwoGenerations(string name, out string dir)
+    {
+        dir = NewDir(name);
+        var store = new SlotStore(dir);
+        CommitResult r1 = store.Commit(Slot, Build(Slot, "n1", "t1", "<SaveGame><day>1</day></SaveGame>"), "t1", "n1", false);
+        Assert(r1.Ok, "setup commit 1: " + r1.Error);
+        CommitResult r2 = store.Commit(Slot, Build(Slot, "n2", "t2", "<SaveGame><day>2</day></SaveGame>"), "t2", "n2", false);
+        Assert(r2.Ok, "setup commit 2: " + r2.Error);
+        return store;
+    }
+
+    private static string MakeFtmTree(string modsRoot, string slot)
+    {
+        string ftm = Path.Combine(modsRoot, "FarmTypeManager");
+        string pack = Path.Combine(modsRoot, "Packs", "MyPack");
+        string other = Path.Combine(modsRoot, "OtherMod");
+        Directory.CreateDirectory(Path.Combine(ftm, "data"));
+        Directory.CreateDirectory(Path.Combine(pack, "data"));
+        Directory.CreateDirectory(Path.Combine(other, "data"));
+        File.WriteAllText(Path.Combine(ftm, "manifest.json"), "{\"Name\":\"Farm Type Manager\",\"UniqueID\":\"Esca.FarmTypeManager\",\"Version\":\"1.26.1\"}");
+        File.WriteAllText(Path.Combine(pack, "manifest.json"), "{\"Name\":\"My Pack\",\"UniqueID\":\"tester.MyPack\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        File.WriteAllText(Path.Combine(other, "manifest.json"), "{\"Name\":\"Other\",\"UniqueID\":\"tester.Other\"}");
+        File.WriteAllText(Path.Combine(ftm, "data", slot + "_QuickSave_SaveData.save"), "{\"ftm\":\"saved\"}");
+        File.WriteAllText(Path.Combine(pack, "data", slot + "_QuickSave_SaveData.save"), "{\"pack\":\"saved\"}");
+        File.WriteAllText(Path.Combine(ftm, "data", slot + "_SaveData.save"), "{\"normal\":true}");
+        return ftm;
+    }
+
+    // ------------------------------------------------------------------
+    // Tests
+    // ------------------------------------------------------------------
+
+    private static void TestLoadStagingOwnership()
+    {
+        string root = NewDir("staging-owner-root");
+
+        string validName = LoadStagingOwnership.CreateName();
+        Assert(LoadStagingOwnership.IsGeneratedName(validName), "generated temp name is recognized");
+        Assert(!validName.Contains("_"), "generated temp name avoids underscore save-name parsing");
+        string validDir = Path.Combine(root, validName);
+        Directory.CreateDirectory(validDir);
+        LoadStagingOwnership.WriteMarker(validDir, validName, "attempt-A");
+        File.WriteAllText(Path.Combine(validDir, validName), "save-data");
+        File.WriteAllText(Path.Combine(validDir, GenerationFiles.InfoFileName), "save-info");
+        Assert(LoadStagingOwnership.TryDelete(validDir, root, "attempt-A", out string validError), "owned staging folder can be deleted: " + validError);
+        Assert(!Directory.Exists(validDir), "owned staging folder removed");
+
+        string noMarkerName = LoadStagingOwnership.CreateName();
+        string noMarkerDir = Path.Combine(root, noMarkerName);
+        Directory.CreateDirectory(noMarkerDir);
+        File.WriteAllText(Path.Combine(noMarkerDir, noMarkerName), "foreign-data");
+        Assert(!LoadStagingOwnership.TryDelete(noMarkerDir, root, null, out _), "folder without marker is not deleted");
+        Assert(Directory.Exists(noMarkerDir), "unowned folder remains intact");
+
+        string foreignName = LoadStagingOwnership.CreateName();
+        string foreignDir = Path.Combine(root, foreignName);
+        Directory.CreateDirectory(foreignDir);
+        KeyValueFile.WriteAtomic(Path.Combine(foreignDir, LoadStagingOwnership.MarkerFileName), new Dictionary<string, string>
+        {
+            ["format"] = "1",
+            ["owner"] = "Other.Mod",
+            ["tempLoadName"] = foreignName,
+            ["attempt"] = "attempt-foreign",
+            ["createdUtc"] = DateTime.UtcNow.ToString("O"),
+        });
+        Assert(!LoadStagingOwnership.TryDelete(foreignDir, root, null, out _), "foreign owner marker is not accepted");
+        Assert(Directory.Exists(foreignDir), "foreign owner folder remains intact");
+
+        string wrongAttemptName = LoadStagingOwnership.CreateName();
+        string wrongAttemptDir = Path.Combine(root, wrongAttemptName);
+        Directory.CreateDirectory(wrongAttemptDir);
+        LoadStagingOwnership.WriteMarker(wrongAttemptDir, wrongAttemptName, "attempt-A");
+        Assert(!LoadStagingOwnership.TryDelete(wrongAttemptDir, root, "attempt-B", out _), "another attempt cannot delete staging");
+        Assert(Directory.Exists(wrongAttemptDir), "wrong-attempt folder remains intact");
+
+        string extraName = LoadStagingOwnership.CreateName();
+        string extraDir = Path.Combine(root, extraName);
+        Directory.CreateDirectory(extraDir);
+        LoadStagingOwnership.WriteMarker(extraDir, extraName, "attempt-C");
+        File.WriteAllText(Path.Combine(extraDir, "unexpected.bin"), "do not delete");
+        Assert(!LoadStagingOwnership.TryDelete(extraDir, root, "attempt-C", out _), "unexpected file blocks recursive deletion");
+        Assert(Directory.Exists(extraDir), "folder with unexpected file remains intact");
+
+        string outsideRoot = NewDir("staging-outside-root");
+        string outsideName = LoadStagingOwnership.CreateName();
+        string outsideDir = Path.Combine(outsideRoot, outsideName);
+        Directory.CreateDirectory(outsideDir);
+        LoadStagingOwnership.WriteMarker(outsideDir, outsideName, "attempt-D");
+        Assert(!LoadStagingOwnership.TryDelete(outsideDir, root, "attempt-D", out _), "path outside Saves root is not deleted");
+        Assert(Directory.Exists(outsideDir), "outside folder remains intact");
+
+        string symlinkTarget = NewDir("staging-symlink-target");
+        string symlinkName = LoadStagingOwnership.CreateName();
+        string symlinkPath = Path.Combine(root, symlinkName);
+        try
+        {
+            Directory.CreateSymbolicLink(symlinkPath, symlinkTarget);
+            if (!Directory.Exists(symlinkPath))
+            {
+                Console.WriteLine("SKIP: symbolic-link path is not visible to Directory.Exists on this filesystem.");
+            }
+            else
+            {
+                Assert(!LoadStagingOwnership.TryDelete(symlinkPath, root, null, out _), "symlink staging path is rejected");
+                Assert(Directory.Exists(symlinkTarget), "symlink target remains intact");
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException || ex is PlatformNotSupportedException || ex is NotSupportedException)
+        {
+            Console.WriteLine("SKIP: symbolic-link test unavailable on this filesystem: " + ex.GetType().Name);
+        }
+    }
+
+    private static void TestHashing()
+    {
+        AssertEqual("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Hashing.Sha256Hex("abc"), "sha256(abc)");
+        string dir = NewDir("hash");
+        string file = Path.Combine(dir, "f.bin");
+        File.WriteAllBytes(file, Encoding.UTF8.GetBytes("abc"));
+        FileStamp stamp = Hashing.StampFile(file);
+        AssertEqual(3L, stamp.Size, "stamp size");
+        AssertEqual(Hashing.Sha256Hex("abc"), stamp.Sha256, "stamp hash");
+    }
+
+    private static void TestPathSafety()
+    {
+        Assert(FileOps.IsSafeRelativePath("FarmTypeManager/data/x.save", allowSeparators: true), "safe nested path");
+        Assert(!FileOps.IsSafeRelativePath("../evil", allowSeparators: true), "parent traversal");
+        Assert(!FileOps.IsSafeRelativePath("a/../b", allowSeparators: true), "embedded traversal");
+        Assert(!FileOps.IsSafeRelativePath("/abs", allowSeparators: true), "rooted");
+        Assert(!FileOps.IsSafeRelativePath("a/b", allowSeparators: false), "separator disallowed");
+        Assert(!FileOps.IsSafeRelativePath("", allowSeparators: true), "empty");
+        Assert(!FileOps.IsSafeRelativePath("C:evil", allowSeparators: true), "drive colon");
+        string root = Path.Combine(baseDir, "within-root");
+        Assert(FileOps.IsWithin(root, Path.Combine(root, "a", "b")), "within");
+        Assert(!FileOps.IsWithin(root, root + "-sibling"), "prefix sibling rejected");
+        AssertThrows<InvalidOperationException>(() => FileOps.ResolveUnder(root, "../x"), "ResolveUnder traversal");
+        AssertEqual(Path.Combine(root, "a", "b"), FileOps.ResolveUnder(root, "a/b"), "ResolveUnder ok");
+        AssertEqual("a/b", FileOps.ToManifestPath("a\\b"), "manifest path");
+    }
+
+    private static void TestDurableWrite()
+    {
+        string dir = NewDir("durable");
+        string file = Path.Combine(dir, "sub", "x.bin");
+        FileOps.WriteAllBytesDurable(file, new byte[] { 1, 2, 3 });
+        FileOps.WriteAllBytesDurable(file, new byte[] { 4, 5 });
+        Assert(File.ReadAllBytes(file).SequenceEqual(new byte[] { 4, 5 }), "overwrite content");
+        string[] files = Directory.GetFiles(Path.GetDirectoryName(file)!);
+        AssertEqual(1, files.Length, "no temp file left behind");
+        Assert(FileOps.TryDeleteDirectory(Path.Combine(dir, "sub")), "delete dir");
+        Assert(!Directory.Exists(Path.Combine(dir, "sub")), "dir removed");
+    }
+
+    private static void TestKeyValue()
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["a"] = "hello world",
+            ["b.c_d-1"] = "line1\nline2=%20&x=y",
+            ["ru"] = "Привет, мир! / path\\file",
+            ["empty"] = string.Empty,
+        };
+        byte[] bytes = KeyValueFile.SerializeToBytes(values);
+        Dictionary<string, string> parsed = KeyValueFile.Parse(bytes);
+        foreach (var pair in values)
+        {
+            AssertEqual(pair.Value, parsed[pair.Key], "roundtrip key " + pair.Key);
+        }
+
+        Assert(Encoding.UTF8.GetString(bytes).IndexOf("line1", StringComparison.Ordinal) >= 0, "serialized text");
+        AssertThrows<FormatException>(() => KeyValueFile.Parse("noequals"), "missing equals");
+        AssertThrows<FormatException>(() => KeyValueFile.Parse("=value"), "empty key");
+        AssertThrows<FormatException>(() => KeyValueFile.Parse("a=1\na=2"), "duplicate key");
+        AssertThrows<FormatException>(() => KeyValueFile.Parse("Bad Key=1"), "invalid key");
+        AssertThrows<FormatException>(() => KeyValueFile.Parse("\"k\"=1"), "quoted key");
+        AssertEqual("fallback", KeyValueFile.Get(new Dictionary<string, string>(), "missing", "fallback"), "Get fallback");
+        AssertEqual(7, KeyValueFile.GetInt(new Dictionary<string, string> { ["x"] = "7" }, "x", -1), "GetInt");
+        AssertThrows<FormatException>(() => KeyValueFile.GetInt(new Dictionary<string, string> { ["x"] = "abc" }, "x", -1), "GetInt invalid");
+        AssertThrows<FormatException>(() => KeyValueFile.Require(new Dictionary<string, string>(), "missing"), "Require missing");
+    }
+
+    private static void TestBusyGuard()
+    {
+        var guard = new BusyGuard();
+        Assert(guard.TryAcquire("save", out string token1), "first acquire");
+        Assert(guard.IsBusy, "busy after acquire");
+        Assert(!guard.TryAcquire("save", out string token2), "second acquire rejected");
+        AssertEqual(string.Empty, token2, "failed token empty");
+        Assert(token1.Contains("save#"), "token carries operation");
+        guard.Release("wrong-token");
+        Assert(guard.IsBusy, "wrong token does not release");
+        guard.Release(token1);
+        Assert(!guard.IsBusy, "released");
+        Assert(guard.TryAcquire("load", out string token3), "acquire after release");
+        System.Threading.Thread.Sleep(5);
+        Assert(guard.TryBreakStuck(TimeSpan.FromMilliseconds(1), out string previous), "stuck guard broken");
+        Assert(previous.StartsWith("load#", StringComparison.Ordinal), "previous op reported");
+        Assert(!guard.IsBusy, "not busy after break");
+        Assert(guard.TryAcquire("save", out string token4), "acquire after break");
+        Assert(!guard.TryBreakStuck(TimeSpan.FromMinutes(10), out _), "fresh guard not broken");
+        guard.Release(token4);
+    }
+
+    private static void TestXmlProbe()
+    {
+        XmlProbeResult ok = XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><SaveGame><player><name>Bob</name></player></SaveGame>"));
+        Assert(ok.Ok, "valid xml: " + ok.Error);
+        AssertEqual("SaveGame", ok.RootName, "root");
+        AssertEqual(3L, ok.ElementCount, "element count");
+        AssertEqual("Farmer", XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<Farmer><name>Bob</name></Farmer>")).RootName, "farmer root");
+        Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<SaveGame><x></SaveGame>")).Ok, "mismatched tags");
+        Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<SaveGame/>trailing")).Ok, "trailing garbage");
+        Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<!DOCTYPE SaveGame [<!ENTITY x \"y\">]><SaveGame/>")).Ok, "DTD prohibited");
+        Assert(!XmlRootProbe.Probe(Array.Empty<byte>()).Ok, "empty");
+        Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<SaveGame/>" )).RootName.Contains("x"), "sanity");
+        Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("plain text")).Ok, "text only");
+    }
+
+    private static void TestGenerationVerify()
+    {
+        string dir = NewDir("verify");
+        var store = new SlotStore(dir);
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        string genDir = Path.Combine(dir, "gen");
+        WriteStaging(genDir, build);
+        GenerationVerifyResult ok = GenerationVerifier.Verify(genDir, Slot);
+        Assert(ok.Ok, "valid generation: " + ok.Code + " " + ok.Error);
+        AssertEqual("n1", ok.Nonce, "nonce");
+        AssertEqual(GenerationFiles.DataFileName(Slot), Path.GetFileName(ok.DataPath), "data file name");
+        AssertEqual(0, ok.FtmEntries.Count, "empty ftm count");
+        AssertEqual("2", KeyValueFile.Get(ok.Meta!, "format"), "generation format version");
+        AssertEqual("1430", KeyValueFile.Get(ok.Meta!, "timeOfDay"), "runtime time metadata");
+        AssertEqual("Farm", KeyValueFile.Get(ok.Meta!, "locationName"), "runtime location metadata");
+        AssertEqual("2", KeyValueFile.Get(ok.Meta!, "facingDirection"), "runtime facing metadata");
+        AssertEqual("2", KeyValueFile.Get(ok.Meta!, "ftmOwnerCount"), "FTM owner count metadata");
+        AssertEqual("FarmTypeManager", KeyValueFile.Get(ok.Meta!, "ftmOwner.0"), "first FTM owner path metadata");
+        AssertEqual("Packs/MyPack", KeyValueFile.Get(ok.Meta!, "ftmOwner.1"), "second FTM owner path metadata");
+    }
+
+    private static void ResignMetaAndReady(string genDir, Dictionary<string, string> meta)
+    {
+        string metaPath = Path.Combine(genDir, GenerationFiles.MetaFileName);
+        FileOps.WriteAllBytesDurable(metaPath, KeyValueFile.SerializeToBytes(meta));
+        Dictionary<string, string> ready = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
+        ready["metaSha256"] = Hashing.Sha256Hex(File.ReadAllBytes(metaPath));
+        FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.ReadyFileName), KeyValueFile.SerializeToBytes(ready));
+    }
+
+    private static void TestLegacyGenerationVerify()
+    {
+        string dir = NewDir("legacy-runtime");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        foreach (string key in new[] { "runtimeStateVersion", "timeOfDay", "locationName", "playerX", "playerY", "facingDirection", "ftmOwnerCount", "ftmOwner.0", "ftmOwner.1" })
+        {
+            meta.Remove(key);
+        }
+        meta["format"] = "1";
+        Dictionary<string, string> legacyReady = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
+        legacyReady["format"] = "1";
+        FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.ReadyFileName), KeyValueFile.SerializeToBytes(legacyReady));
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(result.Ok, "legacy generation remains loadable: " + result.Code + " " + result.Error);
+    }
+
+    private static void TestInvalidRuntimeMetadataRejected()
+    {
+        string dir = NewDir("invalid-runtime");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["timeOfDay"] = "300";
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "invalid runtime state must be rejected");
+        AssertEqual("runtime-state-invalid", result.Code, "runtime state error code");
+    }
+
+    private static void TestFormat2MissingRuntimeStateRejected()
+    {
+        string dir = NewDir("format2-missing-runtime-state");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        foreach (string key in new[] { "runtimeStateVersion", "timeOfDay", "locationName", "playerX", "playerY", "facingDirection" })
+        {
+            meta.Remove(key);
+        }
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "format 2 must require runtime state");
+        AssertEqual("runtime-state-invalid", result.Code, "missing runtime state error code");
+    }
+
+    private static void TestInvalidFtmOwnerCountRejected()
+    {
+        string dir = NewDir("invalid-ftm-owner-count");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["ftmOwnerCount"] = "-1";
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "negative FTM owner count must be rejected");
+        AssertEqual("ftm-owner-count-invalid", result.Code, "FTM owner count error code");
+    }
+
+    private static void TestUnsafeFtmOwnerPathRejected()
+    {
+        string dir = NewDir("unsafe-ftm-owner-path");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["ftmOwner.0"] = "../outside";
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "traversal owner path must be rejected");
+        AssertEqual("ftm-owner-path-invalid", result.Code, "FTM owner path error code");
+    }
+
+    private static void TestWrongRootRejected()
+    {
+        string dir = NewDir("wrongroot");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+
+        // Re-sign SaveGameInfo with a different root and valid hashes: only the root check can catch it.
+        string infoPath = Path.Combine(genDir, "SaveGameInfo");
+        byte[] wrong = Encoding.UTF8.GetBytes("<SaveGameInfo><name>Bob</name></SaveGameInfo>");
+        File.WriteAllBytes(infoPath, wrong);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        string infoSha = Hashing.Sha256Hex(wrong);
+        meta["infoSha256"] = infoSha;
+        meta["infoSize"] = wrong.LongLength.ToString();
+        string metaPath = Path.Combine(genDir, GenerationFiles.MetaFileName);
+        FileOps.WriteAllBytesDurable(metaPath, KeyValueFile.SerializeToBytes(meta));
+        Dictionary<string, string> ready = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
+        ready["metaSha256"] = Hashing.Sha256Hex(File.ReadAllBytes(metaPath));
+        ready["infoSha256"] = infoSha;
+        ready["infoSize"] = wrong.LongLength.ToString();
+        FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.ReadyFileName), KeyValueFile.SerializeToBytes(ready));
+
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "wrong info root rejected");
+        AssertEqual("xml-invalid", result.Code, "code");
+
+        // Build itself refuses wrong roots up front.
+        byte[] data = Encoding.UTF8.GetBytes("<SaveGame/>");
+        var summary = new GenerationSummary { DataProbe = XmlRootProbe.Probe(data), InfoProbe = XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<SaveGameInfo/>")) };
+        AssertThrows<InvalidOperationException>(() => GenerationFiles.Build(Slot, "n", "t", data, Encoding.UTF8.GetBytes("<SaveGameInfo/>"), new FtmSidecarSet(), summary), "Build rejects wrong info root");
+    }
+
+    private static void TestCommitFirst()
+    {
+        string dir = NewDir("first");
+        var store = new SlotStore(dir);
+        CommitResult r = store.Commit(Slot, Build(Slot, "n1", "t1"), "t1", "n1", false);
+        Assert(r.Ok, "commit ok: " + r.Error);
+        AssertEqual("none", r.Action, "first action");
+        Assert(r.Committed, "committed flag");
+        GenerationVerifyResult active = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        Assert(active.Ok && active.Nonce == "n1", "active verify");
+        Assert(!Directory.Exists(store.PreviousDir(Slot)), "no previous");
+        Assert(!Directory.Exists(store.StagingDir(Slot)), "staging removed");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal removed");
+        AssertEqual(0, active.FtmEntries.Count, "empty ftm entries");
+    }
+
+    private static void TestCommitRotate()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rotate", out dir);
+        GenerationVerifyResult active = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        GenerationVerifyResult previous = GenerationVerifier.Verify(store.PreviousDir(Slot), Slot);
+        Assert(active.Ok && active.Nonce == "n2", "active is n2");
+        Assert(previous.Ok && previous.Nonce == "n1", "previous is n1");
+        CommitResult r3 = store.Commit(Slot, Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>"), "t3", "n3", false);
+        Assert(r3.Ok, "third commit: " + r3.Error);
+        AssertEqual("rotate", r3.Action, "rotate action");
+        GenerationVerifyResult a3 = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        GenerationVerifyResult p3 = GenerationVerifier.Verify(store.PreviousDir(Slot), Slot);
+        Assert(a3.Ok && a3.Nonce == "n3", "active n3");
+        Assert(p3.Ok && p3.Nonce == "n2", "previous n2");
+        Assert(!Directory.Exists(store.StagingDir(Slot)), "staging gone");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+        AssertEqual(0, Directory.GetDirectories(store.TrashRoot).Length, "trash cleaned");
+        Assert(!File.Exists(Path.Combine(store.PreviousDir(Slot), "QuickSave.meta.old")), "sanity");
+    }
+
+    private static void TestDiscardCommit()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("discard", out dir);
+        string active = store.ActiveDir(Slot);
+        File.WriteAllBytes(Path.Combine(active, GenerationFiles.DataFileName(Slot)), Encoding.UTF8.GetBytes("garbage"));
+        GenerationVerifyResult damaged = GenerationVerifier.Verify(active, Slot);
+        Assert(!damaged.Ok, "active is damaged");
+        CommitResult r = store.Commit(Slot, Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>"), "t3", "n3", false);
+        Assert(r.Ok, "commit over damaged active: " + r.Error);
+        AssertEqual("discard", r.Action, "discard action");
+        GenerationVerifyResult a = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        Assert(a.Ok && a.Nonce == "n3", "new active valid");
+        GenerationVerifyResult p = GenerationVerifier.Verify(store.PreviousDir(Slot), Slot);
+        Assert(p.Ok && p.Nonce == "n1", "previous kept");
+        string[] corrupt = Directory.GetDirectories(store.CorruptRoot);
+        AssertEqual(1, corrupt.Length, "damaged active kept in corrupt");
+        AssertEqual("garbage", File.ReadAllText(Path.Combine(corrupt[0], GenerationFiles.DataFileName(Slot))), "corrupt content preserved");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+        AssertEqual(0, Directory.GetDirectories(store.TrashRoot).Length, "trash cleaned");
+    }
+
+    private static void TestRecoverPrepared()
+    {
+        string dir = NewDir("prepared");
+        var store = new SlotStore(dir);
+        store.EnsureLayout();
+        string staging = store.StagingDir(Slot);
+        WriteStaging(staging, Build(Slot, "n1", "t1"));
+        var journal = new Dictionary<string, string>
+        {
+            ["format"] = "1",
+            ["kind"] = "transaction",
+            ["slot"] = Slot,
+            ["txId"] = "t1",
+            ["nonce"] = "n1",
+            ["phase"] = "PREPARED",
+            ["stagingDir"] = store.Rel(staging),
+            ["activeDir"] = store.Rel(store.ActiveDir(Slot)),
+            ["previousDir"] = store.Rel(store.PreviousDir(Slot)),
+        };
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), journal);
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recovery ok");
+        Assert(r.Changed, "recovery changed something");
+        Assert(!Directory.Exists(staging), "staging removed");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal removed");
+        Assert(!Directory.Exists(store.ActiveDir(Slot)), "active untouched/absent");
+        AssertEqual(0, Directory.GetDirectories(store.TrashRoot).Length, "prepared staging deleted from trash");
+    }
+
+    private static void TestOrphanStaging()
+    {
+        string dir = NewDir("orphan");
+        var store = new SlotStore(dir);
+        store.EnsureLayout();
+        WriteStaging(store.StagingDir(Slot), Build(Slot, "n1", "t1"));
+        Assert(!File.Exists(store.JournalPath(Slot)), "no journal");
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok && r.Changed, "orphan cleaned");
+        Assert(!Directory.Exists(store.StagingDir(Slot)), "staging removed");
+    }
+
+    private static void TestRollForwardBeforeMoves()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rf0", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        string trashPrev = store.Rel(Path.Combine(store.TrashRoot, "n3-prev"));
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, trashPrev, string.Empty));
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        AssertEqual("n3", GenerationVerifier.Verify(active, Slot).Nonce, "active n3");
+        AssertEqual("n2", GenerationVerifier.Verify(previous, Slot).Nonce, "previous n2");
+        Assert(!Directory.Exists(staging), "staging moved");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+        Assert(!Directory.Exists(store.Abs(trashPrev)), "previous stash removed");
+    }
+
+    private static void TestRollForwardAfterPrevStash()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rf1", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        string trashPrevAbs = Path.Combine(store.TrashRoot, "n3-prev");
+        FileOps.MoveDirectory(previous, trashPrevAbs);
+        string trashPrevRel = store.Rel(trashPrevAbs);
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, trashPrevRel, string.Empty));
+        Assert(GenerationVerifier.Verify(previous, Slot).Code == "missing", "previous stashed");
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        AssertEqual("n3", GenerationVerifier.Verify(active, Slot).Nonce, "active n3");
+        AssertEqual("n2", GenerationVerifier.Verify(previous, Slot).Nonce, "previous n2");
+        Assert(!Directory.Exists(trashPrevAbs), "previous stash cleaned");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+    }
+
+    private static void TestRollForwardAfterActiveRotate()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rf2", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        string trashPrevAbs = Path.Combine(store.TrashRoot, "n3-prev");
+        FileOps.MoveDirectory(previous, trashPrevAbs);
+        FileOps.MoveDirectory(active, previous);
+        string trashPrevRel = store.Rel(trashPrevAbs);
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, trashPrevRel, string.Empty));
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        AssertEqual("n3", GenerationVerifier.Verify(active, Slot).Nonce, "active n3");
+        AssertEqual("n2", GenerationVerifier.Verify(previous, Slot).Nonce, "previous n2");
+        Assert(!Directory.Exists(staging), "staging moved");
+        Assert(!Directory.Exists(trashPrevAbs), "previous stash cleaned");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+    }
+
+    private static void TestRecoveryAlreadyCommitted()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rf3", out dir);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        CommitResult r3 = store.Commit(Slot, n3, "t3", "n3", false);
+        Assert(r3.Ok, "commit n3");
+        // Simulate a crash that left the COMMITTING journal behind after the new active was sealed.
+        string trashPrevRel = store.Rel(Path.Combine(store.TrashRoot, "n3-prev-extra"));
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, trashPrevRel, string.Empty));
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok && r.Changed, "recovery finalizes: " + r.Summary);
+        AssertEqual("n3", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "active n3");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+    }
+
+    private static void TestRollbackInvalidStaging()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rb1", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        File.WriteAllBytes(Path.Combine(staging, GenerationFiles.DataFileName(Slot)), Encoding.UTF8.GetBytes("damaged staging"));
+        string trashPrevAbs = Path.Combine(store.TrashRoot, "n3-prev");
+        FileOps.MoveDirectory(previous, trashPrevAbs);
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, store.Rel(trashPrevAbs), string.Empty));
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        AssertEqual("n2", GenerationVerifier.Verify(active, Slot).Nonce, "active stays n2");
+        AssertEqual("n1", GenerationVerifier.Verify(previous, Slot).Nonce, "previous restored n1");
+        Assert(!Directory.Exists(staging), "staging removed");
+        Assert(!Directory.Exists(trashPrevAbs), "trash restored");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+    }
+
+    private static void TestRollbackAfterActiveRotate()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rb2", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        File.WriteAllBytes(Path.Combine(staging, GenerationFiles.DataFileName(Slot)), Encoding.UTF8.GetBytes("damaged staging"));
+        string trashPrevAbs = Path.Combine(store.TrashRoot, "n3-prev");
+        FileOps.MoveDirectory(previous, trashPrevAbs);
+        FileOps.MoveDirectory(active, previous);
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "rotate", true, true, store.Rel(trashPrevAbs), string.Empty));
+        Assert(!Directory.Exists(active), "active missing in crash state");
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        AssertEqual("n2", GenerationVerifier.Verify(active, Slot).Nonce, "active restored n2");
+        AssertEqual("n1", GenerationVerifier.Verify(previous, Slot).Nonce, "previous restored n1");
+        Assert(!Directory.Exists(staging), "staging removed");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+    }
+
+    private static void TestRollbackDiscard()
+    {
+        string dir;
+        SlotStore store = NewStoreWithTwoGenerations("rb3", out dir);
+        string active = store.ActiveDir(Slot);
+        string previous = store.PreviousDir(Slot);
+        string staging = store.StagingDir(Slot);
+        // Make the active generation invalid.
+        File.WriteAllBytes(Path.Combine(active, GenerationFiles.DataFileName(Slot)), Encoding.UTF8.GetBytes("bad active"));
+        Assert(GenerationVerifier.Verify(active, Slot).Code == "hash-mismatch", "active hash mismatch");
+        GenerationBuild n3 = Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>");
+        WriteStaging(staging, n3);
+        File.WriteAllBytes(Path.Combine(staging, GenerationFiles.DataFileName(Slot)), Encoding.UTF8.GetBytes("damaged staging"));
+        string corruptRel = store.Rel(Path.Combine(store.CorruptRoot, "t3-corrupt"));
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), CommittingJournal(store, Slot, "n3", "t3", n3, "discard", false, false, string.Empty, corruptRel));
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recover ok: " + r.Summary);
+        Assert(!GenerationVerifier.Verify(active, Slot).Exists, "invalid active moved to corrupt, none left");
+        AssertEqual("n1", GenerationVerifier.Verify(previous, Slot).Nonce, "previous untouched");
+        Assert(Directory.GetDirectories(store.CorruptRoot).Length == 1, "one corrupt folder");
+        Assert(!Directory.Exists(staging), "staging removed");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal gone");
+        LoadSelection selection = store.SelectForLoad(Slot, false);
+        AssertEqual("previous", selection.Kind, "load falls back to previous");
+        AssertEqual("n1", selection.Generation!.Nonce, "previous generation n1");
+    }
+
+    private static void TestUnreadableJournal()
+    {
+        string dir = NewDir("badjournal");
+        var store = new SlotStore(dir);
+        CommitResult r1 = store.Commit(Slot, Build(Slot, "n1", "t1"), "t1", "n1", false);
+        Assert(r1.Ok, "setup commit");
+        File.WriteAllText(store.JournalPath(Slot), "this is not a journal\n===\n");
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recovery ok: " + r.Summary);
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal moved away");
+        Assert(Directory.GetDirectories(store.QuarantineRoot).Length == 1, "journal quarantined");
+        AssertEqual("n1", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "active untouched");
+        string[] quarantined = Directory.GetFiles(Directory.GetDirectories(store.QuarantineRoot)[0]);
+        Assert(quarantined.Length == 1 && File.ReadAllText(quarantined[0]).Contains("not a journal", StringComparison.Ordinal), "quarantined journal preserved");
+    }
+
+    private static void TestUnreadableJournalPromote()
+    {
+        string dir = NewDir("badjournal2");
+        var store = new SlotStore(dir);
+        Assert(store.Commit(Slot, Build(Slot, "n1", "t1"), "t1", "n1", false).Ok, "setup c1");
+        Assert(store.Commit(Slot, Build(Slot, "n2", "t2", "<SaveGame><day>2</day></SaveGame>"), "t2", "n2", false).Ok, "setup c2");
+        // Crash-like state: active is gone, previous (n1) is valid, journal is garbage.
+        FileOps.TryDeleteDirectory(store.ActiveDir(Slot));
+        File.WriteAllText(store.JournalPath(Slot), "garbage journal");
+        RecoveryResult r = store.RecoverSlot(Slot, false);
+        Assert(r.Ok, "recovery ok: " + r.Summary);
+        AssertEqual("n1", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "previous promoted to active");
+        Assert(!File.Exists(store.JournalPath(Slot)), "journal quarantined");
+        Assert(!Directory.Exists(store.PreviousDir(Slot)), "previous moved");
+    }
+
+    private static void TestLoadSelection()
+    {
+        string dir = NewDir("select");
+        var store = new SlotStore(dir);
+        AssertEqual("nosave", store.SelectForLoad(Slot, false).Kind, "fresh is nosave");
+        Assert(store.Commit(Slot, Build(Slot, "n1", "t1"), "t1", "n1", false).Ok, "c1");
+        LoadSelection s1 = store.SelectForLoad(Slot, false);
+        AssertEqual("active", s1.Kind, "active selected");
+        AssertEqual("n1", s1.Generation!.Nonce, "active nonce");
+        Assert(store.Commit(Slot, Build(Slot, "n2", "t2", "<SaveGame><day>2</day></SaveGame>"), "t2", "n2", false).Ok, "c2");
+        // Damage the active generation; load must fall back to previous without mutating folders.
+        string active = store.ActiveDir(Slot);
+        File.WriteAllBytes(Path.Combine(active, GenerationFiles.ReadyFileName), Encoding.UTF8.GetBytes("ready=0\n"));
+        LoadSelection s2 = store.SelectForLoad(Slot, false);
+        AssertEqual("previous", s2.Kind, "previous selected after active damage");
+        AssertEqual("n1", s2.Generation!.Nonce, "previous nonce");
+        Assert(Directory.Exists(active), "damaged active left in place for inspection");
+        AssertEqual("bad", File.ReadAllText(Path.Combine(active, GenerationFiles.ReadyFileName)) == "ready=0\n" ? "bad" : "ok", "active untouched");
+    }
+
+    private static void TestLoadSelectionFailure()
+    {
+        string dir = NewDir("selectfail");
+        var store = new SlotStore(dir);
+        Assert(store.Commit(Slot, Build(Slot, "n1", "t1"), "t1", "n1", false).Ok, "c1");
+        File.WriteAllText(Path.Combine(store.ActiveDir(Slot), GenerationFiles.DataFileName(Slot)), "corrupt");
+        LoadSelection onlyActive = store.SelectForLoad(Slot, false);
+        AssertEqual("corrupt", onlyActive.Kind, "corrupt when no fallback");
+        Assert(onlyActive.Error.Contains("hash-mismatch", StringComparison.Ordinal), "error detail: " + onlyActive.Error);
+        // Both generations damaged: keep two valid commits (n1 in previous, n2 active), then corrupt both.
+        // (A second commit on top of an already damaged active takes the 'discard' path and leaves no previous.)
+        Assert(store.Commit(Slot, Build(Slot, "n2", "t2", "<SaveGame><day>2</day></SaveGame>"), "t2", "n2", false).Ok, "c2");
+        Assert(store.Commit(Slot, Build(Slot, "n3", "t3", "<SaveGame><day>3</day></SaveGame>"), "t3", "n3", false).Ok, "c3");
+        Assert(Directory.Exists(store.PreviousDir(Slot)), "previous exists after rotation");
+        File.WriteAllText(Path.Combine(store.ActiveDir(Slot), GenerationFiles.DataFileName(Slot)), "corrupt3");
+        File.WriteAllText(Path.Combine(store.PreviousDir(Slot), GenerationFiles.DataFileName(Slot)), "corrupt2");
+        LoadSelection both = store.SelectForLoad(Slot, false);
+        AssertEqual("corrupt", both.Kind, "both damaged");
+        Assert(both.Error.Contains("active: hash-mismatch", StringComparison.Ordinal) && both.Error.Contains("previous: hash-mismatch", StringComparison.Ordinal), "both errors reported: " + both.Error);
+        // Selection never repairs or deletes the damaged generations; files stay for inspection.
+        Assert(File.ReadAllText(Path.Combine(store.ActiveDir(Slot), GenerationFiles.DataFileName(Slot))) == "corrupt3", "active untouched");
+        Assert(File.ReadAllText(Path.Combine(store.PreviousDir(Slot), GenerationFiles.DataFileName(Slot))) == "corrupt2", "previous untouched");
+    }
+
+    private static void TestFtmDiscovery()
+    {
+        string dir = NewDir("ftmdisc");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(2, owners.Count, "two FTM owners found");
+        AssertEqual("FarmTypeManager", owners[0], "FTM mod owner");
+        AssertEqual("Packs/MyPack", owners[1], "content pack owner");
+        FtmSidecarSet set = FtmSidecarStore.CaptureLive(mods, owners, false);
+        AssertEqual(2, set.Entries.Count, "captured only QuickSave sidecars");
+        AssertEqual("FarmTypeManager", set.Entries[0].Owner, "entry 0 owner");
+        AssertEqual(Slot + "_QuickSave_SaveData.save", set.Entries[0].FileName, "entry 0 file");
+        AssertEqual("Packs/MyPack", set.Entries[1].Owner, "entry 1 owner");
+        Assert(set.Entries[0].Sha256.Length == 64, "sha recorded");
+        AssertEqual(0, FtmSidecarStore.FindFtmOwners(Path.Combine(dir, "does-not-exist"), false).Count, "missing root");
+    }
+
+    private static void TestFtmMissingSidecarAssessment()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "." },
+            savedOwnerCount: 1,
+            expectedSidecarCount: 0,
+            currentOwnerPaths: new[] { "." },
+            restoredSidecarCount: 0,
+            skippedSidecarCount: 0);
+        Assert(!result.IsComplete, "FTM owner without sidecar must not be full success");
+        Assert(result.Reason.Contains("zero FTM sidecar", StringComparison.Ordinal), "missing sidecar reason is reported");
+    }
+
+    private static void TestFtmCompleteAssessment()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "FarmTypeManager" },
+            savedOwnerCount: 1,
+            expectedSidecarCount: 1,
+            currentOwnerPaths: new[] { "FarmTypeManager" },
+            restoredSidecarCount: 1,
+            skippedSidecarCount: 0);
+        Assert(result.IsComplete, "matching owner set and restored sidecar should pass");
+        AssertEqual(string.Empty, result.Reason, "complete assessment has no reason");
+    }
+
+    private static void TestFtmOwnerChangeAssessment()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "FarmTypeManager" },
+            savedOwnerCount: 1,
+            expectedSidecarCount: 1,
+            currentOwnerPaths: new[] { "." },
+            restoredSidecarCount: 1,
+            skippedSidecarCount: 0);
+        Assert(!result.IsComplete, "changed FTM owner paths must be partial");
+        Assert(result.Reason.Contains("owner paths changed", StringComparison.Ordinal), "owner path mismatch is reported");
+    }
+
+    private static void TestFtmRootManifestDoesNotHideNestedOwners()
+    {
+        string dir = NewDir("ftm-root-manifest");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+
+        // Simulate a misplaced FTM content-pack manifest in Mods root, matching the
+        // user's SMAPI warning and the production log's owner="." observation.
+        File.WriteAllText(Path.Combine(mods, "manifest.json"),
+            "{\"Name\":\"Misplaced FTM pack\",\"UniqueID\":\"tester.RootPack\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        Directory.CreateDirectory(Path.Combine(mods, "data"));
+        File.WriteAllText(Path.Combine(mods, "data", Slot + "_QuickSave_SaveData.save"), "{\"root\":true}");
+
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(3, owners.Count, "root content pack, nested FTM mod and nested content pack found");
+        Assert(owners.Contains("."), "root content pack owner retained");
+        Assert(owners.Contains("FarmTypeManager"), "nested FTM mod not hidden by root manifest");
+        Assert(owners.Contains("Packs/MyPack"), "nested FTM content pack not hidden by root manifest");
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        AssertEqual(3, captured.Entries.Count, "all three owner sidecars captured");
+    }
+
+    private static void TestFtmRestore()
+    {
+        string dir = NewDir("ftmrestore");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        string ftmDir = MakeFtmTree(mods, Slot);
+        string packData = Path.Combine(mods, "Packs", "MyPack", "data");
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+
+        CommitResult commit = store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false);
+        Assert(commit.Ok, "commit with ftm: " + commit.Error);
+        GenerationVerifyResult verified = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        Assert(verified.Ok, "verify with ftm: " + verified.Code + " " + verified.Error);
+        AssertEqual(2, verified.FtmEntries.Count, "ftm entries in verified generation");
+
+        // Mutate live state: overwrite one sidecar, add a stale one, keep normal files.
+        string ftmSidecar = Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save");
+        File.WriteAllText(ftmSidecar, "{\"ftm\":\"live-modified\"}");
+        string stale = Path.Combine(ftmDir, "data", "OtherSlot_QuickSave_SaveData.save");
+        File.WriteAllText(stale, "stale");
+        File.Delete(Path.Combine(packData, Slot + "_QuickSave_SaveData.save"));
+        string normal = Path.Combine(ftmDir, "data", Slot + "_SaveData.save");
+        string quarantine = Path.Combine(dir, "quarantine");
+
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, false);
+        AssertEqual(2, tx.RestoredCount, "restored two sidecars");
+        AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "ftm sidecar restored");
+        AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "pack sidecar restored");
+        Assert(!File.Exists(stale), "stale sidecar quarantined");
+        Assert(Directory.GetFiles(quarantine, "OtherSlot_QuickSave_SaveData.save*", SearchOption.AllDirectories).Length == 1, "stale file in quarantine");
+        AssertEqual("{\"normal\":true}", File.ReadAllText(normal), "normal save data untouched");
+
+        Assert(tx.Rollback(), "rollback ok");
+        AssertEqual("{\"ftm\":\"live-modified\"}", File.ReadAllText(ftmSidecar), "rollback restores live sidecar bytes");
+        AssertEqual("stale", File.ReadAllText(stale), "rollback restores quarantined stale file");
+        Assert(!File.Exists(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "rollback removes newly created sidecar");
+        AssertEqual("{\"normal\":true}", File.ReadAllText(normal), "normal file untouched by rollback");
+
+        // Apply again and keep it (successful load).
+        FtmRestoreTransaction tx2 = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, false);
+        AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "second restore ftm");
+        AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "second restore pack");
+        AssertEqual(2, tx2.RestoredCount, "second restore count");
+    }
+
+    private static void TestFtmTamper()
+    {
+        string dir = NewDir("ftmtamper");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        string ftmDir = MakeFtmTree(mods, Slot);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+        Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
+        string before = File.ReadAllText(Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save"));
+
+        // Tamper with the stored payload.
+        string payload = Path.Combine(store.ActiveDir(Slot), "ftm", "files", "0.bin");
+        File.WriteAllText(payload, "{\"ftm\":\"TAMPERED\"}");
+        GenerationVerifyResult v = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        Assert(!v.Ok && v.Code == "ftm-invalid", "tampered stored sidecar rejected: " + v.Code);
+        AssertThrows<InvalidOperationException>(() => FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), false), "PrepareRestore refuses tampered payload");
+        AssertEqual(before, File.ReadAllText(Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save")), "live file unchanged after refused restore");
+    }
+
+    private static void TestFtmManifestSafety()
+    {
+        var unsafeValues = new Dictionary<string, string>
+        {
+            ["format"] = "1",
+            ["kind"] = "ftm-sidecars",
+            ["count"] = "1",
+            ["m0.owner"] = "FarmTypeManager",
+            ["m0.file"] = "../evil_QuickSave_SaveData.save",
+            ["m0.stored"] = "ftm/files/0.bin",
+            ["m0.size"] = "1",
+            ["m0.sha256"] = new string('a', 64),
+        };
+        AssertThrows<FormatException>(() => FtmSidecarStore.ParseManifest(KeyValueFile.SerializeToBytes(unsafeValues)), "unsafe file name rejected");
+
+        unsafeValues["m0.file"] = Slot + "_QuickSave_SaveData.save";
+        unsafeValues["m0.owner"] = "../outside";
+        AssertThrows<FormatException>(() => FtmSidecarStore.ParseManifest(KeyValueFile.SerializeToBytes(unsafeValues)), "unsafe owner rejected");
+
+        unsafeValues["m0.owner"] = "FarmTypeManager";
+        unsafeValues["m0.stored"] = "ftm/files/../../x";
+        AssertThrows<FormatException>(() => FtmSidecarStore.ParseManifest(KeyValueFile.SerializeToBytes(unsafeValues)), "unsafe stored path rejected");
+
+        unsafeValues["m0.stored"] = "ftm/files/0.bin";
+        unsafeValues["count"] = "999999";
+        AssertThrows<FormatException>(() => FtmSidecarStore.ParseManifest(KeyValueFile.SerializeToBytes(unsafeValues)), "huge count rejected");
+
+        var set = new FtmSidecarSet();
+        set.Add("FarmTypeManager", "X_QuickSave_SaveData.save", new byte[] { 1, 2 });
+        byte[] manifest = FtmSidecarStore.BuildManifest(set);
+        List<FtmManifestEntry> parsed = FtmSidecarStore.ParseManifest(manifest);
+        AssertEqual(1, parsed.Count, "valid manifest parses");
+        AssertEqual(2L, parsed[0].Size, "size preserved");
+        AssertEqual("ftm/files/0.bin", parsed[0].Stored, "stored path");
+    }
+
+    private static void TestFtmMissingOwner()
+    {
+        string dir = NewDir("ftmmissing");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+        Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
+        FileOps.TryDeleteDirectory(Path.Combine(mods, "Packs", "MyPack"));
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), false);
+        AssertEqual(1, tx.RestoredCount, "only existing owner restored");
+        AssertEqual(1, tx.Skipped.Count, "missing owner skipped");
+        Assert(tx.Skipped[0].Contains("Packs/MyPack", StringComparison.Ordinal), "skip detail names owner");
+        Assert(!Directory.Exists(Path.Combine(mods, "Packs", "MyPack")), "missing owner folder not recreated");
+    }
+
+    private static void TestRecoverAll()
+    {
+        string dir = NewDir("recoverall");
+        var store = new SlotStore(dir);
+        const string SlotB = "SecondFarm_999";
+        Assert(store.Commit(Slot, Build(Slot, "a1", "ta1"), "ta1", "a1", false).Ok, "commit slot A");
+        Assert(store.Commit(SlotB, Build(SlotB, "b1", "tb1"), "tb1", "b1", false).Ok, "commit slot B");
+        WriteStaging(store.StagingDir(Slot), Build(Slot, "a2", "ta2"));
+        WriteStaging(store.StagingDir(SlotB), Build(SlotB, "b2", "tb2"));
+        var preparedA = new Dictionary<string, string>
+        {
+            ["format"] = "1", ["kind"] = "transaction", ["slot"] = Slot, ["txId"] = "ta2", ["nonce"] = "a2", ["phase"] = "PREPARED",
+            ["stagingDir"] = store.Rel(store.StagingDir(Slot)), ["activeDir"] = store.Rel(store.ActiveDir(Slot)), ["previousDir"] = store.Rel(store.PreviousDir(Slot)),
+        };
+        KeyValueFile.WriteAtomic(store.JournalPath(Slot), preparedA);
+        bool changed = store.RecoverAll(false);
+        Assert(changed, "RecoverAll reports changes");
+        Assert(!Directory.Exists(store.StagingDir(Slot)), "slot A staging cleaned by journal");
+        Assert(!Directory.Exists(store.StagingDir(SlotB)), "slot B orphan staging cleaned");
+        Assert(!File.Exists(store.JournalPath(Slot)), "slot A journal removed");
+        AssertEqual("a1", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "slot A active untouched");
+        AssertEqual("b1", GenerationVerifier.Verify(store.ActiveDir(SlotB), SlotB).Nonce, "slot B active untouched");
+    }
+}

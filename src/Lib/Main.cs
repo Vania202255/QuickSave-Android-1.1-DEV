@@ -1,0 +1,59 @@
+using System;
+
+namespace QuickSave.Lib;
+
+/// <summary>
+/// Entry points called by SMAPI Android's built-in <c>ModQuickSaveOptionPage</c>
+/// (it reflects <c>QuickSave.Lib.Main.TrySave()</c> and <c>TryLoad()</c> from
+/// <c>QuickSave.dll</c> and inserts "Quick Save" / "Load Last Quick Save" buttons into
+/// the options page). Both methods must be public static and return void.
+/// </summary>
+public static class Main
+{
+    private static Core.SaveService? service;
+
+    internal static void Initialize(Core.SaveService saveService)
+    {
+        service = saveService;
+    }
+
+    /// <summary>Invoked by the SMAPI Android touch button "Quick Save".</summary>
+    public static void TrySave()
+    {
+        try
+        {
+            Core.SaveService? current = service;
+            if (current == null)
+            {
+                Core.ModLog.Error("QuickSave button: service is not initialized.");
+                return;
+            }
+
+            current.TryManualSave("SMAPI Android QuickSave button");
+        }
+        catch (Exception ex)
+        {
+            Core.ModLog.Error("QuickSave button TrySave threw: " + ex);
+        }
+    }
+
+    /// <summary>Invoked by the SMAPI Android touch button "Load Last Quick Save".</summary>
+    public static void TryLoad()
+    {
+        try
+        {
+            Core.SaveService? current = service;
+            if (current == null)
+            {
+                Core.ModLog.Error("QuickLoad button: service is not initialized.");
+                return;
+            }
+
+            current.TryManualLoad("SMAPI Android QuickLoad button");
+        }
+        catch (Exception ex)
+        {
+            Core.ModLog.Error("QuickLoad button TryLoad threw: " + ex);
+        }
+    }
+}

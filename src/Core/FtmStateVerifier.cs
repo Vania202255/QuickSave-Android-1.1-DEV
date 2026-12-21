@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace QuickSave.Core;
+
+internal sealed class FtmStateAssessment
+{
+    public bool IsComplete { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Fail-closed assessment for FTM snapshot completeness. A vanilla XML load must not be
+/// reported as a fully successful QuickLoad when FTM owners existed but no sidecar was
+/// captured or restored.
+/// </summary>
+internal static class FtmStateVerifier
+{
+    public static FtmStateAssessment Assess(
+        bool enabled,
+        bool modsRootAvailable,
+        IReadOnlyList<string> savedOwnerPaths,
+        int savedOwnerCount,
+        int expectedSidecarCount,
+        IReadOnlyList<string> currentOwnerPaths,
+        int restoredSidecarCount,
+        int skippedSidecarCount)
+    {
+        var reasons = new List<string>();
+
+        if (!modsRootAvailable)
+        {
+            reasons.Add("Mods root is unavailable; FTM owner/sidecar state cannot be verified.");
+        }
+
+        bool hasFtmOwners = currentOwnerPaths.Count > 0 || savedOwnerCount > 0;
+        bool hasFtmSidecars = expectedSidecarCount > 0;
+
+        if (!enabled && (hasFtmOwners || hasFtmSidecars))
+        {
+            reasons.Add("FTM sidecar snapshots are disabled, but this generation or current Mods has FTM state.");
+        }
+
+        if (hasFtmOwners && !hasFtmSidecars)
+        {
+            reasons.Add("FTM owner(s) exist, but this generation contains zero FTM sidecar files.");
+        }
+
+        if (enabled && restoredSidecarCount != expectedSidecarCount)
+        {
+            reasons.Add("FTM sidecar restore mismatch: expected=" + expectedSidecarCount + ", restored=" + restoredSidecarCount + ".");
+        }
+
+        if (skippedSidecarCount > 0)
+        {
+            reasons.Add("FTM sidecar restore skipped " + skippedSidecarCount + " file(s).");
+        }
+
+        if (expectedSidecarCount > 0 && currentOwnerPaths.Count == 0)
+        {
+            reasons.Add("generation contains FTM sidecars, but no FTM owners are installed at load time.");
+        }
+
+        if (savedOwnerCount >= 0 && !savedOwnerPaths.SequenceEqual(currentOwnerPaths, StringComparer.Ordinal))
+        {
+            reasons.Add("FTM owner paths changed: saved=[" + string.Join(",", savedOwnerPaths) + "], current=[" + string.Join(",", currentOwnerPaths) + "].");
+        }
+
+        return new FtmStateAssessment
+        {
+            IsComplete = reasons.Count == 0,
+            Reason = string.Join(" ", reasons),
+        };
+    }
+}

@@ -1,0 +1,343 @@
+using System;
+using System.IO;
+using QuickSave.API;
+using QuickSave.Core;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace QuickSave;
+
+/// <summary>SMAPI entry class for QuickSave Android 1.1 development build (UniqueID DLX.QuickSave).</summary>
+public sealed class ModEntry : Mod
+{
+    private ModConfig config = new ModConfig();
+    private readonly QuickSaveApi api = new QuickSaveApi();
+    private SaveService? service;
+    private bool fileLoggingConfigured;
+
+    public override void Entry(IModHelper helper)
+    {
+        try
+        {
+            this.config = helper.ReadConfig<ModConfig>() ?? new ModConfig();
+        }
+        catch (Exception ex)
+        {
+            this.config = new ModConfig();
+            this.Monitor.Log("config.json could not be read; defaults are used: " + ex.Message, LogLevel.Warn);
+        }
+
+        // Console logging is available immediately; file logging starts at GameLaunched
+        // once the game's saves folder is known.
+        ModLog.Configure(null, this.WriteConsole);
+
+        this.service = new SaveService(
+            this.config,
+            this.api,
+            this.GetSavesRoot,
+            this.GetModsRoot,
+            this.Translate,
+            this.ShowHud);
+        Lib.Main.Initialize(this.service);
+
+        helper.ConsoleCommands.Add(
+            "quicksave_manual",
+            "Create a verified manual quick save of the current world. Usage: quicksave_manual",
+            this.CommandSave);
+        helper.ConsoleCommands.Add(
+            "quickload_manual",
+            "Load the last manual quick save of the current world. Usage: quickload_manual",
+            this.CommandLoad);
+
+        helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+        helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+        helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
+        helper.Events.GameLoop.DayStarted += this.OnDayStarted;
+        helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
+        helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
+
+        this.Monitor.Log("QuickSave Android 1.1.0-alpha.1 development build ready. Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+    }
+
+    /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>
+    public override object GetApi()
+    {
+        return this.api;
+    }
+
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        try
+        {
+            this.ConfigureFileLogging();
+            this.service?.RecoverOnStartup();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("GameLaunched handling failed: " + ex);
+        }
+    }
+
+    private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnUpdateTicked();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("UpdateTicked handling failed: " + ex);
+        }
+    }
+
+    private void OnLoadStageChanged(object? sender, LoadStageChangedEventArgs e)
+    {
+        try
+        {
+            // Preloaded/Loaded are low-level stages before the normal SaveLoaded/DayStarted
+            // flow. Try as early as the restored world data permits; later handlers reapply
+            // and verify because SMAPI warns these specialized stages can change by version.
+            this.service?.OnLoadStageChanged(e.NewStage.ToString());
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("LoadStageChanged handling failed: " + ex);
+        }
+    }
+
+    private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnSaveLoaded();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("SaveLoaded handling failed: " + ex);
+        }
+    }
+
+    private void OnDayStarted(object? sender, DayStartedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnDayStarted();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("DayStarted handling failed: " + ex);
+        }
+    }
+
+    private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+    {
+        try
+        {
+            this.service?.OnReturnedToTitle();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("ReturnedToTitle handling failed: " + ex);
+        }
+    }
+
+    private void CommandSave(string command, string[] args)
+    {
+        bool ok = false;
+        try
+        {
+            ok = this.service != null && this.service.TryManualSave("console command " + command);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("Command " + command + " threw: " + ex);
+        }
+
+        this.Monitor.Log("quicksave_manual: " + (ok ? "completed successfully." : "failed (see QuickSave log for details)."), ok ? LogLevel.Info : LogLevel.Error);
+    }
+
+    private void CommandLoad(string command, string[] args)
+    {
+        bool ok = false;
+        try
+        {
+            ok = this.service != null && this.service.TryManualLoad("console command " + command);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("Command " + command + " threw: " + ex);
+        }
+
+        this.Monitor.Log("quickload_manual: " + (ok ? "scheduled; the load starts on the next game tick." : "rejected (see QuickSave log for details)."), ok ? LogLevel.Info : LogLevel.Error);
+    }
+
+    private void ConfigureFileLogging()
+    {
+        if (this.fileLoggingConfigured)
+        {
+            return;
+        }
+
+        try
+        {
+            string savesRoot = this.GetSavesRoot();
+            this.LogSavesRootIdentity(savesRoot);
+            string logPath = Path.Combine(savesRoot, SlotStore.StoreFolderName, "logs", "QuickSave.log");
+            ModLog.Configure(logPath, this.WriteConsole);
+            this.fileLoggingConfigured = true;
+            ModLog.Info("File logging enabled: " + logPath);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("QuickSave file logging could not be enabled; logging to the SMAPI console only: " + ex.Message, LogLevel.Warn);
+        }
+    }
+
+    private void WriteConsole(string message, int level)
+    {
+        LogLevel smapiLevel = level == 2 ? LogLevel.Error : level == 1 ? LogLevel.Warn : LogLevel.Info;
+        try
+        {
+            this.Monitor.Log(message, smapiLevel);
+        }
+        catch
+        {
+            // ignore console sink failures
+        }
+    }
+
+    private string Translate(string key, object? tokens)
+    {
+        try
+        {
+            var translation = tokens == null ? this.Helper.Translation.Get(key) : this.Helper.Translation.Get(key, tokens);
+            return translation.ToString() ?? key;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Translation key '" + key + "' failed: " + ex.Message);
+            return key;
+        }
+    }
+
+    private void ShowHud(string text, bool error)
+    {
+        try
+        {
+            Game1.addHUDMessage(new HUDMessage(text, 3500f));
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("HUD message could not be shown: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Uses the saves folder the running game actually uses; never creates or edits vanilla saves.
+    /// Prefers Program.GetSavesFolder() because Android 1.6.15 SaveGame.Load resolves save names
+    /// under that folder; Game1.savesPath is used as fallback. Both are logged for device diagnosis.
+    /// </summary>
+    private string GetSavesRoot()
+    {
+        string? root = null;
+        try
+        {
+            root = Program.GetSavesFolder();
+        }
+        catch
+        {
+            root = null;
+        }
+
+        if (string.IsNullOrEmpty(root))
+        {
+            try
+            {
+                root = Game1.savesPath;
+            }
+            catch
+            {
+                root = null;
+            }
+        }
+
+        if (string.IsNullOrEmpty(root))
+        {
+            throw new InvalidOperationException("the Stardew Valley saves folder is unavailable");
+        }
+
+        return root;
+    }
+
+    private void LogSavesRootIdentity(string resolvedRoot)
+    {
+        try
+        {
+            string? game1SavesPath = null;
+            try { game1SavesPath = Game1.savesPath; } catch { game1SavesPath = null; }
+
+            string? programSavesFolder = null;
+            try { programSavesFolder = Program.GetSavesFolder(); } catch { programSavesFolder = null; }
+
+            string game1 = game1SavesPath ?? "<null>";
+            string program = programSavesFolder ?? "<null>";
+            bool same = string.Equals(
+                string.IsNullOrEmpty(game1SavesPath) ? null : Path.GetFullPath(game1SavesPath),
+                string.IsNullOrEmpty(programSavesFolder) ? null : Path.GetFullPath(programSavesFolder),
+                StringComparison.Ordinal);
+
+            ModLog.Info("Saves root resolved='" + resolvedRoot + "'; Game1.savesPath='" + game1 + "'; Program.GetSavesFolder()='" + program + "'; same=" + same.ToString() + ".");
+            if (!same)
+            {
+                ModLog.Warn("Game1.savesPath and Program.GetSavesFolder() differ; QuickSave prefers Program.GetSavesFolder() for load-staging compatibility, but verify on device that this matches the game's actual save location.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Could not log saves root identity: " + ex.Message);
+        }
+    }
+
+    /// <summary>Finds the Mods folder that contains this mod (or an explicit config override).</summary>
+    private string? GetModsRoot()
+    {
+        if (!string.IsNullOrWhiteSpace(this.config.ModsRootPath))
+        {
+            string configured = this.config.ModsRootPath.Trim();
+            if (Directory.Exists(configured))
+            {
+                return Path.GetFullPath(configured);
+            }
+
+            ModLog.Warn("ModsRootPath in config.json does not exist: " + configured + "; falling back to auto-detection.");
+        }
+
+        try
+        {
+            var current = new DirectoryInfo(this.Helper.DirectoryPath);
+            DirectoryInfo? parent = current.Parent;
+            for (int level = 0; level < 4 && parent != null; level++, parent = parent.Parent)
+            {
+                if (string.Equals(parent.Name, "Mods", StringComparison.OrdinalIgnoreCase))
+                {
+                    return parent.FullName;
+                }
+            }
+
+            // No ancestor literally named "Mods": siblings of this mod still live in its parent folder.
+            if (current.Parent != null && Directory.Exists(current.Parent.FullName))
+            {
+                ModLog.Warn("No ancestor named 'Mods' was found for '" + this.Helper.DirectoryPath + "'; using the parent folder for Farm Type Manager discovery.");
+                return current.Parent.FullName;
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Could not determine the Mods folder: " + ex.Message);
+        }
+
+        return null;
+    }
+}

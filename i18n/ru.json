@@ -1,0 +1,19 @@
+{
+  "button.save.done": "Быстрое сохранение создано: {{save}}",
+  "button.save.failed": "Быстрое сохранение не удалось: {{reason}}",
+  "button.load.done": "Быстрое сохранение загружено: {{save}}",
+  "button.load.nosave": "Быстрое сохранение не найдено.",
+  "button.load.corrupt": "Быстрое сохранение повреждено и не загружено.",
+  "button.load.failed": "Быстрая загрузка не удалась: {{reason}}",
+  "notify.busy": "QuickSave занят, подождите.",
+  "notify.notready": "QuickSave: сначала загрузите сохранение.",
+  "notify.multiplayer": "QuickSave работает только в одиночной игре.",
+  "notify.event": "QuickSave недоступен во время события.",
+  "notify.playerbusy": "QuickSave: игра сейчас сохраняется или загружается.",
+  "notify.saving": "Создание быстрого сохранения...",
+  "notify.loading": "Загрузка быстрого сохранения...",
+  "notify.save.ready": "Быстрое сохранение готово.",
+  "notify.load.ready": "Загрузка быстрого сохранения завершена.",
+  "notify.recovered": "QuickSave завершил прерванную операцию.",
+  "button.load.partial": "Быстрая загрузка выполнена не полностью: {{reason}}"
+}

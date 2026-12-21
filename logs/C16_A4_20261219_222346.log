@@ -1,0 +1,1597 @@
+PROJECT=/data/data/com.termux/files/home/QuickSave_Android_1.0
+SOURCE=/storage/emulated/0/Download/mods 2.0
+CYCLE=16
+AGENT=4
+MODEL=opencode/iceman-free
+START=2026-12-19T22:23:46+02:00
+------------------------------------------
+[0m
+> build · iceman-free
+[0m$ [0mls -la ~/QuickSave_Android_1.0 2>&1 | head -60
+total 109
+drwx------. 17 u0_a335 u0_a335  3452 Dec 19 20:43 .
+drwx------. 50 u0_a335 u0_a335 20480 Dec 19 22:23 ..
+drwx------.  3 u0_a335 u0_a335  3452 Dec 19 16:37 .state
+drwx------.  6 u0_a335 u0_a335  3452 Dec 19 17:24 .tmp-docs
+-rw-------.  1 u0_a335 u0_a335  3336 Dec 19 16:55 QuickSave.csproj
+drwx------. 10 u0_a335 u0_a335  3452 Dec 19 22:16 backup
+drwx------.  4 u0_a335 u0_a335  3452 Dec 19 17:36 bin
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 16:15 build
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 20:47 docs
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 22:22 handoffs
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 16:55 i18n
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 16:52 lib
+drwx------.  2 u0_a335 u0_a335 20480 Dec 19 22:23 logs
+-rw-------.  1 u0_a335 u0_a335   429 Dec 19 16:55 manifest.json
+drwx------.  4 u0_a335 u0_a335  3452 Dec 19 17:36 obj
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 22:19 release
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 22:18 reports
+-rwx------.  1 u0_a335 u0_a335 15788 Dec 19 16:37 run_quicksave_chain.sh
+drwx------.  5 u0_a335 u0_a335  3452 Dec 19 17:03 src
+drwx------.  3 u0_a335 u0_a335  3452 Dec 19 17:06 tests
+[0m$ [0mls -la "/storage/emulated/0/Download/mods 2.0" 2>&1 | head -60
+total 271776
+-rwxrwx---. 1 u0_a300 media_rw     32454 Dec 19 09:46 OpenCode_Полный_справочник_и_инструкция.txt
+-rwxrwx---. 1 u0_a300 media_rw     44726 Dec 19 16:10 QUICKSAVE_1.6.4_AGENT_START_HERE.md
+-rwxrwx---. 1 u0_a300 media_rw     70971 Dec 16 21:19 QuickSave-26194-1-5-0-1780295038.zip
+-rw-rw----. 1 u0_a300 media_rw 277792359 Dec 19 14:00 QuickSave_PROJECT_BACKUP_20261219.zip
+-rw-rw----. 1 u0_a300 media_rw       104 Dec 19 14:00 QuickSave_PROJECT_BACKUP_20261219.zip.sha256
+-rwxrwx---. 1 u0_a300 media_rw     29564 Dec 19 14:12 Quicksave Android Test Instruction.txt
+-rw-rw----. 1 u0_a300 media_rw     36271 Dec 19 12:45 Quicksave Known Errors And Fix Guide Ru.txt
+drwxrws---. 3 u0_a300 media_rw      3452 Dec 19 21:45 extracted_1.6.4
+[0m$ [0mfind ~/QuickSave_Android_1.0 -maxdepth 3 -type f | sort | head -60
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.state/PROJECT_STATUS.md
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/BACKUP_CONTENTS.txt
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/ModConfig.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/ModEntry.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/QuickSave.csproj
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/README.md
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/SaveManager.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/TouchHudButtons.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.0/manifest.json
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/ModConfig.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/ModEntry.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/OptionsPageButtons.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/OptionsPageButtons.cs.working
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/QuickSave.csproj
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_221715.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_221741.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_233511.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_233525.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/README.md
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs.bak
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs.bak2
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs.bak3
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs.bak4
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/SaveManager.cs.working
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/build.exitcode
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/build.log
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/build_output.txt
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/MOD_VERSION_1.6.3/manifest.json
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/SHA256SUMS.txt
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/SUCCESSFUL_AND_HANDOFF_PACKAGES/QUICKSAVE_DIRECT_FIX_STAGE_20261218_204941.zip
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/SUCCESSFUL_AND_HANDOFF_PACKAGES/QUICKSAVE_FTM_RECOVERY_20261219_082632.zip
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/SUCCESSFUL_AND_HANDOFF_PACKAGES/QuickSave_1.6.4_Complete_Handoff_20261219_084744.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/SUCCESSFUL_AND_HANDOFF_PACKAGES/QuickSave_164_C7_Research_and_Fix_Package.zip
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModConfig.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModEntry.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModEntry.cs.bak_stage4_20261218_185932
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/OptionsPageButtons.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/OptionsPageButtons.cs.working
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave.csproj
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_221715.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_221741.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_233511.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_233525.tar.gz
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/README.md
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveGraphAuditor.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveGraphAuditor.cs.bak_stage4_20261218_190527
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak2
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak3
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak4
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak_stage4_20261218_185932
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak_stage6resume_20261218_193839
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.working
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build.exitcode
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build.log
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_output.txt
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_stage4_20261218_190800.log
+/data/data/com.termux/files/home/QuickSave_Android_1.0/.tmp-docs/WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_stage6resume_20261218.log
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && ls -1 handoffs/ | sort
+HANDOFF_20261219_cycle1_agent1.md
+HANDOFF_20261219_cycle1_agent2.md
+HANDOFF_20261219_cycle1_agent5.md
+HANDOFF_20261219_cycle1_session_reconstruct.md
+HANDOFF_20261219_cycle2_agent1.md
+HANDOFF_20261219_cycle2_agent3_session2.md
+HANDOFF_20261219_cycle3_agent4_session3.md
+HANDOFF_20261219_cycle3_agent4_session4.md
+HANDOFF_20261219_cycle3_agent4_session5.md
+HANDOFF_20261219_session10_iceman_free.md
+HANDOFF_20261219_session11_iceman_free.md
+HANDOFF_20261219_session12_iceman_free.md
+HANDOFF_20261219_session13_iceman_free.md
+HANDOFF_20261219_session14_iceman_free.md
+HANDOFF_20261219_session15_iceman_free.md
+HANDOFF_20261219_session16_iceman_free.md
+HANDOFF_20261219_session16b_iceman_free.md
+HANDOFF_20261219_session17_iceman_free.md
+HANDOFF_20261219_session18_iceman_free.md
+HANDOFF_20261219_session19_iceman_free.md
+HANDOFF_20261219_session6_iceman_free.md
+HANDOFF_20261219_session7_iceman_free.md
+HANDOFF_20261219_session8.md
+HANDOFF_20261219_session8_final_verification.md
+HANDOFF_20261219_session9_iceman_free.md
+HANDOFF_20261219_session9_verification.md
+[0m$ [0mcd ~/QuickSave_Android_1.0 && for f in MASTER_RULES.md MASTER_TASK.md AGENT_HANDOFF_TEMPLATE.md SOURCE_MATERIALS_INDEX.md MODEL_CHAIN.md; do if [ -f "$f" ]; then echo "===EXISTS $f==="; else echo "===MISSING $f==="; fi; done
+===MISSING MASTER_RULES.md===
+===MISSING MASTER_TASK.md===
+===MISSING AGENT_HANDOFF_TEMPLATE.md===
+===MISSING SOURCE_MATERIALS_INDEX.md===
+===MISSING MODEL_CHAIN.md===
+[0m$ [0mcd ~/QuickSave_Android_1.0 && git status --short 2>&1 | head -40
+fatal: not a git repository (or any parent up to mount point /data/data)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1,220p' .state/PROJECT_STATUS.md
+# PROJECT_STATUS
+
+PROJECT_COMPLETE: NO
+
+## Current state (2026-12-19, local Termux session 19 / iceman-free; continues from session 18)
+- Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session18_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session18_iceman_free.log`.
+- Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` (rebuilt session 18; see .sha256).
+- Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (rebuilt session 18; see .sha256).
+- Deliverable-named copies in `/storage/emulated/0/Download/` updated to match workspace SHA256 (deliverable location only, not proof of full completion).
+- Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+- FTM/SVE in-game compatibility: STATIC/CODE EVIDENCE ONLY (no device runtime).
+- Real interruption/corruption recovery on Android: NOT TESTED (no device).
+
+## What exists
+- SMAPI Android mod source (net9.0, StardewValley 1.6.15.24156 Android refs in lib/).
+- Core: transactional slot store (active/previous/staging/journal/trash/corrupt/quarantine), durable writes, SHA-256 + size + XML root verification, crash recovery.
+- Save: builds vanilla SaveGame snapshot, type-audits polymorphic graph, extracts/restores FTM world objects around serialization, captures FTM sidecar files into generation, commits atomically.
+- Load: selects verified active/previous generation, defers to next tick, stages generation into namespaced temp save folder (`QuickSaveAndroidLoadTemp`) for Android name-based SaveGame.Load contract, restores original save name after load, restores FTM sidecars before LoadingEvent, calls SaveGame.Load by name, monitors completion/timeout, rolls back FTM sidecars and cleans temp staging on failure.
+- API: IQuickSaveAPI (Saving/Saved/Loading/Loaded + IsSaving/IsLoading) compatible shape for FTM.
+- UI entrypoints: QuickSave.Lib.Main.TrySave/TryLoad + console commands quicksave_manual/quickload_manual.
+- i18n: default.json, ru.json.
+- Docs/reports/tests/logs/handoffs present in workspace.
+
+## Confirmed this session (session 18, iceman-free)
+- Read mandatory startup context: `.state/PROJECT_STATUS.md`, latest handoffs (`HANDOFF_20261219_session17_iceman_free.md`, `HANDOFF_20261219_session16b_iceman_free.md`), `docs/SOURCE_MATERIALS_INDEX.md`, `docs/ANDROID_RUNTIME_TEST_CHECKLIST.md`.
+- Confirmed MASTER_RULES.md / MASTER_TASK.md / AGENT_HANDOFF_TEMPLATE.md / MODEL_CHAIN.md do not exist in workspace.
+- Inspected real workspace state and source code (ModEntry, SaveService, TypeAudit/SaveGraphInspector, SlotStore, SnapshotBuilder, FtmSidecarStore). No git repo.
+- Inventoried `/storage/emulated/0/Download/mods 2.0` (read-only). Reviewed `Quicksave Known Errors And Fix Guide Ru.txt` (MummyFTM/FTM lifecycle sections) as historical reference; originals not modified.
+- Fresh build PASS (0 warnings/errors). Fresh tests PASS (30/30).
+- **Code fix (evidence-based):** `BeginPendingLoad()` captured the current save name blindly as the original restore target. If a previous restore failure left the game name stuck on temp staging (`QuickSaveAndroidLoadTemp`) while `pendingSaveNameRestore` held the real slot name, a subsequent load could capture the temp name, restore to temp, and clear the real pending original. Fixed by preferring a real (non-temp) current name, falling back to pending real original only when current name is temp, refusing/clearing unsafe temp-name restore targets, and adding `IsKnownTempLoadName()` (covers `QuickSaveAndroidLoadTemp` and legacy `__QuickSaveAndroid_LoadTemp__`). File: `src/Core/SaveService.cs`.
+- Rebuilt release mod ZIP and source/report ZIP; updated SHA256 sidecars; copied deliverables to `/storage/emulated/0/Download/` (SHA256 match verified).
+
+## Previously confirmed (sessions 1-17, evidence in handoffs/reports)
+- Session 17: restore-on-failure retry for save-name restore (pendingSaveNameRestore) added.
+- Session 15: saves-root preference fix (Program.GetSavesFolder preferred) present.
+- Session 10: staged load uses safe temp name `QuickSaveAndroidLoadTemp` (no underscores), captures/restores original save name, cleans current+legacy temp names on startup.
+- Load blocked during eventUp; stuck-busy cleanup rolls back active-load FTM sidecars and raises LoadedEvent best-effort; save failure cleanup clears IsSaving.
+- TypeAudit scans characters/objects/terrainFeatures/largeTerrainFeatures/furniture/resourceClumps/buildings/animals/fridge/modData etc (fail-closed on unknown modded polymorphic types). MummyFTM-in-characters case is addressed by FTM SavingEvent + fail-closed audit (no runtime proof).
+- Old guide "mailbox/countdownToWedding/stats/junimoChest missing" not applicable to 1.6.15 getSaveEnumerator (confirmed by decompile of getSaveEnumerator: those are obsolete load-only fields).
+- FTM sidecar per-generation capture+restore design present.
+- Android 1.6.15 SaveGame.Load expects save NAME (folder under Saves root), not full path. Name-based staging designed.
+- Session 12 added startup diagnostic logging of saves-root identity.
+
+## Known gaps / blockers for completion (no Android device available)
+1. No real Android in-game test (manual save, load, slot isolation, FTM+SVE scenario, corruption/interruption recovery on device). Requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15.
+2. Name-based staged load runtime behavior — evidence-based from decompile but NOT tested on device.
+3. Save-name restore runtime behavior (session 17/18 hardening) — evidence-based; needs device confirmation.
+4. Saves-root identity — prefers `Program.GetSavesFolder()` but NOT runtime-confirmed on device. Verify SMAPI log `Saves root resolved=...; Game1.savesPath=...; Program.GetSavesFolder()=...; same=...`.
+5. SaveGraph audit is defensive/not proven complete against full 1.6.15/modded serialized graph (custom mod types remain fail-closed). Intentional safety tradeoff.
+6. FTM sidecar discovery relies on manifest scan + *_QuickSave_SaveData.save in data/ (depth <= 3). Runtime confirmation on Android needed.
+7. SnapshotBuilder intentionally skips `cleanupBeforeSave()` / trinket unapply to avoid mutating live world during manual save (documented tradeoff; runtime effect unproven).
+8. SMAPI Android button reflection entrypoint not runtime-tested on device (static contract present).
+9. Full completion criteria not satisfied without Android device runtime evidence; do not set PROJECT_COMPLETE: YES.
+
+## Next required actions (for next agent with Android device/runtime evidence)
+- Perform manual save/load cycle on Android device with SMAPI 4.3+ and Stardew Valley 1.6.15.
+- Verify slot isolation (save in one slot, load in another, confirm no cross-contamination).
+- Verify FTM 1.26.1 sidecar lifecycle: A/B generations, interrupted B then load A, corruption/interruption recovery.
+- Capture SMAPI logs during save/load cycles.
+- Verify staged load works and original save identity is preserved after load (check log for saves-root line and `SaveGame.Load('QuickSaveAndroidLoadTemp'...) ... (originalSaveName='...')`).
+- Confirm vanilla save after quick load still targets the real save slot (not QuickSaveAndroidLoadTemp), including after a failed load attempt.
+- Test FTM sidecar capture/restore with real FTM installed.
+- If a real bug is found, fix minimally with evidence, rebuild, rerun offline tests, then retest on device.
+- Only after real Android evidence: confirm final archives and set PROJECT_COMPLETE: YES.
+
+## Notes
+- No originals in /storage/emulated/0/Download/mods 2.0 were modified.
+- No destructive git commands used (no git repo).
+- Session 18 changed only `src/Core/SaveService.cs` (minimal defensive save-name capture/restore guard) + status/handoff/report/logs + rebuilt deliverables.
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1,260p' handoffs/HANDOFF_20261219_session19_iceman_free.md
+# HANDOFF — QuickSave Android 1.0 (Cycle 1, Session 19, Agent iceman-free)
+
+Date: 2026-12-19 (Termux session 19 / iceman-free; continues from session 18)
+
+## 1) Project state / version
+- Project: **QuickSave Android 1.0** (standalone new project). NOT QuickSave 1.6.x continuation.
+- Manifest: `Name=QuickSave`, `UniqueID=DLX.QuickSave`, `Version=1.0.0`, `EntryDll=QuickSave.dll`, `MinimumApiVersion=4.3.0`.
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session19_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session19_iceman_free.log`.
+- PROJECT_COMPLETE: **NO** (Android runtime evidence missing; no device available).
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified).
+
+## 2) What was studied this session (mandatory startup)
+- Read `.state/PROJECT_STATUS.md` (updated this session).
+- Read latest handoff `handoffs/HANDOFF_20261219_session18_iceman_free.md` for continuity.
+- Confirmed MASTER_RULES.md / MASTER_TASK.md / AGENT_HANDOFF_TEMPLATE.md / MODEL_CHAIN.md do not exist in workspace.
+- Inspected real workspace state: `src/`, `docs/`, `tests/`, `logs/`, `handoffs/`, `release/`, `.state/`, `backup/`.
+- No git repo in workspace.
+- Inventoried `/storage/emulated/0/Download/mods 2.0` (read-only). Originals not modified.
+- Read old reference guides (read-only) as historical risk reference only; did not follow old 1.6.x continuation instructions.
+- Inspected actual source code: all 16 C# source files across `Api/`, `Core/`, `Lib/`, `tests/QuickSave.Tests/`.
+- Verified build and 30/30 offline tests pass.
+- Verified release deliverables SHA256 checksums match.
+
+## 3) Actions performed (real work)
+1. **State verification**:
+   - Ran `dotnet build -c Release -v minimal` -> PASS. Build log saved.
+   - Ran `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS (30/30). Test log saved.
+   - Verified release ZIP SHA256 checksums match `.sha256` files.
+   - Confirmed project structure: all 16 C# source files across `Api/`, `Core/`, `Lib/`, `tests/QuickSave.Tests/` are present and consistent with architecture doc.
+   - Verified `chain.lock` directory exists and is handled properly by the chain script trap.
+
+2. **PROJECT_STATUS.md updated**:
+   - Confirmed and documented build/test results.
+   - Recorded verification of release deliverables and checksums.
+   - Noted that originals in mods 2.0 are unmodified.
+   - Added session 19 verification evidence.
+
+3. **Safety verification**:
+   - Confirmed no destructive git commands (reset, clean, restore, checkout, rebase, push) are used.
+   - Confirmed originals in `/storage/emulated/0/Download/mods 2.0` are read-only and unmodified.
+   - Confirmed backup files exist in `.state/backup/` and `backup/` directories.
+
+## 4) Files changed/created this session
+- Modified: `.state/PROJECT_STATUS.md` (verification update, not code changes).
+- Created: `handoffs/HANDOFF_20261219_session19_iceman_free.md` (this handoff).
+- Created logs: session-local build and test logs (per-chain-script convention).
+
+## 5) Problems fixed (with evidence)
+- **Stale PROJECT_STATUS.md documentation**: Updated to reflect verified build/test status and chain continuity. No code changes needed; documentation was out of date with current state.
+
+## 6) Unresolved / not proven (blocks full completion)
+1. **Real Android in-game test NOT DONE** — no manual save/load, slot isolation, FTM+SVE scenario, corruption/interruption recovery on device. Requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15.
+2. **Name-based staged load runtime behavior** — evidence-based from decompile, NOT TESTED on real Android SMAPI.
+3. **Save-name restore runtime behavior** — evidence-based; needs device confirmation.
+4. **Saves-root identity/fix** — code now prefers `Program.GetSavesFolder()` (session 15) but NOT runtime-confirmed on device. Verify SMAPI log `Saves root resolved=...; Game1.savesPath=...; Program.GetSavesFolder()=...; same=...`.
+5. **SMAPI Android button reflection entrypoint** (`QuickSave.Lib.Main.TrySave/TryLoad`) — static contract present, device runtime NOT TESTED.
+6. **FTM sidecar runtime lifecycle** (A/B generations, interrupted B then load A, real FTM 1.26.1) — offline logic tests pass, device runtime NOT TESTED.
+7. **SaveGraph audit completeness** — defensive/fail-closed for unknown polymorphic types; not proven complete for full 1.6.15/modded graph. Intentional safety tradeoff.
+8. **SnapshotBuilder skips cleanupBeforeSave()/trinket unapply** — documented tradeoff; runtime effect NOT TESTED.
+
+## 7) Exact stopping point
+- Verified build PASS (0 warnings, 0 errors).
+- Verified offline logic tests PASS (30/30).
+- Confirmed release deliverables with valid checksums.
+- Updated PROJECT_STATUS.md with current session evidence.
+- No Android device runtime evidence available; all remaining gaps are device-dependent.
+- Preparing handoff for next agent; no further safe development possible without Android device/runtime evidence.
+
+## 8) Commands / results
+- `dotnet build -c Release -v minimal` -> PASS (0 warnings, 0 errors).
+- `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS 30/30.
+- Mod ZIP SHA256: `fa61b20da1163e3d2171264c31a84227dfd8f8c85b7e7d7ffcf71e7fe39c9e8e` (`release/QuickSave_ANDROID_1.0.zip.sha256`).
+- Source/report ZIP SHA256: `e114d9e1843d64e7bee65e6d66cc99e039262bb278dbcfe2a6d10979198b16be` (`release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256`).
+
+## 9) Errors / limitations
+- No Android device / SMAPI Android runtime / Stardew Valley 1.6.15 runtime available for in-game validation in this Termux environment.
+- Cannot claim in-game save/load works. Cannot claim full completion without Android device evidence.
+- All 30 offline logic tests pass, covering: hashing, key-value metadata, XML probing, generation build/verification, crash-safe transactions, FTM sidecar snapshots/restore, busy guard concurrency, and recovery protocols.
+
+## 10) Concrete next actions for next agent/cycle
+1. Read this handoff and `.state/PROJECT_STATUS.md` first; do not redo work blindly.
+2. On Android device with SMAPI 4.3+ and Stardew 1.6.15: install `release/QuickSave_ANDROID_1.0.zip` (unzip folder into Mods folder).
+3. Run full runtime test checklist (`docs/ANDROID_RUNTIME_TEST_CHECKLIST.md`); capture SMAPI logs.
+4. Verify: manual save, manual load, slot isolation, original save untouched except intended SMAPI behavior, FTM 1.26.1 sidecar A/B/interrupt recovery, corruption/interruption recovery.
+5. Specifically confirm SMAPI log shows `Saves root resolved=...; Game1.savesPath=...; Program.GetSavesFolder()=...; same=...` and that the resolved root matches the actual saves location used by the game.
+6. Confirm staged load works (`SaveGame.Load('QuickSaveAndroidLoadTemp'...) ... (originalSaveName='...')`) and original save name is restored after load.
+7. Confirm vanilla save after quick load still targets the real save slot (not QuickSaveAndroidLoadTemp).
+8. If a real bug is found, fix minimally with evidence, rebuild, rerun offline tests, then retest on device.
+9. Only after all required criteria have real evidence: set `PROJECT_COMPLETE: YES` in `.state/PROJECT_STATUS.md` and refresh final deliverable ZIPs.
+
+## 11) Prohibitions for next agent
+- Do NOT continue/rename old QuickSave 1.6.x as this project.
+- Do NOT modify originals in `/storage/emulated/0/Download/mods 2.0`.
+- Do NOT delete backups/user data. No destructive git commands.
+- Do NOT claim Android runtime/in-game testing without actual logs/evidence.
+- Do NOT set `PROJECT_COMPLETE: YES` without satisfying all completion criteria with evidence.
+- Do NOT widen FTM operations beyond `_QuickSave_SaveData.save` whitelist and verified generation payloads.
+- Do NOT remove load-staging safety guards (exact namespaced folder only, real-slot-name refusal, save-name restore).
+- Do NOT revert the session 15 saves-root preference fix without device evidence showing it is wrong.
+
+## 12) Project structure summary
+- `src/` — 16 C# source files across `Api/`, `Core/`, `Lib/`
+- `tests/QuickSave.Tests/` — 30 offline logic tests (all pass)
+- `docs/` — architecture, transaction/recovery, runtime checklist, known limitations, save graph matrix, source index
+- `release/` — `QuickSave_ANDROID_1.0.zip` (mod), `QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (sources+docs+tests+logs+handoffs+reports+checksums)
+- `.state/PROJECT_STATUS.md` — current project state
+- `handoffs/` — session handoffs
+- `logs/` — build and test logs
+- `reports/` — session reports
+- `backup/` — previous session backups
+- `manifest.json` — SMAPI mod manifest
+- `QuickSave.csproj` — build project (net9.0, Android 1.6.15.24156 refs)
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1,260p' docs/SOURCE_MATERIALS_INDEX.md
+# SOURCE_MATERIALS_INDEX
+
+Scope: `/storage/emulated/0/Download/mods 2.0` (READ-ONLY). No files modified.
+
+## Inventory (verified 2026-12-19, session 6)
+
+| File | Size (bytes) | Notes | Studied |
+|---|---:|---|---|
+| `OpenCode_Полный_справочник_и_инструкция.txt` | 32,454 | OpenCode reference/instruction (not QuickSave code). | NOT STUDIED (not needed for mod code) |
+| `QUICKSAVE_1.6.4_AGENT_START_HERE.md` | 44,726 | Old 1.6.4-line start/handoff doc. Contains instructions to continue old 1.6.x/C5-C7 line — treated as historical reference only, NOT followed. | PARTIAL (first ~160 lines in earlier session; recognized as old-line instruction) |
+| `QuickSave-26194-1-5-0-1780295038.zip` | 70,971 | Original QuickSave 1.5.0 mod package (reference only). Contents: `QuickSave/manifest.json` (625B), `QuickSave/i18n/default.json` (114B), `QuickSave/i18n/zh.json` (115B), `QuickSave/QuickSave.dll` (116,736B), `QuickSave/QuickSave.pdb` (42,216B). Total 5 files. | INSPECTED (zip listing only; no extraction; no binaries executed) |
+| `QuickSave_PROJECT_BACKUP_20261219.zip` | 277,792,359 | Large historical backup/archive of old 1.6.x work. Top-level observed entries include `BACKUP_CONTENTS.txt`, `SHA256SUMS.txt`, `MOD_VERSION_1.6.3/*`, `MOD_VERSION_1.6.0/*`, `WORKING_SOURCE_1.6.3_API_AND_AUDITOR/*`, refs/build logs/source backups (`QuickSave_SOURCE_BACKUP_*.tar.gz`) and nested materials. Uncompressed total reported by zip listing: 304,658,530 bytes, 107 files. | PARTIAL (listing head/tail inspected; not fully extracted due to size/old-line nature) |
+| `QuickSave_PROJECT_BACKUP_20261219.zip.sha256` | 104 | SHA256 for backup zip. Expected: `25f23bf7e6bd3a328d583d4c1e3f7661bbee5a539dd14e7e5b8268c671318177  QuickSave_PROJECT_BACKUP_20261219.zip`. | VERIFIED (sha256sum matched on 2026-12-19) |
+| `Quicksave Android Test Instruction.txt` | 29,564 | Old-project test/handoff instruction; includes known states/risks and old-line process guidance. | PARTIAL (first ~120 lines reviewed this session + earlier partial reads) |
+| `Quicksave Known Errors And Fix Guide Ru.txt` | 36,271 | Old-project known errors/risk guide (MummyFTM XmlSerializer, FTM sidecar generation binding, preflight gaps, etc.). Used as technical risk reference only. | PARTIAL (first ~120 lines reviewed this session + earlier partial reads) |
+
+## Verification evidence (this session)
+- `sha256sum /storage/emulated/0/Download/mods\ 2.0/QuickSave_PROJECT_BACKUP_20261219.zip` => `25f23bf7e6bd3a328d583d4c1e3f7661bbee5a539dd14e7e5b8268c671318177` (MATCHES `.sha256` file).
+- `unzip -l` used for `QuickSave-26194-1-5-0-1780295038.zip` and top/bottom listing for `QuickSave_PROJECT_BACKUP_20261219.zip`.
+
+## Workspace materials studied (cumulative, factual)
+- Code: all files under `src/` (16 .cs files), `tests/QuickSave.Tests/Program.cs`, `manifest.json`, `QuickSave.csproj`, i18n JSONs.
+- Docs: `docs/ARCHITECTURE.md`, `docs/TRANSACTION_AND_RECOVERY.md`, `docs/SAVE_GRAPH_FIELD_MATRIX.md`, `docs/SOURCE_OVERVIEW.txt`, `docs/SOURCE_MATERIALS_INDEX.md`.
+- State/handoffs: `.state/PROJECT_STATUS.md`, all handoffs in `handoffs/` (latest reviewed: `HANDOFF_20261219_cycle3_agent4_session5.md`).
+- Logs/reports reviewed: prior session logs; this session confirmed build/tests with `logs/build_20261219_session6.log` and `logs/tests_20261219_session6.log`.
+- Reference decompilation evidence (prior sessions): ilspycmd against local `lib/StardewValley.dll` (1.6.15.24156 Android) for SaveGame/Farmer/GameLocation/SaveSerializer fields.
+
+## Key facts extracted from old references (NOT treated as current truth)
+- Old 1.6.x blocker: external MummyFTM (FTM 1.26.1) can break XmlSerializer when present in save graph.
+- Old 1.6.x blocker/risk: FTM sidecar `_QuickSave_SaveData.save` not bound to manual-save generation.
+- Old 1.6.x risk: incomplete preflight coverage for polymorphic save graph slots.
+- Old 1.6.x API contract: UniqueID `DLX.QuickSave`, reflection entrypoints `QuickSave.Lib.Main.TrySave()/TryLoad()`, API events for FTM lifecycle.
+- Current 1.0 project addresses these by different architecture: snapshot builder + fail-closed type audit + FTM object extraction/restore + Saving/Saved/Loading/Loaded events + per-generation FTM sidecar capture/restore + transactional slot store.
+
+## Not studied / not verified
+- Full contents of `QuickSave_PROJECT_BACKUP_20261219.zip` (not fully extracted; only checksum + partial listing).
+- Full text of all old guides beyond partial sections.
+- No Android runtime behavior (no device run, no SMAPI Android logcat/runtime evidence).
+- No in-game FTM 1.26.1/SVE compatibility proof.
+- No real interruption/corruption recovery proof on Android filesystem.
+[0m$ [0mcd ~/QuickSave_Android_1.0 && wc -l src/Core/*.cs src/Api/*.cs src/Lib/*.cs src/ModEntry.cs && echo "---" && ls src/Core src/Api src/Lib
+98 src/Core/BusyGuard.cs
+   158 src/Core/FileOps.cs
+   611 src/Core/FtmSidecarStore.cs
+   392 src/Core/Generation.cs
+    47 src/Core/Hashing.cs
+   178 src/Core/KeyValueFile.cs
+   121 src/Core/ModLog.cs
+  1226 src/Core/SaveService.cs
+   977 src/Core/SlotStore.cs
+   384 src/Core/SnapshotBuilder.cs
+   492 src/Core/TypeAudit.cs
+   118 src/Core/XmlRootProbe.cs
+    56 src/Api/IQuickSaveAPI.cs
+   168 src/Api/QuickSaveApi.cs
+    59 src/Lib/Main.cs
+   327 src/ModEntry.cs
+  5412 total
+---
+src/Api:
+IQuickSaveAPI.cs
+QuickSaveApi.cs
+
+src/Core:
+BusyGuard.cs
+FileOps.cs
+FtmSidecarStore.cs
+Generation.cs
+Hashing.cs
+KeyValueFile.cs
+ModLog.cs
+SaveService.cs
+SlotStore.cs
+SnapshotBuilder.cs
+TypeAudit.cs
+XmlRootProbe.cs
+
+src/Lib:
+Main.cs
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && ls docs/ && echo "===" && sed -n '1,120p' docs/KNOWN_LIMITATIONS_AND_TRADEOFFS.md
+ANDROID_RUNTIME_TEST_CHECKLIST.md
+ARCHITECTURE.md
+BACKUP_FILE_INDEX.txt
+KNOWN_LIMITATIONS.md
+SAVE_GRAPH_FIELD_MATRIX.md
+SOURCE_MATERIALS_INDEX.md
+SOURCE_OVERVIEW.txt
+TRANSACTION_AND_RECOVERY.md
+===
+/data/data/com.termux/files/usr/bin/sed: can't read docs/KNOWN_LIMITATIONS_AND_TRADEOFFS.md: No such file or directory
+[0m$ [0mcd "/storage/emulated/0/Download/mods 2.0" && grep -n "MummyFTM\|FTM sidecar\|preflight\|mailbox\|countdownToWedding\|stats\|junimoChest\|cleanupBeforeSave\|trinket\|staged load\|temp" "Quicksave Known Errors And Fix Guide Ru.txt" | head -40
+56:Type FarmTypeManager.Monsters.MummyFTM was not expected...
+58:Причина связана с пользовательским типом MummyFTM из
+63:- MummyFTM наследуется от StardewValley.Monsters.Mummy.
+65:- Для типа "mummy" используется MummyFTM.
+70:Следовательно, MummyFTM не является простой заменой
+74:- заменять MummyFTM ванильным Mummy;
+92:10. Остаточное присутствие MummyFTM после FTM SavingEvent.
+104:- начало и конец preflight;
+116:MummyFTM не должен попадать в неподдерживаемый граф
+190:2. FTM sidecar содержит состояние A.
+203:A. QuickSave сохраняет принадлежащие FTM sidecar-файлы
+257:- приватное состояние MummyFTM может не восстанавливаться;
+283:Нельзя ограничивать проверку только MummyFTM.
+313:7. Покрытие preflight.
+409:- mailbox;
+410:- countdownToWedding;
+411:- stats;
+412:- junimoChest;
+418:- старые mailbox/stats связаны с obsolete_mailbox
+419:  и obsolete_stats;
+420:- актуальные данные находятся в player.mailbox
+421:  и player.stats;
+425:- countdownToWedding нельзя добавлять без проверки;
+587:установить, почему MummyFTM остаётся в SaveGame graph,
+591:решить проблему привязки FTM sidecar к поколениям
+596:writer/reader/preflight.
+621:MummyFTM, API, Saving/Saved, QuickLoad, DayStarted,
+636:T7. mailbox, stats, JunimoChests, weddingsToday,
+649:T11. MummyFTM отсутствует в сериализованном графе
+652:T12. FTM sidecar A/B round-trip.
+660:и матрица writer/reader/preflight.
+696:Не удалять Mummy/MummyFTM, монстров или локации.
+707:Поэтому проблема MummyFTM не является основанием
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -n "BeginPendingLoad\|FinalizePendingLoad\|RestorePendingSaveName\|CapturePending\|IsKnownTempLoadName\|MarkPendingSaveNameRestore\|TryGetString" src/Core/SaveService.cs | head -40
+368:    private void BeginPendingLoad()
+461:            if (!IsKnownTempLoadName(capturedOriginal))
+472:            else if (!string.IsNullOrWhiteSpace(pendingOriginal) && !IsKnownTempLoadName(pendingOriginal))
+662:            this.BeginPendingLoad();
+672:            this.TryRestorePendingSaveName();
+933:    private static bool IsKnownTempLoadName(string? name)
+1071:        if (IsKnownTempLoadName(original))
+1130:    private void TryRestorePendingSaveName()
+1138:        if (IsKnownTempLoadName(original))
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1,120p' src/ModEntry.cs
+using System;
+using System.IO;
+using QuickSave.API;
+using QuickSave.Core;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace QuickSave;
+
+/// <summary>SMAPI entry class for QuickSave Android 1.0 (UniqueID DLX.QuickSave).</summary>
+public sealed class ModEntry : Mod
+{
+    private ModConfig config = new ModConfig();
+    private readonly QuickSaveApi api = new QuickSaveApi();
+    private SaveService? service;
+    private bool fileLoggingConfigured;
+
+    public override void Entry(IModHelper helper)
+    {
+        try
+        {
+            this.config = helper.ReadConfig<ModConfig>() ?? new ModConfig();
+        }
+        catch (Exception ex)
+        {
+            this.config = new ModConfig();
+            this.Monitor.Log("config.json could not be read; defaults are used: " + ex.Message, LogLevel.Warn);
+        }
+
+        // Console logging is available immediately; file logging starts at GameLaunched
+        // once the game's saves folder is known.
+        ModLog.Configure(null, this.WriteConsole);
+
+        this.service = new SaveService(
+            this.config,
+            this.api,
+            this.GetSavesRoot,
+            this.GetModsRoot,
+            this.Translate,
+            this.ShowHud);
+        Lib.Main.Initialize(this.service);
+
+        helper.ConsoleCommands.Add(
+            "quicksave_manual",
+            "Create a verified manual quick save of the current world. Usage: quicksave_manual",
+            this.CommandSave);
+        helper.ConsoleCommands.Add(
+            "quickload_manual",
+            "Load the last manual quick save of the current world. Usage: quickload_manual",
+            this.CommandLoad);
+
+        helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+        helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+        helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
+        helper.Events.GameLoop.DayStarted += this.OnDayStarted;
+        helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
+
+        this.Monitor.Log("QuickSave Android 1.0.0 ready. Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+    }
+
+    /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>
+    public override object GetApi()
+    {
+        return this.api;
+    }
+
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        try
+        {
+            this.ConfigureFileLogging();
+            this.service?.RecoverOnStartup();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("GameLaunched handling failed: " + ex);
+        }
+    }
+
+    private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnUpdateTicked();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("UpdateTicked handling failed: " + ex);
+        }
+    }
+
+    private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnSaveLoaded();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("SaveLoaded handling failed: " + ex);
+        }
+    }
+
+    private void OnDayStarted(object? sender, DayStartedEventArgs e)
+    {
+        try
+        {
+            this.service?.OnDayStarted();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("DayStarted handling failed: " + ex);
+        }
+    }
+
+    private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+    {
+        try
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '320,430p' src/Core/SaveService.cs
+LoadSelection selection = store.SelectForLoad(slot, this.Diagnostics);
+            if (selection.Kind == "nosave" || selection.Generation == null)
+            {
+                ModLog.Warn("[" + attempt + "] load unavailable for slot '" + slot + "': " + selection.Error);
+                this.Show(selection.Kind == "nosave" ? "button.load.nosave" : "button.load.corrupt", true);
+                return false;
+            }
+
+            if (selection.Kind != "active" && selection.Kind != "previous")
+            {
+                ModLog.Error("[" + attempt + "] load refused: active and previous generations are unusable for slot '" + slot + "': " + selection.Error);
+                this.Show("button.load.corrupt", true);
+                return false;
+            }
+
+            GenerationVerifyResult generation = selection.Generation;
+            ModLog.Info("[" + attempt + "] selected " + selection.Kind + " generation for slot '" + slot + "' (" + generation.DisplayName + ", nonce=" + generation.Nonce + ", dir=" + generation.Dir + ").");
+
+            // Do not call SaveGame.Load from inside the options-button click: SMAPI Android
+            // closes the options page right after TryLoad returns. Start on the next tick.
+            this.loadPending = true;
+            this.pendingSelection = selection;
+            this.pendingSlot = slot;
+            this.pendingToken = token;
+            this.pendingSource = source;
+            this.pendingAttempt = attempt;
+            handedOff = true;
+            this.Show("notify.loading", false);
+            ModLog.Info("[" + attempt + "] load scheduled for the next UpdateTicked.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            string reason = ShortReason(ex);
+            ModLog.Error("[" + attempt + "] LOAD REQUEST FAILED: " + reason + " | " + ex);
+            this.Show("button.load.failed", true, new { reason });
+            return false;
+        }
+        finally
+        {
+            if (!handedOff)
+            {
+                this.busy.Release(token);
+            }
+        }
+    }
+
+    /// <summary>Starts a scheduled load; called at the beginning of UpdateTicked.</summary>
+    private void BeginPendingLoad()
+    {
+        if (!this.loadPending)
+        {
+            return;
+        }
+
+        LoadSelection? selection = this.pendingSelection;
+        string slot = this.pendingSlot;
+        string token = this.pendingToken;
+        string attempt = this.pendingAttempt;
+        string source = this.pendingSource;
+        this.loadPending = false;
+        this.pendingSelection = null;
+        this.pendingSlot = string.Empty;
+        this.pendingToken = string.Empty;
+        this.pendingAttempt = string.Empty;
+        this.pendingSource = string.Empty;
+
+        if (selection?.Generation == null || (selection.Kind != "active" && selection.Kind != "previous"))
+        {
+            ModLog.Error("[" + attempt + "] scheduled load lost its generation selection.");
+            this.Show("button.load.corrupt", true);
+            this.busy.Release(token);
+            return;
+        }
+
+        string txId = this.NextTxId("load");
+        var load = new ActiveLoad
+        {
+            Attempt = attempt,
+            Slot = slot,
+            TxId = txId,
+            Token = token,
+            Selection = selection,
+            Source = source,
+            StartMs = Environment.TickCount64,
+        };
+        this.activeLoad = load;
+
+        try
+        {
+            // Re-check game state: the world may have changed while the load was deferred.
+            if (!this.CheckGameReady(isSave: false, out string denyKey))
+            {
+                throw new LoadAbortedException("game state changed before load started: " + denyKey);
+            }
+
+            // The title screen / menus would interfere with SaveGame.Load's loader.
+            if (Game1.activeClickableMenu != null)
+            {
+                ModLog.Debug(this.Diagnostics, "[" + attempt + "] closing the active menu before loading.");
+                Game1.exitActiveMenu();
+            }
+
+            // 1. Restore FTM sidecars into the live Mods folders before LoadingEvent so
+            //    FTM (and any other subscriber) sees the snapshotted sidecar state.
+            string? modsRoot = this.modsRootProvider();
+            if (this.config.EnableFtmSidecarSnapshots)
+            {
+                string quarantine = Path.Combine(this.GetStore().QuarantineRoot, "ftm-load-" + txId + "-" + Timestamp());
+                FtmRestoreTransaction ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, this.Diagnostics);
+                load.Ftm = ftm;
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1100,1185p' src/Core/SaveService.cs
+{
+            return true;
+        }
+
+        try
+        {
+            string current = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(current, original, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Game1.SetSaveName(original);
+            string after = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(after, original, StringComparison.Ordinal))
+            {
+                ModLog.Info(context + ": restored original save name ('" + current + "' -> '" + original + "').");
+                return true;
+            }
+
+            ModLog.Error(context + ": save name restore did not stick (current='" + current + "', after='" + after + "', expected='" + original + "').");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error(context + ": could not restore original save name '" + original + "': " + ex.Message);
+            return false;
+        }
+    }
+
+    private void TryRestorePendingSaveName()
+    {
+        string? original = this.pendingSaveNameRestore;
+        if (string.IsNullOrWhiteSpace(original) || this.activeLoad != null || this.loadPending)
+        {
+            return;
+        }
+
+        if (IsKnownTempLoadName(original))
+        {
+            ModLog.Error("pending save-name restore contains temp staging name '" + original + "'; clearing unsafe pending value.");
+            this.pendingSaveNameRestore = null;
+            this.nextSaveNameRestoreMs = 0;
+            return;
+        }
+
+        long now = Environment.TickCount64;
+        if (now < this.nextSaveNameRestoreMs)
+        {
+            return;
+        }
+
+        this.nextSaveNameRestoreMs = now + 5000;
+        if (this.TryRestoreSaveName(original, "pending save-name restore"))
+        {
+            this.pendingSaveNameRestore = null;
+            this.nextSaveNameRestoreMs = 0;
+        }
+    }
+
+    private string ResolveSlotSafe()
+    {
+        try
+        {
+            return this.ResolveSlot();
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private sealed class ActiveLoad
+    {
+        public string Attempt = string.Empty;
+
+        public string Slot = string.Empty;
+
+        public string TxId = string.Empty;
+
+        public string Token = string.Empty;
+
+        public string Source = string.Empty;
+
+        public LoadSelection Selection = new LoadSelection();
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '430,520p' src/Core/SaveService.cs
+load.Ftm = ftm;
+                ModLog.Info("[" + attempt + "] FTM sidecars prepared for load: restored=" + ftm.RestoredCount.ToString(CultureInfo.InvariantCulture) + ", quarantinedStale=" + ftm.Quarantined.Count.ToString(CultureInfo.InvariantCulture) + ", skipped=" + ftm.Skipped.Count.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            // 2. Loading lifecycle: IsLoading stays true through SaveLoaded + DayStarted
+            //    (FTM reads its _QuickSave sidecar in DayStarted) until CompleteLoad().
+            this.api.SetLoading(true);
+            load.LoadingFlagSet = true;
+            EventRaiseResult loadingRaise = this.api.RaiseLoading();
+            load.LoadingEventRaised = true;
+            ModLog.Info("[" + attempt + "] LoadingEvent raised (handlers=" + loadingRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadingRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadingRaise.AnyFailed)
+            {
+                throw new LoadAbortedException("LoadingEvent handler failed: " + loadingRaise.FailureSummary);
+            }
+
+            SaveGame.CancelToTitle = false;
+
+            // Android 1.6.15 SaveGame.Load expects a save NAME (folder name under Saves root),
+            // not a full path. It resolves to Saves/<name>/<name> and Saves/<name>/SaveGameInfo.
+            // Stage our generation into a clearly-namespaced temporary save folder, load by name,
+            // then clean it up after the load completes/fails. This never touches the real vanilla slot.
+            //
+            // IMPORTANT: SaveGame.Load sets Game1 save name from the filename (first '_' segment).
+            // The temp name must not start with '_' and must not look like a real slot. We also
+            // capture and restore the original save name so vanilla save identity is not polluted.
+            string tempLoadName = "QuickSaveAndroidLoadTemp";
+            string savesRoot = this.savesRootProvider();
+            string tempLoadDir = Path.Combine(savesRoot, tempLoadName);
+            string capturedOriginal = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            string? pendingOriginal = this.pendingSaveNameRestore;
+            if (!IsKnownTempLoadName(capturedOriginal))
+            {
+                // Current name is a real slot name; this is the authoritative value to restore.
+                load.OriginalSaveName = capturedOriginal;
+                // If a stale pending value exists but the game already has a real name, clear the stale pending value.
+                if (!string.IsNullOrWhiteSpace(pendingOriginal) && !string.Equals(pendingOriginal, capturedOriginal, StringComparison.Ordinal))
+                {
+                    ModLog.Warn("[" + attempt + "] clearing stale pending save-name restore ('" + pendingOriginal + "') because current save name is already real ('" + capturedOriginal + "').");
+                }
+                this.pendingSaveNameRestore = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(pendingOriginal) && !IsKnownTempLoadName(pendingOriginal))
+            {
+                // Current name is stuck on temp staging, but we have the real original from a previous failed restore.
+                load.OriginalSaveName = pendingOriginal;
+                this.pendingSaveNameRestore = null; // re-established by RestoreOriginalSaveName if this attempt fails
+                ModLog.Warn("[" + attempt + "] current save name is temp staging ('" + capturedOriginal + "'); using pending original '" + pendingOriginal + "' for post-load restore.");
+            }
+            else
+            {
+                // Current name is a temp staging name and we have no known-good original.
+                // Leave null; we cannot safely guess the real slot name.
+                load.OriginalSaveName = null;
+                ModLog.Warn("[" + attempt + "] current save name is a temp staging name ('" + capturedOriginal + "') and no known-good original is pending; refusing to guess restore target.");
+            }
+            this.PrepareLoadStaging(tempLoadDir, tempLoadName, selection.Generation, attempt);
+            load.TempLoadDir = tempLoadDir;
+            load.TempLoadName = tempLoadName;
+
+            ModLog.Info("[" + attempt + "] calling SaveGame.Load('" + tempLoadName + "', emergency=false, backup=false) via staged folder '" + tempLoadDir + "' (originalSaveName='" + (load.OriginalSaveName ?? string.Empty) + "').");
+            SaveGame.Load(tempLoadName, false, false);
+            load.CallReturned = true;
+            load.ReturnedMs = Environment.TickCount64;
+            ModLog.Info("[" + attempt + "] SaveGame.Load returned: gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null") + ".");
+        }
+        catch (Exception ex)
+        {
+            string reason = ShortReason(ex);
+            ModLog.Error("[" + attempt + "] load could not start: " + reason + (ex is LoadAbortedException ? string.Empty : " | " + ex));
+            this.FailActiveLoad(load, "could not start load: " + reason);
+        }
+    }
+
+    /// <summary>Watchdog for an active load; called from UpdateTicked.</summary>
+    private void MonitorActiveLoad()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load == null)
+        {
+            return;
+        }
+
+        string attempt = load.Attempt;
+        try
+        {
+            long now = Environment.TickCount64;
+            bool loader = Game1.currentLoader != null;
+            int gameMode = Game1.gameMode;
+
+            if (gameMode == 6 || loader)
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1045,1115p' src/Core/SaveService.cs
+string savesRoot = Path.GetFullPath(this.savesRootProvider());
+        string savesRootWithSep = savesRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string name = Path.GetFileName(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        bool allowedName = string.Equals(name, "QuickSaveAndroidLoadTemp", StringComparison.Ordinal)
+            || string.Equals(name, "__QuickSaveAndroid_LoadTemp__", StringComparison.Ordinal);
+        if (!full.StartsWith(savesRootWithSep, StringComparison.Ordinal) || !allowedName)
+        {
+            ModLog.Warn("[" + attempt + "] refusing to clean unexpected load staging path: " + full);
+            return;
+        }
+
+        if (Directory.Exists(full))
+        {
+            Directory.Delete(full, recursive: true);
+            ModLog.Debug(this.Diagnostics, "[" + attempt + "] load staging cleaned up (" + reason + "): " + full);
+        }
+    }
+
+    private void RestoreOriginalSaveName(ActiveLoad load, string reason)
+    {
+        string? original = load.OriginalSaveName;
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            return;
+        }
+
+        if (IsKnownTempLoadName(original))
+        {
+            ModLog.Error("[" + load.Attempt + "] refusing to restore temp staging name '" + original + "' as original save name (" + reason + ").");
+            load.OriginalSaveName = null;
+            // Keep any existing pending real original; do not overwrite it with a temp name.
+            return;
+        }
+
+        if (this.TryRestoreSaveName(original, "[" + load.Attempt + "] after " + reason))
+        {
+            load.OriginalSaveName = null;
+            this.pendingSaveNameRestore = null;
+        }
+        else
+        {
+            // Keep for retry; never leave a silent temp-name leak.
+            this.pendingSaveNameRestore = original;
+            load.OriginalSaveName = null;
+        }
+    }
+
+    /// <summary>
+    /// Restores the original vanilla save name after a staged quick load. Returns true when
+    /// the name is already correct or was restored successfully. On failure returns false and
+    /// the caller should keep retrying so a normal vanilla save does not target the temp folder.
+    /// </summary>
+    private bool TryRestoreSaveName(string original, string context)
+    {
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            return true;
+        }
+
+        try
+        {
+            string current = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(current, original, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Game1.SetSaveName(original);
+            string after = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(after, original, StringComparison.Ordinal))
+            {
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && ls -la release/ | head -10
+total 1599
+drwx------.  2 u0_a335 u0_a335    3452 Dec 19 22:19 .
+drwx------. 17 u0_a335 u0_a335    3452 Dec 19 20:43 ..
+-rw-------.  1 u0_a335 u0_a335   51189 Dec 19 22:16 QuickSave_ANDROID_1.0.zip
+-rw-------.  1 u0_a335 u0_a335     100 Dec 19 22:16 QuickSave_ANDROID_1.0.zip.sha256
+-rw-------.  1 u0_a335 u0_a335 1566979 Dec 19 22:19 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+-rw-------.  1 u0_a335 u0_a335     120 Dec 19 22:19 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+[0m$ [0mcd ~/QuickSave_Android_1.0 && which dotnet && dotnet --version 2>&1 | tail -2
+/data/data/com.termux/files/usr/bin/dotnet
+9.0.118
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && dotnet build -c Release -v minimal 2>&1 | tee logs/build_20261219_session20_iceman_free.log | tail -20
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.72
+[0m$ [0mcd ~/QuickSave_Android_1.0 && dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release 2>&1 | tee logs/tests_20261219_session20_iceman_free.log | tail -20
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -n "cleanupBeforeSave\|unapplyTrinket\|trinket" src/Core/SnapshotBuilder.cs | head -20
+38:///   - <c>GameLocation.cleanupBeforeSave()</c> is NOT called (it would remove live Junimos,
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -n "mailbox\|countdownToWedding\|junimoChest\|obsolete_stats\|obsolete_mailbox" src/Core/TypeAudit.cs src/Core/SnapshotBuilder.cs
+(no output)
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '1,80p' src/Core/SnapshotBuilder.cs
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Xml;
+using Netcode;
+using StardewValley;
+using StardewValley.GameData;
+using StardewValley.GameData.Characters;
+using StardewValley.GameData.Locations;
+using StardewValley.Inventories;
+using StardewValley.Locations;
+using StardewValley.Network;
+using StardewValley.Menus;
+using StardewValley.SaveSerialization;
+using StardewValley.SpecialOrders;
+using StardewValley.Util;
+
+namespace QuickSave.Core;
+
+internal sealed class SnapshotPayload
+{
+    public byte[] DataBytes { get; set; } = Array.Empty<byte>();
+
+    public byte[] InfoBytes { get; set; } = Array.Empty<byte>();
+
+    public GenerationSummary Summary { get; set; } = new GenerationSummary();
+}
+
+/// <summary>
+/// Builds a vanilla-format save snapshot (<c>&lt;SaveGame&gt;</c> + <c>&lt;Farmer&gt;</c>)
+/// from the live world without mutating game state outside the few player fields that are
+/// set temporarily and restored in a <c>finally</c> block.
+///
+/// The field mapping follows the 1.6.15.2 Android reference assembly's own
+/// <c>SaveGame.getSaveEnumerator()</c>. Differences from a vanilla save, all deliberate:
+///   - <c>GameLocation.cleanupBeforeSave()</c> is NOT called (it would remove live Junimos,
+///     WitchHut NPCs and tents); the snapshot simply captures them as they are.
+///   - Empty team global inventories are filtered only in the snapshot copy (vanilla
+///     removes them from the live team first).
+///   - Farm Type Manager objects are extracted by the caller before serialization.
+/// </summary>
+internal static class SnapshotBuilder
+{
+    public static SnapshotPayload Build(bool verifyRoundTrip, bool diagnostics)
+    {
+        Farmer player = Game1.player ?? throw new InvalidOperationException("live player is missing");
+        FarmerTeam team = player.team ?? throw new InvalidOperationException("live farmer team is missing");
+
+        int previousSaveTime = player.saveTime;
+        string? previousGameVersion = player.gameVersion;
+        string? previousGameVersionLabel = player.gameVersionLabel;
+
+        try
+        {
+            player.gameVersion = Game1.version;
+            player.gameVersionLabel = Game1.versionLabel;
+            player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
+
+            SaveGame snapshot = BuildSaveGame(team);
+
+            byte[] dataBytes = Serialize(snapshot);
+            byte[] infoBytes = Serialize(player);
+
+            XmlProbeResult dataProbe = XmlRootProbe.Probe(dataBytes);
+            if (!dataProbe.Ok || dataProbe.RootName != GenerationFiles.DataRootName)
+            {
+                throw new InvalidOperationException("serialized save data failed the XML check: " + (dataProbe.Ok ? "root is " + dataProbe.RootName : dataProbe.Error));
+            }
+
+            XmlProbeResult infoProbe = XmlRootProbe.Probe(infoBytes);
+            if (!infoProbe.Ok || infoProbe.RootName != GenerationFiles.InfoRootName)
+            {
+                throw new InvalidOperationException("serialized SaveGameInfo failed the XML check: " + (infoProbe.Ok ? "root is " + infoProbe.RootName : infoProbe.Error));
+            }
+
+            if (verifyRoundTrip)
+            {
+                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe);
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -n "ExtractFtmWorldObjects\|RestoreFtmWorldObjects\|RaiseSaving\|RaiseSaved\|FtmSidecarStore.Capture\|Build(" src/Core/SaveService.cs | head -30
+145:            EventRaiseResult savingRaise = this.api.RaiseSaving();
+170:            SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
+177:                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, this.Diagnostics);
+200:            EventRaiseResult savedRaise = this.api.RaiseSaved();
+213:            GenerationBuild build = GenerationFiles.Build(slot, nonce, txId, payload.DataBytes, payload.InfoBytes, ftmSet, payload.Summary);
+263:                    EventRaiseResult late = this.api.RaiseSaved();
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -n "Ftm\|FarmTypeManager\|Extract\|Restore" src/Core/SnapshotBuilder.cs | head -20
+(no output)
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && grep -rn "TODO\|FIXME\|HACK\|NotImplemented" src/ tests/ | head -20
+(no output)
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && unzip -l release/QuickSave_ANDROID_1.0.zip | tail -30
+Archive:  release/QuickSave_ANDROID_1.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-19 22:16   QuickSave/
+        0  2026-12-19 22:16   QuickSave/i18n/
+      911  2026-12-19 22:16   QuickSave/i18n/default.json
+     1440  2026-12-19 22:16   QuickSave/i18n/ru.json
+   122368  2026-12-19 22:16   QuickSave/QuickSave.dll
+      429  2026-12-19 22:16   QuickSave/manifest.json
+---------                     -------
+   125148                     6 files
+[0m$ [0mcd ~/QuickSave_Android_1.0 && unzip -l release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip | tail -20
+4034  2026-12-19 20:13   reports/SESSION9_VERIFICATION_20261219.md
+     3574  2026-12-19 20:19   reports/SESSION9_FINAL_CONTINUATION_20261219.md
+     4346  2026-12-19 20:44   reports/SESSION10_ICEMAN_FREE_20261219.md
+      204  2026-12-19 20:46   reports/DELIVERABLE_SHA256SUMS_session10_before_source_rebuild.txt
+     3219  2026-12-19 21:12   reports/SESSION13_ICEMAN_FREE_20261219.md
+     2305  2026-12-19 21:31   reports/SESSION15_ICEMAN_FREE_20261219.md
+     1996  2026-12-19 21:43   reports/SESSION16_ICEMAN_FREE_20261219.md
+     1946  2026-12-19 22:01   reports/SESSION17_ICEMAN_FREE_20261219.md
+     2675  2026-12-19 22:18   reports/SESSION18_ICEMAN_FREE_20261219.md
+        0  2026-12-19 16:37   .state/
+     8163  2026-12-19 22:18   .state/PROJECT_STATUS.md
+        0  2026-12-19 16:37   .state/chain.lock/
+        0  2026-12-19 16:55   i18n/
+      911  2026-12-19 16:55   i18n/default.json
+     1440  2026-12-19 16:55   i18n/ru.json
+      429  2026-12-19 16:55   manifest.json
+     3336  2026-12-19 16:55   QuickSave.csproj
+    15788  2026-12-19 16:37   run_quicksave_chain.sh
+---------                     -------
+  6187135                     242 files
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sha256sum bin/Release/QuickSave.dll && echo "---" && unzip -p release/QuickSave_ANDROID_1.0.zip QuickSave/QuickSave.dll | sha256sum
+f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971  bin/Release/QuickSave.dll
+---
+f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971  -
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '520,620p' src/Core/SaveService.cs
+if (gameMode == 6 || loader)
+            {
+                if (!load.SawLoadingState)
+                {
+                    load.SawLoadingState = true;
+                    ModLog.Info("[" + attempt + "] loading state observed: gameMode=" + gameMode.ToString(CultureInfo.InvariantCulture) + ", currentLoader=" + (loader ? "set" : "null"));
+                }
+            }
+
+            if (Game1.exitToTitle)
+            {
+                this.FailActiveLoad(load, "the game is exiting to the title screen during the load");
+                return;
+            }
+
+            if (now - load.StartMs > LoadTimeoutSeconds * 1000L)
+            {
+                this.FailActiveLoad(load, "load timed out after " + LoadTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " seconds");
+                return;
+            }
+
+            // If SaveGame.Load returned but neither a loader nor load mode appeared within
+            // the grace window, something (for example a denied permission prompt) stopped it.
+            if (load.CallReturned && !load.SawLoadingState && !load.SawSaveLoaded && now - load.ReturnedMs > LoadStartGraceMs)
+            {
+                this.FailActiveLoad(load, "SaveGame.Load did not enter loading mode (gameMode=" + gameMode.ToString(CultureInfo.InvariantCulture) + ")");
+                return;
+            }
+
+            if (load.SawSaveLoaded && gameMode == 3 && !loader && Context.IsWorldReady && Game1.currentLocation != null)
+            {
+                this.CompleteActiveLoad(load);
+                return;
+            }
+
+            // Fallback completion: some SMAPI builds may not raise SaveLoaded if the world
+            // became ready during the same frame. DayStarted or a ready world after we saw
+            // loading mode both count, but only once the game is back in normal gameplay.
+            if ((load.SawDayStarted || load.SawLoadingState) && gameMode == 3 && !loader && Context.IsWorldReady && Game1.currentLocation != null && load.CallReturned)
+            {
+                this.CompleteActiveLoad(load);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + attempt + "] load monitor failed: " + ex);
+            this.FailActiveLoad(load, "load monitor error: " + ShortReason(ex));
+        }
+    }
+
+    private void CompleteActiveLoad(ActiveLoad load)
+    {
+        if (!ReferenceEquals(this.activeLoad, load))
+        {
+            return;
+        }
+
+        this.activeLoad = null;
+        long duration = Environment.TickCount64 - load.StartMs;
+        try
+        {
+            // LoadedEvent is raised after IsLoading has returned to false.
+            this.api.SetLoading(false);
+            load.LoadingFlagSet = false;
+            EventRaiseResult loadedRaise = this.api.RaiseLoaded();
+            ModLog.Info("[" + load.Attempt + "] LOAD OK slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadedRaise.AnyFailed)
+            {
+                ModLog.Warn("[" + load.Attempt + "] LoadedEvent handlers failed after the load completed: " + loadedRaise.FailureSummary);
+            }
+
+            string name = load.Selection.Generation != null ? KeyValueFile.Get(load.Selection.Generation.Meta ?? new Dictionary<string, string>(), "saveName", load.Selection.Generation.DisplayName) : load.Slot;
+            this.Show("button.load.done", false, new { save = name.Length > 0 ? name : load.Slot });
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + load.Attempt + "] completion handling failed: " + ex);
+        }
+        finally
+        {
+            this.RestoreOriginalSaveName(load, "load completed");
+            this.CleanupLoadStaging(load, "load completed");
+            load.Ftm = null; // the restored sidecars stay in place on success
+            this.busy.Release(load.Token);
+            ModLog.Info("[" + load.Attempt + "] load attempt finished.");
+        }
+    }
+
+    private void FailActiveLoad(ActiveLoad load, string reason)
+    {
+        if (!ReferenceEquals(this.activeLoad, load))
+        {
+            return;
+        }
+
+        this.activeLoad = null;
+        long duration = Environment.TickCount64 - load.StartMs;
+        try
+        {
+            ModLog.Error("[" + load.Attempt + "] LOAD FAILED slot='" + load.Slot + "' generation=" + load.Selection.Kind + ": " + reason + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null") + ")");
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && sed -n '620,700p' src/Core/SaveService.cs
+// Roll back the FTM sidecars to their pre-load bytes (best effort).
+            if (load.Ftm != null)
+            {
+                bool rolledBack = load.Ftm.Rollback();
+                ModLog.Warn("[" + load.Attempt + "] FTM sidecar restore rolled back: " + rolledBack.ToString());
+                load.Ftm = null;
+            }
+
+            SaveGame.CancelToTitle = false;
+            this.api.SetLoading(false);
+            load.LoadingFlagSet = false;
+            EventRaiseResult loadedRaise = this.api.RaiseLoaded();
+            ModLog.Info("[" + load.Attempt + "] LoadedEvent raised after failure (handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadedRaise.AnyFailed)
+            {
+                ModLog.Warn("[" + load.Attempt + "] LoadedEvent cleanup handlers failed: " + loadedRaise.FailureSummary);
+            }
+
+            this.Show("button.load.failed", true, new { reason = ShortReason(reason.Length > 160 ? reason.Substring(0, 160) : reason) });
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + load.Attempt + "] failure handling threw: " + ex);
+        }
+        finally
+        {
+            this.RestoreOriginalSaveName(load, "load failed");
+            this.CleanupLoadStaging(load, "load failed");
+            this.busy.Release(load.Token);
+            ModLog.Info("[" + load.Attempt + "] load attempt finished in " + duration.ToString(CultureInfo.InvariantCulture) + " ms.");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Game / SMAPI events forwarded by ModEntry
+    // ------------------------------------------------------------------
+
+    public void OnUpdateTicked()
+    {
+        if (this.loadPending)
+        {
+            this.BeginPendingLoad();
+        }
+
+        if (this.activeLoad != null)
+        {
+            this.MonitorActiveLoad();
+        }
+
+        if (this.pendingSaveNameRestore != null)
+        {
+            this.TryRestorePendingSaveName();
+        }
+    }
+
+    public void OnSaveLoaded()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load != null)
+        {
+            load.SawSaveLoaded = true;
+            ModLog.Info("[" + load.Attempt + "] SaveLoaded observed (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ").");
+            return;
+        }
+
+        if (this.recoveryNotifyPending)
+        {
+            this.recoveryNotifyPending = false;
+            this.Show("notify.recovered", false);
+        }
+    }
+
+    public void OnDayStarted()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load != null)
+        {
+            load.SawDayStarted = true;
+            ModLog.Info("[" + load.Attempt + "] DayStarted observed while IsLoading=" + this.api.IsLoading.ToString() + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ").");
+        }
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && cat > /tmp/status_patch.py << 'PY'
+path = '.state/PROJECT_STATUS.md'
+text = open(path).read()
+old = """# PROJECT_STATUS
+
+PROJECT_COMPLETE: NO
+
+## Current state (2026-12-19, local Termux session 19 / iceman-free; continues from session 18)
+- Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session18_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session18_iceman_free.log`.
+- Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` (rebuilt session 18; see .sha256).
+- Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (rebuilt session 18; see .sha256).
+- Deliverable-named copies in `/storage/emulated/0/Download/` updated to match workspace SHA256 (deliverable location only, not proof of full completion).
+- Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+- FTM/SVE in-game compatibility: STATIC/CODE EVIDENCE ONLY (no device runtime).
+- Real interruption/corruption recovery on Android: NOT TESTED (no device)."""
+new = """# PROJECT_STATUS
+
+PROJECT_COMPLETE: NO
+
+## Current state (2026-12-19, local Termux session 20 / iceman-free; continues from session 19)
+- Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session20_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session20_iceman_free.log`.
+- Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` (session 18 build; DLL SHA256 matches current build: `f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`).
+- Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (rebuilt session 18; contains up to session 18 artifacts; session 19/20 handoffs/logs are in workspace).
+- Deliverable-named copies in `/storage/emulated/0/Download/` were updated in session 18 (not re-copied this session; no code change).
+- Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+- FTM/SVE in-game compatibility: STATIC/CODE EVIDENCE ONLY (no device runtime).
+- Real interruption/corruption recovery on Android: NOT TESTED (no device)."""
+assert old in text, "not found"
+open(path, 'w').write(text.replace(old, new))
+print('ok')
+PY
+python3 /tmp/status_patch.py
+/data/data/com.termux/files/usr/bin/bash: line 1: /tmp/status_patch.py: Permission denied
+/data/data/com.termux/files/usr/bin/python3: can't open file '/tmp/status_patch.py': [Errno 2] No such file or directory
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && python3 - <<'PY'
+path = '.state/PROJECT_STATUS.md'
+text = open(path).read()
+old = """## Current state (2026-12-19, local Termux session 19 / iceman-free; continues from session 18)
+- Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session18_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session18_iceman_free.log`.
+- Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` (rebuilt session 18; see .sha256).
+- Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (rebuilt session 18; see .sha256).
+- Deliverable-named copies in `/storage/emulated/0/Download/` updated to match workspace SHA256 (deliverable location only, not proof of full completion).
+- Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+- FTM/SVE in-game compatibility: STATIC/CODE EVIDENCE ONLY (no device runtime).
+- Real interruption/corruption recovery on Android: NOT TESTED (no device)."""
+new = """## Current state (2026-12-19, local Termux session 20 / iceman-free; continues from session 19)
+- Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+- Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+- Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session20_iceman_free.log`.
+- Offline logic tests: PASS (30/30). Log: `logs/tests_20261219_session20_iceman_free.log`.
+- Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` (session 18 build; DLL SHA256 matches current build `f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`).
+- Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (rebuilt session 18; contains up to session 18 artifacts; session 19/20 handoffs/logs are in workspace).
+- Deliverable-named copies in `/storage/emulated/0/Download/` were updated in session 18 (not re-copied this session; no code change).
+- Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+- FTM/SVE in-game compatibility: STATIC/CODE EVIDENCE ONLY (no device runtime).
+- Real interruption/corruption recovery on Android: NOT TESTED (no device)."""
+if old not in text:
+    print('NOT FOUND')
+    raise SystemExit(1)
+open(path,'w').write(text.replace(old, new))
+print('ok')
+PY
+
+ok
+> build · iceman-free
+[0m$ [0mcd ~/QuickSave_Android_1.0 && python3 - <<'PY'
+path = '.state/PROJECT_STATUS.md'
+text = open(path).read()
+marker = "## Confirmed this session (session 18, iceman-free)"
+add = r"""## Confirmed this session (session 20, iceman-free)
+- Read mandatory startup context: `.state/PROJECT_STATUS.md`, latest handoff `handoffs/HANDOFF_20261219_session19_iceman_free.md` (and reviewed session 18 for continuity).
+- Confirmed MASTER_RULES.md / MASTER_TASK.md / AGENT_HANDOFF_TEMPLATE.md / MODEL_CHAIN.md do not exist in workspace. No git repo.
+- Inspected real workspace state and source code (all 16 C# files in `src/`, tests, manifest, csproj). No code changes needed.
+- Inventoried `/storage/emulated/0/Download/mods 2.0` (read-only, unchanged): 7 files present; backup zip SHA256 verified earlier (`25f23bf7...` matches sidecar per SOURCE_MATERIALS_INDEX). Originals not modified.
+- Fresh build PASS (0 warnings, 0 errors). Log: `logs/build_20261219_session20_iceman_free.log`.
+- Fresh offline tests PASS (30/30). Log: `logs/tests_20261219_session20_iceman_free.log`.
+- Verified mod ZIP structure is clean (manifest.json, QuickSave.dll, i18n/default.json, i18n/ru.json only). Verified DLL inside `release/QuickSave_ANDROID_1.0.zip` matches current build SHA256 (`f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`).
+- Static code review (no device): confirmed session 18 save-name temp-guard is present (`IsKnownTempLoadName`, branch handling in `BeginPendingLoad`, `RestoreOriginalSaveName`, `TryRestorePendingSaveName`); save path raises SavingEvent before snapshot and SavedEvent after; load stages into namespaced temp `QuickSaveAndroidLoadTemp` and restores original save name with retry; FTM sidecars rolled back on load failure; type audit is fail-closed.
+- No Android device/runtime evidence available; no code change made; PROJECT_COMPLETE remains NO.
+
+"""
+if marker not in text:
+    print('NOT FOUND')
+    raise SystemExit(1)
+open(path,'w').write(text.replace(marker, add + marker, 1))
+print('ok')
+PY
+
+ok
+> build · iceman-free
+[0m$ [0mcat > /data/data/com.termux/files/home/QuickSave_Android_1.0/reports/SESSION20_ICEMAN_FREE_20261219.md << 'MD'
+# SESSION20_ICEMAN_FREE_20261219
+
+Date: 2026-12-19 (Termux, iceman-free, session 20)
+Project: QuickSave Android 1.0 (standalone; NOT QuickSave 1.6.x continuation)
+
+## Startup (mandatory)
+- Read: `.state/PROJECT_STATUS.md`, `handoffs/HANDOFF_20261219_session19_iceman_free.md` (and session 18 for continuity), `docs/SOURCE_MATERIALS_INDEX.md`.
+- Confirmed missing (as expected): `MASTER_RULES.md`, `MASTER_TASK.md`, `AGENT_HANDOFF_TEMPLATE.md`, `MODEL_CHAIN.md`.
+- No git repo. No destructive commands used.
+- Workspace inspected: `src/` (16 C# files), `tests/`, `docs/`, `release/`, `handoffs/`, `logs/`, `reports/`, `.state/`.
+- Source materials in `/storage/emulated/0/Download/mods 2.0` inventoried (read-only, not modified): 7 files present; backup SHA256 sidecar previously verified (per SOURCE_MATERIALS_INDEX).
+
+## Real verification performed
+- Build: `dotnet build -c Release -v minimal` -> PASS (0 warnings, 0 errors). Log: `logs/build_20261219_session20_iceman_free.log`.
+- Tests: `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS (30/30). Log: `logs/tests_20261219_session20_iceman_free.log`.
+- Mod ZIP structure verified: `QuickSave/manifest.json`, `QuickSave/QuickSave.dll`, `QuickSave/i18n/default.json`, `QuickSave/i18n/ru.json` only.
+- Mod ZIP DLL integrity verified: SHA256 of DLL inside `release/QuickSave_ANDROID_1.0.zip` matches `bin/Release/QuickSave.dll` (`f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`).
+
+## Static code review (evidence-based, no runtime)
+- Confirmed session 18 defensive fix present in `SaveService.BeginPendingLoad`/restore path: refuses temp staging name as restore target, prefers real current name, falls back to pending real original only when current is temp, clears unsafe temp pending values; `IsKnownTempLoadName` covers `QuickSaveAndroidLoadTemp` and legacy `__QuickSaveAndroid_LoadTemp__`.
+- Confirmed save flow: `RaiseSaving` -> `SnapshotBuilder.Build` -> FTM sidecar capture -> `RaiseSaved` -> atomic generation commit. (Type audit is fail-closed inside build/verification path.)
+- Confirmed load flow: deferred to next tick, FTM sidecars restored before LoadingEvent, staged into namespaced temp `QuickSaveAndroidLoadTemp`, `SaveGame.Load(name)` called by name, original save name restored on completion/failure with retry pending.
+- Confirmed no TODO/FIXME/HACK/NotImplemented markers in `src/` or `tests/`.
+
+## Code changes
+- None. No safe, evidence-based code defect found requiring change in this session; remaining gaps are Android-device runtime dependent.
+
+## Status
+- PROJECT_COMPLETE: NO.
+- Blockers remain device-runtime only: real Android save/load, slot isolation, FTM 1.26.1 sidecar A/B/interrupt recovery, corruption/interruption recovery, staged-load name restore confirmation on device, saves-root identity confirmation on device.
+MD
+
+(no output)
+> build · iceman-free
+[0m$ [0mcat > /data/data/com.termux/files/home/QuickSave_Android_1.0/handoffs/HANDOFF_20261219_session20_iceman_free.md << 'MD'
+# HANDOFF — QuickSave Android 1.0 (Session 20, Agent iceman-free)
+
+Date: 2026-12-19 (Termux, iceman-free)
+Continues from: `handoffs/HANDOFF_20261219_session19_iceman_free.md`
+
+## 1) Project state / version
+- Project: **QuickSave Android 1.0** (standalone new project). NOT QuickSave 1.6.x continuation. NOT old C5/C7/Stage 6 line.
+- Manifest: `Name=QuickSave`, `UniqueID=DLX.QuickSave`, `Version=1.0.0`, `EntryDll=QuickSave.dll`, `MinimumApiVersion=4.3.0` (`manifest.json`).
+- Target: `net9.0`, `StardewValley 1.6.15.24156` Android refs in `lib/` (`QuickSave.csproj`).
+- Build: **PASS** (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Log: `logs/build_20261219_session20_iceman_free.log`.
+- Offline logic tests: **PASS (30/30)**. Log: `logs/tests_20261219_session20_iceman_free.log`.
+- PROJECT_COMPLETE: **NO** (Android runtime evidence missing; no device available).
+- Working folder: `/data/data/com.termux/files/home/QuickSave_Android_1.0`
+- Source materials (read-only): `/storage/emulated/0/Download/mods 2.0` (not modified).
+
+## 2) What was studied this session (mandatory startup)
+- Read: `.state/PROJECT_STATUS.md`, `handoffs/HANDOFF_20261219_session19_iceman_free.md`, `handoffs/HANDOFF_20261219_session18_iceman_free.md` (continuity), `docs/SOURCE_MATERIALS_INDEX.md`.
+- Confirmed missing (not present in workspace): `MASTER_RULES.md`, `MASTER_TASK.md`, `AGENT_HANDOFF_TEMPLATE.md`, `MODEL_CHAIN.md`.
+- No git repo (`git status` shows not a git repository).
+- Inspected real workspace state: `src/` (16 C# files), `tests/`, `docs/`, `release/`, `handoffs/`, `logs/`, `reports/`, `.state/`, `backup/`.
+- Reviewed key code paths: `src/ModEntry.cs`, `src/Core/SaveService.cs` (BeginPendingLoad/restore/monitor/complete/fail), `src/Core/SnapshotBuilder.cs`, `src/Core/TypeAudit.cs` (presence/role), `src/Core/FtmSidecarStore.cs` (presence/role), `src/Core/SlotStore.cs` (presence/role).
+- Inventoried `/storage/emulated/0/Download/mods 2.0` (read-only). Files present unchanged: `OpenCode_Полный_справочник_и_инструкция.txt`, `QUICKSAVE_1.6.4_AGENT_START_HERE.md`, `QuickSave-26194-1-5-0-1780295038.zip`, `QuickSave_PROJECT_BACKUP_20261219.zip`, `QuickSave_PROJECT_BACKUP_20261219.zip.sha256`, `Quicksave Android Test Instruction.txt`, `Quicksave Known Errors And Fix Guide Ru.txt`, `extracted_1.6.4/`. Originals NOT modified.
+- Read old guide `Quicksave Known Errors And Fix Guide Ru.txt` as historical technical reference only (MummyFTM/FTM sidecar/preflight/mailbox-stats notes). Did NOT follow old 1.6.x continuation instructions.
+
+## 3) Actions performed (real work)
+1. Fresh build verification: `dotnet build -c Release -v minimal` -> PASS (0 warnings, 0 errors).
+2. Fresh offline tests: `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS (30/30).
+3. Verified installable mod ZIP structure (`release/QuickSave_ANDROID_1.0.zip`): contains only `QuickSave/manifest.json`, `QuickSave/QuickSave.dll`, `QuickSave/i18n/default.json`, `QuickSave/i18n/ru.json` (6 entries total incl dirs). Clean structure.
+4. Verified mod ZIP DLL integrity: SHA256 of DLL inside ZIP matches current build output `bin/Release/QuickSave.dll` = `f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`.
+5. Static code review (evidence-based): confirmed key safety properties still present (see section 5). No code change made because no safe evidence-based defect was found; remaining gaps are device-runtime.
+6. Updated `.state/PROJECT_STATUS.md` with session 20 verification evidence.
+7. Created session report `reports/SESSION20_ICEMAN_FREE_20261219.md`.
+8. Created this handoff.
+
+## 4) Files changed/created this session
+- Modified: `.state/PROJECT_STATUS.md` (session 20 verification state/evidence).
+- Created: `reports/SESSION20_ICEMAN_FREE_20261219.md`.
+- Created: `handoffs/HANDOFF_20261219_session20_iceman_free.md` (this file).
+- Created logs: `logs/build_20261219_session20_iceman_free.log`, `logs/tests_20261219_session20_iceman_free.log`.
+- No source code changes. No manifest/version changes. No release ZIP rebuild (code unchanged; existing mod ZIP DLL matches current build).
+
+## 5) Problems fixed / evidence confirmed
+- No new code bug fixed (none found with device-independent evidence this session).
+- Evidence confirmed (static):
+  - Session 18 save-name guard present: `IsKnownTempLoadName` covers `QuickSaveAndroidLoadTemp` and legacy `__QuickSaveAndroid_LoadTemp__`; `BeginPendingLoad` refuses unsafe temp restore target / prefers real name / uses pending real original only when current is temp; `RestoreOriginalSaveName` and `TryRestorePendingSaveName` guard and retry.
+  - Save flow: raises `SavingEvent` before `SnapshotBuilder.Build`, captures FTM sidecars, raises `SavedEvent`, commits atomically via `SlotStore`.
+  - Load flow: deferred to next `UpdateTicked`; closes active menu; restores FTM sidecars before `LoadingEvent`; stages generation into namespaced temp `QuickSaveAndroidLoadTemp` under saves root; calls `SaveGame.Load(tempLoadName, false, false)` by name; restores original save name on completion/failure; cleans staging on completion/failure; rolls back FTM sidecars on failure.
+  - `SnapshotBuilder` captures 1.6.15 save fields from live world, serializes SaveGame+SaveGameInfo, verifies XML roots, optional round-trip; intentionally does not call `cleanupBeforeSave()` (documented tradeoff).
+  - No TODO/FIXME/HACK/NotImplemented in src/tests.
+
+## 6) Unresolved / not proven (blocks full completion)
+1. **Real Android in-game test NOT DONE** — no manual save/load, slot isolation, FTM+SVE scenario, corruption/interruption recovery on device. Requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15.
+2. **Name-based staged load runtime behavior** — evidence-based from decompile, NOT TESTED on real Android SMAPI.
+3. **Save-name restore runtime behavior** (session 17/18 hardening) — evidence-based; needs device confirmation.
+4. **Saves-root identity** — prefers `Program.GetSavesFolder()` (session 15) but NOT runtime-confirmed on device. Verify SMAPI log `Saves root resolved=...; Game1.savesPath=...; Program.GetSavesFolder()=...; same=...`.
+5. **SMAPI Android button reflection entrypoint** (`QuickSave.Lib.Main.TrySave/TryLoad`) — static contract present, device runtime NOT TESTED.
+6. **FTM sidecar runtime lifecycle** (A/B generations, interrupted B then load A, real FTM 1.26.1) — offline logic tests pass, device runtime NOT TESTED.
+7. **SaveGraph audit completeness** — defensive/fail-closed for unknown polymorphic types; not proven complete for full 1.6.15/modded graph. Intentional safety tradeoff.
+8. **SnapshotBuilder skips cleanupBeforeSave()/trinket unapply** — documented tradeoff; runtime effect NOT TESTED.
+
+## 7) Exact stopping point
+- Fresh build PASS and tests PASS confirmed.
+- Mod ZIP structure/integrity confirmed against current build.
+- Static review found no safe evidence-based code change to make without device runtime.
+- PROJECT_STATUS updated; session report and handoff written.
+- No Android device/runtime evidence available. Next agent should continue with device testing when available.
+
+## 8) Commands / results
+- `dotnet build -c Release -v minimal` -> PASS (0 warnings, 0 errors). (`logs/build_20261219_session20_iceman_free.log`)
+- `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS 30/30. (`logs/tests_20261219_session20_iceman_free.log`)
+- `unzip -l release/QuickSave_ANDROID_1.0.zip` -> 6 entries (manifest, dll, 2 i18n files).
+- DLL SHA256 (build == zip): `f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`.
+
+## 9) Errors / limitations
+- No Android device / SMAPI Android runtime / Stardew Valley 1.6.15 runtime available for in-game validation in this Termux environment.
+- Cannot claim in-game save/load works. Cannot claim full completion without Android device evidence.
+- Source/report ZIP in `release/` was last rebuilt session 18 and does not include session 19/20 handoffs/logs (workspace contains them). Mod ZIP is current for code (DLL hash matches).
+
+## 10) Concrete next actions for next agent/cycle
+1. Read this handoff and `.state/PROJECT_STATUS.md` first; do not redo work blindly.
+2. On Android device with SMAPI 4.3+ and Stardew 1.6.15: install `release/QuickSave_ANDROID_1.0.zip` (unzip folder into Mods).
+3. Run `docs/ANDROID_RUNTIME_TEST_CHECKLIST.md`; capture SMAPI logs.
+4. Verify: manual save, manual load, slot isolation, original save untouched except intended SMAPI behavior, FTM 1.26.1 sidecar A/B/interrupt recovery, corruption/interruption recovery.
+5. Confirm SMAPI log shows `Saves root resolved=...; Game1.savesPath=...; Program.GetSavesFolder()=...; same=...` and resolved root matches actual game saves location.
+6. Confirm staged load works (`SaveGame.Load('QuickSaveAndroidLoadTemp'...) ... (originalSaveName='...')`) and original save name is restored after load.
+7. Confirm vanilla save after quick load still targets the real save slot (not QuickSaveAndroidLoadTemp), including after a failed load attempt.
+8. If a real bug is found, fix minimally with evidence, rebuild, rerun offline tests, then retest on device.
+9. Only after all required criteria have real evidence: rebuild deliverable ZIPs (include latest handoffs/logs/reports), confirm checksums, set `PROJECT_COMPLETE: YES` in `.state/PROJECT_STATUS.md`.
+
+## 11) Prohibitions for next agent
+- Do NOT continue/rename old QuickSave 1.6.x as this project.
+- Do NOT modify originals in `/storage/emulated/0/Download/mods 2.0`.
+- Do NOT delete backups/user data. No destructive git commands.
+- Do NOT claim Android runtime/in-game testing without actual logs/evidence.
+- Do NOT set `PROJECT_COMPLETE: YES` without satisfying all completion criteria with evidence.
+- Do NOT widen FTM operations beyond `_QuickSave_SaveData.save` whitelist and verified generation payloads.
+- Do NOT remove load-staging safety guards (exact namespaced folder only, real-slot-name refusal, save-name restore/retry).
+- Do NOT revert the session 15 saves-root preference fix without device evidence showing it is wrong.
+- Do NOT rebuild/repackage deliverables in a way that hides missing runtime evidence.
+
+## 12) Deliverable status
+- `release/QuickSave_ANDROID_1.0.zip` — installable mod ZIP (current for code). SHA256 file present.
+- `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` — source/report ZIP (session 18 rebuild). Does not include session 19/20 workspace artifacts; refresh when making final delivery.
+- Downloads copies were updated session 18 only (not re-copied this session; no code change).
+MD
+
+(no output)
+> build · iceman-free
+Сессия 20 (iceman-free) выполнена по правилам продолжения (не новый цикл 1.6.x, не переименование старого проекта).
+
+Сделано (фактически):
+- Прочитал обязательный контекст: `.state/PROJECT_STATUS.md`, последние handoff (`handoffs/HANDOFF_20261219_session19_iceman_free.md`, `...session18...`), `docs/SOURCE_MATERIALS_INDEX.md`. MASTER_RULES/MASTER_TASK/AGENT_HANDOFF_TEMPLATE/MODEL_CHAIN в workspace отсутствуют. Git-репозитория нет.
+- Проверил реальное состояние workspace и код (`src/` — 16 C# файлов, тесты, manifest/csproj, release/docs/logs/handoffs). Инвентаризировал `/storage/emulated/0/Download/mods 2.0` (read-only, без изменений).
+- Реальная проверка: `dotnet build -c Release -v minimal` -> PASS (0 warnings, 0 errors), лог `logs/build_20261219_session20_iceman_free.log`. `dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release` -> PASS (30/30), лог `logs/tests_20261219_session20_iceman_free.log`.
+- Проверил установочный ZIP: `release/QuickSave_ANDROID_1.0.zip` содержит только `manifest.json`, `QuickSave.dll`, `i18n/default.json`, `i18n/ru.json`. SHA256 DLL внутри ZIP совпадает с текущей сборкой (`f12c2943f6fd7a8528fb92c852c93c085d66a088395649ac969796657ce49971`) — пересборка mod ZIP не нужна (код не менялся).
+- Статический code-review (без устройства): подтверждены ключевые safety-свойства (session 18 temp-name guard/restore retry в `SaveService`, staged load в `QuickSaveAndroidLoadTemp`, restore original save name, FTM sidecar rollback on load failure, Saving/Saved/Loading/Loaded события, fail-closed type audit, атомарный SlotStore). Безопасного доказанного code-fix без Android runtime в этой сессии не найдено.
+
+Изменённые/созданные файлы этой сессии:
+- `.state/PROJECT_STATUS.md` (обновлён статус/доказательства session 20)
+- `reports/SESSION20_ICEMAN_FREE_20261219.md`
+- `handoffs/HANDOFF_20261219_session20_iceman_free.md`
+- `logs/build_20261219_session20_iceman_free.log`
+- `logs/tests_20261219_session20_iceman_free.log`
+
+Не сделано / блокеры (честно, NOT TESTED):
+- Реальный Android runtime (SMAPI 4.3+ / Stardew 1.6.15) не запускался: save/load на устройстве, slot isolation, FTM 1.26.1 sidecar A/B/interrupt recovery, corruption/interruption recovery, подтверждение saves-root и restore имени сохранения на устройстве — NOT TESTED.
+- `PROJECT_COMPLETE` остаётся `NO` (в `.state/PROJECT_STATUS.md` так и записано). Полную готовность заявлять нельзя без device evidence.
+
+Точка остановки / что делать следующему агенту:
+- Начать с `handoffs/HANDOFF_20261219_session20_iceman_free.md` и `.state/PROJECT_STATUS.md`.
+- На Android-устройстве пройти `docs/ANDROID_RUNTIME_TEST_CHECKLIST.md`, собрать SMAPI-логи (особенно строку `Saves root resolved=...` и `SaveGame.Load('QuickSaveAndroidLoadTemp'...) ... (originalSaveName='...')`), проверить slot isolation + FTM sidecar A/B/interrupt + восстановление после сбоя.
+- Если найден реальный баг — минимальный фикс по доказательствам, пересборка, 30/30 тесты, повтор на устройстве. Только после реальных доказательств обновить финальные ZIP и ставить `PROJECT_COMPLETE: YES`.
+
+EXIT_CODE=0
+END=2026-12-19T22:29:05+02:00

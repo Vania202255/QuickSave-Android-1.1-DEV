@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>QuickSave.Tests</AssemblyName>
+    <RootNamespace>QuickSave.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
+         exercise the exact shipped source without loading SMAPI or the game assembly. -->
+    <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
+    <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
+    <Compile Include="../../src/Core/FileOps.cs" Link="Core/FileOps.cs" />
+    <Compile Include="../../src/Core/LoadStagingOwnership.cs" Link="Core/LoadStagingOwnership.cs" />
+    <Compile Include="../../src/Core/BusyGuard.cs" Link="Core/BusyGuard.cs" />
+    <Compile Include="../../src/Core/XmlRootProbe.cs" Link="Core/XmlRootProbe.cs" />
+    <Compile Include="../../src/Core/ModLog.cs" Link="Core/ModLog.cs" />
+    <Compile Include="../../src/Core/Generation.cs" Link="Core/Generation.cs" />
+    <Compile Include="../../src/Core/FtmSidecarStore.cs" Link="Core/FtmSidecarStore.cs" />
+    <Compile Include="../../src/Core/FtmStateVerifier.cs" Link="Core/FtmStateVerifier.cs" />
+    <Compile Include="../../src/Core/SlotStore.cs" Link="Core/SlotStore.cs" />
+  </ItemGroup>
+
+</Project>

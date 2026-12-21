@@ -1,0 +1,25 @@
+  Determining projects to restore...
+  Restored /data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj (in 422 ms).
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/ModEntry.cs(198,13): error CS0246: The type or namespace name 'ITranslation' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/TypeAudit.cs(155,13): error CS0246: The type or namespace name 'IInventory' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(161,62): error CS0246: The type or namespace name 'LocationWeather' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(162,48): error CS0246: The type or namespace name 'BuilderData' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,70): error CS0103: The name 'MineShaft' does not exist in the current context [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,60): error CS0246: The type or namespace name 'MineInfo' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,123): error CS0246: The type or namespace name 'MineInfo' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/FtmSidecarStore.cs(484,45): error CS0246: The type or namespace name 'AppliedSidecar' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+
+Build FAILED.
+
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/ModEntry.cs(198,13): error CS0246: The type or namespace name 'ITranslation' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/TypeAudit.cs(155,13): error CS0246: The type or namespace name 'IInventory' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(161,62): error CS0246: The type or namespace name 'LocationWeather' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(162,48): error CS0246: The type or namespace name 'BuilderData' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,70): error CS0103: The name 'MineShaft' does not exist in the current context [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,60): error CS0246: The type or namespace name 'MineInfo' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/SnapshotBuilder.cs(170,123): error CS0246: The type or namespace name 'MineInfo' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+/data/data/com.termux/files/home/QuickSave_Android_1.0/src/Core/FtmSidecarStore.cs(484,45): error CS0246: The type or namespace name 'AppliedSidecar' could not be found (are you missing a using directive or an assembly reference?) [/data/data/com.termux/files/home/QuickSave_Android_1.0/QuickSave.csproj]
+    0 Warning(s)
+    8 Error(s)
+
+Time Elapsed 00:01:08.07

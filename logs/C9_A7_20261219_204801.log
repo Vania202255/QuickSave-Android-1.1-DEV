@@ -1,0 +1,210 @@
+PROJECT=/data/data/com.termux/files/home/QuickSave_Android_1.0
+SOURCE=/storage/emulated/0/Download/mods 2.0
+CYCLE=9
+AGENT=7
+MODEL=opencode/nemotron-3.5-lightning-free
+START=2026-12-19T20:48:01+02:00
+------------------------------------------
+[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead . 
+> build · nemotron-3.5-lightning-free
+[0m✗ [0mRead MASTER_RULES.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/MASTER_RULES.md
+[0m✗ [0mRead MASTER_TASK.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/MASTER_TASK.md
+[0m✗ [0mRead MODEL_CHAIN.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/MODEL_CHAIN.md
+[0m✗ [0mRead AGENT_HANDOFF_TEMPLATE.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/AGENT_HANDOFF_TEMPLATE.md
+[0m✗ [0mRead SOURCE_MATERIALS_INDEX.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/SOURCE_MATERIALS_INDEX.md
+[0m→ [0mRead .state 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead handoffs 
+[0m→ [0mRead src 
+[0m→ [0mRead .state/PROJECT_STATUS.md 
+[0m→ [0mRead manifest.json 
+[0m→ [0mRead QuickSave.csproj 
+> build · nemotron-3.5-lightning-free
+Let me explore the source code structure and previous handoffs to understand what's already been implemented.
+[0m✗ [0mRead Core failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/Core
+[0m✗ [0mRead Lib failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/Lib
+
+Did you mean one of these?
+/data/data/com.termux/files/home/QuickSave_Android_1.0/lib
+[0m✗ [0mRead Api failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/Api
+[0m→ [0mRead src 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/Api 
+[0m→ [0mRead src/Lib 
+[0m→ [0mRead src/Core 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/Api/QuickSaveApi.cs 
+[0m→ [0mRead src/Api/IQuickSaveAPI.cs 
+[0m→ [0mRead src/Core/SlotStore.cs 
+[0m→ [0mRead src/Core/TypeAudit.cs 
+[0m→ [0mRead src/Core/SnapshotBuilder.cs 
+[0m→ [0mRead src/Core/SaveService.cs 
+> build · nemotron-3.5-lightning-free
+Let me read the remaining source files.
+[0m→ [0mRead src/Core/Hashing.cs 
+[0m→ [0mRead src/Core/FileOps.cs 
+[0m→ [0mRead src/Core/Generation.cs 
+[0m→ [0mRead src/Core/KeyValueFile.cs 
+[0m→ [0mRead src/Core/ModLog.cs 
+[0m→ [0mRead src/Core/FtmSidecarStore.cs 
+> build · nemotron-3.5-lightning-free
+[0m✗ [0mRead ModConfig.cs failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/ModConfig.cs
+[0m✗ [0mRead ModEntry.cs failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/ModEntry.cs
+[0m→ [0mRead src/Lib/Main.cs 
+[0m→ [0mRead i18n/default.json 
+[0m→ [0mRead i18n/ru.json 
+> build · nemotron-3.5-lightning-free
+Let me find the ModConfig and ModEntry files.
+[0m→ [0mRead lib 
+[0m✱ [0mGrep "ModConfig|ModEntry" [90min . · 66 matches[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/ModEntry.cs 
+[0m→ [0mRead src/ModConfig.cs 
+> build · nemotron-3.5-lightning-free
+Let me check the existing logs, reports, release files, and tests.
+[0m→ [0mRead logs 
+[0m→ [0mRead tests 
+[0m→ [0mRead reports 
+[0m→ [0mRead release 
+[0m→ [0mRead .tmp-docs 
+> build · nemotron-3.5-lightning-free
+[0m✗ [0mRead handoffs/SESSION10_ICEMAN_FREE_20261219.md failed
+[91m[1mError: [0mFile not found: /data/data/com.termux/files/home/QuickSave_Android_1.0/handoffs/SESSION10_ICEMAN_FREE_20261219.md
+[0m→ [0mRead tests/QuickSave.Tests 
+[0m→ [0mRead reports/SESSION10_ICEMAN_FREE_20261219.md 
+[0m→ [0mRead reports/DELIVERABLE_SHA256SUMS_session10_before_source_rebuild.txt 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead tests/QuickSave.Tests/QuickSave.Tests.csproj 
+[0m→ [0mRead tests/QuickSave.Tests/Program.cs 
+> build · nemotron-3.5-lightning-free
+Now I have a thorough understanding of the codebase. Let me verify the build and tests still pass, then prepare the handoff.
+[0m$ [0mdotnet build -c Release -v minimal 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.57
+> build · nemotron-3.5-lightning-free
+[0m$ [0mdotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release 2>&1
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+PASS generation build and verify
+PASS signed generation with wrong XML root is rejected
+PASS commit first generation
+PASS commit rotates generations and cleans trash
+PASS commit over damaged active moves it to corrupt
+PASS prepared journal recovery removes staging
+PASS orphan staging removed without journal
+PASS recovery rolls COMMITTING forward before moves
+PASS recovery rolls COMMITTING forward after previous stashed
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+Build and tests pass. Now let me check the release zips and prepare the handoff.
+[0m$ [0mcat release/QuickSave_ANDROID_1.0.zip.sha256
+14f06920cbcc19441a5298b1fd283ee56b06e961040c056b60ac5f7b7cfe4acc  release/QuickSave_ANDROID_1.0.zip
+[0m$ [0mcat release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+c884b8ba0a190570f5129a6c78f786aa50444d67a4a39bb6c2a7a9ddae995bec  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+> build · nemotron-3.5-lightning-free
+Let me check the format of existing handoffs for reference.
+[0m→ [0mRead handoffs/HANDOFF_20261219_session10_iceman_free.md 
+> build · nemotron-3.5-lightning-free
+Now I understand the full state. Let me create the handoff for the next agent/cycle. The project has functionally complete code (build passes, 30/30 tests pass), but lacks Android device runtime evidence for full completion.
+[0m$ [0mls -la release/
+total 4871
+drwx------.  2 u0_a335 u0_a335    3452 Dec 19 20:43 .
+drwx------. 17 u0_a335 u0_a335    3452 Dec 19 20:43 ..
+-rw-------.  1 u0_a335 u0_a335   49979 Dec 19 20:43 QuickSave_ANDROID_1.0.zip
+-rw-------.  1 u0_a335 u0_a335     100 Dec 19 20:47 QuickSave_ANDROID_1.0.zip.sha256
+-rw-------.  1 u0_a335 u0_a335 4911696 Dec 19 20:47 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+-rw-------.  1 u0_a335 u0_a335     120 Dec 19 20:47 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+> build · nemotron-3.5-lightning-free
+[0m← [0mWrite handoffs/HANDOFF_20261219_session11_iceman_free.md
+Created file successfully: handoffs/HANDOFF_20261219_session11_iceman_free.md
+> build · nemotron-3.5-lightning-free
+Now let me verify the PROJECT_STATUS.md is consistent with the current state.
+[0m→ [0mRead .state/PROJECT_STATUS.md 
+> build · nemotron-3.5-lightning-free
+Let me verify the SHA256 checksums match the actual files.
+[0m$ [0msha256sum release/QuickSave_ANDROID_1.0.zip && cat release/QuickSave_ANDROID_1.0.zip.sha256
+14f06920cbcc19441a5298b1fd283ee56b06e961040c056b60ac5f7b7cfe4acc  release/QuickSave_ANDROID_1.0.zip
+14f06920cbcc19441a5298b1fd283ee56b06e961040c056b60ac5f7b7cfe4acc  release/QuickSave_ANDROID_1.0.zip
+[0m$ [0msha256sum release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip && cat release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+c884b8ba0a190570f5129a6c78f786aa50444d67a4a39bb6c2a7a9ddae995bec  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+c884b8ba0a190570f5129a6c78f786aa50444d67a4a39bb6c2a7a9ddae995bec  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+> build · nemotron-3.5-lightning-free
+All verifications pass. Let me provide a summary of the current state and what was done.
+
+## Summary
+
+The QuickSave Android 1.0 project is in a functionally complete state with all code features implemented and verified:
+
+### ✅ Confirmed Working
+- **Build**: `dotnet build -c Release -v minimal` — PASS (0 warnings, 0 errors)
+- **Offline logic tests**: 30/30 PASS — covers hashing, KV metadata, generation build/verify, crash recovery, transactions, FTM sidecar snapshots/restore, busy guard
+- **Mod ZIP**: `release/QuickSave_ANDROID_1.0.zip` — SHA256 `14f06920...`
+- **Source/technical report ZIP**: `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` — SHA256 `c884b8ba...`
+- **No originals modified** in `/storage/emulated/0/Download/mods 2.0`
+
+### ✅ Main Fix Already Applied (Session 10)
+- **Save-name pollution from staged load temp name**: Fixed by changing temp name from `__QuickSaveAndroid_LoadTemp__` to `QuickSaveAndroidLoadTemp` (no underscores, namespaced, not a real slot), capturing `Game1.GetSaveGameName(set_value:false)` before load as `ActiveLoad.OriginalSaveName`, and restoring it on completion/failure/stuck cleanup. Both current and legacy temp names are cleaned on startup.
+
+### 📋 Remaining Blockers (All Android Runtime, No Device Available)
+1. No real Android in-game test — save/load cycles, slot isolation, FTM+SVE scenarios, corruption/interruption recovery
+2. Name-based staged load runtime behavior — evidence-based from decompile but NOT device-tested
+3. Save-name restore runtime behavior — needs device confirmation
+4. SMAPI Android button reflection entrypoint — NOT runtime-tested on device
+5. FTM sidecar runtime lifecycle — NOT tested on device
+6. SaveGraph audit completeness — defensive/fail-closed, not proven for full modded graph
+7. SnapshotBuilder skips `cleanupBeforeSave()`/trinket unapply — documented tradeoff
+8. Saves-root identity — NOT device-confirmed
+
+### 📄 Handoff Prepared
+- `handoffs/HANDOFF_20261219_session11_iceman_free.md` — complete documentation of project state, actions, problems fixed, unresolved gaps, and concrete next actions for the next agent/cycle
+- `.state/PROJECT_STATUS.md` — accurately reflects `PROJECT_COMPLETE: NO` with all gaps documented
+
+### 🔄 Next Steps for Subsequent Agent
+- On Android device with SMAPI 4.3+ and Stardew Valley 1.6.15: install the release mod and perform the runtime test checklist
+- Verify all in-game behaviors and capture SMAPI logs
+- Only after real Android evidence: set `PROJECT_COMPLETE: YES` and refresh final deliverable ZIPs
+
+EXIT_CODE=0
+END=2026-12-19T20:52:01+02:00

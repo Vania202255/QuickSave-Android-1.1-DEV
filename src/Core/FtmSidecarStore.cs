@@ -1,0 +1,622 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace QuickSave.Core;
+
+/// <summary>One Farm Type Manager sidecar file captured at quick-save time.</summary>
+internal sealed class FtmManifestEntry
+{
+    /// <summary>Mod directory relative to the Mods root (forward slashes), or "." for the root itself.</summary>
+    public string Owner { get; set; } = ".";
+
+    /// <summary>File name inside <c>&lt;owner&gt;/data</c>; always ends with <c>_QuickSave_SaveData.save</c>.</summary>
+    public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Storage path relative to the generation directory (always <c>ftm/files/&lt;n&gt;.bin</c>).</summary>
+    public string Stored { get; set; } = string.Empty;
+
+    public long Size { get; set; }
+
+    public string Sha256 { get; set; } = string.Empty;
+}
+
+internal sealed class FtmSidecarSet
+{
+    public List<FtmManifestEntry> Entries { get; } = new List<FtmManifestEntry>();
+
+    /// <summary>Raw bytes for each entry, parallel to <see cref="Entries"/>.</summary>
+    public List<byte[]> Payloads { get; } = new List<byte[]>();
+
+    public bool IsEmpty => this.Entries.Count == 0;
+
+    public void Add(string owner, string fileName, byte[] bytes)
+    {
+        this.Entries.Add(new FtmManifestEntry
+        {
+            Owner = owner,
+            FileName = fileName,
+            Stored = FtmSidecarStore.StoredPathFor(this.Entries.Count),
+            Size = bytes.LongLength,
+            Sha256 = Hashing.Sha256Hex(bytes),
+        });
+        this.Payloads.Add(bytes);
+    }
+}
+
+/// <summary>
+/// Captures, stores and restores Farm Type Manager's <c>*_QuickSave_SaveData.save</c>
+/// sidecar files. FTM only writes those files while the QuickSave API reports
+/// <c>IsSaving</c>/<c>IsLoading</c>; they contain FTM's own mid-day state (protected
+/// spawns, expiry trackers) that cannot live inside the vanilla save XML.
+/// </summary>
+internal static class FtmSidecarStore
+{
+    public const string OwnerRoot = ".";
+    public const string Suffix = "_QuickSave_SaveData.save";
+    public const string ManifestRelPath = "ftm/sidecars.kv";
+    public const string FilesRelDir = "ftm/files";
+    public const string FtmUniqueId = "Esca.FarmTypeManager";
+    private const int MaxScanDepth = 3;
+    private const int MaxManifestEntries = 512;
+
+    private static readonly Regex UniqueIdRegex = new Regex("\"UniqueID\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Finds Farm Type Manager's own folder and its content pack folders below
+    /// <paramref name="modsRoot"/>. Returns owners relative to the Mods root in a stable order.
+    /// </summary>
+    public static List<string> FindFtmOwners(string modsRoot, bool diagnostics)
+    {
+        var owners = new List<string>();
+        if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
+        {
+            return owners;
+        }
+
+        string fullRoot = Path.GetFullPath(modsRoot);
+        ScanForFtm(fullRoot, fullRoot, 0, owners, diagnostics);
+        owners.Sort(StringComparer.Ordinal);
+        return owners;
+    }
+
+    private static void ScanForFtm(string modsRoot, string directory, int depth, List<string> owners, bool diagnostics)
+    {
+        string manifestPath = Path.Combine(directory, "manifest.json");
+        if (File.Exists(manifestPath))
+        {
+            string? owner = ClassifyModDirectory(modsRoot, directory, manifestPath);
+            if (owner != null)
+            {
+                owners.Add(owner);
+                ModLog.Debug(diagnostics, "FTM owner detected: " + owner + " (manifest=" + manifestPath + ")");
+                if (owner == OwnerRoot)
+                {
+                    ModLog.Warn("An FTM or FTM content-pack manifest is located directly in the Mods root. SMAPI requires each mod/content pack in its own subfolder; continuing the root scan to find nested FTM folders.");
+                }
+            }
+
+            // A normal nested manifest marks a mod root; don't descend into its private folders.
+            // The Mods root is different: a misplaced manifest there must not hide correctly
+            // nested mods such as Mods/FarmTypeManager from the FTM sidecar scanner.
+            if (!string.Equals(Path.GetFullPath(directory), Path.GetFullPath(modsRoot), StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        if (depth >= MaxScanDepth)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string child in Directory.EnumerateDirectories(directory))
+            {
+                string name = Path.GetFileName(child);
+                if (name.Length == 0 || name[0] == '.' || string.Equals(name, "QuickSaveAndroid", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                ScanForFtm(modsRoot, child, depth + 1, owners, diagnostics);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("FTM scan could not enumerate '" + directory + "': " + ex.Message);
+        }
+    }
+
+    private static string? ClassifyModDirectory(string modsRoot, string directory, string manifestPath)
+    {
+        string text;
+        try
+        {
+            text = File.ReadAllText(manifestPath, Encoding.UTF8);
+        }
+        catch
+        {
+            return null;
+        }
+
+        MatchCollection matches = UniqueIdRegex.Matches(text);
+        if (matches.Count == 0)
+        {
+            return null;
+        }
+
+        bool isFtmItself = false;
+        bool isFtmContentPack = false;
+        int contentPackForIndex = text.IndexOf("\"ContentPackFor\"", StringComparison.OrdinalIgnoreCase);
+        foreach (Match match in matches)
+        {
+            string value = match.Groups[1].Value;
+            if (!string.Equals(value, FtmUniqueId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (contentPackForIndex >= 0 && match.Index > contentPackForIndex)
+            {
+                isFtmContentPack = true;
+            }
+            else
+            {
+                isFtmItself = true;
+            }
+        }
+
+        if (!isFtmItself && !isFtmContentPack)
+        {
+            return null;
+        }
+
+        string relative = Path.GetRelativePath(modsRoot, directory);
+        if (relative == ".")
+        {
+            return OwnerRoot;
+        }
+
+        string manifestRelative = relative.Replace('\\', '/');
+        if (!FileOps.IsSafeRelativePath(manifestRelative, allowSeparators: true))
+        {
+            return null;
+        }
+
+        return manifestRelative;
+    }
+
+    public static string StoredPathFor(int index)
+    {
+        return FilesRelDir + "/" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".bin";
+    }
+
+    /// <summary>
+    /// Reads every live <c>*_QuickSave_SaveData.save</c> file from each owner's <c>data</c> folder.
+    /// </summary>
+    public static FtmSidecarSet CaptureLive(string modsRoot, IEnumerable<string> owners, bool diagnostics)
+    {
+        var set = new FtmSidecarSet();
+        if (string.IsNullOrWhiteSpace(modsRoot))
+        {
+            return set;
+        }
+
+        foreach (string owner in owners.Distinct(StringComparer.Ordinal).OrderBy(o => o, StringComparer.Ordinal))
+        {
+            string ownerDir = ResolveOwnerDir(modsRoot, owner);
+            string dataDir = Path.Combine(ownerDir, "data");
+            if (!Directory.Exists(dataDir))
+            {
+                ModLog.Debug(diagnostics, "FTM sidecar data folder is missing for owner '" + owner + "': " + dataDir);
+                continue;
+            }
+
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(dataDir, "*" + Suffix, SearchOption.TopDirectoryOnly);
+            }
+            catch (Exception ex)
+            {
+                throw new IOException("cannot enumerate FTM sidecar folder '" + dataDir + "': " + ex.Message, ex);
+            }
+
+            Array.Sort(files, StringComparer.Ordinal);
+            ModLog.Debug(diagnostics, "FTM sidecar scan owner='" + owner + "' dataDir='" + dataDir + "' matchingFiles=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach (string file in files)
+            {
+                string name = Path.GetFileName(file);
+                if (!IsValidSidecarFileName(name))
+                {
+                    continue;
+                }
+
+                var attributes = File.GetAttributes(file);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    ModLog.Warn("Skipped symlinked FTM sidecar: " + file);
+                    continue;
+                }
+
+                byte[] bytes = File.ReadAllBytes(file);
+                set.Add(owner, name, bytes);
+                ModLog.Debug(diagnostics, "FTM sidecar captured: " + owner + " data/" + name + " (" + bytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes)");
+            }
+        }
+
+        return set;
+    }
+
+    public static byte[] BuildManifest(FtmSidecarSet set)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["format"] = "1",
+            ["kind"] = "ftm-sidecars",
+            ["count"] = set.Entries.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        for (int index = 0; index < set.Entries.Count; index++)
+        {
+            FtmManifestEntry entry = set.Entries[index];
+            string prefix = "m" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+            values[prefix + "owner"] = entry.Owner;
+            values[prefix + "file"] = entry.FileName;
+            values[prefix + "stored"] = entry.Stored;
+            values[prefix + "size"] = entry.Size.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            values[prefix + "sha256"] = entry.Sha256;
+        }
+
+        return KeyValueFile.SerializeToBytes(values);
+    }
+
+    /// <summary>Writes the sidecar payloads and manifest below a generation directory.</summary>
+    public static void WriteToGeneration(string generationDir, FtmSidecarSet set, bool diagnostics)
+    {
+        if (set.Entries.Count != set.Payloads.Count)
+        {
+            throw new InvalidOperationException("FTM sidecar set is inconsistent");
+        }
+
+        // Always write a manifest (even when empty) so READY can seal the exact sidecar set.
+        for (int index = 0; index < set.Entries.Count; index++)
+        {
+            FtmManifestEntry entry = set.Entries[index];
+            string expectedStored = StoredPathFor(index);
+            if (!string.Equals(entry.Stored, expectedStored, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("unexpected FTM stored path");
+            }
+
+            string target = FileOps.ResolveUnder(generationDir, expectedStored);
+            FileOps.WriteAllBytesDurable(target, set.Payloads[index]);
+        }
+
+        byte[] manifest = BuildManifest(set);
+        FileOps.WriteAllBytesDurable(FileOps.ResolveUnder(generationDir, ManifestRelPath), manifest);
+        ModLog.Debug(diagnostics, "FTM sidecar manifest written: " + set.Entries.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " file(s)");
+    }
+
+    public static List<FtmManifestEntry> ParseManifest(byte[] manifestBytes)
+    {
+        Dictionary<string, string> values = KeyValueFile.Parse(manifestBytes);
+        if (KeyValueFile.Get(values, "format") != "1" || KeyValueFile.Get(values, "kind") != "ftm-sidecars")
+        {
+            throw new FormatException("unsupported FTM sidecar manifest");
+        }
+
+        int count = KeyValueFile.GetInt(values, "count", -1);
+        if (count < 0 || count > MaxManifestEntries)
+        {
+            throw new FormatException("invalid FTM sidecar count");
+        }
+
+        var entries = new List<FtmManifestEntry>(count);
+        for (int index = 0; index < count; index++)
+        {
+            string prefix = "m" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+            var entry = new FtmManifestEntry
+            {
+                Owner = KeyValueFile.Require(values, prefix + "owner"),
+                FileName = KeyValueFile.Require(values, prefix + "file"),
+                Stored = KeyValueFile.Require(values, prefix + "stored"),
+                Size = KeyValueFile.GetLong(values, prefix + "size", -1),
+                Sha256 = KeyValueFile.Require(values, prefix + "sha256"),
+            };
+            if (!IsValidOwner(entry.Owner))
+            {
+                throw new FormatException("invalid FTM sidecar owner");
+            }
+
+            if (!IsValidSidecarFileName(entry.FileName))
+            {
+                throw new FormatException("invalid FTM sidecar file name");
+            }
+
+            if (!string.Equals(entry.Stored, StoredPathFor(index), StringComparison.Ordinal))
+            {
+                throw new FormatException("invalid FTM sidecar storage path");
+            }
+
+            if (entry.Size < 0 || entry.Sha256.Length != 64)
+            {
+                throw new FormatException("invalid FTM sidecar stamp");
+            }
+
+            entries.Add(entry);
+        }
+
+        return entries;
+    }
+
+    /// <summary>Verifies payload files of a sidecar manifest inside a generation directory.</summary>
+    public static bool VerifyStoredPayloads(string generationDir, List<FtmManifestEntry> entries, out string error)
+    {
+        foreach (FtmManifestEntry entry in entries)
+        {
+            string path;
+            try
+            {
+                path = FileOps.ResolveUnder(generationDir, entry.Stored);
+            }
+            catch (Exception ex)
+            {
+                error = "unsafe stored sidecar path: " + ex.Message;
+                return false;
+            }
+
+            if (!File.Exists(path))
+            {
+                error = "stored sidecar payload is missing: " + entry.Stored;
+                return false;
+            }
+
+            FileStamp stamp = Hashing.StampFile(path);
+            if (stamp.Size != entry.Size || !string.Equals(stamp.Sha256, entry.Sha256, StringComparison.Ordinal))
+            {
+                error = "stored sidecar payload is damaged: " + entry.Stored;
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    public static bool IsValidSidecarFileName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > 240)
+        {
+            return false;
+        }
+
+        if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name.IndexOf('\0') >= 0 || name == "." || name == "..")
+        {
+            return false;
+        }
+
+        return name.EndsWith(Suffix, StringComparison.Ordinal) && name.Length > Suffix.Length;
+    }
+
+    public static bool IsValidOwner(string owner)
+    {
+        if (owner == OwnerRoot)
+        {
+            return true;
+        }
+
+        return FileOps.IsSafeRelativePath(owner, allowSeparators: true);
+    }
+
+    public static string ResolveOwnerDir(string modsRoot, string owner)
+    {
+        if (owner == OwnerRoot)
+        {
+            return Path.GetFullPath(modsRoot);
+        }
+
+        return FileOps.ResolveUnder(modsRoot, owner);
+    }
+
+    /// <summary>
+    /// Restores a generation's sidecar set into the live FTM folders. Every stored payload
+    /// is hash-verified before any live file is touched. Existing live sidecar files that
+    /// are not part of the snapshot are moved to quarantine (never deleted). The returned
+    /// transaction can roll the live folder back to its previous bytes.
+    /// </summary>
+    public static FtmRestoreTransaction PrepareRestore(string generationDir, string modsRoot, string quarantineDir, bool diagnostics)
+    {
+        var transaction = new FtmRestoreTransaction();
+        string manifestPath = FileOps.ResolveUnder(generationDir, ManifestRelPath);
+        if (!File.Exists(manifestPath))
+        {
+            // A generation without a sidecar manifest has an empty sidecar set.
+            return transaction;
+        }
+
+        List<FtmManifestEntry> entries = ParseManifest(File.ReadAllBytes(manifestPath));
+        if (!VerifyStoredPayloads(generationDir, entries, out string verifyError))
+        {
+            throw new InvalidOperationException(verifyError);
+        }
+
+        if (entries.Count == 0)
+        {
+            return transaction;
+        }
+
+        if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
+        {
+            throw new InvalidOperationException("Mods folder is unavailable; cannot restore FTM sidecars");
+        }
+
+        modsRoot = Path.GetFullPath(modsRoot);
+
+        var planned = new List<(FtmManifestEntry Entry, string DataDir, string Target, byte[] Bytes)>();
+        foreach (FtmManifestEntry entry in entries)
+        {
+            string ownerDir = ResolveOwnerDir(modsRoot, entry.Owner);
+            if (!Directory.Exists(ownerDir))
+            {
+                // The pack or FTM itself is no longer installed; its sidecar is irrelevant now.
+                transaction.Skipped.Add(entry.Owner + " data/" + entry.FileName + " (owner folder missing)");
+                ModLog.Warn("FTM sidecar skipped, owner folder is missing: " + entry.Owner);
+                continue;
+            }
+
+            string dataDir = Path.Combine(ownerDir, "data");
+            if (!Directory.Exists(dataDir))
+            {
+                Directory.CreateDirectory(dataDir);
+            }
+
+            string target = Path.GetFullPath(Path.Combine(dataDir, entry.FileName));
+            if (!FileOps.IsWithin(dataDir, target))
+            {
+                throw new InvalidOperationException("FTM sidecar target escapes its data folder");
+            }
+
+            string storedPath = FileOps.ResolveUnder(generationDir, entry.Stored);
+            byte[] bytes = File.ReadAllBytes(storedPath);
+            planned.Add((entry, dataDir, target, bytes));
+        }
+
+        try
+        {
+            foreach (var item in planned)
+            {
+                byte[]? previous = File.Exists(item.Target) ? File.ReadAllBytes(item.Target) : null;
+                FileOps.WriteAllBytesDurable(item.Target, item.Bytes);
+                transaction.Applied.Add((item.Target, previous));
+                ModLog.Debug(diagnostics, "FTM sidecar restored: " + item.Entry.Owner + " data/" + item.Entry.FileName);
+            }
+
+            // Quarantine stale *_QuickSave_SaveData.save files that are not part of this snapshot.
+            var listedTargets = new HashSet<string>(planned.Select(p => p.Target), StringComparer.Ordinal);
+            foreach (var group in planned.GroupBy(p => p.DataDir, StringComparer.Ordinal))
+            {
+                string dataDir = group.Key;
+                foreach (string live in Directory.GetFiles(dataDir, "*" + Suffix, SearchOption.TopDirectoryOnly))
+                {
+                    string full = Path.GetFullPath(live);
+                    if (listedTargets.Contains(full))
+                    {
+                        continue;
+                    }
+
+                    if (!IsValidSidecarFileName(Path.GetFileName(full)))
+                    {
+                        continue;
+                    }
+
+                    // Quarantine by owner folder so equal file names of different packs never collide.
+                    string ownerDir = Path.GetDirectoryName(dataDir)!;
+                    string ownerRelative = Path.GetRelativePath(modsRoot, ownerDir).Replace('\\', '/');
+                    if (ownerRelative == ".")
+                    {
+                        ownerRelative = "_root";
+                    }
+
+                    string quarantineTarget = Path.Combine(quarantineDir, "ftm", ownerRelative, "data", Path.GetFileName(full));
+                    Directory.CreateDirectory(Path.GetDirectoryName(quarantineTarget)!);
+                    string unique = UniquePath(quarantineTarget);
+                    File.Move(full, unique);
+                    transaction.Quarantined.Add((full, unique));
+                    ModLog.Debug(diagnostics, "FTM stale sidecar quarantined: " + ownerRelative + " data/" + Path.GetFileName(full));
+                }
+            }
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+
+        return transaction;
+    }
+
+    private static string UniquePath(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            return path;
+        }
+
+        for (int i = 1; i < 10000; i++)
+        {
+            string candidate = path + "." + i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new IOException("cannot allocate a unique quarantine path");
+    }
+}
+
+internal sealed class FtmRestoreTransaction
+{
+    public List<(string Target, byte[]? Previous)> Applied { get; } = new List<(string, byte[]?)>();
+
+    public List<(string Original, string Quarantined)> Quarantined { get; } = new List<(string, string)>();
+
+    public List<string> Skipped { get; } = new List<string>();
+
+    public int RestoredCount => this.Applied.Count;
+
+    /// <summary>Returns the live FTM folders to their exact pre-restore state. Best effort.</summary>
+    public bool Rollback()
+    {
+        bool ok = true;
+        for (int index = this.Applied.Count - 1; index >= 0; index--)
+        {
+            var item = this.Applied[index];
+            try
+            {
+                if (item.Previous == null)
+                {
+                    if (File.Exists(item.Target))
+                    {
+                        File.Delete(item.Target);
+                    }
+                }
+                else
+                {
+                    FileOps.WriteAllBytesDurable(item.Target, item.Previous);
+                }
+            }
+            catch (Exception ex)
+            {
+                ok = false;
+                ModLog.Error("FTM sidecar rollback failed for '" + item.Target + "': " + ex.Message);
+            }
+        }
+
+        for (int index = this.Quarantined.Count - 1; index >= 0; index--)
+        {
+            var item = this.Quarantined[index];
+            try
+            {
+                if (File.Exists(item.Quarantined))
+                {
+                    File.Move(item.Quarantined, item.Original, overwrite: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                ok = false;
+                ModLog.Error("FTM quarantined sidecar could not be moved back: " + ex.Message);
+            }
+        }
+
+        this.Applied.Clear();
+        this.Quarantined.Clear();
+        return ok;
+    }
+}

@@ -1,0 +1,1230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using QuickSave.API;
+using StardewModdingAPI;
+using StardewValley;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Orchestrates manual quick save and quick load on the game thread.
+///
+/// Save: validate state -> SavingEvent (FTM writes its sidecar) -> extract FTM objects ->
+/// type audit -> build + serialize vanilla XML -> capture FTM sidecar bytes -> restore
+/// extracted objects -> SavedEvent -> sealed file transaction.
+///
+/// Load: select + verify a generation -> deferred to the next UpdateTicked (SMAPI's
+/// Android button closes the options menu after TryLoad returns) -> restore FTM sidecars ->
+/// LoadingEvent -> SaveGame.Load -> wait for SaveLoaded/UpdateTicked -> LoadedEvent.
+/// </summary>
+internal sealed class SaveService
+{
+    private const int LoadTimeoutSeconds = 120;
+    private const int LoadStartGraceMs = 8000;
+    private static readonly TimeSpan StuckBusyAge = TimeSpan.FromMinutes(10);
+
+    private readonly ModConfig config;
+    private readonly QuickSaveApi api;
+    private readonly Func<string> savesRootProvider;
+    private readonly Func<string?> modsRootProvider;
+    private readonly Func<string, object?, string> translate;
+    private readonly Action<string, bool> hud;
+    private readonly BusyGuard busy = new BusyGuard();
+
+    private long attempts;
+
+    // Deferred load: TryLoad validated and reserved the busy token; the real load starts on the next tick.
+    private bool loadPending;
+    private LoadSelection? pendingSelection;
+    private string pendingSlot = string.Empty;
+    private string pendingToken = string.Empty;
+    private string pendingSource = string.Empty;
+    private string pendingAttempt = string.Empty;
+
+    private ActiveLoad? activeLoad;
+    private bool recoveryNotifyPending;
+    // If restoring the original save name fails after a staged load, keep retrying so a
+    // later vanilla save cannot be written under the temporary load folder name.
+    private string? pendingSaveNameRestore;
+    private long nextSaveNameRestoreMs;
+
+    public SaveService(
+        ModConfig config,
+        QuickSaveApi api,
+        Func<string> savesRootProvider,
+        Func<string?> modsRootProvider,
+        Func<string, object?, string> translate,
+        Action<string, bool> hud)
+    {
+        this.config = config;
+        this.api = api;
+        this.savesRootProvider = savesRootProvider;
+        this.modsRootProvider = modsRootProvider;
+        this.translate = translate;
+        this.hud = hud;
+    }
+
+    public bool IsBusy => this.busy.IsBusy || this.loadPending || this.activeLoad != null;
+
+    public bool IsLoadActive => this.loadPending || this.activeLoad != null;
+
+    private bool Diagnostics => this.config.EnableDiagnostics;
+
+    // ------------------------------------------------------------------
+    // Startup recovery
+    // ------------------------------------------------------------------
+
+    public void RecoverOnStartup()
+    {
+        try
+        {
+            SlotStore store = this.GetStore();
+            bool changed = store.RecoverAll(this.Diagnostics);
+            this.CleanupStaleLoadStaging();
+            ModLog.Info("Startup recovery completed (changed=" + changed.ToString() + ").");
+            if (changed)
+            {
+                this.recoveryNotifyPending = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("Startup recovery failed: " + ex);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Save
+    // ------------------------------------------------------------------
+
+    public bool TryManualSave(string source)
+    {
+        string attempt = this.NextAttempt("save");
+        if (!this.TryReserveBusy("save", out string token))
+        {
+            this.Show("notify.busy", true);
+            return false;
+        }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        bool savingFlag = false;
+        bool savedEventRaised = false;
+        FtmExtraction? extraction = null;
+        try
+        {
+            ModLog.Info("[" + attempt + "] save requested (source=" + source + ")");
+            if (!this.CheckGameReady(isSave: true, out string denyKey))
+            {
+                ModLog.Info("[" + attempt + "] save denied: " + denyKey);
+                this.Show(denyKey, true);
+                return false;
+            }
+
+            this.Show("notify.saving", false);
+            SlotStore store = this.GetStore();
+            string slot = this.ResolveSlot();
+            string? modsRoot = this.config.EnableFtmSidecarSnapshots ? this.modsRootProvider() : null;
+            List<string> ftmOwners = modsRoot != null && this.config.EnableFtmSidecarSnapshots
+                ? FtmSidecarStore.FindFtmOwners(modsRoot, this.Diagnostics)
+                : new List<string>();
+            if (this.config.EnableFtmSidecarSnapshots)
+            {
+                ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "]");
+                if (modsRoot == null)
+                {
+                    ModLog.Warn("[" + attempt + "] FTM sidecar snapshots are enabled but the Mods folder is unavailable; FTM QuickSave sidecar files cannot be captured/restored for this save. Configure ModsRootPath or verify mod folder layout.");
+                }
+            }
+
+            ModLog.Debug(this.Diagnostics, "[" + attempt + "] API subscribers: " + this.api.DescribeHandlers());
+
+            // 1. Saving lifecycle: Farm Type Manager writes its _QuickSave sidecar and
+            //    removes tracked spawns/objects from the live world here.
+            this.api.SetSaving(true);
+            savingFlag = true;
+            EventRaiseResult savingRaise = this.api.RaiseSaving();
+            ModLog.Info("[" + attempt + "] SavingEvent raised (handlers=" + savingRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + savingRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (savingRaise.AnyFailed)
+            {
+                throw new SaveAbortedException("SavingEvent handler failed: " + savingRaise.FailureSummary);
+            }
+            if (ftmOwners.Count > 0 && savingRaise.HandlerCount == 0)
+            {
+                ModLog.Warn("[" + attempt + "] FTM owners were discovered (" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + ") but SavingEvent has 0 handlers; FTM may not have received the QuickSave lifecycle event.");
+            }
+
+            // 2. Temporarily pull Farm Type Manager objects out of location.objects so the
+            //    vanilla serializer never sees a FarmTypeManager type.
+            extraction = SaveGraphInspector.ExtractFtmObjects();
+            ModLog.Info("[" + attempt + "] temporarily extracted " + extraction.Objects.Count.ToString(CultureInfo.InvariantCulture) + " Farm Type Manager object(s).");
+
+            // 3. Fail-closed preflight audit of the remaining polymorphic slots.
+            TypeAuditResult audit = SaveGraphInspector.Audit(this.Diagnostics);
+            if (!audit.Ok)
+            {
+                string detail = string.Join("; ", audit.Findings.Take(8).Select(f => f.Slot + " -> " + f.TypeName + " [" + f.Assembly + "]"));
+                throw new SaveAbortedException("unsupported mod types in the save graph (" + audit.Findings.Count.ToString(CultureInfo.InvariantCulture) + "): " + detail);
+            }
+
+            // 4. Build and serialize the vanilla save snapshot.
+            SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
+            ModLog.Info("[" + attempt + "] snapshot serialized: data=" + payload.DataBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.DataBytes) + "), info=" + payload.InfoBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.InfoBytes) + ").");
+
+            // 5. Capture the FTM sidecar files FTM just wrote for this quick save.
+            var ftmSet = new FtmSidecarSet();
+            if (this.config.EnableFtmSidecarSnapshots && modsRoot != null && ftmOwners.Count > 0)
+            {
+                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, this.Diagnostics);
+            }
+
+            if (modsRoot != null)
+            {
+                ModLog.Info("[" + attempt + "] FTM sidecars captured for snapshot: " + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " file(s).");
+                if (ftmOwners.Count > 0 && ftmSet.Entries.Count == 0)
+                {
+                    ModLog.Warn("[" + attempt + "] FTM owners were discovered but no QuickSave sidecar files were captured; verify FTM wrote its _QuickSave_SaveData.save files and the sidecar pattern is supported.");
+                }
+            }
+
+            // 6. Put the extracted FTM objects back before SavedEvent runs, and verify each one.
+            bool restored = SaveGraphInspector.RestoreFtmObjects(extraction, out string restoreError);
+            if (!restored)
+            {
+                throw new SaveAbortedException("could not restore extracted Farm Type Manager objects: " + restoreError);
+            }
+
+            extraction = null; // everything is back in the live world
+
+            // 7. Saved lifecycle: FTM resets its GameIsSaving flag and restores protected spawns
+            //    from the sidecar it keeps in memory.
+            EventRaiseResult savedRaise = this.api.RaiseSaved();
+            savedEventRaised = true;
+            ModLog.Info("[" + attempt + "] SavedEvent raised (handlers=" + savedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + savedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            this.api.SetSaving(false);
+            savingFlag = false;
+            if (savedRaise.AnyFailed)
+            {
+                throw new SaveAbortedException("SavedEvent handler failed: " + savedRaise.FailureSummary);
+            }
+
+            // 8. Seal the generation through the crash-safe store.
+            string txId = this.NextTxId("save");
+            string nonce = Guid.NewGuid().ToString("N");
+            GenerationBuild build = GenerationFiles.Build(slot, nonce, txId, payload.DataBytes, payload.InfoBytes, ftmSet, payload.Summary);
+            ModLog.Info("[" + attempt + "] committing generation to slot '" + slot + "' (tx=" + txId + ", nonce=" + nonce + ").");
+            CommitResult commit = store.Commit(slot, build, txId, nonce, this.Diagnostics);
+            if (!commit.Ok)
+            {
+                throw new SaveAbortedException("commit failed: " + commit.Error);
+            }
+
+            string saveName = payload.Summary.SaveName.Length > 0 ? payload.Summary.SaveName : slot;
+            ModLog.Info("[" + attempt + "] SAVE OK slot='" + slot + "' action=" + commit.Action + " nonce=" + nonce + " dataSha256=" + Hashing.Sha256Hex(payload.DataBytes) + " infoSha256=" + Hashing.Sha256Hex(payload.InfoBytes) + " ftmFiles=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " durationMs=" + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
+            this.Show("button.save.done", false, new { save = saveName });
+            if (this.recoveryNotifyPending)
+            {
+                this.recoveryNotifyPending = false;
+                this.Show("notify.recovered", false);
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            string reason = ShortReason(ex);
+            ModLog.Error("[" + attempt + "] SAVE FAILED: " + reason + (ex is SaveAbortedException ? string.Empty : " | " + ex));
+            this.Show("button.save.failed", true, new { reason });
+            return false;
+        }
+        finally
+        {
+            // If anything threw after objects were extracted, put them back (best effort, verified).
+            if (extraction != null)
+            {
+                try
+                {
+                    if (!SaveGraphInspector.RestoreFtmObjects(extraction, out string error))
+                    {
+                        ModLog.Error("[" + attempt + "] cleanup could not restore all extracted objects: " + error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error("[" + attempt + "] cleanup of extracted objects threw: " + ex.Message);
+                }
+            }
+
+            // If SavingEvent ran but SavedEvent did not, still notify subscribers so FTM's
+            // GameIsSaving flag is reset and its protected spawns are re-added to the world.
+            if (savingFlag && !savedEventRaised)
+            {
+                try
+                {
+                    EventRaiseResult late = this.api.RaiseSaved();
+                    ModLog.Warn("[" + attempt + "] SavedEvent raised during failure cleanup (handlers=" + late.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + late.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+                    if (late.AnyFailed)
+                    {
+                        ModLog.Error("[" + attempt + "] failure cleanup SavedEvent handlers failed: " + late.FailureSummary);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error("[" + attempt + "] failure cleanup SavedEvent threw: " + ex.Message);
+                }
+                finally
+                {
+                    this.api.SetSaving(false);
+                    savingFlag = false;
+                }
+            }
+            else if (savingFlag)
+            {
+                // Defensive: ensure IsSaving is never left stuck true on any unexpected path.
+                this.api.SetSaving(false);
+                savingFlag = false;
+            }
+
+            this.api.SetSaving(false);
+            this.busy.Release(token);
+
+            ModLog.Info("[" + attempt + "] save attempt finished in " + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms.");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Load
+    // ------------------------------------------------------------------
+
+    public bool TryManualLoad(string source)
+    {
+        string attempt = this.NextAttempt("load");
+        if (!this.TryReserveBusy("load", out string token))
+        {
+            this.Show("notify.busy", true);
+            return false;
+        }
+
+        bool handedOff = false;
+        try
+        {
+            ModLog.Info("[" + attempt + "] load requested (source=" + source + ")");
+            if (!this.CheckGameReady(isSave: false, out string denyKey))
+            {
+                ModLog.Info("[" + attempt + "] load denied: " + denyKey);
+                this.Show(denyKey, true);
+                return false;
+            }
+
+            SlotStore store = this.GetStore();
+            string slot = this.ResolveSlot();
+            LoadSelection selection = store.SelectForLoad(slot, this.Diagnostics);
+            if (selection.Kind == "nosave" || selection.Generation == null)
+            {
+                ModLog.Warn("[" + attempt + "] load unavailable for slot '" + slot + "': " + selection.Error);
+                this.Show(selection.Kind == "nosave" ? "button.load.nosave" : "button.load.corrupt", true);
+                return false;
+            }
+
+            if (selection.Kind != "active" && selection.Kind != "previous")
+            {
+                ModLog.Error("[" + attempt + "] load refused: active and previous generations are unusable for slot '" + slot + "': " + selection.Error);
+                this.Show("button.load.corrupt", true);
+                return false;
+            }
+
+            GenerationVerifyResult generation = selection.Generation;
+            ModLog.Info("[" + attempt + "] selected " + selection.Kind + " generation for slot '" + slot + "' (" + generation.DisplayName + ", nonce=" + generation.Nonce + ", dir=" + generation.Dir + ").");
+
+            // Do not call SaveGame.Load from inside the options-button click: SMAPI Android
+            // closes the options page right after TryLoad returns. Start on the next tick.
+            this.loadPending = true;
+            this.pendingSelection = selection;
+            this.pendingSlot = slot;
+            this.pendingToken = token;
+            this.pendingSource = source;
+            this.pendingAttempt = attempt;
+            handedOff = true;
+            this.Show("notify.loading", false);
+            ModLog.Info("[" + attempt + "] load scheduled for the next UpdateTicked.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            string reason = ShortReason(ex);
+            ModLog.Error("[" + attempt + "] LOAD REQUEST FAILED: " + reason + " | " + ex);
+            this.Show("button.load.failed", true, new { reason });
+            return false;
+        }
+        finally
+        {
+            if (!handedOff)
+            {
+                this.busy.Release(token);
+            }
+        }
+    }
+
+    /// <summary>Starts a scheduled load; called at the beginning of UpdateTicked.</summary>
+    private void BeginPendingLoad()
+    {
+        if (!this.loadPending)
+        {
+            return;
+        }
+
+        LoadSelection? selection = this.pendingSelection;
+        string slot = this.pendingSlot;
+        string token = this.pendingToken;
+        string attempt = this.pendingAttempt;
+        string source = this.pendingSource;
+        this.loadPending = false;
+        this.pendingSelection = null;
+        this.pendingSlot = string.Empty;
+        this.pendingToken = string.Empty;
+        this.pendingAttempt = string.Empty;
+        this.pendingSource = string.Empty;
+
+        if (selection?.Generation == null || (selection.Kind != "active" && selection.Kind != "previous"))
+        {
+            ModLog.Error("[" + attempt + "] scheduled load lost its generation selection.");
+            this.Show("button.load.corrupt", true);
+            this.busy.Release(token);
+            return;
+        }
+
+        string txId = this.NextTxId("load");
+        var load = new ActiveLoad
+        {
+            Attempt = attempt,
+            Slot = slot,
+            TxId = txId,
+            Token = token,
+            Selection = selection,
+            Source = source,
+            StartMs = Environment.TickCount64,
+        };
+        this.activeLoad = load;
+
+        try
+        {
+            // Re-check game state: the world may have changed while the load was deferred.
+            if (!this.CheckGameReady(isSave: false, out string denyKey))
+            {
+                throw new LoadAbortedException("game state changed before load started: " + denyKey);
+            }
+
+            // The title screen / menus would interfere with SaveGame.Load's loader.
+            if (Game1.activeClickableMenu != null)
+            {
+                ModLog.Debug(this.Diagnostics, "[" + attempt + "] closing the active menu before loading.");
+                Game1.exitActiveMenu();
+            }
+
+            // 1. Restore FTM sidecars into the live Mods folders before LoadingEvent so
+            //    FTM (and any other subscriber) sees the snapshotted sidecar state.
+            string? modsRoot = this.modsRootProvider();
+            if (this.config.EnableFtmSidecarSnapshots)
+            {
+                string quarantine = Path.Combine(this.GetStore().QuarantineRoot, "ftm-load-" + txId + "-" + Timestamp());
+                FtmRestoreTransaction ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, this.Diagnostics);
+                load.Ftm = ftm;
+                ModLog.Info("[" + attempt + "] FTM sidecars prepared for load: restored=" + ftm.RestoredCount.ToString(CultureInfo.InvariantCulture) + ", quarantinedStale=" + ftm.Quarantined.Count.ToString(CultureInfo.InvariantCulture) + ", skipped=" + ftm.Skipped.Count.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+
+            // 2. Loading lifecycle: IsLoading stays true through SaveLoaded + DayStarted
+            //    (FTM reads its _QuickSave sidecar in DayStarted) until CompleteLoad().
+            this.api.SetLoading(true);
+            load.LoadingFlagSet = true;
+            EventRaiseResult loadingRaise = this.api.RaiseLoading();
+            load.LoadingEventRaised = true;
+            ModLog.Info("[" + attempt + "] LoadingEvent raised (handlers=" + loadingRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadingRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadingRaise.AnyFailed)
+            {
+                throw new LoadAbortedException("LoadingEvent handler failed: " + loadingRaise.FailureSummary);
+            }
+
+            SaveGame.CancelToTitle = false;
+
+            // Android 1.6.15 SaveGame.Load expects a save NAME (folder name under Saves root),
+            // not a full path. It resolves to Saves/<name>/<name> and Saves/<name>/SaveGameInfo.
+            // Stage our generation into a clearly-namespaced temporary save folder, load by name,
+            // then clean it up after the load completes/fails. This never touches the real vanilla slot.
+            //
+            // IMPORTANT: SaveGame.Load sets Game1 save name from the filename (first '_' segment).
+            // The temp name must not start with '_' and must not look like a real slot. We also
+            // capture and restore the original save name so vanilla save identity is not polluted.
+            string tempLoadName = "QuickSaveAndroidLoadTemp";
+            string savesRoot = this.savesRootProvider();
+            string tempLoadDir = Path.Combine(savesRoot, tempLoadName);
+            string capturedOriginal = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            string? pendingOriginal = this.pendingSaveNameRestore;
+            if (!IsKnownTempLoadName(capturedOriginal))
+            {
+                // Current name is a real slot name; this is the authoritative value to restore.
+                load.OriginalSaveName = capturedOriginal;
+                // If a stale pending value exists but the game already has a real name, clear the stale pending value.
+                if (!string.IsNullOrWhiteSpace(pendingOriginal) && !string.Equals(pendingOriginal, capturedOriginal, StringComparison.Ordinal))
+                {
+                    ModLog.Warn("[" + attempt + "] clearing stale pending save-name restore ('" + pendingOriginal + "') because current save name is already real ('" + capturedOriginal + "').");
+                }
+                this.pendingSaveNameRestore = null;
+            }
+            else if (!string.IsNullOrWhiteSpace(pendingOriginal) && !IsKnownTempLoadName(pendingOriginal))
+            {
+                // Current name is stuck on temp staging, but we have the real original from a previous failed restore.
+                load.OriginalSaveName = pendingOriginal;
+                this.pendingSaveNameRestore = null; // re-established by RestoreOriginalSaveName if this attempt fails
+                ModLog.Warn("[" + attempt + "] current save name is temp staging ('" + capturedOriginal + "'); using pending original '" + pendingOriginal + "' for post-load restore.");
+            }
+            else
+            {
+                // Current name is a temp staging name and we have no known-good original.
+                // Leave null; we cannot safely guess the real slot name.
+                load.OriginalSaveName = null;
+                ModLog.Warn("[" + attempt + "] current save name is a temp staging name ('" + capturedOriginal + "') and no known-good original is pending; refusing to guess restore target.");
+            }
+            this.PrepareLoadStaging(tempLoadDir, tempLoadName, selection.Generation, attempt);
+            load.TempLoadDir = tempLoadDir;
+            load.TempLoadName = tempLoadName;
+
+            ModLog.Info("[" + attempt + "] calling SaveGame.Load('" + tempLoadName + "', emergency=false, backup=false) via staged folder '" + tempLoadDir + "' (originalSaveName='" + (load.OriginalSaveName ?? string.Empty) + "').");
+            SaveGame.Load(tempLoadName, false, false);
+            load.CallReturned = true;
+            load.ReturnedMs = Environment.TickCount64;
+            ModLog.Info("[" + attempt + "] SaveGame.Load returned: gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null") + ".");
+        }
+        catch (Exception ex)
+        {
+            string reason = ShortReason(ex);
+            ModLog.Error("[" + attempt + "] load could not start: " + reason + (ex is LoadAbortedException ? string.Empty : " | " + ex));
+            this.FailActiveLoad(load, "could not start load: " + reason);
+        }
+    }
+
+    /// <summary>Watchdog for an active load; called from UpdateTicked.</summary>
+    private void MonitorActiveLoad()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load == null)
+        {
+            return;
+        }
+
+        string attempt = load.Attempt;
+        try
+        {
+            long now = Environment.TickCount64;
+            bool loader = Game1.currentLoader != null;
+            int gameMode = Game1.gameMode;
+
+            if (gameMode == 6 || loader)
+            {
+                if (!load.SawLoadingState)
+                {
+                    load.SawLoadingState = true;
+                    ModLog.Info("[" + attempt + "] loading state observed: gameMode=" + gameMode.ToString(CultureInfo.InvariantCulture) + ", currentLoader=" + (loader ? "set" : "null"));
+                }
+            }
+
+            if (Game1.exitToTitle)
+            {
+                this.FailActiveLoad(load, "the game is exiting to the title screen during the load");
+                return;
+            }
+
+            if (now - load.StartMs > LoadTimeoutSeconds * 1000L)
+            {
+                this.FailActiveLoad(load, "load timed out after " + LoadTimeoutSeconds.ToString(CultureInfo.InvariantCulture) + " seconds");
+                return;
+            }
+
+            // If SaveGame.Load returned but neither a loader nor load mode appeared within
+            // the grace window, something (for example a denied permission prompt) stopped it.
+            if (load.CallReturned && !load.SawLoadingState && !load.SawSaveLoaded && now - load.ReturnedMs > LoadStartGraceMs)
+            {
+                this.FailActiveLoad(load, "SaveGame.Load did not enter loading mode (gameMode=" + gameMode.ToString(CultureInfo.InvariantCulture) + ")");
+                return;
+            }
+
+            if (load.SawSaveLoaded && gameMode == 3 && !loader && Context.IsWorldReady && Game1.currentLocation != null)
+            {
+                this.CompleteActiveLoad(load);
+                return;
+            }
+
+            // Fallback completion: some SMAPI builds may not raise SaveLoaded if the world
+            // became ready during the same frame. DayStarted or a ready world after we saw
+            // loading mode both count, but only once the game is back in normal gameplay.
+            if ((load.SawDayStarted || load.SawLoadingState) && gameMode == 3 && !loader && Context.IsWorldReady && Game1.currentLocation != null && load.CallReturned)
+            {
+                this.CompleteActiveLoad(load);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + attempt + "] load monitor failed: " + ex);
+            this.FailActiveLoad(load, "load monitor error: " + ShortReason(ex));
+        }
+    }
+
+    private void CompleteActiveLoad(ActiveLoad load)
+    {
+        if (!ReferenceEquals(this.activeLoad, load))
+        {
+            return;
+        }
+
+        this.activeLoad = null;
+        long duration = Environment.TickCount64 - load.StartMs;
+        try
+        {
+            // LoadedEvent is raised after IsLoading has returned to false.
+            this.api.SetLoading(false);
+            load.LoadingFlagSet = false;
+            EventRaiseResult loadedRaise = this.api.RaiseLoaded();
+            ModLog.Info("[" + load.Attempt + "] LOAD OK slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadedRaise.AnyFailed)
+            {
+                ModLog.Warn("[" + load.Attempt + "] LoadedEvent handlers failed after the load completed: " + loadedRaise.FailureSummary);
+            }
+
+            string name = load.Selection.Generation != null ? KeyValueFile.Get(load.Selection.Generation.Meta ?? new Dictionary<string, string>(), "saveName", load.Selection.Generation.DisplayName) : load.Slot;
+            this.Show("button.load.done", false, new { save = name.Length > 0 ? name : load.Slot });
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + load.Attempt + "] completion handling failed: " + ex);
+        }
+        finally
+        {
+            this.RestoreOriginalSaveName(load, "load completed");
+            this.CleanupLoadStaging(load, "load completed");
+            load.Ftm = null; // the restored sidecars stay in place on success
+            this.busy.Release(load.Token);
+            ModLog.Info("[" + load.Attempt + "] load attempt finished.");
+        }
+    }
+
+    private void FailActiveLoad(ActiveLoad load, string reason)
+    {
+        if (!ReferenceEquals(this.activeLoad, load))
+        {
+            return;
+        }
+
+        this.activeLoad = null;
+        long duration = Environment.TickCount64 - load.StartMs;
+        try
+        {
+            ModLog.Error("[" + load.Attempt + "] LOAD FAILED slot='" + load.Slot + "' generation=" + load.Selection.Kind + ": " + reason + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null") + ")");
+
+            // Roll back the FTM sidecars to their pre-load bytes (best effort).
+            if (load.Ftm != null)
+            {
+                bool rolledBack = load.Ftm.Rollback();
+                ModLog.Warn("[" + load.Attempt + "] FTM sidecar restore rolled back: " + rolledBack.ToString());
+                load.Ftm = null;
+            }
+
+            SaveGame.CancelToTitle = false;
+            this.api.SetLoading(false);
+            load.LoadingFlagSet = false;
+            EventRaiseResult loadedRaise = this.api.RaiseLoaded();
+            ModLog.Info("[" + load.Attempt + "] LoadedEvent raised after failure (handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            if (loadedRaise.AnyFailed)
+            {
+                ModLog.Warn("[" + load.Attempt + "] LoadedEvent cleanup handlers failed: " + loadedRaise.FailureSummary);
+            }
+
+            this.Show("button.load.failed", true, new { reason = ShortReason(reason.Length > 160 ? reason.Substring(0, 160) : reason) });
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + load.Attempt + "] failure handling threw: " + ex);
+        }
+        finally
+        {
+            this.RestoreOriginalSaveName(load, "load failed");
+            this.CleanupLoadStaging(load, "load failed");
+            this.busy.Release(load.Token);
+            ModLog.Info("[" + load.Attempt + "] load attempt finished in " + duration.ToString(CultureInfo.InvariantCulture) + " ms.");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Game / SMAPI events forwarded by ModEntry
+    // ------------------------------------------------------------------
+
+    public void OnUpdateTicked()
+    {
+        if (this.loadPending)
+        {
+            this.BeginPendingLoad();
+        }
+
+        if (this.activeLoad != null)
+        {
+            this.MonitorActiveLoad();
+        }
+
+        if (this.pendingSaveNameRestore != null)
+        {
+            this.TryRestorePendingSaveName();
+        }
+    }
+
+    public void OnSaveLoaded()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load != null)
+        {
+            load.SawSaveLoaded = true;
+            ModLog.Info("[" + load.Attempt + "] SaveLoaded observed (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ").");
+            return;
+        }
+
+        if (this.recoveryNotifyPending)
+        {
+            this.recoveryNotifyPending = false;
+            this.Show("notify.recovered", false);
+        }
+    }
+
+    public void OnDayStarted()
+    {
+        ActiveLoad? load = this.activeLoad;
+        if (load != null)
+        {
+            load.SawDayStarted = true;
+            ModLog.Info("[" + load.Attempt + "] DayStarted observed while IsLoading=" + this.api.IsLoading.ToString() + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ").");
+        }
+    }
+
+    public void OnReturnedToTitle()
+    {
+        if (this.loadPending)
+        {
+            string attempt = this.pendingAttempt;
+            string token = this.pendingToken;
+            this.loadPending = false;
+            this.pendingSelection = null;
+            this.pendingSlot = string.Empty;
+            this.pendingToken = string.Empty;
+            this.pendingAttempt = string.Empty;
+            this.pendingSource = string.Empty;
+            ModLog.Warn("[" + attempt + "] scheduled load cancelled: game returned to title before it started.");
+            this.busy.Release(token);
+        }
+
+        ActiveLoad? load = this.activeLoad;
+        if (load != null)
+        {
+            this.FailActiveLoad(load, "the game returned to the title screen before the load completed");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+
+    private bool CheckGameReady(bool isSave, out string denyKey)
+    {
+        denyKey = string.Empty;
+        if (!Context.IsWorldReady || Game1.player == null || Game1.currentLocation == null || Game1.exitToTitle)
+        {
+            denyKey = "notify.notready";
+            return false;
+        }
+
+        if (Context.IsMultiplayer)
+        {
+            denyKey = "notify.multiplayer";
+            return false;
+        }
+
+        if (Game1.activeClickableMenu is StardewValley.Menus.TitleMenu)
+        {
+            denyKey = "notify.notready";
+            return false;
+        }
+
+        if (Game1.gameMode != 3 || Game1.currentLoader != null)
+        {
+            denyKey = "notify.playerbusy";
+            return false;
+        }
+
+        if (Game1.eventUp)
+        {
+            denyKey = "notify.event";
+            return false;
+        }
+
+        if (SaveGame.saveInProgress || SaveGame.IsProcessing)
+        {
+            denyKey = "notify.playerbusy";
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryReserveBusy(string operation, out string token)
+    {
+        if (this.busy.TryAcquire(operation, out token))
+        {
+            return true;
+        }
+
+        // A stuck token (for example after a swallowed fatal exception) may be cleared once
+        // it is older than StuckBusyAge. Until then a second operation is rejected.
+        if (this.busy.TryBreakStuck(StuckBusyAge, out string previous))
+        {
+            ModLog.Error("QuickSave busy lock '" + previous + "' was held for over " + StuckBusyAge.TotalMinutes.ToString(CultureInfo.InvariantCulture) + " minutes and has been cleared.");
+
+            // Best-effort cleanup for a stuck in-flight load so we do not leave FTM sidecars
+            // swapped or the QuickSave API in a loading state.
+            ActiveLoad? stuckLoad = this.activeLoad;
+            this.activeLoad = null;
+            this.loadPending = false;
+            this.pendingSelection = null;
+            this.pendingSlot = string.Empty;
+            this.pendingToken = string.Empty;
+            this.pendingAttempt = string.Empty;
+            this.pendingSource = string.Empty;
+
+            if (stuckLoad != null)
+            {
+                this.RestoreOriginalSaveName(stuckLoad, "stuck busy cleanup");
+                this.CleanupLoadStaging(stuckLoad, "stuck busy cleanup");
+            }
+
+            if (stuckLoad?.Ftm != null)
+            {
+                try
+                {
+                    bool rolledBack = stuckLoad.Ftm.Rollback();
+                    ModLog.Warn("Stuck load FTM sidecar rollback: " + rolledBack.ToString());
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error("Stuck load FTM sidecar rollback failed: " + ex.Message);
+                }
+
+                stuckLoad.Ftm = null;
+            }
+
+            if (stuckLoad?.LoadingEventRaised == true)
+            {
+                try
+                {
+                    this.api.SetLoading(false);
+                    EventRaiseResult loadedRaise = this.api.RaiseLoaded();
+                    ModLog.Warn("Raised LoadedEvent after stuck load cleanup (handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error("Stuck load LoadedEvent cleanup failed: " + ex.Message);
+                }
+            }
+
+            this.api.SetSaving(false);
+            this.api.SetLoading(false);
+            return this.busy.TryAcquire(operation, out token);
+        }
+
+        ModLog.Warn("QuickSave is busy (" + this.busy.CurrentOperation + "); rejected " + operation + " request.");
+        token = string.Empty;
+        return false;
+    }
+
+    private SlotStore GetStore()
+    {
+        string root = this.savesRootProvider();
+        ModLog.Debug(this.Diagnostics, "saves root: " + root);
+        return new SlotStore(root);
+    }
+
+    private string ResolveSlot()
+    {
+        ulong uniqueId = Game1.uniqueIDForThisGame;
+        string filtered = string.Empty;
+        try
+        {
+            filtered = SaveGame.FilterFileName(Game1.GetSaveGameName(set_value: false) ?? string.Empty);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Could not read the current save name: " + ex.Message);
+        }
+
+        if (filtered.Length == 0 && Game1.player != null)
+        {
+            filtered = SaveGame.FilterFileName(Game1.player.farmName?.Value ?? string.Empty);
+        }
+
+        if (filtered.Length == 0 && Game1.player != null)
+        {
+            filtered = SaveGame.FilterFileName(Game1.player.Name ?? string.Empty);
+        }
+
+        if (filtered.Length == 0)
+        {
+            filtered = "QuickSave";
+        }
+
+        string slot = filtered + "_" + uniqueId.ToString(CultureInfo.InvariantCulture);
+        if (!SlotStore.IsValidSlot(slot))
+        {
+            throw new InvalidOperationException("computed slot name is not usable: '" + slot + "'");
+        }
+
+        return slot;
+    }
+
+    private string NextAttempt(string kind)
+    {
+        long number = System.Threading.Interlocked.Increment(ref this.attempts);
+        return kind + "-" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture) + "-" + number.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private string NextTxId(string kind)
+    {
+        return kind + "-" + Guid.NewGuid().ToString("N").Substring(0, 16);
+    }
+
+    private void Show(string key, bool error, object? tokens = null)
+    {
+        try
+        {
+            string text = this.translate(key, tokens);
+            this.hud(text, error);
+            ModLog.Info("notify [" + key + "]: " + text);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Could not show notification '" + key + "': " + ex.Message);
+        }
+    }
+
+    private static string ShortReason(Exception ex)
+    {
+        string message = ex.Message ?? string.Empty;
+        message = message.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (message.Length > 180)
+        {
+            message = message.Substring(0, 177) + "...";
+        }
+
+        return ex is SaveAbortedException or LoadAbortedException ? message : (message.Length > 0 ? message : ex.GetType().Name);
+    }
+
+    private static string ShortReason(string message)
+    {
+        message = (message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return message.Length > 180 ? message.Substring(0, 177) + "..." : message;
+    }
+
+    private static string Timestamp()
+    {
+        return DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+    }
+
+    private static bool IsKnownTempLoadName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        return string.Equals(name, "QuickSaveAndroidLoadTemp", StringComparison.Ordinal)
+            || string.Equals(name, "__QuickSaveAndroid_LoadTemp__", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Prepares a temporary save folder under the Saves root that matches the structure
+    /// Android 1.6.15 <c>SaveGame.Load(name)</c> expects: <c>Saves/&lt;name&gt;/&lt;name&gt;</c>
+    /// (main SaveGame XML) and <c>Saves/&lt;name&gt;/SaveGameInfo</c>.
+    /// The folder is namespaced and is never a real vanilla slot. It is cleaned up after load.
+    /// </summary>
+    private void PrepareLoadStaging(string tempLoadDir, string tempLoadName, GenerationVerifyResult generation, string attempt)
+    {
+        if (string.IsNullOrWhiteSpace(tempLoadName) || tempLoadName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new LoadAbortedException("internal load staging name is invalid");
+        }
+
+        string savesRoot = Path.GetFullPath(this.savesRootProvider());
+        string fullTempDir = Path.GetFullPath(tempLoadDir);
+        string savesRootWithSep = savesRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullTempDir.StartsWith(savesRootWithSep, StringComparison.Ordinal) && !string.Equals(fullTempDir, savesRoot, StringComparison.Ordinal))
+        {
+            throw new LoadAbortedException("internal load staging path escaped the saves root");
+        }
+
+        // Safety: never touch a folder that looks like a real vanilla save slot for this game.
+        string currentSlot = this.ResolveSlotSafe();
+        if (string.Equals(tempLoadName, currentSlot, StringComparison.Ordinal))
+        {
+            throw new LoadAbortedException("refusing to stage load into the real vanilla save slot");
+        }
+
+        // Clean any stale temp folder from a previous interrupted load (best effort, namespaced only).
+        if (Directory.Exists(fullTempDir))
+        {
+            Directory.Delete(fullTempDir, recursive: true);
+        }
+
+        Directory.CreateDirectory(fullTempDir);
+        try
+        {
+            string sourceData = generation.DataPath;
+            string sourceInfo = Path.Combine(generation.Dir, GenerationFiles.InfoFileName);
+            if (!File.Exists(sourceData))
+            {
+                throw new FileNotFoundException("generation data file is missing", sourceData);
+            }
+
+            if (!File.Exists(sourceInfo))
+            {
+                throw new FileNotFoundException("generation SaveGameInfo is missing", sourceInfo);
+            }
+
+            File.Copy(sourceData, Path.Combine(fullTempDir, tempLoadName), overwrite: false);
+            File.Copy(sourceInfo, Path.Combine(fullTempDir, GenerationFiles.InfoFileName), overwrite: false);
+            ModLog.Debug(this.Diagnostics, "[" + attempt + "] load staging prepared: " + fullTempDir);
+        }
+        catch
+        {
+            try { if (Directory.Exists(fullTempDir)) { Directory.Delete(fullTempDir, recursive: true); } } catch { }
+            throw;
+        }
+    }
+
+    private void CleanupLoadStaging(ActiveLoad load, string reason)
+    {
+        string? dir = load.TempLoadDir;
+        if (string.IsNullOrWhiteSpace(dir))
+        {
+            return;
+        }
+
+        try
+        {
+            this.DeleteLoadStagingDir(dir, load.Attempt, reason);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("[" + load.Attempt + "] could not clean load staging '" + dir + "': " + ex.Message);
+        }
+        finally
+        {
+            load.TempLoadDir = null;
+            load.TempLoadName = null;
+        }
+    }
+
+    private void CleanupStaleLoadStaging()
+    {
+        try
+        {
+            string savesRoot = Path.GetFullPath(this.savesRootProvider());
+            // Current namespaced temp name and legacy session-9 name (both are exact-known names).
+            this.DeleteLoadStagingDir(Path.Combine(savesRoot, "QuickSaveAndroidLoadTemp"), "startup", "stale temp load folder");
+            this.DeleteLoadStagingDir(Path.Combine(savesRoot, "__QuickSaveAndroid_LoadTemp__"), "startup", "stale legacy temp load folder");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Stale load staging cleanup failed: " + ex.Message);
+        }
+    }
+
+    private void DeleteLoadStagingDir(string dir, string attempt, string reason)
+    {
+        string full = Path.GetFullPath(dir);
+        string savesRoot = Path.GetFullPath(this.savesRootProvider());
+        string savesRootWithSep = savesRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string name = Path.GetFileName(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        bool allowedName = string.Equals(name, "QuickSaveAndroidLoadTemp", StringComparison.Ordinal)
+            || string.Equals(name, "__QuickSaveAndroid_LoadTemp__", StringComparison.Ordinal);
+        if (!full.StartsWith(savesRootWithSep, StringComparison.Ordinal) || !allowedName)
+        {
+            ModLog.Warn("[" + attempt + "] refusing to clean unexpected load staging path: " + full);
+            return;
+        }
+
+        if (Directory.Exists(full))
+        {
+            Directory.Delete(full, recursive: true);
+            ModLog.Debug(this.Diagnostics, "[" + attempt + "] load staging cleaned up (" + reason + "): " + full);
+        }
+    }
+
+    private void RestoreOriginalSaveName(ActiveLoad load, string reason)
+    {
+        string? original = load.OriginalSaveName;
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            return;
+        }
+
+        if (IsKnownTempLoadName(original))
+        {
+            ModLog.Error("[" + load.Attempt + "] refusing to restore temp staging name '" + original + "' as original save name (" + reason + ").");
+            load.OriginalSaveName = null;
+            // Keep any existing pending real original; do not overwrite it with a temp name.
+            return;
+        }
+
+        if (this.TryRestoreSaveName(original, "[" + load.Attempt + "] after " + reason))
+        {
+            load.OriginalSaveName = null;
+            this.pendingSaveNameRestore = null;
+        }
+        else
+        {
+            // Keep for retry; never leave a silent temp-name leak.
+            this.pendingSaveNameRestore = original;
+            load.OriginalSaveName = null;
+        }
+    }
+
+    /// <summary>
+    /// Restores the original vanilla save name after a staged quick load. Returns true when
+    /// the name is already correct or was restored successfully. On failure returns false and
+    /// the caller should keep retrying so a normal vanilla save does not target the temp folder.
+    /// </summary>
+    private bool TryRestoreSaveName(string original, string context)
+    {
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            return true;
+        }
+
+        try
+        {
+            string current = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(current, original, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            Game1.SetSaveName(original);
+            string after = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            if (string.Equals(after, original, StringComparison.Ordinal))
+            {
+                ModLog.Info(context + ": restored original save name ('" + current + "' -> '" + original + "').");
+                return true;
+            }
+
+            ModLog.Error(context + ": save name restore did not stick (current='" + current + "', after='" + after + "', expected='" + original + "').");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error(context + ": could not restore original save name '" + original + "': " + ex.Message);
+            return false;
+        }
+    }
+
+    private void TryRestorePendingSaveName()
+    {
+        string? original = this.pendingSaveNameRestore;
+        if (string.IsNullOrWhiteSpace(original) || this.activeLoad != null || this.loadPending)
+        {
+            return;
+        }
+
+        if (IsKnownTempLoadName(original))
+        {
+            ModLog.Error("pending save-name restore contains temp staging name '" + original + "'; clearing unsafe pending value.");
+            this.pendingSaveNameRestore = null;
+            this.nextSaveNameRestoreMs = 0;
+            return;
+        }
+
+        long now = Environment.TickCount64;
+        if (now < this.nextSaveNameRestoreMs)
+        {
+            return;
+        }
+
+        this.nextSaveNameRestoreMs = now + 5000;
+        if (this.TryRestoreSaveName(original, "pending save-name restore"))
+        {
+            this.pendingSaveNameRestore = null;
+            this.nextSaveNameRestoreMs = 0;
+        }
+    }
+
+    private string ResolveSlotSafe()
+    {
+        try
+        {
+            return this.ResolveSlot();
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private sealed class ActiveLoad
+    {
+        public string Attempt = string.Empty;
+
+        public string Slot = string.Empty;
+
+        public string TxId = string.Empty;
+
+        public string Token = string.Empty;
+
+        public string Source = string.Empty;
+
+        public LoadSelection Selection = new LoadSelection();
+
+        public long StartMs;
+
+        public long ReturnedMs;
+
+        public bool CallReturned;
+
+        public bool SawLoadingState;
+
+        public bool SawSaveLoaded;
+
+        public bool SawDayStarted;
+
+        public bool LoadingFlagSet;
+
+        public bool LoadingEventRaised;
+
+        public FtmRestoreTransaction? Ftm;
+
+        public string? TempLoadDir;
+
+        public string? TempLoadName;
+
+        public string? OriginalSaveName;
+    }
+}
+
+internal sealed class SaveAbortedException : Exception
+{
+    public SaveAbortedException(string message)
+        : base(message)
+    {
+    }
+}
+
+internal sealed class LoadAbortedException : Exception
+{
+    public LoadAbortedException(string message)
+        : base(message)
+    {
+    }
+}

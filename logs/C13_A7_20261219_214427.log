@@ -1,0 +1,1313 @@
+PROJECT=/data/data/com.termux/files/home/QuickSave_Android_1.0
+SOURCE=/storage/emulated/0/Download/mods 2.0
+CYCLE=13
+AGENT=7
+MODEL=opencode/nemotron-3.5-lightning-free
+START=2026-12-19T21:44:27+02:00
+------------------------------------------
+[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead . 
+[0m✱ [0mGlob "**/*" [90min . · 100 matches[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead .state/PROJECT_STATUS.md 
+[0m→ [0mRead manifest.json 
+[0m→ [0mRead run_quicksave_chain.sh 
+[0m→ [0mRead QuickSave.csproj 
+> build · nemotron-3.5-lightning-free
+Now let me explore the source code and the mods 2.0 materials:
+[0m→ [0mRead src 
+[0m→ [0mRead handoffs 
+[0m→ [0mRead logs 
+[0m→ [0mRead reports 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/ModEntry.cs 
+[0m→ [0mRead src/Core 
+[0m→ [0mRead src/ModConfig.cs 
+[0m→ [0mRead src/Api 
+[0m→ [0mRead src/Lib 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/Core/SlotStore.cs 
+[0m→ [0mRead src/Core/SaveService.cs 
+[0m→ [0mRead src/Core/Generation.cs 
+[0m→ [0mRead src/Core/TypeAudit.cs 
+[0m→ [0mRead src/Core/SnapshotBuilder.cs 
+> build · nemotron-3.5-lightning-free
+Now let me read the remaining core files and explore the mods 2.0 source materials:
+[0m→ [0mRead src/Core/KeyValueFile.cs 
+[0m→ [0mRead src/Core/BusyGuard.cs 
+[0m→ [0mRead src/Core/FileOps.cs 
+[0m→ [0mRead src/Core/Hashing.cs 
+[0m→ [0mRead src/Core/XmlRootProbe.cs 
+[0m→ [0mRead src/Core/FtmSidecarStore.cs 
+> build · nemotron-3.5-lightning-free
+Now let me read the remaining source files and explore the mods 2.0 materials:
+[0m→ [0mRead backup/src_20261219_session3_iceman 
+[0m→ [0mRead src/Api/QuickSaveApi.cs 
+[0m→ [0mRead src/Lib/Main.cs 
+[0m→ [0mRead src/Api/IQuickSaveAPI.cs 
+> build · nemotron-3.5-lightning-free
+Now let me explore the mods 2.0 source materials:
+[0m$ [0mls -la /storage/emulated/0/Download/mods\ 2.0/
+total 271772
+-rwxrwx---. 1 u0_a300 media_rw     32454 Dec 19 09:46 OpenCode_Полный_справочник_и_инструкция.txt
+-rwxrwx---. 1 u0_a300 media_rw     44726 Dec 19 16:10 QUICKSAVE_1.6.4_AGENT_START_HERE.md
+-rwxrwx---. 1 u0_a300 media_rw     70971 Dec 16 21:19 QuickSave-26194-1-5-0-1780295038.zip
+-rw-rw----. 1 u0_a300 media_rw 277792359 Dec 19 14:00 QuickSave_PROJECT_BACKUP_20261219.zip
+-rw-rw----. 1 u0_a300 media_rw       104 Dec 19 14:00 QuickSave_PROJECT_BACKUP_20261219.zip.sha256
+-rwxrwx---. 1 u0_a300 media_rw     29564 Dec 19 14:12 Quicksave Android Test Instruction.txt
+-rw-rw----. 1 u0_a300 media_rw     36271 Dec 19 12:45 Quicksave Known Errors And Fix Guide Ru.txt
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /storage/emulated/0/Download/mods\ 2.0 && mkdir -p extracted_1.6.4 && cd extracted_1.6.4 && bsdtar -xf ../QuickSave-26194-1-5-0-1780295038.zip 2>&1 | head -5
+/data/data/com.termux/files/usr/bin/bash: line 1: bsdtar: command not found
+> build · nemotron-3.5-lightning-free
+[0m$ [0mwhich unzip 7z tar
+/data/data/com.termux/files/usr/bin/which: no 7z in (/data/data/com.termux/files/usr/bin:/data/data/com.termux/files/usr/bin:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/apex/com.android.virt/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:/vendor/xbin:/data/data/com.termux/files/home/.dotnet/tools)
+/data/data/com.termux/files/usr/bin/unzip
+/data/data/com.termux/files/usr/bin/tar
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /storage/emulated/0/Download/mods\ 2.0 && mkdir -p extracted_1.6.4 && cd extracted_1.6.4 && unzip -o ../QuickSave-26194-1-5-0-1780295038.zip 2>&1 | head -20
+Archive:  ../QuickSave-26194-1-5-0-1780295038.zip
+  inflating: QuickSave/manifest.json  
+  inflating: QuickSave/i18n/default.json  
+  inflating: QuickSave/i18n/zh.json  
+  inflating: QuickSave/QuickSave.dll  
+  inflating: QuickSave/QuickSave.pdb
+> build · nemotron-3.5-lightning-free
+[0m$ [0mls -la /storage/emulated/0/Download/mods\ 2.0/extracted_1.6.4/
+total 4
+drwxrws---. 3 u0_a300 media_rw 3452 Dec 19 21:45 QuickSave
+> build · nemotron-3.5-lightning-free
+[0m$ [0mls -la /storage/emulated/0/Download/mods\ 2.0/QUICKSAVE_1.6.4_AGENT_START_HERE.md
+-rwxrwx---. 1 u0_a300 media_rw 44726 Dec 19 16:10 /storage/emulated/0/Download/mods 2.0/QUICKSAVE_1.6.4_AGENT_START_HERE.md
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcat /storage/emulated/0/Download/mods\ 2.0/Quicksave\ Android\ Test\ Instruction.txt
+QUICKSave Android — ТЕСТОВАЯ ИНСТРУКЦИЯ ДЛЯ AI-АГЕНТОВ
+
+Статус документа: тестовая базовая редакция
+Дата составления: 19.12.2026
+Проект: QuickSave Android
+Целевой релиз: 1.6.4
+Состояние проекта: закрыт пользователем; разработка 1.6.4 не подтверждена как завершённая.
+Назначение: сохранить техническую историю, исключить путаницу между версиями и обеспечить безопасную передачу работы между агентами.
+
+---
+
+1. ГЛАВНОЕ ПРЕДУПРЕЖДЕНИЕ
+
+Этот пакет относится исключительно к старому проекту QuickSave Android.
+
+Он не является заданием на разработку нового мода и не должен автоматически использоваться как исходная архитектура, набор требований или шаблон реализации другого проекта.
+
+Пользователь закрыл разработку QuickSave. Никаких новых исправлений, сборок, аудитов, удалений или изменений проекта не выполнять без отдельного прямого разрешения пользователя.
+
+Если материалы QuickSave используются в другом проекте:
+
+- использовать их только как историческую справку;
+- не переносить старые решения автоматически;
+- не считать старые версии актуальными;
+- не копировать старые исходники в новый проект без разрешения;
+- не смешивать QuickSave с другими модами и проектами.
+
+Приоритет: прямые указания пользователя выше любых старых заданий, отчётов, handoff-файлов и инструкций агентов.
+
+2. РОЛИ И ОТВЕТСТВЕННОСТЬ
+
+AI-агент — технический исполнитель.
+
+Он обязан:
+
+1. Изучить эту инструкцию до начала работы.
+2. Определить, к какому проекту и версии относятся предоставленные материалы.
+3. Проверить фактическое состояние файлов до любых изменений.
+4. Отделять подтверждённые факты от предположений.
+5. Не выполнять действия, которые не разрешены заданием.
+6. Сохранять исходники, резервные копии, незавершённые изменения и отчёты.
+7. Подтверждать результаты проверками и логами.
+8. Создавать handoff для следующего агента.
+9. При противоречиях и риске потери данных останавливаться и сообщать пользователю.
+
+Следующий агент обязан сначала прочитать последний handoff и проверить только соответствие описанного состояния фактическому состоянию файлов. Нельзя автоматически повторять уже завершённые аудиты и исправления.
+
+3. РАЗДЕЛЕНИЕ ВЕРСИЙ И МАТЕРИАЛОВ
+
+В доступной истории проекта обнаружены следующие состояния:
+
+Материал| Указанная версия / назначение| Статус
+"QuickSave_Android_Fixed"| 1.6.3| Подтверждённая версия исходников по manifest
+"QuickSave_Android_Fixed_copy"| 1.6.0| Старая резервная копия
+"QUICKSAVE_164_FINAL_WORK_20261219_090802"| В названии подразумевается 1.6.4, manifest указывает 1.6.3| Рабочие материалы, не подтверждённый релиз 1.6.4
+"QUICKSAVE_DIRECT_FIX_STAGE_20261218_204941.zip"| Пакет исправлений и отчётов| Содержит успешный результат сборки, но manifest относится к 1.6.3
+"QUICKSAVE_FTM_RECOVERY_20261219_082632.zip"| Восстановленные материалы FTM| Пакет найденной DLL и отчётов, не релиз QuickSave
+"QuickSave_164_C7_Research_and_Fix_Package.zip"| Исследование и инструкции для этапа C7| Исследовательский и исполнительский пакет
+"QuickSave_1.6.4_Complete_Handoff_20261219_084744.tar.gz"| Большой архив передачи проекта| Исторический пакет материалов, не доказательство готовности 1.6.4
+
+Критически важно: имя папки, архива или отчёта не доказывает версию содержащегося в нём мода. Версию проверять по "manifest.json", исходникам, сборочным материалам и контрольным суммам.
+
+Не называть сборку релизом 1.6.4, пока версия и состав фактического установочного архива не подтверждены.
+
+4. ПОДТВЕРЖДЁННЫЕ СОСТОЯНИЯ И РЕЗУЛЬТАТЫ
+
+4.1. Сборка
+
+В отчёте "build_output.txt" из Direct Fix Stage зафиксировано:
+
+- Build succeeded.
+- 0 Warning(s).
+- 0 Error(s).
+
+Однако manifest соответствующего пакета указывает версию 1.6.3.
+
+Следовательно:
+
+- успешная сборка подтверждена для соответствующего состояния исходников;
+- готовность релиза 1.6.4 этим результатом не подтверждена;
+- успешная компиляция не доказывает корректность работы мода в игре;
+- нельзя утверждать, что Android runtime-тест пройден.
+
+4.2. Рабочие материалы 1.6.4
+
+В полном handoff-архиве присутствуют:
+
+- рабочие исходники;
+- резервные копии отдельных файлов;
+- отчёты;
+- декомпилированные игровые классы;
+- исследовательские материалы;
+- сборочные артефакты;
+- сведения о контрольных суммах;
+- материалы незавершённых этапов.
+
+Наличие этих файлов означает, что работа и исследования сохранились. Оно не означает, что все обнаруженные проблемы исправлены.
+
+4.3. Этап C7
+
+В отчётах C7 зафиксировано несовпадение контрольных сумм:
+
+- "ModEntry.cs": ожидаемая "00aba7...", фактическая "c8331f...";
+- "SaveManager.cs": ожидаемая "dacf1b...", фактическая "ab91b1...".
+
+При этом контрольные суммы API-файлов и Release DLL соответствовали ожидаемым значениям.
+
+C7 Safe Run остановился до внесения изменений из-за несовпадения исходников.
+
+Это означает:
+
+- нельзя считать C7 успешно выполненным;
+- нельзя считать несовпадающие файлы повреждёнными без дополнительного доказательства;
+- нельзя принудительно перезаписывать их версиями из старого пакета;
+- нельзя игнорировать проверку контрольных сумм.
+
+4.4. FTM
+
+В отдельном recovery-пакете присутствует найденная "FarmTypeManager.dll" и отчёты о её обнаружении.
+
+Это подтверждает наличие восстановленного файла в пакете, но само по себе не подтверждает:
+
+- совместимость DLL с конкретной версией игры;
+- правильность установки;
+- устранение проблемы FTM;
+- исправление взаимодействия FTM с MummyFTM;
+- успешный тест в Android.
+
+В исследовательском пакете C7 также имеются материалы по SVE, FTM и MummyFTM. Их окончательный технический вывод должен проверяться по самим исследованиям и логам, а не выводиться из названия файла.
+
+5. ИЗВЕСТНЫЕ ТЕХНИЧЕСКИЕ ПРОБЛЕМЫ И РИСКИ
+
+Ниже перечислены известные пункты из ранее зафиксированных аудитов. Они являются историческими результатами и не должны автоматически считаться полностью проверенными на последнем состоянии исходников.
+
+5.1. Сериализация SaveGame
+
+В одном из статических аудитов "SaveManager.cs" была отмечена проблема: при построении снимка сохранения не учитывались четыре сериализуемых поля:
+
+- "mailbox";
+- "countdownToWedding";
+- "stats";
+- "junimoChest".
+
+Это потенциальный риск неполного восстановления состояния игры.
+
+Требование к техническому исполнителю при повторном разрешении работы:
+
+1. Проверить актуальный "SaveManager.cs".
+2. Сверить состав полей с соответствующим "SaveGame.cs".
+3. Проверить создание снимка и обратное восстановление.
+4. Проверить, что поля не теряются и не заменяются некорректными значениями.
+5. Не менять другие поля без доказанной необходимости.
+
+До повторной проверки нельзя заявлять, что проблема исправлена или всё ещё присутствует.
+
+5.2. Другие замечания аудита сохранений
+
+В предыдущих материалах также упоминались "weddingsToday" и связанные с сохранением состояния игровые данные.
+
+Полный перечень таких замечаний должен быть восстановлен из исходных отчётов. Нельзя придумывать недостающие детали, названия методов, строки или результаты тестирования.
+
+5.3. FTM / MummyFTM
+
+Сохраняется отдельный технический риск совместимости и корректного обнаружения Farm Type Manager и взаимодействия с MummyFTM.
+
+Имеются:
+
+- recovery-пакет с найденной DLL;
+- исследование SVE/FTM/MummyFTM;
+- материалы передачи этапа C7.
+
+Нельзя объявлять этот вопрос закрытым только на основании найденной DLL или успешной компиляции.
+
+5.4. Резервное копирование
+
+В истории проекта зафиксирован случай, когда перед важными изменениями не была создана новая резервная копия текущего состояния.
+
+Это организационная ошибка процесса.
+
+Правило на будущее:
+
+- до важных изменений проверить существующие резервные копии;
+- создать новую отдельную копию текущего состояния;
+- проверить её целостность;
+- записать контрольные суммы;
+- не перезаписывать старые копии;
+- не удалять резервные копии без разрешения.
+
+6. РЕШЕНИЯ И ОГРАНИЧЕНИЯ ПРОЕКТА
+
+Ниже приведены подтверждённые организационные и технические ограничения, которые нельзя нарушать при работе с историческими материалами.
+
+1. Не считать 1.6.4 готовым релизом без подтверждения manifest, исходников, сборки и тестов.
+2. Не подменять фактическое состояние проекта именами архивов и папок.
+3. Не перезаписывать исходники только потому, что другая версия имеет более новое название.
+4. Не игнорировать несовпадения SHA256.
+5. Не удалять резервные копии и промежуточные материалы.
+6. Не считать успешную компиляцию доказательством успешной работы в игре.
+7. Не считать восстановление FTM DLL доказательством устранения всех проблем FTM.
+8. Не выдавать статический аудит за runtime-тест.
+9. Не смешивать подтверждённые исправления, незавершённые исследования и гипотезы.
+10. Не начинать повторную разработку или аудит без прямого разрешения пользователя.
+
+Важно: это не полный перечень всех пользовательских решений по механике QuickSave. Полные решения по поведению сохранения, загрузки, резервированию и интерфейсу должны быть извлечены из исторических заданий и handoff-материалов. Не дополнять их собственными предположениями.
+
+7. ЧТО НЕ ПОДТВЕРЖДЕНО
+
+На основании имеющихся подтверждённых сведений нельзя утверждать, что:
+
+- QuickSave 1.6.4 завершён;
+- существует окончательный проверенный установочный архив 1.6.4;
+- все найденные ошибки исправлены;
+- FTM/MummyFTM полностью совместимы;
+- Android runtime-тест успешно пройден;
+- все изменения C7 применены;
+- все исходники соответствуют контрольным суммам последнего ожидаемого состояния;
+- все замечания предыдущих аудитов закрыты.
+
+Каждый такой пункт требует конкретного доказательства.
+
+8. ПОРЯДОК РАБОТЫ С АРХИВОМ
+
+Архивы QuickSave являются историческими материалами.
+
+При разрешённом изучении:
+
+1. Сначала прочитать этот документ.
+2. Затем изучить README и handoff-файлы.
+3. Найти отчёты о последнем состоянии.
+4. Проверить manifest каждого рассматриваемого исходника.
+5. Проверить контрольные суммы, если они предоставлены.
+6. Разделить файлы на актуальные, резервные, исследовательские и исторические.
+7. Составить индекс материалов.
+8. Зафиксировать противоречия.
+9. Не изменять содержимое архива во время аудита.
+10. Не использовать архив как автоматическое основание для изменения другого проекта.
+
+Если два документа противоречат друг другу, приоритет имеет не более новое название, а подтверждённое фактическое состояние и прямое решение пользователя.
+
+9. ФОРМАТ ТЕХНИЧЕСКОГО ОТЧЁТА
+
+Любой агент, которому в будущем будет отдельно разрешена работа с этими материалами, обязан разделять:
+
+Выполнено
+
+- конкретные действия;
+- файлы, которые изучены или изменены;
+- точные результаты.
+
+Подтверждено
+
+- результаты сборки;
+- результаты тестов;
+- логи;
+- контрольные суммы;
+- фактическое поведение.
+
+Не подтверждено
+
+- предположения;
+- непроверенные гипотезы;
+- результаты, для которых нет логов или доказательств.
+
+Проблемы
+
+- приоритет;
+- файл и метод;
+- доказательство;
+- влияние;
+- ожидаемое исправление;
+- статус.
+
+Осталось
+
+- незавершённые задачи;
+- блокирующие проблемы;
+- необходимые проверки;
+- точный следующий шаг.
+
+Не писать «всё исправлено», «проект готов» или «тесты пройдены» без доказательств.
+
+10. ЗАПРЕТ НА САМОВОЛЬНЫЕ ДЕЙСТВИЯ
+
+Без прямого разрешения пользователя запрещено:
+
+- продолжать разработку QuickSave;
+- исправлять исходники;
+- запускать сборку с изменениями;
+- менять архитектуру;
+- менять зависимости и версии;
+- удалять файлы;
+- чистить архивы;
+- заменять DLL;
+- откатывать исходники;
+- переносить решения QuickSave в новый мод;
+- создавать новый релиз;
+- объявлять старую сборку актуальной.
+
+Если задача нового проекта требует изучить QuickSave как пример, сначала отделить общие технические сведения от специфичных решений старого мода.
+
+11. ОБЯЗАТЕЛЬНАЯ ПЕРЕДАЧА РАБОТЫ
+
+Каждый агент, которому разрешена самостоятельная многоэтапная работа, обязан поддерживать отдельный handoff-файл.
+
+В handoff обязательно записывать:
+
+- название проекта;
+- версию;
+- дату и точное время;
+- рабочую директорию;
+- исходное состояние;
+- выполненные действия;
+- изменённые файлы;
+- резервные копии;
+- контрольные суммы важных файлов;
+- команды, которые выполнялись;
+- результаты команд;
+- полный путь к логам;
+- успешные и неуспешные проверки;
+- обнаруженные ошибки;
+- нерешённые проблемы;
+- ограничения;
+- точное место остановки;
+- следующий безопасный шаг;
+- действия, которые запрещено повторять.
+
+Handoff должен позволять следующему агенту продолжить задачу без повторного полного аудита и без необходимости угадывать, что делал предыдущий исполнитель.
+
+---
+
+12. ОБЯЗАТЕЛЬНАЯ ИНСТРУКЦИЯ ПЕРЕД ИСЧЕРПАНИЕМ ЛИМИТА АГЕНТА
+
+ЭТОТ РАЗДЕЛ ОБЯЗАТЕЛЕН ДЛЯ КАЖДОГО АГЕНТА. ОН ИМЕЕТ ПРИОРИТЕТ ПРИ ПЕРЕДАЧЕ НЕЗАВЕРШЁННОЙ РАБОТЫ.
+
+Когда агент понимает, что приближается ограничение контекста, токенов, времени сессии или другой лимит, он обязан НЕ начинать новую крупную операцию, а сначала сохранить текущее состояние работы.
+
+Нельзя ждать полного исчерпания лимита. Сохранение нужно выполнить заранее, пока агент ещё способен корректно описать процесс и проверить записанные файлы.
+
+12.1. Что обязательно сохранить
+
+Создать отдельный файл передачи с датой и временем в названии.
+
+Пример формата имени:
+
+"HANDOFF_YYYY-MM-DD_HH-MM-SS.md"
+
+Дата и время должны соответствовать фактическому моменту создания файла и часовому поясу рабочей среды. Указать часовой пояс явно.
+
+Внутри файла записать:
+
+1. Название проекта и текущую версию.
+2. Рабочую директорию.
+3. Цель текущего задания.
+4. Что было получено от пользователя.
+5. Какие инструкции и handoff прочитаны.
+6. Исходное состояние файлов.
+7. Что агент уже сделал.
+8. Какие файлы созданы или изменены.
+9. Какие команды запускались.
+10. Результат каждой важной команды.
+11. Где находятся полные логи.
+12. Какие проверки завершены и каков их результат.
+13. Какие проверки не проводились.
+14. Какие ошибки обнаружены.
+15. Какие ошибки исправлены и чем это подтверждено.
+16. Какие задачи остались.
+17. Точное место остановки: файл, метод, этап или операция.
+18. Последнее действие, которое агент успел выполнить.
+19. Что нужно сделать следующим шагом.
+20. Что следующему агенту запрещено повторять или менять.
+21. Все известные риски и блокирующие обстоятельства.
+
+12.2. Сохранение логов
+
+Сохранить полные логи текущей работы, а не только краткое описание результата.
+
+Если доступны:
+
+- stdout;
+- stderr;
+- вывод сборки;
+- вывод тестов;
+- диагностические логи;
+- ошибки инструментов;
+- результаты проверки SHA256;
+
+их нужно сохранить отдельными файлами и указать точные пути в handoff.
+
+Не заменять полный лог коротким пересказом.
+
+Если лог слишком большой, сохранить его целиком и отдельно сделать краткую сводку с указанием имени полного файла.
+
+12.3. Сохранение изменений и резервной копии
+
+Перед завершением сессии:
+
+- проверить, какие файлы были изменены;
+- не удалять незавершённые изменения;
+- не выполнять автоматический откат;
+- не перезаписывать старые резервные копии;
+- сохранить временные, но необходимые для продолжения файлы;
+- создать отдельную резервную копию, если выполнялись существенные изменения и это безопасно;
+- сохранить контрольные суммы важных файлов.
+
+Если резервное копирование невозможно, обязательно указать причину. Нельзя делать вид, что резервная копия создана.
+
+12.4. Проверка handoff
+
+После создания handoff:
+
+1. Проверить, что файл действительно существует.
+2. Проверить, что он не пустой.
+3. Повторно прочитать его.
+4. Убедиться, что следующий агент сможет определить точное состояние проекта.
+5. Проверить существование указанных файлов логов.
+6. Указать отсутствующие логи и незавершённые операции.
+7. Не заявлять об успешной передаче, если файл не проверен.
+
+12.5. Последняя инструкция следующему агенту
+
+В конце handoff обязательно написать отдельный раздел:
+
+«ИНСТРУКЦИЯ СЛЕДУЮЩЕМУ АГЕНТУ»
+
+В нём указать:
+
+- сначала прочитать основную инструкцию проекта;
+- затем прочитать последний handoff;
+- затем изучить перечисленные в нём логи;
+- проверить фактическое состояние только тех файлов, которые важны для продолжения;
+- не повторять уже завершённые действия;
+- не запускать повторный полный аудит без необходимости;
+- не откатывать и не удалять незавершённые изменения;
+- продолжить с точного места остановки;
+- выполнять только оставшиеся задачи исходного задания;
+- соблюдать все запреты и критерии приёмки.
+
+Если фактическое состояние отличается от handoff, следующий агент сначала документирует расхождение и определяет его причину. Он не должен автоматически исправлять расхождение или перезаписывать файлы.
+
+12.6. Запрет на завершение без передачи
+
+Агент не должен завершать рабочую сессию, если ещё есть возможность сохранить handoff и логи, но они не сохранены.
+
+Если лимит наступает неожиданно и полноценная передача невозможна, при следующем запуске первым действием должно стать восстановление последнего доступного состояния по сохранённым файлам и логам.
+
+Главное правило передачи: следующий агент продолжает работу предыдущего, а не начинает её заново.
+
+---
+
+КОНЕЦ ТЕСТОВОЙ ИНСТРУКЦИИ
+
+Этот документ является базовой защитой от путаницы, но не заменяет полный технический реестр ошибок, решений, исправлений и результатов проверок, который должен быть сформирован после сверки всех исторических отчётов и handoff-файлов. Конец.
+> build · nemotron-3.5-lightning-free
+Now let me check the current build and test state, and verify everything works:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet build -c Release -v minimal 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.63
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet test -c Release --nologo 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && ls tests/
+QuickSave.Tests
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet test -c Release --nologo --verbosity normal tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1
+Build started 12/19/2026 19:46:16.
+     1>Project "/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj" on node 1 (Restore target(s)).
+     1>_GetAllRestoreProjectPathItems:
+         Determining projects to restore...
+       Restore:
+         X.509 certificate chain validation will use the fallback certificate bundle at '/data/data/com.termux/files/usr/lib/dotnet/sdk/9.0.118/trustedroots/codesignctl.pem'.
+         X.509 certificate chain validation will use the fallback certificate bundle at '/data/data/com.termux/files/usr/lib/dotnet/sdk/9.0.118/trustedroots/timestampctl.pem'.
+         Assets file has not changed. Skipping assets file writing. Path: /data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/obj/project.assets.json
+         Restored /data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj (in 117 ms).
+         
+         NuGet Config files used:
+             /data/data/com.termux/files/home/.nuget/NuGet/NuGet.Config
+         
+         Feeds used:
+             https://api.nuget.org/v3/index.json
+         All projects are up-to-date for restore.
+     1>Done Building Project "/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj" (Restore target(s)).
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:03.48
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet test -c Release --nologo --run tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1
+MSBUILD : error MSB1001: Unknown switch.
+    Full command line: '/data/data/com.termux/files/usr/lib/dotnet/sdk/9.0.118/MSBuild.dll -maxcpucount -verbosity:m -tlp:default=auto -nologo -restore -nodereuse:false -target:VSTest -nologo -property:VSTestNoLogo=true -property:Configuration=Release --run tests/QuickSave.Tests/QuickSave.Tests.csproj -property:VSTestArtifactsProcessingMode=collect -property:VSTestSessionCorrelationId=14159_095704d9-6a1d-4f3c-840f-0cdce0cd0c89'
+  Switches appended by response files:
+Switch: --run
+
+For switch syntax, type "MSBuild -help"
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet test -c Release tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+> build · nemotron-3.5-lightning-free
+[0m$ [0mfind /data/data/com.termux/files/home/QuickSave_Android_1.0/tests -name "*.cs" -type f 2>/dev/null
+/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/Program.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/obj/Release/net9.0/.NETCoreApp,Version=v9.0.AssemblyAttributes.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.AssemblyInfo.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/obj/Debug/net9.0/.NETCoreApp,Version=v9.0.AssemblyAttributes.cs
+/data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.AssemblyInfo.cs
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead tests/QuickSave.Tests/Program.cs 
+[0m$ [0mcat /data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj 2>/dev/null || cat /data/data/com.termux/files/home/QuickSave_Android_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj.csproj 2>/dev/null
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>QuickSave.Tests</AssemblyName>
+    <RootNamespace>QuickSave.Tests</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
+         exercise the exact shipped source without loading SMAPI or the game assembly. -->
+    <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
+    <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
+    <Compile Include="../../src/Core/FileOps.cs" Link="Core/FileOps.cs" />
+    <Compile Include="../../src/Core/BusyGuard.cs" Link="Core/BusyGuard.cs" />
+    <Compile Include="../../src/Core/XmlRootProbe.cs" Link="Core/XmlRootProbe.cs" />
+    <Compile Include="../../src/Core/ModLog.cs" Link="Core/ModLog.cs" />
+    <Compile Include="../../src/Core/Generation.cs" Link="Core/Generation.cs" />
+    <Compile Include="../../src/Core/FtmSidecarStore.cs" Link="Core/FtmSidecarStore.cs" />
+    <Compile Include="../../src/Core/SlotStore.cs" Link="Core/SlotStore.cs" />
+  </ItemGroup>
+
+</Project>
+> build · nemotron-3.5-lightning-free
+Now let me run the tests to verify everything works:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet run -c Release --project tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+PASS generation build and verify
+PASS signed generation with wrong XML root is rejected
+PASS commit first generation
+PASS commit rotates generations and cleans trash
+PASS commit over damaged active moves it to corrupt
+PASS prepared journal recovery removes staging
+PASS orphan staging removed without journal
+PASS recovery rolls COMMITTING forward before moves
+PASS recovery rolls COMMITTING forward after previous stashed
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+All 30 offline tests pass. The project is in a solid state. Let me now check the release deliverables and prepare the handoff:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && sha256sum release/QuickSave_ANDROID_1.0.zip release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+833cea49e833f5f4012051a4da35e96f06a1e796a30ad2a28c5cc59ea0b4a2fe  release/QuickSave_ANDROID_1.0.zip
+192c848a314a84aa6114957745e6599f928085a5eb070490c03416588733dc65  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && unzip -l release/QuickSave_ANDROID_1.0.zip
+Archive:  release/QuickSave_ANDROID_1.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-19 21:30   QuickSave/
+        0  2026-12-19 21:30   QuickSave/i18n/
+      911  2026-12-19 21:30   QuickSave/i18n/default.json
+     1440  2026-12-19 21:30   QuickSave/i18n/ru.json
+   120320  2026-12-19 21:30   QuickSave/QuickSave.dll
+      429  2026-12-19 21:30   QuickSave/manifest.json
+---------                     -------
+   123100                     6 files
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && unzip -l release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+Archive:  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-19 21:33   src/
+        0  2026-12-19 21:33   src/Core/
+     1299  2026-12-19 21:33   src/Core/Hashing.cs
+     4918  2026-12-19 21:33   src/Core/FileOps.cs
+     5377  2026-12-19 21:33   src/Core/KeyValueFile.cs
+     2700  2026-12-19 21:33   src/Core/BusyGuard.cs
+     3398  2026-12-19 21:33   src/Core/XmlRootProbe.cs
+     3170  2026-12-19 21:33   src/Core/ModLog.cs
+    22100  2026-12-19 21:33   src/Core/FtmSidecarStore.cs
+    14810  2026-12-19 21:33   src/Core/Generation.cs
+    38307  2026-12-19 21:33   src/Core/SlotStore.cs
+    16356  2026-12-19 21:33   src/Core/TypeAudit.cs
+    18470  2026-12-19 21:33   src/Core/SnapshotBuilder.cs
+    46079  2026-12-19 21:33   src/Core/SaveService.cs
+     1222  2026-12-19 21:33   src/ModConfig.cs
+        0  2026-12-19 21:33   src/Api/
+     2203  2026-12-19 21:33   src/Api/IQuickSaveAPI.cs
+     4812  2026-12-19 21:33   src/Api/QuickSaveApi.cs
+        0  2026-12-19 21:33   src/Lib/
+     1729  2026-12-19 21:33   src/Lib/Main.cs
+    10558  2026-12-19 21:33   src/ModEntry.cs
+        0  2026-12-19 21:33   tests/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/
+     1469  2026-12-19 21:33   tests/QuickSave.Tests/QuickSave.Tests.csproj
+    50195  2026-12-19 21:33   tests/QuickSave.Tests/Program.cs
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/refint/
+    18432  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/refint/QuickSave.Tests.dll
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/ref/
+    18432  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/ref/QuickSave.Tests.dll
+      170  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.assets.cache
+      712  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.GeneratedMSBuildEditorConfig.editorconfig
+      194  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/.NETCoreApp,Version=v9.0.AssemblyAttributes.cs
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.AssemblyInfoInputs.cache
+      958  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.AssemblyInfo.cs
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.csproj.CoreCompileInputs.cache
+    91136  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.dll
+    32752  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.pdb
+   413264  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/apphost
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.genruntimeconfig.cache
+     1769  2026-12-19 21:33   tests/QuickSave.Tests/obj/Release/net9.0/QuickSave.Tests.csproj.FileListAbsolute.txt
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/refint/
+    18432  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/refint/QuickSave.Tests.dll
+        0  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/ref/
+    18432  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/ref/QuickSave.Tests.dll
+      170  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.assets.cache
+      712  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.GeneratedMSBuildEditorConfig.editorconfig
+      194  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/.NETCoreApp,Version=v9.0.AssemblyAttributes.cs
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.AssemblyInfoInputs.cache
+      956  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.AssemblyInfo.cs
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.csproj.CoreCompileInputs.cache
+    95744  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.dll
+    40424  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.pdb
+   413264  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/apphost
+       65  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.genruntimeconfig.cache
+     1741  2026-12-19 21:33   tests/QuickSave.Tests/obj/Debug/net9.0/QuickSave.Tests.csproj.FileListAbsolute.txt
+     1176  2026-12-19 21:33   tests/QuickSave.Tests/obj/QuickSave.Tests.csproj.nuget.g.props
+      149  2026-12-19 21:33   tests/QuickSave.Tests/obj/QuickSave.Tests.csproj.nuget.g.targets
+     2010  2026-12-19 21:33   tests/QuickSave.Tests/obj/project.assets.json
+      237  2026-12-19 21:33   tests/QuickSave.Tests/obj/project.nuget.cache
+     2169  2026-12-19 21:33   tests/QuickSave.Tests/obj/QuickSave.Tests.csproj.nuget.dgspec.json
+        0  2026-12-19 21:33   tests/QuickSave.Tests/bin/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/
+   413264  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/QuickSave.Tests
+      415  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/QuickSave.Tests.deps.json
+      433  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/QuickSave.Tests.runtimeconfig.json
+    91136  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/QuickSave.Tests.dll
+    32752  2026-12-19 21:33   tests/QuickSave.Tests/bin/Release/net9.0/QuickSave.Tests.pdb
+        0  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/
+        0  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/
+   413264  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/QuickSave.Tests
+      415  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/QuickSave.Tests.deps.json
+      362  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/QuickSave.Tests.runtimeconfig.json
+    95744  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/QuickSave.Tests.dll
+    40424  2026-12-19 21:33   tests/QuickSave.Tests/bin/Debug/net9.0/QuickSave.Tests.pdb
+        0  2026-12-19 21:33   docs/
+     5560  2026-12-19 21:33   docs/BACKUP_FILE_INDEX.txt
+    43040  2026-12-19 21:33   docs/SOURCE_OVERVIEW.txt
+    16345  2026-12-19 21:33   docs/ARCHITECTURE.md
+    15966  2026-12-19 21:33   docs/SAVE_GRAPH_FIELD_MATRIX.md
+    15454  2026-12-19 21:33   docs/TRANSACTION_AND_RECOVERY.md
+     4706  2026-12-19 21:33   docs/SOURCE_MATERIALS_INDEX.md
+     3129  2026-12-19 21:33   docs/ANDROID_RUNTIME_TEST_CHECKLIST.md
+     2048  2026-12-19 21:33   docs/KNOWN_LIMITATIONS.md
+        0  2026-12-19 21:33   reports/
+     3060  2026-12-19 21:33   reports/SESSION2_20261219_EVIDENCE.md
+     2435  2026-12-19 21:33   reports/SESSION7_VERIFICATION_20261219.md
+     2647  2026-12-19 21:33   reports/SESSION8_FINAL_VERIFICATION_20261219.md
+     4034  2026-12-19 21:33   reports/SESSION9_VERIFICATION_20261219.md
+     3574  2026-12-19 21:33   reports/SESSION9_FINAL_CONTINUATION_20261219.md
+     4346  2026-12-19 21:33   reports/SESSION10_ICEMAN_FREE_20261219.md
+      204  2026-12-19 21:33   reports/DELIVERABLE_SHA256SUMS_session10_before_source_rebuild.txt
+     3219  2026-12-19 21:33   reports/SESSION13_ICEMAN_FREE_20261219.md
+        0  2026-12-19 21:33   logs/
+   855905  2026-12-19 21:33   logs/C1_A1_20261219_163751.log
+     4881  2026-12-19 21:33   logs/C1_A1_build_01.log
+      252  2026-12-19 21:33   logs/C1_A1_build_02.log
+     3812  2026-12-19 21:33   logs/C1_A1_tests_01.log
+     1874  2026-12-19 21:33   logs/C1_A1_tests_02.log
+     1440  2026-12-19 21:33   logs/C1_A1_tests_03.log
+      259  2026-12-19 21:33   logs/C1_A1_build_03.log
+     1825  2026-12-19 21:33   logs/C1_A1_ilspy_types.log
+     9044  2026-12-19 21:33   logs/C1_A1_ilspy_api.log
+      331  2026-12-19 21:33   logs/C1_A1_ilspy_interfaces.log
+   324086  2026-12-19 21:33   logs/C1_A2_20261219_171936.log
+       76  2026-12-19 21:33   logs/S_A1_build_01.log
+     1433  2026-12-19 21:33   logs/S_A1_tests_01.log
+      495  2026-12-19 21:33   logs/C1_A3_20261219_175744.log
+   290390  2026-12-19 21:33   logs/C1_A4_20261219_175746.log
+      538  2026-12-19 21:33   logs/C1_A5_20261219_180445.log
+      536  2026-12-19 21:33   logs/C1_A6_20261219_180447.log
+    49526  2026-12-19 21:33   logs/C1_A7_20261219_180448.log
+      507  2026-12-19 21:33   logs/C1_A8_20261219_181051.log
+      546  2026-12-19 21:33   logs/C2_A1_20261219_181053.log
+      496  2026-12-19 21:33   logs/C2_A2_20261219_181054.log
+      526  2026-12-19 21:33   logs/C2_A3_20261219_181056.log
+   197439  2026-12-19 21:33   logs/C2_A4_20261219_181057.log
+      252  2026-12-19 21:33   logs/build_20261219_session2.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session2.log
+      538  2026-12-19 21:33   logs/C2_A5_20261219_181858.log
+      536  2026-12-19 21:33   logs/C2_A6_20261219_181900.log
+    48198  2026-12-19 21:33   logs/C2_A7_20261219_181902.log
+      550  2026-12-19 21:33   logs/C2_A8_20261219_182447.log
+      546  2026-12-19 21:33   logs/C3_A1_20261219_182448.log
+      528  2026-12-19 21:33   logs/C3_A2_20261219_182450.log
+      526  2026-12-19 21:33   logs/C3_A3_20261219_182451.log
+   194776  2026-12-19 21:33   logs/C3_A4_20261219_182453.log
+      252  2026-12-19 21:33   logs/build_20261219_session3.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session3.log
+      538  2026-12-19 21:33   logs/C3_A5_20261219_183236.log
+      536  2026-12-19 21:33   logs/C3_A6_20261219_183238.log
+    49527  2026-12-19 21:33   logs/C3_A7_20261219_183239.log
+      550  2026-12-19 21:33   logs/C3_A8_20261219_183648.log
+      546  2026-12-19 21:33   logs/C4_A1_20261219_183650.log
+      528  2026-12-19 21:33   logs/C4_A2_20261219_183651.log
+      526  2026-12-19 21:33   logs/C4_A3_20261219_183653.log
+   215255  2026-12-19 21:33   logs/C4_A4_20261219_183654.log
+      252  2026-12-19 21:33   logs/build_20261219_session5.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session5.log
+      501  2026-12-19 21:33   logs/C4_A5_20261219_185534.log
+      500  2026-12-19 21:33   logs/C4_A6_20261219_185547.log
+   375085  2026-12-19 21:33   logs/C4_A7_20261219_185615.log
+      507  2026-12-19 21:33   logs/C4_A8_20261219_191804.log
+      546  2026-12-19 21:33   logs/C5_A1_20261219_191806.log
+      528  2026-12-19 21:33   logs/C5_A2_20261219_191808.log
+      526  2026-12-19 21:33   logs/C5_A3_20261219_191809.log
+   151719  2026-12-19 21:33   logs/C5_A4_20261219_191810.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session6.log
+      252  2026-12-19 21:33   logs/build_20261219_session6.log
+      538  2026-12-19 21:33   logs/C5_A5_20261219_192739.log
+      500  2026-12-19 21:33   logs/C5_A6_20261219_192742.log
+    66098  2026-12-19 21:33   logs/C5_A7_20261219_192810.log
+      507  2026-12-19 21:33   logs/C5_A8_20261219_193255.log
+      546  2026-12-19 21:33   logs/C6_A1_20261219_193259.log
+      528  2026-12-19 21:33   logs/C6_A2_20261219_193300.log
+      526  2026-12-19 21:33   logs/C6_A3_20261219_193302.log
+   123986  2026-12-19 21:33   logs/C6_A4_20261219_193303.log
+      252  2026-12-19 21:33   logs/build_20261219_session7.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session7.log
+      501  2026-12-19 21:33   logs/C6_A5_20261219_193859.log
+      536  2026-12-19 21:33   logs/C6_A6_20261219_193902.log
+   307785  2026-12-19 21:33   logs/C6_A7_20261219_193903.log
+      507  2026-12-19 21:33   logs/C6_A8_20261219_194427.log
+      546  2026-12-19 21:33   logs/C7_A1_20261219_194430.log
+      528  2026-12-19 21:33   logs/C7_A2_20261219_194432.log
+      526  2026-12-19 21:33   logs/C7_A3_20261219_194433.log
+    72089  2026-12-19 21:33   logs/C7_A4_20261219_194434.log
+      252  2026-12-19 21:33   logs/build_20261219_session8_final.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session8_final.log
+      538  2026-12-19 21:33   logs/C7_A5_20261219_194903.log
+      536  2026-12-19 21:33   logs/C7_A6_20261219_194904.log
+    39759  2026-12-19 21:33   logs/C7_A7_20261219_194906.log
+      550  2026-12-19 21:33   logs/C7_A8_20261219_195522.log
+      546  2026-12-19 21:33   logs/C8_A1_20261219_195545.log
+      528  2026-12-19 21:33   logs/C8_A2_20261219_195606.log
+      495  2026-12-19 21:33   logs/C8_A3_20261219_195751.log
+   266505  2026-12-19 21:33   logs/C8_A4_20261219_195753.log
+      252  2026-12-19 21:33   logs/build_20261219_session9.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session9.log
+      538  2026-12-19 21:33   logs/C8_A5_20261219_201542.log
+      536  2026-12-19 21:33   logs/C8_A6_20261219_201544.log
+    44192  2026-12-19 21:33   logs/C8_A7_20261219_201546.log
+      550  2026-12-19 21:33   logs/C8_A8_20261219_202126.log
+      546  2026-12-19 21:33   logs/C9_A1_20261219_202133.log
+      496  2026-12-19 21:33   logs/C9_A2_20261219_202134.log
+      526  2026-12-19 21:33   logs/C9_A3_20261219_202136.log
+   235387  2026-12-19 21:33   logs/C9_A4_20261219_202201.log
+      252  2026-12-19 21:33   logs/build_20261219_session10.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session10.log
+      501  2026-12-19 21:33   logs/C9_A5_20261219_204757.log
+      536  2026-12-19 21:33   logs/C9_A6_20261219_204759.log
+    11445  2026-12-19 21:33   logs/C9_A7_20261219_204801.log
+      550  2026-12-19 21:33   logs/C9_A8_20261219_205201.log
+      547  2026-12-19 21:33   logs/C10_A1_20261219_205202.log
+      529  2026-12-19 21:33   logs/C10_A2_20261219_205204.log
+      496  2026-12-19 21:33   logs/C10_A3_20261219_205205.log
+   167782  2026-12-19 21:33   logs/C10_A4_20261219_205207.log
+      252  2026-12-19 21:33   logs/build_20261219_session12.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session12.log
+      539  2026-12-19 21:33   logs/C10_A5_20261219_205909.log
+   314523  2026-12-19 21:33   logs/C10_A7_20261219_205912.log
+      547  2026-12-19 21:33   logs/C11_A1_20261219_210839.log
+      529  2026-12-19 21:33   logs/C11_A2_20261219_210840.log
+      527  2026-12-19 21:33   logs/C11_A3_20261219_210842.log
+   132311  2026-12-19 21:33   logs/C11_A4_20261219_210843.log
+      537  2026-12-19 21:33   logs/C11_A6_20261219_211541.log
+      501  2026-12-19 21:33   logs/C10_A6_20261219_205911.log
+      551  2026-12-19 21:33   logs/C10_A8_20261219_210837.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session13_iceman_free.log
+      252  2026-12-19 21:33   logs/build_20261219_session13_iceman_free.log
+      539  2026-12-19 21:33   logs/C11_A5_20261219_211539.log
+   100983  2026-12-19 21:33   logs/C11_A7_20261219_211543.log
+        0  2026-12-19 21:33   handoffs/
+     7596  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle1_session_reconstruct.md
+     7619  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle1_agent2.md
+     8991  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle2_agent3_session2.md
+     7218  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle2_agent1.md
+     8903  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle3_agent4_session3.md
+     9615  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle3_agent4_session4.md
+    11528  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle3_agent4_session5.md
+     9499  2026-12-19 21:33   handoffs/HANDOFF_20261219_cycle1_agent5.md
+     9592  2026-12-19 21:33   handoffs/HANDOFF_20261219_session6_iceman_free.md
+     8291  2026-12-19 21:33   handoffs/HANDOFF_20261219_session7_iceman_free.md
+     8059  2026-12-19 21:33   handoffs/HANDOFF_20261219_session8.md
+     7491  2026-12-19 21:33   handoffs/HANDOFF_20261219_session8_final_verification.md
+     9142  2026-12-19 21:33   handoffs/HANDOFF_20261219_session9_iceman_free.md
+     7470  2026-12-19 21:33   handoffs/HANDOFF_20261219_session9_verification.md
+     8649  2026-12-19 21:33   handoffs/HANDOFF_20261219_session10_iceman_free.md
+     9150  2026-12-19 21:33   handoffs/HANDOFF_20261219_session11_iceman_free.md
+    10639  2026-12-19 21:33   handoffs/HANDOFF_20261219_session12_iceman_free.md
+    10465  2026-12-19 21:33   handoffs/HANDOFF_20261219_session13_iceman_free.md
+    10020  2026-12-19 21:33   handoffs/HANDOFF_20261219_session14_iceman_free.md
+        0  2026-12-19 21:33   .state/
+     8043  2026-12-19 21:33   .state/PROJECT_STATUS.md
+        0  2026-12-19 21:33   .state/chain.lock/
+      429  2026-12-19 21:33   manifest.json
+     3336  2026-12-19 21:33   QuickSave.csproj
+    15788  2026-12-19 21:33   run_quicksave_chain.sh
+    10907  2026-12-19 21:33   handoffs/HANDOFF_20261219_session15_iceman_free.md
+      508  2026-12-19 21:33   logs/C11_A8_20261219_212555.log
+      529  2026-12-19 21:33   logs/C12_A2_20261219_212559.log
+      527  2026-12-19 21:33   logs/C12_A3_20261219_212600.log
+   101378  2026-12-19 21:33   logs/C12_A4_20261219_212601.log
+      252  2026-12-19 21:33   logs/build_20261219_session15_iceman_free.log
+      252  2026-12-19 21:33   logs/build_20261219_session15_iceman_free_afterfix.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session15_iceman_free_afterfix.log
+      547  2026-12-19 21:33   logs/C12_A1_20261219_212557.log
+     1433  2026-12-19 21:33   logs/tests_20261219_session15_iceman_free.log
+     2305  2026-12-19 21:33   reports/SESSION15_ICEMAN_FREE_20261219.md
+        0  2026-12-19 21:33   i18n/
+      911  2026-12-19 21:33   i18n/default.json
+     1440  2026-12-19 21:33   i18n/ru.json
+        0  2026-12-19 21:33   build/
+        0  2026-12-19 21:33   release/
+      100  2026-12-19 21:33   release/QuickSave_ANDROID_1.0.zip.sha256
+---------                     -------
+  7671353                     260 files
+> build · nemotron-3.5-lightning-free
+Now I have a thorough understanding of the project state. Let me create the handoff document and update the project status. First, let me check the latest handoff to understand the pattern:
+[0m→ [0mRead handoffs/HANDOFF_20261219_session15_iceman_free.md 
+> build · nemotron-3.5-lightning-free
+Now I have a complete picture. Session 16 verified the state without making changes. Let me create my handoff and update the project status. Since the code is already fully functional (build passes, 30/30 tests pass) but Android runtime testing is not possible without a device, I'll document the current state and prepare the handoff:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && ls -la .state/ backup/ logs/ handoffs/
+.state/:
+total 23
+drwx------.  3 u0_a335 u0_a335 3452 Dec 19 16:37 .
+drwx------. 17 u0_a335 u0_a335 3452 Dec 19 20:43 ..
+-rw-------.  1 u0_a335 u0_a335 8204 Dec 19 21:43 PROJECT_STATUS.md
+drwx------.  2 u0_a335 u0_a335 3452 Dec 19 16:37 chain.lock
+
+backup/:
+total 9341
+drwx------.  7 u0_a335 u0_a335    3452 Dec 19 21:28 .
+drwx------. 17 u0_a335 u0_a335    3452 Dec 19 20:43 ..
+drwx------.  2 u0_a335 u0_a335    3452 Dec 19 20:56 20261219_session12_prechange_backup
+drwx------.  2 u0_a335 u0_a335    3452 Dec 19 21:12 20261219_session13_iceman_free_prechange
+drwx------.  2 u0_a335 u0_a335    3452 Dec 19 21:30 20261219_session15_iceman_free_prechange
+-rw-------.  1 u0_a335 u0_a335 9509079 Dec 19 20:09 QuickSave_working_state_20261219_200955_session9.tar.gz
+-rw-------.  1 u0_a335 u0_a335     129 Dec 19 20:09 QuickSave_working_state_20261219_200955_session9.tar.gz.sha256
+-rw-------.  1 u0_a335 u0_a335   10303 Dec 19 16:52 WORKSPACE_BEFORE_C1A1_20261219_165218.tar.gz
+-rw-------.  1 u0_a335 u0_a335     118 Dec 19 16:52 WORKSPACE_BEFORE_C1A1_20261219_165218.tar.gz.sha256
+drwx------.  4 u0_a335 u0_a335    3452 Dec 19 18:02 src_20261219_180233
+drwx------.  3 u0_a335 u0_a335    3452 Dec 19 18:32 src_20261219_session3_iceman
+
+handoffs/:
+total 247
+drwx------.  2 u0_a335 u0_a335  3452 Dec 19 21:43 .
+drwx------. 17 u0_a335 u0_a335  3452 Dec 19 20:43 ..
+-rw-------.  1 u0_a335 u0_a335  9026 Dec 19 21:38 HANDOFF_20261219_cycle1_agent1.md
+-rw-------.  1 u0_a335 u0_a335  7619 Dec 19 18:08 HANDOFF_20261219_cycle1_agent2.md
+-rw-------.  1 u0_a335 u0_a335  9499 Dec 19 19:14 HANDOFF_20261219_cycle1_agent5.md
+-rw-------.  1 u0_a335 u0_a335  7596 Dec 19 18:03 HANDOFF_20261219_cycle1_session_reconstruct.md
+-rw-------.  1 u0_a335 u0_a335  7218 Dec 19 19:54 HANDOFF_20261219_cycle2_agent1.md
+-rw-------.  1 u0_a335 u0_a335  8991 Dec 19 18:18 HANDOFF_20261219_cycle2_agent3_session2.md
+-rw-------.  1 u0_a335 u0_a335  8903 Dec 19 18:31 HANDOFF_20261219_cycle3_agent4_session3.md
+-rw-------.  1 u0_a335 u0_a335  9615 Dec 19 18:36 HANDOFF_20261219_cycle3_agent4_session4.md
+-rw-------.  1 u0_a335 u0_a335 11528 Dec 19 18:54 HANDOFF_20261219_cycle3_agent4_session5.md
+-rw-------.  1 u0_a335 u0_a335  8649 Dec 19 20:46 HANDOFF_20261219_session10_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  9150 Dec 19 20:51 HANDOFF_20261219_session11_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335 10639 Dec 19 20:58 HANDOFF_20261219_session12_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335 10465 Dec 19 21:14 HANDOFF_20261219_session13_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335 10020 Dec 19 21:18 HANDOFF_20261219_session14_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335 10907 Dec 19 21:33 HANDOFF_20261219_session15_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  8955 Dec 19 21:43 HANDOFF_20261219_session16_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  9592 Dec 19 19:25 HANDOFF_20261219_session6_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  8291 Dec 19 19:38 HANDOFF_20261219_session7_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  8059 Dec 19 19:42 HANDOFF_20261219_session8.md
+-rw-------.  1 u0_a335 u0_a335  7491 Dec 19 19:47 HANDOFF_20261219_session8_final_verification.md
+-rw-------.  1 u0_a335 u0_a335  9142 Dec 19 20:14 HANDOFF_20261219_session9_iceman_free.md
+-rw-------.  1 u0_a335 u0_a335  7470 Dec 19 20:19 HANDOFF_20261219_session9_verification.md
+
+logs/:
+total 5380
+drwx------.  2 u0_a335 u0_a335  20480 Dec 19 21:44 .
+drwx------. 17 u0_a335 u0_a335   3452 Dec 19 20:43 ..
+-rw-------.  1 u0_a335 u0_a335    547 Dec 19 20:52 C10_A1_20261219_205202.log
+-rw-------.  1 u0_a335 u0_a335    529 Dec 19 20:52 C10_A2_20261219_205204.log
+-rw-------.  1 u0_a335 u0_a335    496 Dec 19 20:52 C10_A3_20261219_205205.log
+-rw-------.  1 u0_a335 u0_a335 167782 Dec 19 20:59 C10_A4_20261219_205207.log
+-rw-------.  1 u0_a335 u0_a335    539 Dec 19 20:59 C10_A5_20261219_205909.log
+-rw-------.  1 u0_a335 u0_a335    501 Dec 19 20:59 C10_A6_20261219_205911.log
+-rw-------.  1 u0_a335 u0_a335 314523 Dec 19 21:08 C10_A7_20261219_205912.log
+-rw-------.  1 u0_a335 u0_a335    551 Dec 19 21:08 C10_A8_20261219_210837.log
+-rw-------.  1 u0_a335 u0_a335    547 Dec 19 21:08 C11_A1_20261219_210839.log
+-rw-------.  1 u0_a335 u0_a335    529 Dec 19 21:08 C11_A2_20261219_210840.log
+-rw-------.  1 u0_a335 u0_a335    527 Dec 19 21:08 C11_A3_20261219_210842.log
+-rw-------.  1 u0_a335 u0_a335 132311 Dec 19 21:15 C11_A4_20261219_210843.log
+-rw-------.  1 u0_a335 u0_a335    539 Dec 19 21:15 C11_A5_20261219_211539.log
+-rw-------.  1 u0_a335 u0_a335    537 Dec 19 21:15 C11_A6_20261219_211541.log
+-rw-------.  1 u0_a335 u0_a335 100983 Dec 19 21:25 C11_A7_20261219_211543.log
+-rw-------.  1 u0_a335 u0_a335    508 Dec 19 21:25 C11_A8_20261219_212555.log
+-rw-------.  1 u0_a335 u0_a335    547 Dec 19 21:25 C12_A1_20261219_212557.log
+-rw-------.  1 u0_a335 u0_a335    529 Dec 19 21:26 C12_A2_20261219_212559.log
+-rw-------.  1 u0_a335 u0_a335    527 Dec 19 21:26 C12_A3_20261219_212600.log
+-rw-------.  1 u0_a335 u0_a335 108716 Dec 19 21:33 C12_A4_20261219_212601.log
+-rw-------.  1 u0_a335 u0_a335    539 Dec 19 21:34 C12_A5_20261219_213359.log
+-rw-------.  1 u0_a335 u0_a335    501 Dec 19 21:34 C12_A6_20261219_213400.log
+-rw-------.  1 u0_a335 u0_a335  34811 Dec 19 21:39 C12_A7_20261219_213402.log
+-rw-------.  1 u0_a335 u0_a335    551 Dec 19 21:39 C12_A8_20261219_213933.log
+-rw-------.  1 u0_a335 u0_a335    547 Dec 19 21:39 C13_A1_20261219_213935.log
+-rw-------.  1 u0_a335 u0_a335    529 Dec 19 21:39 C13_A2_20261219_213936.log
+-rw-------.  1 u0_a335 u0_a335    527 Dec 19 21:39 C13_A3_20261219_213938.log
+-rw-------.  1 u0_a335 u0_a335 115245 Dec 19 21:44 C13_A4_20261219_213939.log
+-rw-------.  1 u0_a335 u0_a335    539 Dec 19 21:44 C13_A5_20261219_214425.log
+-rw-------.  1 u0_a335 u0_a335    537 Dec 19 21:44 C13_A6_20261219_214426.log
+-rw-------.  1 u0_a335 u0_a335  61688 Dec 19 21:48 C13_A7_20261219_214427.log
+-rw-------.  1 u0_a335 u0_a335 855905 Dec 19 17:19 C1_A1_20261219_163751.log
+-rw-------.  1 u0_a335 u0_a335   4881 Dec 19 17:04 C1_A1_build_01.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 17:06 C1_A1_build_02.log
+-rw-------.  1 u0_a335 u0_a335    259 Dec 19 17:15 C1_A1_build_03.log
+-rw-------.  1 u0_a335 u0_a335   9044 Dec 19 17:15 C1_A1_ilspy_api.log
+-rw-------.  1 u0_a335 u0_a335    331 Dec 19 17:15 C1_A1_ilspy_interfaces.log
+-rw-------.  1 u0_a335 u0_a335   1825 Dec 19 17:15 C1_A1_ilspy_types.log
+-rw-------.  1 u0_a335 u0_a335   3812 Dec 19 17:11 C1_A1_tests_01.log
+-rw-------.  1 u0_a335 u0_a335   1874 Dec 19 17:12 C1_A1_tests_02.log
+-rw-------.  1 u0_a335 u0_a335   1440 Dec 19 17:14 C1_A1_tests_03.log
+-rw-------.  1 u0_a335 u0_a335 324086 Dec 19 17:57 C1_A2_20261219_171936.log
+-rw-------.  1 u0_a335 u0_a335    495 Dec 19 17:57 C1_A3_20261219_175744.log
+-rw-------.  1 u0_a335 u0_a335 290390 Dec 19 18:04 C1_A4_20261219_175746.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 18:04 C1_A5_20261219_180445.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 18:04 C1_A6_20261219_180447.log
+-rw-------.  1 u0_a335 u0_a335  49526 Dec 19 18:10 C1_A7_20261219_180448.log
+-rw-------.  1 u0_a335 u0_a335    507 Dec 19 18:10 C1_A8_20261219_181051.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 18:10 C2_A1_20261219_181053.log
+-rw-------.  1 u0_a335 u0_a335    496 Dec 19 18:10 C2_A2_20261219_181054.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 18:10 C2_A3_20261219_181056.log
+-rw-------.  1 u0_a335 u0_a335 197439 Dec 19 18:18 C2_A4_20261219_181057.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 18:19 C2_A5_20261219_181858.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 18:19 C2_A6_20261219_181900.log
+-rw-------.  1 u0_a335 u0_a335  48198 Dec 19 18:24 C2_A7_20261219_181902.log
+-rw-------.  1 u0_a335 u0_a335    550 Dec 19 18:24 C2_A8_20261219_182447.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 18:24 C3_A1_20261219_182448.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 18:24 C3_A2_20261219_182450.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 18:24 C3_A3_20261219_182451.log
+-rw-------.  1 u0_a335 u0_a335 194776 Dec 19 18:32 C3_A4_20261219_182453.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 18:32 C3_A5_20261219_183236.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 18:32 C3_A6_20261219_183238.log
+-rw-------.  1 u0_a335 u0_a335  49527 Dec 19 18:36 C3_A7_20261219_183239.log
+-rw-------.  1 u0_a335 u0_a335    550 Dec 19 18:36 C3_A8_20261219_183648.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 18:36 C4_A1_20261219_183650.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 18:36 C4_A2_20261219_183651.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 18:36 C4_A3_20261219_183653.log
+-rw-------.  1 u0_a335 u0_a335 215255 Dec 19 18:55 C4_A4_20261219_183654.log
+-rw-------.  1 u0_a335 u0_a335    501 Dec 19 18:55 C4_A5_20261219_185534.log
+-rw-------.  1 u0_a335 u0_a335    500 Dec 19 18:56 C4_A6_20261219_185547.log
+-rw-------.  1 u0_a335 u0_a335 375085 Dec 19 19:18 C4_A7_20261219_185615.log
+-rw-------.  1 u0_a335 u0_a335    507 Dec 19 19:18 C4_A8_20261219_191804.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 19:18 C5_A1_20261219_191806.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 19:18 C5_A2_20261219_191808.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 19:18 C5_A3_20261219_191809.log
+-rw-------.  1 u0_a335 u0_a335 151719 Dec 19 19:27 C5_A4_20261219_191810.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 19:27 C5_A5_20261219_192739.log
+-rw-------.  1 u0_a335 u0_a335    500 Dec 19 19:28 C5_A6_20261219_192742.log
+-rw-------.  1 u0_a335 u0_a335  66098 Dec 19 19:32 C5_A7_20261219_192810.log
+-rw-------.  1 u0_a335 u0_a335    507 Dec 19 19:32 C5_A8_20261219_193255.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 19:33 C6_A1_20261219_193259.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 19:33 C6_A2_20261219_193300.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 19:33 C6_A3_20261219_193302.log
+-rw-------.  1 u0_a335 u0_a335 123986 Dec 19 19:38 C6_A4_20261219_193303.log
+-rw-------.  1 u0_a335 u0_a335    501 Dec 19 19:39 C6_A5_20261219_193859.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 19:39 C6_A6_20261219_193902.log
+-rw-------.  1 u0_a335 u0_a335 307785 Dec 19 19:44 C6_A7_20261219_193903.log
+-rw-------.  1 u0_a335 u0_a335    507 Dec 19 19:44 C6_A8_20261219_194427.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 19:44 C7_A1_20261219_194430.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 19:44 C7_A2_20261219_194432.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 19:44 C7_A3_20261219_194433.log
+-rw-------.  1 u0_a335 u0_a335  72089 Dec 19 19:49 C7_A4_20261219_194434.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 19:49 C7_A5_20261219_194903.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 19:49 C7_A6_20261219_194904.log
+-rw-------.  1 u0_a335 u0_a335  39759 Dec 19 19:55 C7_A7_20261219_194906.log
+-rw-------.  1 u0_a335 u0_a335    550 Dec 19 19:55 C7_A8_20261219_195522.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 19:56 C8_A1_20261219_195545.log
+-rw-------.  1 u0_a335 u0_a335    528 Dec 19 19:57 C8_A2_20261219_195606.log
+-rw-------.  1 u0_a335 u0_a335    495 Dec 19 19:57 C8_A3_20261219_195751.log
+-rw-------.  1 u0_a335 u0_a335 266505 Dec 19 20:15 C8_A4_20261219_195753.log
+-rw-------.  1 u0_a335 u0_a335    538 Dec 19 20:15 C8_A5_20261219_201542.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 20:15 C8_A6_20261219_201544.log
+-rw-------.  1 u0_a335 u0_a335  44192 Dec 19 20:21 C8_A7_20261219_201546.log
+-rw-------.  1 u0_a335 u0_a335    550 Dec 19 20:21 C8_A8_20261219_202126.log
+-rw-------.  1 u0_a335 u0_a335    546 Dec 19 20:21 C9_A1_20261219_202133.log
+-rw-------.  1 u0_a335 u0_a335    496 Dec 19 20:21 C9_A2_20261219_202134.log
+-rw-------.  1 u0_a335 u0_a335    526 Dec 19 20:22 C9_A3_20261219_202136.log
+-rw-------.  1 u0_a335 u0_a335 235387 Dec 19 20:47 C9_A4_20261219_202201.log
+-rw-------.  1 u0_a335 u0_a335    501 Dec 19 20:47 C9_A5_20261219_204757.log
+-rw-------.  1 u0_a335 u0_a335    536 Dec 19 20:48 C9_A6_20261219_204759.log
+-rw-------.  1 u0_a335 u0_a335  11445 Dec 19 20:52 C9_A7_20261219_204801.log
+-rw-------.  1 u0_a335 u0_a335    550 Dec 19 20:52 C9_A8_20261219_205201.log
+-rw-------.  1 u0_a335 u0_a335     76 Dec 19 17:47 S_A1_build_01.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 17:48 S_A1_tests_01.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 20:45 build_20261219_session10.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 20:55 build_20261219_session12.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 21:12 build_20261219_session13_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 21:27 build_20261219_session15_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 21:30 build_20261219_session15_iceman_free_afterfix.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 21:41 build_20261219_session16_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 18:16 build_20261219_session2.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 18:31 build_20261219_session3.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 18:51 build_20261219_session5.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 19:22 build_20261219_session6.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 19:36 build_20261219_session7.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 19:45 build_20261219_session8_final.log
+-rw-------.  1 u0_a335 u0_a335    252 Dec 19 20:10 build_20261219_session9.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 20:45 tests_20261219_session10.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 20:55 tests_20261219_session12.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 21:12 tests_20261219_session13_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 21:27 tests_20261219_session15_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 21:28 tests_20261219_session15_iceman_free_afterfix.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 21:42 tests_20261219_session16_iceman_free.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 18:16 tests_20261219_session2.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 18:31 tests_20261219_session3.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 18:52 tests_20261219_session5.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 19:22 tests_20261219_session6.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 19:36 tests_20261219_session7.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 19:45 tests_20261219_session8_final.log
+-rw-------.  1 u0_a335 u0_a335   1433 Dec 19 20:12 tests_20261219_session9.log
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead handoffs/HANDOFF_20261219_session16_iceman_free.md 
+> build · nemotron-3.5-lightning-free
+Now I have a complete understanding. Session 16 already verified the state thoroughly. Let me run the build and tests one more time to confirm the current state, then create my handoff:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet build -c Release -v minimal 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.41
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet run -c Release --project tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+PASS generation build and verify
+PASS signed generation with wrong XML root is rejected
+PASS commit first generation
+PASS commit rotates generations and cleans trash
+PASS commit over damaged active moves it to corrupt
+PASS prepared journal recovery removes staging
+PASS orphan staging removed without journal
+PASS recovery rolls COMMITTING forward before moves
+PASS recovery rolls COMMITTING forward after previous stashed
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+Build and tests pass confirmed. Now let me create my handoff and update the project status. I'll create the handoff documenting the current verified state:
+[0m← [0mWrite handoffs/HANDOFF_20261219_session16b_iceman_free.md
+Created file successfully: handoffs/HANDOFF_20261219_session16b_iceman_free.md
+> build · nemotron-3.5-lightning-free
+Now let me update the PROJECT_STATUS.md to add the session 16b verification note:
+[0m← [0mEdit .state/PROJECT_STATUS.md
+Index: .state/PROJECT_STATUS.md
+===================================================================
+--- .state/PROJECT_STATUS.md
++++ .state/PROJECT_STATUS.md
+@@ -1,14 +1,14 @@
+ # PROJECT_STATUS
+ 
+ PROJECT_COMPLETE: NO
+ 
+-## Current state (2026-12-19, local Termux session 16 / iceman-free verification)
++## Current state (2026-12-19, local Termux session 16 / iceman-free verification; also verified session 16b)
+ - Project: QuickSave Android 1.0 (standalone, new project; not QuickSave 1.6.x continuation)
+ - Working folder: /data/data/com.termux/files/home/QuickSave_Android_1.0
+ - Source materials (read-only): /storage/emulated/0/Download/mods 2.0 (not modified)
+-- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Fresh session 16 log: `logs/build_20261219_session16_iceman_free.log`.
+-- Offline logic tests: PASS (30/30). Fresh session 16 log: `logs/tests_20261219_session16_iceman_free.log`.
++- Build: PASS (`dotnet build -c Release -v minimal`, 0 warnings, 0 errors). Fresh session 16 log: `logs/build_20261219_session16_iceman_free.log`. Verified session 16b: same.
++- Offline logic tests: PASS (30/30). Fresh session 16 log: `logs/tests_20261219_session16_iceman_free.log`. Verified session 16b: same.
+ - Release mod ZIP (workspace): `release/QuickSave_ANDROID_1.0.zip` SHA256: `833cea49e833f5f4012051a4da35e96f06a1e796a30ad2a28c5cc59ea0b4a2fe` (matches sidecar; unchanged this session).
+ - Source/technical report ZIP (workspace): `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` SHA256: `192c848a314a84aa6114957745e6599f928085a5eb070490c03416588733dc65` (matches sidecar; unchanged this session).
+ - Deliverable-named copies in `/storage/emulated/0/Download/` verified identical by SHA256 to workspace release files — deliverable location only, not proof of full completion.
+ - Android runtime save/load: NOT TESTED (no device-run evidence; requires Android device with SMAPI 4.3+ and Stardew Valley 1.6.15).
+
+> build · nemotron-3.5-lightning-free
+Let me verify the updated PROJECT_STATUS.md:
+[0m→ [0mRead .state/PROJECT_STATUS.md [90m[limit=30][0m
+> build · nemotron-3.5-lightning-free
+Let me check the chain lock state and ensure everything is clean for the next agent:
+[0m$ [0mls -la /data/data/com.termux/files/home/QuickSave_Android_1.0/.state/chain.lock 2>&1
+total 7
+drwx------. 2 u0_a335 u0_a335 3452 Dec 19 16:37 .
+drwx------. 3 u0_a335 u0_a335 3452 Dec 19 16:37 ..
+> build · nemotron-3.5-lightning-free
+Everything is in order. Let me provide a final summary of the current state and what was accomplished:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && echo "=== BUILD ===" && dotnet build -c Release -v minimal 2>&1 | tail -3 && echo "" && echo "=== TESTS ===" && dotnet run -c Release --project tests/QuickSave.Tests/QuickSave.Tests.csproj 2>&1 | tail -5 && echo "" && echo "=== ZIP CHECKSUMS ===" && sha256sum release/QuickSave_ANDROID_1.0.zip release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip && echo "" && echo "=== PROJECT STATUS ===" && grep "PROJECT_COMPLETE" .state/PROJECT_STATUS.md && echo "" && echo "=== HANDOFF FILES ===" ls -la handoffs/HANDOFF_20261219_session16b_*.md
+=== BUILD ===
+    0 Error(s)
+
+Time Elapsed 00:00:04.89
+
+=== TESTS ===
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+
+=== ZIP CHECKSUMS ===
+833cea49e833f5f4012051a4da35e96f06a1e796a30ad2a28c5cc59ea0b4a2fe  release/QuickSave_ANDROID_1.0.zip
+192c848a314a84aa6114957745e6599f928085a5eb070490c03416588733dc65  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+
+=== PROJECT STATUS ===
+PROJECT_COMPLETE: NO
+9. Full completion criteria not satisfied without Android device runtime evidence; do not set PROJECT_COMPLETE: YES.
+- Only after real Android evidence: confirm final archives and set PROJECT_COMPLETE: YES.
+
+=== HANDOFF FILES === ls -la handoffs/HANDOFF_20261219_session16b_iceman_free.md
+> build · nemotron-3.5-lightning-free
+All verifications pass. Here's a summary of what was accomplished:
+
+## Summary
+
+### Project State
+The QuickSave Android 1.0 mod project is in a **solid, verified state** after session 16b verification:
+
+- **Build**: `dotnet build -c Release -v minimal` → PASS (0 warnings, 0 errors)
+- **Offline logic tests**: 30/30 PASS — covers hashing, key-value metadata, XML probing, generation build/verify, crash recovery, transactions, FTM sidecar snapshots/restore, busy guard, and all slot store recovery scenarios
+- **Mod ZIP**: `release/QuickSave_ANDROID_1.0.zip` (QuickSave.dll + manifest + i18n) — SHA256 `833cea49e...` verified
+- **Source/technical report ZIP**: `release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` (src/, tests/, docs/, handoffs/, logs/, reports/, .state/, checksums) — SHA256 `192c848a...` verified
+- **Originals**: `/storage/emulated/0/Download/mods 2.0` not modified
+
+### What's Implemented (fully functional)
+- **Manual save**: transactional slot store with journal-based crash recovery, SHA-256 verification, FTM sidecar capture
+- **Manual load**: deferred to next tick, namespaced temp staging (`QuickSaveAndroidLoadTemp`), original save name capture/restore, FTM sidecar restore before load
+- **Slot management**: active/previous/staging/journal/trash/corrupt/quarantine layout with rollforward/rollback recovery
+- **FTM sidecar handling**: discovery, capture, quarantine of stale files, restore with rollback
+- **Type audit**: defensive fail-closed scanning of polymorphic save graph (locations, farmers, items, equipment, team inventories, special orders, buildings)
+- **XML serialization**: round-trip verified with XML root probing, optional verify-round-trip deserialization check
+- **Busy guard**: single-flight in-process lock with stuck-detection and cleanup
+- **API compatibility**: IQuickSaveAPI interface (Saving/Saved/Loading/Loaded + IsSaving/IsLoading) for FTM integration
+- **Console commands**: `quicksave_manual` / `quickload_manual`
+- **SMAPI Android button entrypoints**: `QuickSave.Lib.Main.TrySave()` / `TryLoad()` reflection
+
+### Known Gaps (all Android runtime, no device available)
+1. **No real Android in-game test** — manual save/load cycle on device with SMAPI 4.3+ and Stardew Valley 1.6.15
+2. **Name-based staged load runtime behavior** — evidence-based from decompile, not device-tested
+3. **Save-name restore runtime behavior** — needs device confirmation
+4. **Saves-root identity** — code prefers `Program.GetSavesFolder()`, not runtime-confirmed on device
+5. **FTM sidecar runtime lifecycle** — A/B generations, interrupt recovery, not device-tested
+6. **SMAPI Android button reflection** — not device-tested
+
+### handoff Prepared
+- `handoffs/HANDOFF_20261219_session16b_iceman_free.md` — complete handoff with project state, actions, verified results, unresolved gaps, concrete next actions, and prohibitions for the next agent
+- `handoffs/HANDOFF_20261219_session16_iceman_free.md` — existing handoff from session 16 (preserved as-is)
+
+### Project Status
+`PROJECT_COMPLETE: NO` — only set to YES after Android device runtime evidence confirms all save/load cycles, slot isolation, FTM integration, corruption recovery, and other criteria with actual SMAPI logs.
+
+The project is ready for the next agent to continue with Android device runtime testing, or for a new cycle to continue from the verified factual state.
+
+EXIT_CODE=0
+END=2026-12-19T21:51:54+02:00

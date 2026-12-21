@@ -1,0 +1,782 @@
+PROJECT=/data/data/com.termux/files/home/QuickSave_Android_1.0
+SOURCE=/storage/emulated/0/Download/mods 2.0
+CYCLE=5
+AGENT=7
+MODEL=opencode/nemotron-3.5-lightning-free
+START=2026-12-19T19:28:10+02:00
+------------------------------------------
+[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead . 
+[0m✱ [0mGlob "**/*" [90min . · 100 matches[0m
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead .state 
+[0m→ [0mRead handoffs 
+[0m→ [0mRead docs/SOURCE_MATERIALS_INDEX.md 
+[0m→ [0mRead manifest.json 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead .state/PROJECT_STATUS.md 
+[0m→ [0mRead handoffs/HANDOFF_20261219_session6_iceman_free.md 
+> build · nemotron-3.5-lightning-free
+Now let me read the key source files to understand the current implementation:
+[0m→ [0mRead src 
+[0m→ [0mRead manifest.json 
+[0m→ [0mRead tests/QuickSave.Tests/Program.cs 
+> build · nemotron-3.5-lightning-free
+Let me read the core source files:
+[0m→ [0mRead src/Core 
+[0m→ [0mRead src/Lib 
+[0m→ [0mRead src/Api 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/Core/SaveService.cs 
+[0m→ [0mRead src/Core/SnapshotBuilder.cs 
+[0m→ [0mRead src/Core/SlotStore.cs 
+[0m→ [0mRead src/Core/TypeAudit.cs 
+> build · nemotron-3.5-lightning-free
+Let me read more source files:
+[0m→ [0mRead src/Core/FileOps.cs 
+[0m→ [0mRead src/Core/Generation.cs 
+[0m→ [0mRead src/Core/Hashing.cs 
+[0m→ [0mRead src/Core/KeyValueFile.cs 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead src/ModEntry.cs 
+[0m→ [0mRead src/Api/IQuickSaveAPI.cs 
+[0m→ [0mRead src/Api/QuickSaveApi.cs 
+[0m→ [0mRead src/ModConfig.cs 
+> build · nemotron-3.5-lightning-free
+Let me check a few more files and the current release state:
+[0m→ [0mRead release 
+[0m→ [0mRead docs/ARCHITECTURE.md 
+[0m→ [0mRead src/Lib/Main.cs 
+[0m→ [0mRead tests/QuickSave.Tests/QuickSave.Tests.csproj 
+> build · nemotron-3.5-lightning-free
+[0m→ [0mRead QuickSave.csproj 
+[0m→ [0mRead src/Core/BusyGuard.cs 
+[0m→ [0mRead src/Core/FtmSidecarStore.cs 
+> build · nemotron-3.5-lightning-free
+Now I have a comprehensive understanding of the project. Let me run the build and tests one more time to confirm the current state, then prepare the final deliverables.
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet build -c Release -v minimal 2>&1
+Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.89
+> build · nemotron-3.5-lightning-free
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release 2>&1
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+PASS generation build and verify
+PASS signed generation with wrong XML root is rejected
+PASS commit first generation
+PASS commit rotates generations and cleans trash
+PASS commit over damaged active moves it to corrupt
+PASS prepared journal recovery removes staging
+PASS orphan staging removed without journal
+PASS recovery rolls COMMITTING forward before moves
+PASS recovery rolls COMMITTING forward after previous stashed
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+All 30 tests pass, build is clean. Let me verify the release artifacts:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0/release && sha256sum QuickSave_ANDROID_1.0.zip && cat QuickSave_ANDROID_1.0.zip.sha256
+5368e2086062741ae8a276507b2580605c7f607583bdbe20e9f6f140ea4499a5  QuickSave_ANDROID_1.0.zip
+5368e2086062741ae8a276507b2580605c7f607583bdbe20e9f6f140ea4499a5  release/QuickSave_ANDROID_1.0.zip
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0/release && sha256sum QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip && cat QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+25fe9e430875fd4692cd668ac43738dd6b6507b1cbc6eaef2f5145e7a6bbce98  QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+25fe9e430875fd4692cd668ac43738dd6b6507b1cbc6eaef2f5145e7a6bbce98  release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+> build · nemotron-3.5-lightning-free
+Good, the checksums match. Let me verify the current PROJECT_STATUS.md state and check if any updates are needed:
+[0m→ [0mRead .state/PROJECT_STATUS.md 
+> build · nemotron-3.5-lightning-free
+Let me verify the release ZIP contents to make sure they're complete and proper:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0/release && unzip -l QuickSave_ANDROID_1.0.zip
+Archive:  QuickSave_ANDROID_1.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-19 19:24   QuickSave/
+        0  2026-12-19 19:24   QuickSave/i18n/
+      911  2026-12-19 19:24   QuickSave/i18n/default.json
+     1440  2026-12-19 19:24   QuickSave/i18n/ru.json
+   116224  2026-12-19 19:24   QuickSave/QuickSave.dll
+      429  2026-12-19 19:24   QuickSave/manifest.json
+---------                     -------
+   119004                     6 files
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0/release && unzip -l QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip | head -80
+Archive:  QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  2026-12-19 19:27   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/
+        0  2026-12-19 17:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/
+        0  2026-12-19 17:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/
+     1299  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/Hashing.cs
+     4918  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/FileOps.cs
+     5377  2026-12-19 17:12   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/KeyValueFile.cs
+     2700  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/BusyGuard.cs
+     3398  2026-12-19 16:56   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/XmlRootProbe.cs
+     3170  2026-12-19 17:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/ModLog.cs
+    22100  2026-12-19 17:05   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/FtmSidecarStore.cs
+    14810  2026-12-19 16:57   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/Generation.cs
+    38307  2026-12-19 16:58   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/SlotStore.cs
+    16356  2026-12-19 18:42   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/TypeAudit.cs
+    18470  2026-12-19 17:05   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/SnapshotBuilder.cs
+    37901  2026-12-19 18:40   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Core/SaveService.cs
+     1222  2026-12-19 16:56   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/ModConfig.cs
+        0  2026-12-19 17:01   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Api/
+     2203  2026-12-19 17:01   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Api/IQuickSaveAPI.cs
+     4689  2026-12-19 17:01   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Api/QuickSaveApi.cs
+        0  2026-12-19 17:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Lib/
+     1729  2026-12-19 17:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/Lib/Main.cs
+     8793  2026-12-19 17:05   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/src/ModEntry.cs
+        0  2026-12-19 17:06   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/tests/
+        0  2026-12-19 19:27   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/tests/QuickSave.Tests/
+     1469  2026-12-19 17:06   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/tests/QuickSave.Tests/QuickSave.Tests.csproj
+    50195  2026-12-19 17:13   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/tests/QuickSave.Tests/Program.cs
+        0  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/i18n/
+      911  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/i18n/default.json
+     1440  2026-12-19 16:55   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/i18n/ru.json
+        0  2026-12-19 18:04   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/
+     5560  2026-12-19 16:25   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/BACKUP_FILE_INDEX.txt
+    43040  2026-12-19 16:26   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/SOURCE_OVERVIEW.txt
+    16255  2026-12-19 17:17   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/ARCHITECTURE.md
+    15966  2026-12-19 17:18   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/SAVE_GRAPH_FIELD_MATRIX.md
+    15454  2026-12-19 17:19   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/TRANSACTION_AND_RECOVERY.md
+     4706  2026-12-19 19:23   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/docs/SOURCE_MATERIALS_INDEX.md
+        0  2026-12-19 19:25   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/
+     7596  2026-12-19 18:03   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle1_session_reconstruct.md
+     7619  2026-12-19 18:08   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle1_agent2.md
+     8991  2026-12-19 18:18   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle2_agent3_session2.md
+     9247  2026-12-19 18:23   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle2_agent1.md
+     8903  2026-12-19 18:31   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle3_agent4_session3.md
+     9615  2026-12-19 18:36   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle3_agent4_session4.md
+    11528  2026-12-19 18:54   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle3_agent4_session5.md
+     9499  2026-12-19 19:14   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_cycle1_agent5.md
+     9592  2026-12-19 19:25   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/handoffs/HANDOFF_20261219_session6_iceman_free.md
+        0  2026-12-19 19:22   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/
+   855905  2026-12-19 17:19   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_20261219_163751.log
+     4881  2026-12-19 17:04   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_build_01.log
+      252  2026-12-19 17:06   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_build_02.log
+     3812  2026-12-19 17:11   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_tests_01.log
+     1874  2026-12-19 17:12   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_tests_02.log
+     1440  2026-12-19 17:14   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_tests_03.log
+      259  2026-12-19 17:15   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_build_03.log
+     1825  2026-12-19 17:15   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_ilspy_types.log
+     9044  2026-12-19 17:15   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_ilspy_api.log
+      331  2026-12-19 17:15   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A1_ilspy_interfaces.log
+   324086  2026-12-19 17:57   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A2_20261219_171936.log
+       76  2026-12-19 17:47   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/S_A1_build_01.log
+     1433  2026-12-19 17:48   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/S_A1_tests_01.log
+      495  2026-12-19 17:57   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A3_20261219_175744.log
+   290390  2026-12-19 18:04   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A4_20261219_175746.log
+      538  2026-12-19 18:04   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A5_20261219_180445.log
+      536  2026-12-19 18:04   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A6_20261219_180447.log
+    49526  2026-12-19 18:10   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A7_20261219_180448.log
+      507  2026-12-19 18:10   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C1_A8_20261219_181051.log
+      546  2026-12-19 18:10   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A1_20261219_181053.log
+      496  2026-12-19 18:10   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A2_20261219_181054.log
+      526  2026-12-19 18:10   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A3_20261219_181056.log
+   197439  2026-12-19 18:18   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A4_20261219_181057.log
+      252  2026-12-19 18:16   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/build_20261219_session2.log
+     1433  2026-12-19 18:16   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/tests_20261219_session2.log
+      538  2026-12-19 18:19   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A5_20261219_181858.log
+      536  2026-12-19 18:19   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A6_20261219_181900.log
+    48198  2026-12-19 18:24   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A7_20261219_181902.log
+      550  2026-12-19 18:24   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C2_A8_20261219_182447.log
+      546  2026-12-19 18:24   QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0/logs/C3_A1_20261219_182448.log
+> build · nemotron-3.5-lightning-free
+Let me verify the Downloads directory copies and check the overall project state:
+[0m$ [0msha256sum /storage/emulated/0/Download/QuickSave_ANDROID_1.0.zip 2>/dev/null && sha256sum /storage/emulated/0/Download/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip 2>/dev/null
+5368e2086062741ae8a276507b2580605c7f607583bdbe20e9f6f140ea4499a5  /storage/emulated/0/Download/QuickSave_ANDROID_1.0.zip
+25fe9e430875fd4692cd668ac43738dd6b6507b1cbc6eaef2f5145e7a6bbce98  /storage/emulated/0/Download/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+[0m$ [0mls -la /storage/emulated/0/Download/ 2>/dev/null || echo "Directory not accessible"
+total 5752207
+-rw-rw----.  1 u0_a300 media_rw    379654 Jan 30  2026 09061c2fc77b462b8c1e6906cbb6e4fe_260130_185727.pdf
+drwxrws---.  3 u0_a300 media_rw      3452 Apr 23  2026 1
+drwxrws---.  2 u0_a300 media_rw      3452 Oct 20 22:27 1 (1)
+-rw-rw----.  1 u0_a300 media_rw  58907002 Feb 10  2026 1169898286.mp4
+-rw-rw----.  1 u0_a300 media_rw   9417656 Dec 27  2022 12 Stones - World So Cold.mp3
+-rw-rw----.  1 u0_a300 media_rw   5583837 Oct  7  2025 127879-kurer-na-sluzhbe-demona.fb2
+-rw-rw----.  1 u0_a300 media_rw   5268780 Feb  8  2024 1573166770_al_fakher_muzyka_dlya_dushi_.mp3
+-rw-rw----.  1 u0_a300 media_rw   2449205 Oct  9  2025 159512-kurer-mezdu-mirami.fb2.zip
+-rw-rw----.  1 u0_a300 media_rw    389658 Oct 10  2025 160777-oktabrskaa-armarka.fb2.zip
+-rw-rw----.  1 u0_a300 media_rw    939622 May 24  2025 1679997968_zefirka-club-p-lait-tetrad-smerti-art-69.png
+-rw-rw----.  1 u0_a300 media_rw     46946 Jan  5  2023 20450645644242 (1).pdf
+-rw-rw----.  1 u0_a300 media_rw     46946 Jan  5  2023 20450645644242.pdf
+-rw-rw----.  1 u0_a300 media_rw   8086820 Feb  8  2024 3-ий Январь - Хубба Бубба.mp3
+-rwxrwx---.  1 u0_a300 media_rw  91997479 Nov 24 12:22 3.9.1.apk
+drwxrws---.  2 u0_a300 media_rw      3452 Oct  9 13:58 700_Zombies_Ate_My_
+-rwxrwx---.  1 u0_a300 media_rw    537883 Oct  9 13:58 700_Zombies_Ate_My_.zip
+-rwxrwx---.  1 u0_a300 media_rw    289387 Nov 30 20:29 993_Age_of_heroes_4krov_i_sumrak_sp-c_ru_.zip
+-rw-rw----.  1 u0_a300 media_rw    128794 Jan  3  2026 9f328049d55ce2a6b5c31bcc6b7f788b.jpg
+-rwxrwx---.  1 u0_a300 media_rw     14964 Dec 18 19:58 AGENT_FIX_HANDOFF_C7.md
+-rwxrwx---.  1 u0_a300 media_rw    291546 Nov 29 23:06 AH7C_EN_NokE50.jar
+-rwxrwx---.  1 u0_a300 media_rw    291586 Nov 29 23:09 Age of Heroes VII - Chimaeras Heart [240x320] (N73 N95 E50) (andrew-lviv.net).jar.zip
+-rwxrwx---.  1 u0_a300 media_rw    291586 Nov 29 22:57 Age of Heroes VII - Chimaeras Heart [240x320] (andrew-lviv.net).jar.zip
+-rwxrwx---.  1 u0_a300 media_rw   1768976 Nov 29 23:17 Age_Of_Heroes_7_in_1_240x320-spaces.im.jar
+-rwxrwx---.  1 u0_a300 media_rw   2378925 Oct 22 23:05 AudioCleaner_Download_Albert Brite - Wild.mp3
+-rwxrwx---.  1 u0_a300 media_rw 144168996 Dec 12 11:40 Blizz4A-v3-21.apk
+-rw-rw----.  1 u0_a300 media_rw   9808501 Jan 13  2022 COMEDOZ-Солнце растамана.mp3
+-rw-rw----.  1 u0_a300 media_rw  12026193 Mar 27  2023 Carstvo_SHuta_-_Vdma_71380262.mp3
+-rw-rw----.  1 u0_a300 media_rw   2978713 Jun  9  2022 Cheriimoya, Sierra Kidd - Living Life, In The Night.mp3
+-rw-rw----.  1 u0_a300 media_rw   3528256 May 25  2022 Cheriimoya_Sierra_Kidd_Living_Life_In_The_Night.mp3
+-rwxrwx---.  1 u0_a300 media_rw  11698616 Dec 13 23:22 Chrome-x64-v148.exe
+-rw-rw----.  1 u0_a300 media_rw   8896305 Jan 13  2022 ComedoZ-Время (feat. Павел Радонцев).mp3
+-rw-rw----.  1 u0_a300 media_rw   7770950 Jan 13  2022 Comedoz-Возле окраин.mp3
+-rwxrwx---.  1 u0_a300 media_rw     26674 Dec  9 22:38 Daggett.webp
+-rw-rw----.  1 u0_a300 media_rw   7073310 May 14  2023 David_Rawlings_-_Cumberland_Gap_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw   4710235 Sep  6  2022 Deadset Society – Desperate Times.mp3
+-rw-rw----.  1 u0_a300 media_rw       199 Sep  6  2022 Desperate Times Deadset Society.mp3
+-rw-rw----.  1 u0_a300 media_rw   8136411 May 19  2023 Eisbrecher_-_Verrckt_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw   8784248 May 19  2023 Eisbrecher_-_Zwischen_uns_(musmore.com).mp3
+drwxrws---.  2 u0_a300 media_rw      3452 Nov 24 13:08 Epub
+-rw-rw----.  1 u0_a300 media_rw   8451762 Sep  5  2022 Evans_Blue_-_Destroy_My_Pain_62787724.mp3
+-rw-rw----.  1 u0_a300 media_rw    181756 Feb 24  2026 FSSC 22000_2c5c95e9-886b-4154-aa72-39c6a3759fee.pdf
+-rw-rw----.  1 u0_a300 media_rw   6860752 Feb  8  2024 Gayazovs Brothers feat. Filatov & Karas - Пошла Жара.mp3
+-rw-rw----.  1 u0_a300 media_rw      7273 Aug 11  2023 Google Passwords.csv
+-rw-rw----.  1 u0_a300 media_rw   9059870 Nov 25  2022 I_Am_King_-_Impossible_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw   5969024 Jun 10  2023 Indila - Derniere Danse.mp3
+-rw-rw----.  1 u0_a300 media_rw   5483021 Mar 29  2023 Korol_i_SHut_-_Dva_druga_i_razbojjniki_62571695.mp3
+-rw-rw----.  1 u0_a300 media_rw   6490323 Mar 29  2023 Korol_i_SHut_-_Eli_myaso_muzhiki_73192866.mp3
+-rw-rw----.  1 u0_a300 media_rw  12106650 Mar 25  2023 Korol_i_SHut_-_Gimn_shuta_62571725.mp3
+-rw-rw----.  1 u0_a300 media_rw   8673115 Oct 26  2022 Korol_i_SHut_-_Ispoved_vampira_62571839.mp3
+-rw-rw----.  1 u0_a300 media_rw   6403576 Mar 18  2023 Korol_i_SHut_-_Kamnem_po_golove_48182437.mp3
+-rw-rw----.  1 u0_a300 media_rw   7752560 Oct 26  2022 Korol_i_SHut_-_Lesnik_62571704.mp3
+-rw-rw----.  1 u0_a300 media_rw   8532054 Mar 29  2023 Korol_i_SHut_-_Medved_62571830.mp3
+-rw-rw----.  1 u0_a300 media_rw   9995956 Oct 26  2022 Korol_i_SHut_-_Mjortvyjj_Anarkhist_62571796.mp3
+-rw-rw----.  1 u0_a300 media_rw   6640788 Mar 18  2023 Korol_i_SHut_-_Nekromant_62571800.mp3
+-rw-rw----.  1 u0_a300 media_rw  10667824 Mar 24  2023 Korol_i_SHut_-_Nevesta_palacha_74841686.mp3
+-rw-rw----.  1 u0_a300 media_rw   6325229 Mar 23  2023 Korol_i_SHut_-_Okhotnik_62571698.mp3
+-rw-rw----.  1 u0_a300 media_rw   8669957 Oct 28  2022 Korol_i_SHut_-_Prodavec_koshmarov_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw  10322756 Oct 24  2022 Korol_i_SHut_-_Proklyatyjj_staryjj_dom_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw   7800625 Mar 25  2023 Korol_i_SHut_-_Prygnu_so_skaly_62570549.mp3
+-rw-rw----.  1 u0_a300 media_rw   6533143 Oct 26  2022 Korol_i_SHut_-_Rom_48646395.mp3
+-rw-rw----.  1 u0_a300 media_rw   6081768 Oct 26  2022 Korol_i_SHut_-_Sapogi_mertveca_62571697.mp3
+-rw-rw----.  1 u0_a300 media_rw   9838176 Mar 29  2023 Korol_i_SHut_-_Utoplennik_62571828.mp3
+-rw-rw----.  1 u0_a300 media_rw   7736886 Mar 29  2023 Korol_i_SHut_-_Vdova_i_Gorbun_62571820.mp3
+-rw-rw----.  1 u0_a300 media_rw   7196674 Mar 23  2023 Korol_i_SHut_-_Vedma_i_Osel_62570559.mp3
+-rw-rw----.  1 u0_a300 media_rw  11886155 Mar 18  2023 Korol_i_SHut_-_Vospominaniya_o_bylojj_lyubvi_62571760.mp3
+-rw-rw----.  1 u0_a300 media_rw   8100490 Mar 25  2023 Korol_i_SHut_-_red_48646465.mp3
+-rwxrwx---.  1 u0_a300 media_rw   3813601 Oct 22 23:15 Kosmopoliten (Slowed + Reverb).mp4
+-rwxrwx---.  1 u0_a300 media_rw   3190019 Oct 22 23:16 Kosmopoliten__Slowed___Reverb_.mp3
+-rwxrwx---.  1 u0_a300 media_rw     46386 Nov 24 16:01 LORIA_2_Master_Requirements_v1.0.md
+-rwxrwx---.  1 u0_a300 media_rw     70710 Nov 25 11:54 LORIA_2_Master_Requirements_v1.1_IMPLEMENTATION_REVIEW.md
+-rwxrwx---.  1 u0_a300 media_rw     74404 Nov 25 12:21 LORIA_2_Master_Requirements_v1.2_LOCAL_GM_CORE_COMPLETE.md
+-rwxrwx---.  1 u0_a300 media_rw     77671 Nov 25 22:12 LORIA_2_Master_Requirements_v1.3_STAGE10_2 (1).md
+-rwxrwx---.  1 u0_a300 media_rw     77671 Nov 25 22:12 LORIA_2_Master_Requirements_v1.3_STAGE10_2.md
+-rwxrwx---.  1 u0_a300 media_rw     97645 Nov 25 23:05 LORIA_2_Master_Requirements_v1.5_STAGE10_3_1(1).md
+-rwxrwx---.  1 u0_a300 media_rw     27624 Nov 25 23:06 LORIA_CONTINUATION_POINT_STAGE10_3_1_v1.1(1).md
+-rw-rw----.  1 u0_a300 media_rw     13240 Nov 29 19:03 LORIA_FULL_AUDIT_REPORT_20261129_190338.md
+-rw-rw----.  1 u0_a300 media_rw     33879 Nov 21 22:52 LORIA_MASTER_CONTEXT_HANDOFF_2026-11-21.md
+-rw-rw----.  1 u0_a300 media_rw    264161 Nov 29 19:44 LORIA_PROJECT.zip
+-rwxrwx---.  1 u0_a300 media_rw      4574 Nov 25 22:12 LORIA_STAGE10_2_ARCHITECTURE.md
+-rwxrwx---.  1 u0_a300 media_rw     18980 Nov 25 23:05 LORIA_STAGE10_3_PROVIDER_RESEARCH_v1.1(1).md
+-rwxrwx---.  1 u0_a300 media_rw     18767 Nov 25 22:13 LORIA_ai_gateway(1).py
+-rw-rw----.  1 u0_a300 media_rw    577265 Nov 25 12:21 LORIA_local_GM_core_completed_2026-11-25.zip
+-rw-rw----.  1 u0_a300 media_rw    659400 Nov 25 22:12 LORIA_local_GM_core_stage10_2_completed_2026-11-25.zip
+-rw-rw----.  1 u0_a300 media_rw    884986 Nov 25 23:05 LORIA_local_GM_core_stage10_3_1_GEMINI_GROQ_FREE_2026-11-25(1).zip
+-rw-rw----.  1 u0_a300 media_rw    937636 Nov 25 22:17 LORIA_local_GM_core_stage10_3_integrated_2026-11-25.zip
+-rwxrwx---.  1 u0_a300 media_rw     26590 Nov 25 12:21 LORIA_local_gm.py
+-rw-rw----.  1 u0_a300 media_rw    466425 Nov 25 11:40 LORIA_project_for_review.zip
+-rw-rw----.  1 u0_a300 media_rw   8743370 Dec  3  2022 Lady_Gaga_Bloody_Mary_speed_up_tiktok_version.mp3
+-rw-rw----.  1 u0_a300 media_rw   9420443 Nov 25  2022 League_of_Legends_Against_the_Current_-_Legends_Never_Die_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw    101510 Mar 15  2026 LonaMap_780_marked_1.png.webp
+-rw-rw----.  1 u0_a300 media_rw   4528586 Nov 19 02:08 MANGA_REALMS_FULL_AUDIT_20261119_020652.zip
+-rw-rw----.  1 u0_a300 media_rw    321588 Nov 19 04:32 MANGA_REALMS_FULL_LORE_CANON_AUDIT_20261119_043251.md
+-rw-rw----.  1 u0_a300 media_rw    360465 Nov 19 04:32 MANGA_REALMS_FULL_LORE_CANON_AUDIT_20261119_043251.zip
+-rwxrwx---.  1 u0_a300 media_rw   5991773 Oct  9 13:21 MD.emu_1.5.82_16010582_minSdk9_targetSdk34.apk
+-rw-rw----.  1 u0_a300 media_rw     35336 Nov 16 23:07 Manga_Realms_context_for_another_GPT.md
+-rw-rw----.  1 u0_a300 media_rw     37584 Nov 17 03:31 Manga_Realms_handoff_2026-11-17(1).md
+-rw-rw----.  1 u0_a300 media_rw     36131 Nov 17 02:43 Manga_Realms_handoff_2026-11-17.md
+-rw-rw----.  1 u0_a300 media_rw     24603 Nov 19 06:14 Manga_Realms_handoff_2026-11-19.md
+-rw-rw----.  1 u0_a300 media_rw     12783 Nov 17 03:22 Manga_Realms_skills_and_progress_handoff.md
+-rw-rw----.  1 u0_a300 media_rw   7657658 Nov  6  2022 NaganoSimaga_feat_Shot_-_Na_svyazi_brat_na_svyazi_64940857.mp3
+-rw-rw----.  1 u0_a300 media_rw   8549816 Nov  6  2022 Ne_budite_spyashhikh_-_Alkogoliki_64304519.mp3
+-rw-rw----.  1 u0_a300 media_rw   8408755 Nov  6  2022 Ne_budite_spyashhikh_-_Dozhd_64577736.mp3
+-rw-rw----.  1 u0_a300 media_rw  10383612 Nov  6  2022 Ne_budite_spyashhikh_-_JEto_rjeggi-rjepchik_64577741.mp3
+-rw-rw----.  1 u0_a300 media_rw  10318828 Nov  6  2022 Ne_budite_spyashhikh_-_Kukushka_64577728.mp3
+-rw-rw----.  1 u0_a300 media_rw  11363726 Nov  6  2022 Ne_budite_spyashhikh_-_Marikhuana_64577748.mp3
+-rw-rw----.  1 u0_a300 media_rw  10330302 Nov  6  2022 Ne_budite_spyashhikh_-_Ment_48285272.mp3
+-rw-rw----.  1 u0_a300 media_rw   9128690 Nov  6  2022 Ne_budite_spyashhikh_-_Tak_nado_64577743.mp3
+-rw-rw----.  1 u0_a300 media_rw  10538257 Nov  6  2022 Ne_budite_spyashhikh_-_Vajj-fajj_64304513.mp3
+-rw-rw----.  1 u0_a300 media_rw   7514322 Nov  6  2022 Ne_budite_spyashhikh_-_ZHuliki_64304521.mp3
+-rw-rw----.  1 u0_a300 media_rw   9319678 Jun 16  2023 NoteCam Lite - GPS memo camera_5.15_Apkpure.xapk
+-rw-rw----.  1 u0_a300 media_rw      2710 Nov 17 23:16 Notes_261117_231608.txt
+-rw-rw----.  1 u0_a300 media_rw      4506 Nov 17 23:22 Notes_261117_232201.txt
+-rw-rw----.  1 u0_a300 media_rw      4428 Nov 17 23:23 Notes_261117_232326.txt
+-rw-rw----.  1 u0_a300 media_rw  10476689 May 17  2023 Oomph - niemand.mp3
+-rw-rw----.  1 u0_a300 media_rw  10307629 May 17  2023 Oomph! - Labyrinth.mp3
+-rw-rw----.  1 u0_a300 media_rw   7726148 May 16  2023 Pain - Shut Your Mouth.mp3
+-rwxrwx---.  1 u0_a300 media_rw     40594 Nov 17 11:26 Project_Architect_handoff_and_modules.docx
+-rwxrwx---.  1 u0_a300 media_rw     12016 Nov 17 11:25 Project_Architect_handoff_and_modules.md
+-rwxrwx---.  1 u0_a300 media_rw     12580 Dec 18 19:59 QUICKSAVE_164_C7_IMPLEMENTATION_PROMPT.md
+-rw-rw----.  1 u0_a300 media_rw  19346835 Dec 18 22:50 QUICKSAVE_DIRECT_FIX_STAGE_20261218_204941.zip
+-rw-rw----.  1 u0_a300 media_rw   7228033 Dec 18 22:16 QUICKSAVE_FINAL_REVIEW_20261218_221438.zip
+-rw-rw----.  1 u0_a300 media_rw    129140 Dec 19 08:26 QUICKSAVE_FTM_RECOVERY_20261219_082632.zip
+-rw-rw----.  1 u0_a300 media_rw     77659 Dec 18 21:53 QUICKSAVE_MANUAL_REVIEW_20261218_215334.zip
+-rw-rw----.  1 u0_a300 media_rw     68874 Apr  4  2026 QuickSave-26194-1-4-0-1771773166.zip
+-rw-rw----.  1 u0_a300 media_rw     30369 Dec 17 10:50 QuickSave-Android-FINAL-SRC.zip
+-rw-rw----.  1 u0_a300 media_rw     42181 Dec 17 10:50 QuickSave-Android-FINAL.zip
+-rwxrwx---.  1 u0_a300 media_rw       399 Dec 16 19:57 QuickSave-Android-Fix-main.zip
+-rw-rw----.  1 u0_a300 media_rw   3771408 Dec 17 01:06 QuickSave-Android-TouchButtons-SRC.zip
+-rw-rw----.  1 u0_a300 media_rw     33487 Dec 17 01:06 QuickSave-Android-TouchButtons.zip
+-rw-rw----.  1 u0_a300 media_rw 216273838 Dec 19 08:48 QuickSave_1.6.4_Complete_Handoff_20261219_084744.tar.gz
+-rw-rw----.  1 u0_a300 media_rw  19520942 Dec 18 19:47 QuickSave_164_Audit_Materials_20261218_194738.zip
+-rw-rw----.  1 u0_a300 media_rw     22331 Dec 18 19:58 QuickSave_164_C7_Research_and_Fix_Package.zip
+-rw-rw----.  1 u0_a300 media_rw     48989 Dec 19 19:25 QuickSave_ANDROID_1.0.zip
+-rw-rw----.  1 u0_a300 media_rw       100 Dec 19 19:25 QuickSave_ANDROID_1.0.zip.sha256
+-rw-rw----.  1 u0_a300 media_rw     44092 Dec 17 14:08 QuickSave_MOD_ANDROID_1.6.2.zip
+-rw-rw----.  1 u0_a300 media_rw     44092 Dec 17 21:16 QuickSave_MOD_ANDROID_1.6.2_FINAL.zip
+-rw-rw----.  1 u0_a300 media_rw     48163 Dec 18 15:15 QuickSave_MOD_ANDROID_1.6.3.zip
+-rw-rw----.  1 u0_a300 media_rw   5591433 Dec 19 19:27 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip
+-rw-rw----.  1 u0_a300 media_rw       120 Dec 19 19:27 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256
+-rw-rw----.  1 u0_a300 media_rw   3781019 Dec 17 14:12 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.6.2.zip
+-rw-rw----.  1 u0_a300 media_rw   3783754 Dec 17 21:16 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.6.2_FINAL.zip
+-rw-rw----.  1 u0_a300 media_rw   3900149 Dec 18 15:21 QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.6.3.zip
+-rwxrwx---.  1 u0_a300 media_rw     36271 Dec 19 12:45 Quicksave Known Errors And Fix Guide Ru.txt
+-rwxrwx---.  1 u0_a300 media_rw      1430 Dec 18 19:59 RUN_QUICKSAVE_164_C7_OPENCODE.sh
+-rwxrwx---.  1 u0_a300 media_rw     27865 Dec 19 10:07 RUN_QUICKSAVE_164_NEMOTRON_PRIMARY.sh
+-rw-rw----.  1 u0_a300 media_rw   6994462 Feb  8  2024 Raim - Двигаться (Dj Killjoy Radio Edit).mp3
+-rwxrwx---.  1 u0_a300 media_rw   1634586 Dec 13 00:55 Reveillon 1.3.1 49601 1.3.1 2026-10-27T01-32Z 86fcHSWaA.zip
+-rwxrwx---.  1 u0_a300 media_rw      5125 Dec 13 00:58 Reveillon Festival 54356 1.2.3 2026-10-23T00-30Z p52oAOXHT.zip
+-rw-rw----.  1 u0_a300 media_rw   5926704 Mar 27  2023 Rozum_Znik_-_Krivavijj_khml_75686077.mp3
+-rw-rw----.  1 u0_a300 media_rw  11165824 Mar 27  2023 Rozum_Znik_-_Mertvijj_alkash_75561945.mp3
+-rwxrwx---.  1 u0_a300 media_rw       474 Dec 18 19:59 SHA256SUMS.txt
+-rw-rw----.  1 u0_a300 media_rw   6705132 Oct 14  2022 SKG_-_Padayu_vo_mrak_Russian_Cover_of_Skillet_-_Falling_Inside_the_Black_74333323.mp3
+drwxrws---.  3 u0_a300 media_rw      3452 Apr 23  2026 SMAPI 4.5.2-2400-4-5-2-1773515243
+drwxrws---.  3 u0_a300 media_rw      3452 Sep  8 09:12 SMAPI 4.5.2-2400-4-5-2-1773515243 (1)
+-rwxrwx---.  1 u0_a300 media_rw  41889142 Sep  8 09:12 SMAPI 4.5.2-2400-4-5-2-1773515243 (1).zip
+-rw-rw----.  1 u0_a300 media_rw  41889142 Apr  4  2026 SMAPI 4.5.2-2400-4-5-2-1773515243.zip
+-rw-rw----.  1 u0_a300 media_rw   1498987 Apr  4  2026 SMAPI-4.3.2.1-.1762834431.zip
+-rw-rw----.  1 u0_a300 media_rw  41889142 Apr  4  2026 SMAPI-4.5.2-installer.zip
+drwxrws---.  3 u0_a300 media_rw      3452 Sep  8 09:14 SMAPI-Android-4.3.2.5-(1775226918)-44436-4-3-2-5-1775227061 (1)
+-rwxrwx---.  1 u0_a300 media_rw   1501349 Sep  8 09:14 SMAPI-Android-4.3.2.5-(1775226918)-44436-4-3-2-5-1775227061 (1).zip
+-rw-rw----.  1 u0_a300 media_rw   1501349 Apr  4  2026 SMAPI-Android-4.3.2.5-(1775226918)-44436-4-3-2-5-1775227061.zip
+-rwxrwx---.  1 u0_a300 media_rw  38033047 Dec 13 01:28 SMAPI-Launcher-2.3.0-1796150883-Release.apk
+-rw-rw----.  1 u0_a300 media_rw  59569134 Apr  4  2026 SMAPI-Launcher-v1.1.6 (1).apk
+-rw-rw----.  1 u0_a300 media_rw  59569134 Apr  3  2026 SMAPI-Launcher-v1.1.6.apk
+-rwxrwx---.  1 u0_a300 media_rw  59573230 Sep  8 09:37 SMAPI-Launcher-v1.1.7.apk
+-rw-rw----.  1 u0_a300 media_rw   9959444 Jul  1  2023 SMETANA_band_-_V_mojom_tikhom_omute_(musmore.com).mp3
+-rwxrwx---.  1 u0_a300 media_rw     21490 Dec 18 19:58 SVE_FTM_MUMMYFTM_DEEP_RESEARCH.md
+-rw-rw----.  1 u0_a300 media_rw   7544852 Jul  1  2023 Smetana_band_-_Vokha_i_Ljokha_(musmore.com).mp3
+-rw-rw----.  1 u0_a300 media_rw 389357942 Mar 17  2026 Stardew-Valley-v1-6-15-0-patched.apk
+-rw-rw----.  1 u0_a300 media_rw 386811103 Mar 30  2026 Stardew-Valley-v1-6-15-2-patched (1).apk
+-rw-rw----.  1 u0_a300 media_rw    817801 Mar 30  2026 Stardew-Valley-v1-6-15-2-patched.apk
+-rwxrwx---.  1 u0_a300 media_rw     41702 Dec 15 22:15 Stardew_Valley_1_6_Modding_Complete_Guide.md
+-rwxrwx---.  1 u0_a300 media_rw    266327 Dec 17 10:43 Stardew_Valley_Android_Agent_Knowledge_Base.zip
+-rwxrwx---.  1 u0_a300 media_rw    369517 Dec 17 10:43 Stardew_Valley_Android_Mod_Development_Reference.pdf
+drwxrws---.  2 u0_a300 media_rw      3452 Oct 14 10:58 Street Fighter II (Europe)
+-rwxrwx---.  1 u0_a300 media_rw   1293004 Oct 14 10:58 Street Fighter II (Europe).zip
+-rw-rw----.  1 u0_a300 media_rw   9537042 Dec 11  2022 Thousand Foot Krutch - Courtesy Call (Nightcore remix) (mp3store.cc).mp3
+-rw-rw----.  1 u0_a300 media_rw   8519493 Sep  6  2022 Three_Days_Grace_-_Tell_Me_Why_47950837.mp3
+-rw-rw----.  1 u0_a300 media_rw   7462576 Sep 27  2022 Three_Days_Grace_-_Time_of_Dying.mp3
+drwxrws---.  2 u0_a300 media_rw      3452 Oct 20 22:27 Tiny Toon Adventures (Europe)
+-rwxrwx---.  1 u0_a300 media_rw    141015 Oct 20 22:27 Tiny Toon Adventures (Europe).zip
+-rw-rw----.  1 u0_a300 media_rw   8456925 Jul 16  2023 Tones And I - Dance Monkey.mp3
+-rw-rw----.  1 u0_a300 media_rw   2158576 Dec  7  2022 Ubijca_Akame_Na_russkom_-_opening_1_(Gybka.com).mp3
+-rwxrwx---.  1 u0_a300 media_rw     38755 Dec 14 15:30 Unique Winter Star (RU Translation)-37138-2-0-6-1757139426.rar
+-rwxrwx---.  1 u0_a300 media_rw    107153 Dec 14 15:28 Unique Winter Star-14709-2-0-6-1755650941.zip
+-rwxrwx---.  1 u0_a300 media_rw 180783767 Dec 13 23:21 VGA_Intel_20.19.15.4352_W10x64_A.zip
+-rw-rw----.  1 u0_a300 media_rw 491020796 Dec 16 12:29 WINTER_SANTA_VILLAGE_COMPLETE_LATEST-1.zip
+-rw-rw----.  1 u0_a300 media_rw 491020796 Dec 16 00:42 WINTER_SANTA_VILLAGE_COMPLETE_LATEST.zip
+-rw-rw----.  1 u0_a300 media_rw 396138688 Dec 16 12:56 WINTER_SANTA_VILLAGE_UPLOAD.7z
+-rw-rw----.  1 u0_a300 media_rw    170138 Dec 14 22:30 WSV_0.5.0_FULL_REVIEW.zip
+drwxrws---.  3 u0_a300 media_rw      3452 Dec 14 15:02 WSV_OpenCode_Starter_0.4.8
+-rw-rw----.  1 u0_a300 media_rw     15381 Dec 14 15:01 WSV_OpenCode_Starter_0.4.8-1.zip
+-rw-rw----.  1 u0_a300 media_rw     15381 Dec 14 15:00 WSV_OpenCode_Starter_0.4.8.zip
+-rw-rw----.  1 u0_a300 media_rw     31294 Dec 15 16:05 WSV_Project_Audit_2026-12-15.md
+-rw-rw----.  1 u0_a300 media_rw 103977380 Dec 14 15:16 WSV_Reference_Library_0.4.8.zip
+-rw-rw----.  1 u0_a300 media_rw     56668 Nov 20  2025 Windows 10 LTSB 1607 v14393.8422 rus x64 SuperLite by Revision.iso.torrent
+-rw-rw----.  1 u0_a300 media_rw     99859 Nov 20  2025 Windows 10 Pro 22H2 RU EN v19045.6332 x86 by Revision.iso.torrent
+drwxrws---.  3 u0_a300 media_rw      3452 Dec 13 01:12 WinterSantaVillage_0.4.0_Android_Prototype
+-rw-rw----.  1 u0_a300 media_rw      6133 Dec 13 01:08 WinterSantaVillage_0.4.0_Android_Prototype.zip
+-rw-rw----.  1 u0_a300 media_rw      2793 Dec 13 01:45 WinterSantaVillage_0.4.1_Android_Fix.zip
+-rw-rw----.  1 u0_a300 media_rw      5936 Dec 13 02:30 WinterSantaVillage_0.4.4_Android_Simulated.zip
+-rw-rw----.  1 u0_a300 media_rw      6455 Dec 13 02:43 WinterSantaVillage_0.4.5_Android.zip
+-rw-rw----.  1 u0_a300 media_rw      5894 Dec 13 02:49 WinterSantaVillage_0.4.5_Android_FIXED.zip
+-rw-rw----.  1 u0_a300 media_rw      6868 Dec 13 04:13 WinterSantaVillage_0.4.6_Summer_Test_Android.zip
+-rw-rw----.  1 u0_a300 media_rw      8564 Dec 13 04:15 WinterSantaVillage_0.4.7_Visible_Portal_Android.zip
+-rw-rw----.  1 u0_a300 media_rw      9720 Dec 13 04:33 WinterSantaVillage_0.4.8_Central_Plaza_Android.zip
+-rw-rw----.  1 u0_a300 media_rw     24662 Dec 15 22:30 WinterSantaVillage_0.5.0-prototype.3_TEST.zip
+-rw-rw----.  1 u0_a300 media_rw     28349 Dec 15 23:24 WinterSantaVillage_0.5.1_ANDROID_TEST.zip
+-rw-rw----.  1 u0_a300 media_rw   4453125 Dec 15 23:22 WinterSantaVillage_0.5.1_AUDIT.zip
+-rw-rw----.  1 u0_a300 media_rw      6450 Dec 13 01:08 WinterSantaVillage_0_4_0_preview(1)-1.png
+-rw-rw----.  1 u0_a300 media_rw      6450 Dec 13 01:08 WinterSantaVillage_0_4_0_preview(1).png
+-rw-rw----.  1 u0_a300 media_rw      6450 Dec 13 01:08 WinterSantaVillage_0_4_0_preview.png
+-rw-rw----.  1 u0_a300 media_rw   4359095 Dec 15 22:26 WinterSantaVillage_CLINE_REVIEW.zip
+-rw-rw----.  1 u0_a300 media_rw     18412 Dec 14 19:56 WinterSantaVillage_Candidate_Review.zip
+-rw-rw----.  1 u0_a300 media_rw    824873 Dec 15 07:40 WinterSantaVillage_FULL_REVIEW_0.5.0-prototype.2.zip
+-rwxrwx---.  1 u0_a300 media_rw  51634642 Dec 13 23:20 Wireless LAN_Atheros_10.0.0.318_W10x64_A.zip
+-rwxrwx---.  1 u0_a300 media_rw 194402580 Dec 14 00:11 Wireless LAN_Broadcom_6.30.223.102_W81x64_A (1).zip
+-rwxrwx---.  1 u0_a300 media_rw 194402580 Dec 14 00:05 Wireless LAN_Broadcom_6.30.223.102_W81x64_A.zip
+-rwxrwx---.  1 u0_a300 media_rw  45356140 Dec 13 23:20 Wireless LAN_Broadcom_7.35.290.0_W10x64_A.zip
+-rw-rw----.  1 u0_a300 media_rw   7231878 Jul 16  2023 X2Download.app - Blur - Song 2 (cover by RADIO TAPOK) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   9926670 Dec 19  2022 X2Download.app - Hozier - Take Me To Church на русском (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   8204678 Dec 27  2022 X2Download.app - Koe no Katachi「AMV」- Impossible (Cover На русском) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   6876613 Jul 19  2023 X2Download.app - LIZER  - Пачка Сигарет (prod. by boyfifty) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   8683619 May 17  2023 X2Download.app - Oomph! - Augen auf (На русском _ RADIO TAPOK) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw  10160727 May 17  2023 X2Download.app - Oomph! - Labyrinth Перевод (Cover _ Кавер На Русском) (by Foxy Tail) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   7421005 Jul 16  2023 X2Download.app - RADIO TAPOK - ПЕСНЯ ДЛЯ ТВОЕЙ ПОДРУГИ _ #ИЗИРОК (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   7299797 Jul 16  2023 X2Download.app - RADIO TAPOK и БАТЯ - Old Town Road (Русская версия _ Lil Nas X ft. Billy Ray Cyrus) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   9804417 Jul 16  2023 X2Download.app - The White Stripes - Seven Nation Army [Cover by RADIO TAPOK + Glitch Mob на русском] (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   9155536 Jul 16  2023 X2Download.app - Thousand Foot Krutch_ War of Change (На русском _ Russian Cover by RADIO TAPOK _ Alex Terrible) (320 kbps) (1).mp3
+-rw-rw----.  1 u0_a300 media_rw         2 Jul 16  2023 X2Download.app - Thousand Foot Krutch_ War of Change (На русском _ Russian Cover by RADIO TAPOK _ Alex Terrible) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   9255846 Jul 16  2023 X2Download.app - Three Days Grace - Never Too Late (На русском _ RADIO TAPOK) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   9405266 Dec 28  2022 X2Download.app - [Vocaloid на русском] Ame to Kusari [Onsa Media] (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   8326931 Jun 27  2023 X2Download.app - palaye royale Lonely на русском (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw  11113674 Jul 19  2023 X2Download.app - Виктор Цой - Пачка Сигарет (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   8552629 Mar  3  2023 X2Download.app - Леро4ка - Каждый кто делал тебе больно.. - _Покойник_ (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   7239193 Jul  1  2023 X2Download.app - Монеточка - Нимфоманка (Сметана band cover) (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   6176531 Jul 16  2023 X2Download.app - Поболело и прошло (320 kbps).mp3
+-rw-rw----.  1 u0_a300 media_rw   6436711 Jul 16  2023 X2Download.app - Филипп Киркоров - Цвет настроения синий [Красный] (Пародия _ RADIO TAPOK) (320 kbps).mp3
+drwxrws---.  2 u0_a300 media_rw      3452 Oct  9 13:30 Zombies_Ate_My_Neighbors_(U)_[!]
+-rwxrwx---.  1 u0_a300 media_rw    610764 Oct  9 13:11 Zombies_Ate_My_Neighbors_(U)_[!].zip
+-rw-rw----.  1 u0_a300 media_rw   5920080 Feb  8  2024 [muzrecord.com]_raim_-_dvigat_sya_muzrecord_net.mp3
+-rw-rw----.  1 u0_a300 media_rw  15291918 Nov 11  2025 _ì¿¬«½´ âÑúÑ¡, Åß¿Õ«½«ú¿´ ¼á¡¿»Ò½´µ¿¿ ¿ »«ñþ¿¡Ñ¡¿´.pdf
+-rwxrwx---.  1 u0_a300 media_rw    303906 Nov 30 20:29 age-of-heroes-3-176x220.zip
+-rwxrwx---.  1 u0_a300 media_rw   1721256 Nov 29 23:14 age_of_heroes_7_in_1-spaces.im.jar
+-rw-rw----.  1 u0_a300 media_rw    299526 Aug 16  2023 aoh_revival (1).apk
+-rwxrwx---.  1 u0_a300 media_rw    301798 Nov 29 22:45 aoh_revival (2).apk
+-rw-rw----.  1 u0_a300 media_rw    299526 Aug 16  2023 aoh_revival.apk
+-rw-rw----.  1 u0_a300 media_rw  68449132 Dec 26  2025 app-source-getcontact-8-11-0.apk
+-rw-rw----.  1 u0_a300 media_rw     12805 Nov 17 05:32 architect23.py
+-rw-rw----.  1 u0_a300 media_rw   9839052 Sep 26  2022 asking-alexandria-alone-in-a-room.mp3
+-rwxrwx---.  1 u0_a300 media_rw  52903324 Dec 14 00:19 atheros_ar5xx_ar9xx_ar1xx_ar2xx_10_0_0_303_wireless_whql_driver.zip
+-rw-rw----.  1 u0_a300 media_rw     17413 Dec 30  2025 avatar.3.2025.TS.2120493.torrent
+-rw-rw----.  1 u0_a300 media_rw   6454023 Feb  8  2024 badcurt-million-chuvstv-mp3.mp3
+-rw-rw----.  1 u0_a300 media_rw   7825488 Oct  2  2022 bebe-rexha-im-a-mess(mp3gid.me).mp3
+-rw-rw----.  1 u0_a300 media_rw   6755072 Jun 27  2023 bespokojnik-vecherom-v-holode-v-malenkoj-komnate-mp3.mp3
+-rw-rw----.  1 u0_a300 media_rw   7838868 Sep 16  2025 chatterbox-new-type-of-hero_(get-tune.net).mp3
+-rwxrwx---.  1 u0_a300 media_rw  11970354 Oct  9 13:27 com.swordfish.lemuroid_252_(v1.17.0).apk
+-rwxrwx---.  1 u0_a300 media_rw      7108 Nov 16 23:00 continent_01_valoria.json
+-rwxrwx---.  1 u0_a300 media_rw      5726 Nov 16 23:00 continent_02_sylvandor.json
+-rwxrwx---.  1 u0_a300 media_rw      6125 Nov 16 23:00 continent_03_kaz_durak.json
+-rwxrwx---.  1 u0_a300 media_rw      5875 Nov 16 23:00 continent_04_nocturnia.json
+-rwxrwx---.  1 u0_a300 media_rw      6707 Nov 16 23:02 continent_05_ignis_tar.json
+-rwxrwx---.  1 u0_a300 media_rw      5355 Nov 16 23:02 continent_06_celestia.json
+-rwxrwx---.  1 u0_a300 media_rw      6655 Nov 16 23:02 continent_07_thalassa.json
+-rwxrwx---.  1 u0_a300 media_rw   5670573 Dec 13 23:55 driveridentifier.exe
+-rw-rw----.  1 u0_a300 media_rw  30005691 Jan 27  2026 dwnl_1.apk
+-rw-rw----.  1 u0_a300 media_rw   8220574 Sep 26  2022 escape-the-fate-one-for-the-money.mp3
+-rwxrwx---.  1 u0_a300 media_rw      5529 Nov 18 22:51 eterion_alchemy_and_cuisine_compendium_batch7.json
+-rwxrwx---.  1 u0_a300 media_rw      8174 Nov 18 22:52 eterion_armor_sets_and_equipment_batch8.json
+-rwxrwx---.  1 u0_a300 media_rw      7935 Nov 17 01:05 eterion_classes_and_monsters.json
+-rwxrwx---.  1 u0_a300 media_rw     10429 Nov 18 23:11 eterion_complete_class_skills_batch11.json
+-rwxrwx---.  1 u0_a300 media_rw     23778 Nov 17 00:46 eterion_core.py
+-rwxrwx---.  1 u0_a300 media_rw     21060 Nov 17 01:35 eterion_fantasy_dictionary.json
+-rwxrwx---.  1 u0_a300 media_rw     12196 Nov 19 04:13 eterion_god_candidates_reconciliation_patch_v1 (1).json
+-rwxrwx---.  1 u0_a300 media_rw      9945 Nov 19 03:57 eterion_god_candidates_reconciliation_patch_v1.json
+-rwxrwx---.  1 u0_a300 media_rw      9115 Nov 18 23:11 eterion_grand_diplomacy_and_contracts_batch11.json
+-rwxrwx---.  1 u0_a300 media_rw     13930 Nov 16 23:20 eterion_guilds_and_factions.json
+-rwxrwx---.  1 u0_a300 media_rw      5089 Nov 18 22:52 eterion_lore_memory_patch_batch8.json
+-rwxrwx---.  1 u0_a300 media_rw     14238 Nov 19 03:14 eterion_lore_reconciliation_patch (1).json
+-rwxrwx---.  1 u0_a300 media_rw     14238 Nov 19 03:08 eterion_lore_reconciliation_patch.json
+-rwxrwx---.  1 u0_a300 media_rw      3081 Nov 18 23:11 eterion_master_reconciliation_manifest_batch11.json
+-rwxrwx---.  1 u0_a300 media_rw      7819 Nov 17 01:05 eterion_ores_f_and_s.json
+-rwxrwx---.  1 u0_a300 media_rw     16466 Nov 19 04:19 eterion_pantheon_exact_canon_sync.json
+-rwxrwx---.  1 u0_a300 media_rw      4588 Nov 17 01:05 eterion_race_relations.json
+-rwxrwx---.  1 u0_a300 media_rw      7011 Nov 18 22:51 eterion_relics_and_runes_batch7.json
+-rwxrwx---.  1 u0_a300 media_rw     42869 Nov 16 23:25 eterion_religion_history_economy.json
+-rwxrwx---.  1 u0_a300 media_rw      4052 Nov 17 01:22 eterion_schema_sheet (1).json
+-rwxrwx---.  1 u0_a300 media_rw      2971 Nov 17 01:21 eterion_schema_sheet.json
+-rwxrwx---.  1 u0_a300 media_rw     17679 Nov 16 22:33 eterion_world.json
+-rwxrwx---.  1 u0_a300 media_rw      7428 Nov 18 22:52 eterion_world_events_and_anomalies_batch8.json
+-rwxrwx---.  1 u0_a300 media_rw     16537 Nov 16 23:00 eterion_world_map_v2.json
+-rwxrwx---.  1 u0_a300 media_rw      6447 Nov 18 22:51 eterion_world_npcs_and_factions_batch7.json
+-rw-rw----.  1 u0_a300 media_rw      1499 Jan 15  2024 eu.kanade.tachiyomi_2024-01-15_23-03.tachibk
+-rw-rw----.  1 u0_a300 media_rw     15850 Apr 26  2025 eu.kanade.tachiyomi_2025-04-26_20-02.tachibk
+-rw-rw----.  1 u0_a300 media_rw   1358510 Jan  1  2024 f2mp_download_instagram_mp3_320.mp3
+-rw-rw----.  1 u0_a300 media_rw    903229 Aug 23  2025 full_2500005811284_3198.jpg
+-rwxrwx---.  1 u0_a300 media_rw  21274498 Dec 13 04:44 gemini-cli-bundle.zip
+-rwxrwx---.  1 u0_a300 media_rw      6057 Nov 18 22:51 generated_skills_drafts_batch7.json
+-rwxrwx---.  1 u0_a300 media_rw      7024 Nov 18 22:52 generated_skills_drafts_batch8.json
+-rw-rw----.  1 u0_a300 media_rw  20072145 Dec 26  2025 getcontact.apk
+-rwxrwx---.  1 u0_a300 media_rw      5338 Nov 17 01:21 helper_fixer.py
+-rwxrwx---.  1 u0_a300 media_rw      2687 Nov 17 01:21 helper_interpreter.py
+-rwxrwx---.  1 u0_a300 media_rw     10149 Nov 17 01:22 helper_lore_ingestor.py
+-rwxrwx---.  1 u0_a300 media_rw      5149 Nov 17 01:21 helper_validator.py
+-rw-rw----.  1 u0_a300 media_rw   3608066 Dec  7  2022 hvost-fei-22-opening-1.mp3
+-rwxrwx---.  1 u0_a300 media_rw     24558 Dec 14 16:19 images.jpeg
+-rwxrwx---.  1 u0_a300 media_rw     43936 Nov 15 00:53 isekai_ranks_f_to_s_skills.pdf
+-rw-rw----.  1 u0_a300 media_rw     66587 Oct 12  2023 karty-taro-instukcia.pdf
+-rwxrwx---.  1 u0_a300 media_rw 151740327 Dec 13 23:57 killer_e2200_wireless_netcard_1_1_50_1414_driver.zip
+-rw-rw----.  1 u0_a300 media_rw   5993959 Jan 30  2022 kmsauto-net-1.5.3.zip
+-rw-rw----.  1 u0_a300 media_rw    413344 Aug 15  2022 komp.pdf
+-rwxrwx---.  1 u0_a300 media_rw      5081 Nov 16 23:02 load_eterion_to_qdrant.py
+-rw-rw----.  1 u0_a300 media_rw  15605983 Nov 18 21:37 lore_expansion_base.tar.gz
+-rwxrwx---.  1 u0_a300 media_rw     40154 Nov 19 06:16 loria_world_handoff.pdf
+-rwxrwx---.  1 u0_a300 media_rw   3085538 Nov 22 21:26 mag-tselitel_ispravlyaet_mir.epub
+-rwxrwx---.  1 u0_a300 media_rw      9372 Nov 18 22:48 manga_realms_eterion_batch4.zip
+-rwxrwx---.  1 u0_a300 media_rw     11543 Nov 18 22:49 manga_realms_eterion_batch5.zip
+-rwxrwx---.  1 u0_a300 media_rw      8773 Nov 18 22:50 manga_realms_eterion_batch6.zip
+-rwxrwx---.  1 u0_a300 media_rw     15297 Nov 18 23:07 manga_realms_eterion_batch9.zip
+-rwxrwx---.  1 u0_a300 media_rw      8530 Nov 18 23:11 manga_realms_eterion_complete_batch11.zip
+drwxrws---.  2 u0_a300 media_rw      3452 Nov 18 21:34 manga_realms_export
+-rwxrwx---.  1 u0_a300 media_rw     14793 Nov 18 23:38 manga_realms_grand_library_batch14.zip
+-rw-rw----.  1 u0_a300 media_rw      1625 Nov 19 01:35 manga_realms_plan.html
+-rw-rw----.  1 u0_a300 media_rw   8844065 Nov 18 19:28 manga_realms_report.txt
+-rw-rw----.  1 u0_a300 media_rw    456056 Nov 17 10:44 manga_realms_safe_review.zip
+-rw-rw----.  1 u0_a300 media_rw     17694 Nov 17 15:29 manga_realms_scan.txt
+-rw-rw----.  1 u0_a300 media_rw     15039 Nov 17 03:08 manga_realms_structure.txt
+-rw-rw----.  1 u0_a300 media_rw   6931628 Oct 22 23:19 mashup_wild_kosmopoliten.mp3
+-rwxrwx---.  1 u0_a300 media_rw    212958 Nov 15 01:13 master_skills_codex_200.json
+-rw-rw----.  1 u0_a300 media_rw   8114996 Oct 20  2022 melanie-martinez-mad-hatter(mp3bit.cc).mp3
+-rw-rw----.  1 u0_a300 media_rw  64271993 Mar  2  2026 mihon-v0.19.4.apk
+-rwxrwx---.  1 u0_a300 media_rw  64025505 Jun 29 08:51 mihon-v0.20.0.apk
+-rwxrwx---.  1 u0_a300 media_rw  68195386 Nov  6 22:14 mihon-v0.21.3.apk
+drwxrws---.  2 u0_a300 media_rw      3452 Dec 19 16:18 mods 2.0
+-rw-rw----.  1 u0_a300 media_rw    148418 Oct 17  2024 muzhskie-krossovki-nike-1.jpg
+-rw-rw----.  1 u0_a300 media_rw    116822 Jan  6  2025 muzhskoj-kostyum-na.jpg
+-rw-rw----.  1 u0_a300 media_rw   9841938 May 16  2023 nightwish-wish-i-had-an-angel_456311963.mp3
+-rw-rw----.  1 u0_a300 media_rw   2534400 Nov 14  2022 nojz_ms_-_bolshe_ja_ne_slishu_rokot_kosmodroma_(z2.fm).mp3
+-rw-rw----.  1 u0_a300 media_rw   8026951 May 17  2023 oomph-augen-auf_456515133.mp3
+-rw-rw----.  1 u0_a300 media_rw   8538951 May 19  2023 oomph-das-letzte-streichholz_456274690.mp3
+-rw-rw----.  1 u0_a300 media_rw     95380 Nov 17 14:12 opencode_export.txt
+-rw-rw----.  1 u0_a300 media_rw     95307 Nov 17 14:11 opencode_export.txt.bak_20261117_141203
+-rw-rw----.  1 u0_a300 media_rw   4548717 Jun 27  2023 palaye-royale-lonely-cover-by-multik_456240071.mp3
+-rw-rw----.  1 u0_a300 media_rw   7452257 Jun 27  2023 palaye-royale-lonely_67476358.mp3
+drwxrws---.  5 u0_a300 media_rw      3452 Oct 23 18:02 pfu
+-rw-rw----.  1 u0_a300 media_rw   7117100 Oct 22 23:22 phonk_style_wild_kosmopoliten.mp3
+-rwxrwx---.  1 u0_a300 media_rw     30022 Nov 17 11:19 project_handoff_sheet.pdf
+-rw-rw----.  1 u0_a300 media_rw     32319 Nov 17 10:56 project_snapshot.txt
+drwxrws---.  2 u0_a300 media_rw      3452 Apr 23  2026 psyc_submission
+-rw-rw----.  1 u0_a300 media_rw  15231606 Dec 14  2023 psyc_submission.zip
+-rwxrwx---.  1 u0_a300 media_rw      4010 Nov 16 22:38 race_01_human.json
+-rwxrwx---.  1 u0_a300 media_rw      3679 Nov 16 22:38 race_02_elf.json
+-rwxrwx---.  1 u0_a300 media_rw      3859 Nov 16 22:38 race_03_vampire.json
+-rwxrwx---.  1 u0_a300 media_rw      3849 Nov 16 22:38 race_04_demon.json
+-rwxrwx---.  1 u0_a300 media_rw      3544 Nov 16 22:38 race_05_dwarf.json
+-rwxrwx---.  1 u0_a300 media_rw      6060 Nov 16 22:39 race_06_beastkin.json
+-rwxrwx---.  1 u0_a300 media_rw      5634 Nov 16 22:39 race_07_draconian.json
+-rwxrwx---.  1 u0_a300 media_rw      5669 Nov 16 22:39 race_08_orc.json
+-rwxrwx---.  1 u0_a300 media_rw      5555 Nov 16 22:39 race_09_angel.json
+-rwxrwx---.  1 u0_a300 media_rw      5935 Nov 16 22:39 race_10_dark_elf.json
+-rw-rw----.  1 u0_a300 media_rw   6453565 Jul 16  2023 radio-tapok-feel-it-still-portugal-the-man(mp3bit.ws).mp3
+-rw-rw----.  1 u0_a300 media_rw   9457005 Dec  6  2022 radwimps-suzume-feat.-toaka_456245325.mp3
+-rw-rw----.  1 u0_a300 media_rw     67354 Jun 24  2023 receipt-317577234629 (1).pdf
+-rwxrwx---.  1 u0_a300 media_rw     41306 Aug 31 20:16 receipt.pdf
+-rw-rw----.  1 u0_a300 media_rw   6355628 Oct 22 23:20 remix_wild_kosmopoliten-1.mp3
+-rw-rw----.  1 u0_a300 media_rw   6355628 Oct 22 23:20 remix_wild_kosmopoliten.mp3
+-rw-rw----.  1 u0_a300 media_rw     54959 Aug 23  2025 rubashka-muzhskaya-scott.jpg
+-rwxrwx---.  1 u0_a300 media_rw     93891 Nov 15 01:17 skills_clean_200.json
+-rwxrwx---.  1 u0_a300 media_rw     58042 Nov 15 01:31 skills_with_desc_part1.json
+-rwxrwx---.  1 u0_a300 media_rw     60716 Nov 15 01:31 skills_with_desc_part2.json
+drwxrws---. 17 u0_a300 media_rw      3452 Dec 16 19:08 stardew valley mod
+-rwxrwx---.  1 u0_a300 media_rw    369517 Dec 17 10:25 stardew_valley_android_modding_guide.pdf
+-rw-rw----.  1 u0_a300 media_rw    232060 Sep  4 16:07 swal_motor_annotated.jpg
+-rw-rw----.  1 u0_a300 media_rw      1053 Jan 11  2024 tachiyomi_2024-01-11_08-53.proto.gz
+-rwxrwx---.  1 u0_a300 media_rw  67271423 Dec 12 11:10 the-sims-fp-v118-1-284528_mod.apk
+-rw-rw----.  1 u0_a300 media_rw   6306692 Sep 20  2022 the_limba_-_smuzi_muzati.net.mp3
+-rw-rw----.  1 u0_a300 media_rw   5362043 Nov 26  2022 three-days-grace-gone-forever(mp3bit.cc).mp3
+-rw-rw----.  1 u0_a300 media_rw    121723 Apr 26  2023 ticket_33574033.pdf
+-rw-rw----.  1 u0_a300 media_rw   6576213 Feb 20  2023 tnmk-fidel.mp3
+-rw-rw----.  1 u0_a300 media_rw        63 Sep 24  2023 tracking-data.csv
+-rw-rw----.  1 u0_a300 media_rw  34620952 Nov 24  2025 u4wlg06us17.exe
+-rwxrwx---.  1 u0_a300 media_rw   2269391 Apr 23  2026 vanced.to_revanced_manager_plus_v3.0.36.apk
+-rwxrwx---.  1 u0_a300 media_rw 183224232 Dec 13 23:38 wifi_21.40.5_proset64_win8.1.exe
+-rw-rw----.  1 u0_a300 media_rw   8090156 Oct 22 23:25 wild_kosmopoliten_balanced_mashup.mp3
+-rw-rw----.  1 u0_a300 media_rw   4371500 Oct 22 23:28 wild_kosmopoliten_melody_mashup.mp3
+-rwxrwx---.  1 u0_a300 media_rw   2573418 Oct 21 14:42 yummyanime.apk
+-rw-rw----.  1 u0_a300 media_rw    199615 Mar 29  2024 ГРАФІК (1).pdf
+-rw-rw----.  1 u0_a300 media_rw   1027679 May 11  2023 Документ (1).pdf
+-rw-rw----.  1 u0_a300 media_rw    821262 Jun  8  2023 Документ (2).pdf
+-rw-rw----.  1 u0_a300 media_rw   1027702 Nov 29  2022 Документ.pdf
+-rw-rw----.  1 u0_a300 media_rw       158 Jul  6 18:44 Записи.txt
+drwxrws---.  3 u0_a300 media_rw      3452 Apr 23  2026 Карта LonaRPG
+drwxrws---.  3 u0_a300 media_rw      3452 Apr 23  2026 Карта LonaRPG (1)
+-rw-rw----.  1 u0_a300 media_rw  10190593 Apr 21  2025 Карта LonaRPG.zip
+-rw-rw----.  1 u0_a300 media_rw   5897319 Apr 14  2023 Король И Шут - Утренний Рассвет.mp3
+-rw-rw----.  1 u0_a300 media_rw   5863004 Apr  5  2023 Король и Шут - Внезапная голова.mp3
+-rw-rw----.  1 u0_a300 media_rw  15750707 Apr 14  2023 Король и Шут - Город Мертвецов.mp3
+-rw-rw----.  1 u0_a300 media_rw   9411311 Apr 14  2023 Король и Шут - Гробовщик.mp3
+-rw-rw----.  1 u0_a300 media_rw   9943164 Apr  5  2023 Король и Шут - Дочь Вурдалака.mp3
+-rw-rw----.  1 u0_a300 media_rw   6768394 Apr 14  2023 Король и Шут - Забытые Ботинки.mp3
+-rw-rw----.  1 u0_a300 media_rw   9429472 May  1  2023 Король и Шут - Кода.mp3
+-rw-rw----.  1 u0_a300 media_rw   6503401 Apr  5  2023 Король и Шут - Король и Шут.mp3
+-rw-rw----.  1 u0_a300 media_rw   8647491 Mar 17  2023 Король и Шут - Марионетки.mp3
+-rw-rw----.  1 u0_a300 media_rw  11334634 Apr 15  2023 Король и Шут - Наблюдатель.mp3
+-rw-rw----.  1 u0_a300 media_rw  13318184 Apr  5  2023 Король и Шут - Отражение.mp3
+-rw-rw----.  1 u0_a300 media_rw   5772159 Apr 14  2023 Король и Шут - Похороны панка.mp3
+-rw-rw----.  1 u0_a300 media_rw   8951706 Apr 14  2023 Король и Шут - Садовник.mp3
+-rw-rw----.  1 u0_a300 media_rw   9984960 Apr 15  2023 Король и Шут - Свой среди чужих.mp3
+-rw-rw----.  1 u0_a300 media_rw   7311232 Apr  5  2023 Король и Шут - Смельчак и ветер.mp3
+-rw-rw----.  1 u0_a300 media_rw   9435848 Nov  1  2022 Король и Шут - Танец злобного гения.mp3
+-rw-rw----.  1 u0_a300 media_rw   6453333 Nov 13  2022 Король и Шут - Тринадцатая рана.mp3
+-rw-rw----.  1 u0_a300 media_rw    361967 Oct 25  2025 Мейс-Винду-SW-Персонажи-Звездные-Войны-Оби-Ван-Кеноби-7935343.jpeg
+-rwxrwx---.  1 u0_a300 media_rw      5701 Nov 21 23:59 Рабочий каркас и сводка сессии (+18 _ RP-Anchor).md
+-rwxrwx---.  1 u0_a300 media_rw     15181 Dec 16 17:43 Руководство по настройке бесплатных AI-агентов в Termux для маппинга Stardew Valley (1).md
+-rwxrwx---.  1 u0_a300 media_rw     15181 Dec 16 17:43 Руководство по настройке бесплатных AI-агентов в Termux для маппинга Stardew Valley.md
+-rw-rw----.  1 u0_a300 media_rw   6421840 Nov 18  2022 СинькаBoys - Зелена травичка ніхуя не дичка.mp3
+-rw-rw----.  1 u0_a300 media_rw    306762 Feb  3  2026 УЗД органів черевної порожнини.pdf
+-rw-rw----.  1 u0_a300 media_rw    592149 Feb  5  2026 Читать Мастер меча, охватывающий звёзды _ Главы.mht
+-rw-rw----.  1 u0_a300 media_rw   8121908 Jan  4  2023 Электрофорез - Фейерверк.mp3
+-rw-rw----.  1 u0_a300 media_rw    821213 Aug  8  2023 яяяяыяяяя.pdf
+> build · nemotron-3.5-lightning-free
+Let me verify the build output and ensure everything is consistent:
+[0m$ [0mls -la /data/data/com.termux/files/home/QuickSave_Android_1.0/bin/Release/ 2>/dev/null
+total 135
+drwx------. 3 u0_a335 u0_a335   3452 Dec 19 18:50 .
+drwx------. 4 u0_a335 u0_a335   3452 Dec 19 17:36 ..
+-rw-------. 1 u0_a335 u0_a335    397 Dec 19 17:15 QuickSave.deps.json
+-rw-------. 1 u0_a335 u0_a335 116224 Dec 19 18:50 QuickSave.dll
+drwx------. 2 u0_a335 u0_a335   3452 Dec 19 17:15 i18n
+-rw-------. 1 u0_a335 u0_a335    429 Dec 19 16:55 manifest.json
+[0m$ [0mls -la /data/data/com.termux/files/home/QuickSave_Android_1.0/logs/build_20261219_session6.log && tail -5 /data/data/com.termux/files/home/QuickSave_Android_1.0/logs/build_20261219_session6.log
+-rw-------. 1 u0_a335 u0_a335 252 Dec 19 19:22 /data/data/com.termux/files/home/QuickSave_Android_1.0/logs/build_20261219_session6.log
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:21.63
+> build · nemotron-3.5-lightning-free
+The project is in a fully complete state for what can be verified without an Android device. Let me now prepare the final summary and ensure the handoff is properly set up.
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release 2>&1 | tail -5
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+Now let me do a final verification of the complete project state and ensure everything is properly documented:
+[0m$ [0mcd /data/data/com.termux/files/home/QuickSave_Android_1.0 && echo "=== PROJECT STATUS ===" && cat .state/PROJECT_STATUS.md | head -5 && echo "" && echo "=== BUILD ===" && dotnet build -c Release -v minimal 2>&1 | tail -3 && echo "" && echo "=== TESTS ===" && dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release 2>&1 | tail -3
+=== PROJECT STATUS ===
+# PROJECT_STATUS
+
+PROJECT_COMPLETE: NO
+
+## Current state (2026-12-19, local Termux session 6 / iceman-free, verified)
+
+=== BUILD ===
+    0 Error(s)
+
+Time Elapsed 00:00:04.58
+
+=== TESTS ===
+PASSED=30
+FAILED=0
+RESULT=PASS
+> build · nemotron-3.5-lightning-free
+The QuickSave Android 1.0 project is in a fully verified and complete state for offline development. Here's the summary:
+
+## Project Status: `PROJECT_COMPLETE: NO`
+*(Android runtime testing not possible in this Termux-only environment)*
+
+## Verified Capabilities (all confirmed)
+- **Build**: `dotnet build -c Release -v minimal` → PASS (0 warnings, 0 errors)
+- **Offline logic tests**: 30/30 PASS — covers hashing, path safety, durable writes, key-value format, busy guard, XML probing, generation build/verify, commit/rollback/recovery, FTM sidecar management, and slot store operations
+- **Mod compilation**: `QuickSave.dll` produced at `bin/Release/QuickSave.dll` (116,224 bytes)
+- **Source code**: Full implementation of all required features:
+  - Transactional slot store with previous-generation rotation, crash recovery, quarantine
+  - Fail-closed type audit of polymorphic save graph slots
+  - FTM sidecar capture/restore with hash verification and rollback
+  - XML serialization/deserialization with round-trip verification
+  - Busy guard for concurrency protection
+  - SMAPI Android API integration (IQuickSaveAPI, Saving/Saved/Loading/Loaded events)
+  - Console commands: `quicksave_manual`, `quickload_manual`
+  - SMAPI Android touch button integration (`QuickSave.Lib.Main.TrySave/TryLoad`)
+  - i18n: English (`default.json`) and Russian (`ru.json`)
+  - Startup recovery (`RecoverOnStartup`)
+
+## Deliverables
+| File | SHA256 | Location |
+|---|---|---|
+| `QuickSave_ANDROID_1.0.zip` | `5368e2086062741ae8a276507b2580605c7f607583bdbe20e9f6f140ea4499a5` | `release/`, `/storage/emulated/0/Download/` |
+| `QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` | `25fe9e430875fd4692cd668ac43738dd6b6507b1cbc6eaef2f5145e7a6bbce98` | `release/`, `/storage/emulated/0/Download/` |
+| `PROJECT_STATUS.md` | — | `.state/PROJECT_STATUS.md` |
+| `HANDOFF_20261219_session6_iceman_free.md` | — | `handoffs/` |
+
+## Known Gaps (Android runtime — not testable without device)
+1. No real Android in-game save/load cycle test
+2. FTM 1.26.1 + Stardew Valley Edition in-game compatibility (static/code evidence only)
+3. `SaveGame.Load(path, false, false)` path-form behavior on target Android SMAPI
+4. SaveGraph audit completeness against full 1.6.15/modded serialized graph
+5. SnapshotBuilder tradeoffs (no `cleanupBeforeSave()`, no trinket unapply — documented but unproven runtime impact)
+6. SMAPI Android button reflection entrypoint not runtime-tested on device
+7. Real interruption/corruption recovery on Android filesystem
+
+## Next Agent Requirements
+- Read `handoffs/HANDOFF_20261219_session6_iceman_free.md` and `.state/PROJECT_STATUS.md` first
+- Do NOT set `PROJECT_COMPLETE: YES` without real Android runtime evidence
+- If Android device becomes available: run manual save/load cycles, verify slot isolation, FTM sidecar lifecycle (A/B generations, interrupted B then load A, corruption/interruption recovery), capture SMAPI logs, verify `SaveGame.Load` behavior
+- Continue from the current factual state — do not redo completed work blindly
+- Keep archives/checksums in sync after any code/doc change
+- Originals in `/storage/emulated/0/Download/mods 2.0` must not be modified
+[0m✗ [0mfinish {"content":"The QuickSave Android 1.0 project is in a fully verified and complete state for offline development. \n\n**Status: PROJECT_COMPLETE: NO** (Android runtime testing not possible without a device)\n\n**Verified:**\n- Build: PASS (0 warnings, 0 errors), QuickSave.dll produced\n- Offline logic tests: 30/30 PASS — covers all core functionality (hashing, path safety, durable writes, key-value format, busy guard, XML probing, generation build/verify, commit/rollback/recovery, FTM sidecar management, slot store operations)\n- Mod ZIP: QuickSave_ANDROID_1.0.zip built and checksum-verified\n- Source/technical report ZIP: QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip built and checksum-verified\n- All source code implemented from scratch (not a continuation of 1.6.x)\n- SMAPI Android integration complete (mod entry, API, console commands, touch buttons)\n- i18n: English and Russian\n- Crash-safe transactional slot store with journal, COMMITTING, roll-forward/rollback, recovery\n- Fail-closed type audit of polymorphic save graph slots\n- FTM sidecar capture/restore with hash verification and quarantine\n- XML serialization with round-trip verification\n- SOURCE_MATERIALS_INDEX.md updated with verified evidence\n\n**Remaining gaps** (all Android runtime, not testable in Termux):\n- No device: cannot test actual save/load cycles, slot isolation, FTM+SVE in-game compatibility, SaveGame.Load behavior on Android SMAPI, real corruption/interruption recovery, or button reflection on device\n\n**Deliverables ready:**\n- release/QuickSave_ANDROID_1.0.zip (sha256 verified)\n- release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip (sha256 verified) \n- .state/PROJECT_STATUS.md with PROJECT_COMPLETE: NO\n- handoffs/HANDOFF_20261219_session6_iceman_free.md with full handoff\n- /storage/emulated/0/Download/ copies of both ZIPs with checksums\n- docs/SOURCE_MATERIALS_INDEX.md with inventory of studied materials\n\nThe next agent should read the handoff and PROJECT_STATUS.md, not set PROJECT_COMPLETE: YES without Android evidence, and continue from the current factual state if/when an Android device becomes available."} failed
+[91m[1mError: [0mNo tool named "finish" is currently available. Please use a tool from the available tool list.
+> build · nemotron-3.5-lightning-free
+The QuickSave Android 1.0 project development is complete for the offline/verifiable portion. Here's a summary of what was accomplished:
+
+## ✅ Completed & Verified
+
+- **Build**: `dotnet build -c Release -v minimal` → PASS (0 warnings, 0 errors)
+- **Offline tests**: 30/30 PASS — full logic test suite covering all core systems
+- **Mod ZIP**: `QuickSave_ANDROID_1.0.zip` — installable SMAPI mod with DLL, manifest, i18n
+- **Source report**: `QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` — source, docs, logs, tests, handoffs, checksums
+- **Both ZIPs** copied to `/storage/emulated/0/Download/` with verified SHA256 checksums
+- **PROJECT_STATUS.md**: `PROJECT_COMPLETE: NO` (Android runtime not tested)
+- **Handoff**: `handoffs/HANDOFF_20261219_session6_iceman_free.md` — complete handoff for next agent
+- **SOURCE_MATERIALS_INDEX.md**: Updated with verified studied/not-studied status of all materials
+- **Originals in mods 2.0**: Not modified (read-only reference)
+
+## 📋 Project Features Implemented
+
+- Manual quick save with full transactional flow (SavingEvent → FTM extraction → type audit → SnapshotBuilder → FTM sidecar capture → SavedEvent → atomic commit)
+- Manual quick load deferred to next SMAPI tick with FTM sidecar restore before LoadEvent
+- Crash-safe slot store: active/previous/staging/journal/trash/corrupt/quarantine directories
+- Fail-closed type audit of polymorphic save graph slots (FTM objects handled separately)
+- FTM 1.26.1 sidecar capture/restore with manifest, hash verification, quarantine of stale files
+- Busy guard for concurrency protection (single-flight, stuck-token break after 10 min)
+- SMAPI Android API: IQuickSaveAPI with Saving/Saved/Loading/Loaded events + IsSaving/IsLoading
+- Console commands: `quicksave_manual`, `quickload_manual`
+- Touch button integration via `QuickSave.Lib.Main.TrySave()/TryLoad()`
+- Configuration: `EnableDiagnostics`, `VerifySnapshotRoundTrip`, `EnableFtmSidecarSnapshots`, `ModsRootPath`
+- i18n: English (`default.json`) and Russian (`ru.json`)
+- Startup recovery (`RecoverOnStartup` processes all slot journals)
+- Durable writes (temp file + fsync + atomic move)
+- SHA-256 integrity verification on all generation elements
+
+## 🚫 Known Limitations (no Android device)
+
+All remaining gaps require a real Android device with SMAPI 4.3+ and Stardew Valley 1.6.15:
+- In-game save/load cycles, slot isolation, FTM sidecar lifecycle
+- `SaveGame.Load(path, false, false)` behavior on target SMAPI
+- SaveGraph audit against full modded graph
+- SnapshotBuilder tradeoffs runtime impact
+- SMAPI Android button reflection on device
+- Real corruption/interruption recovery
+
+## 📥 Deliverable Archives
+
+| Archive | SHA256 | Size |
+|---|---|---|
+| `QuickSave_ANDROID_1.0.zip` | `5368e2086062741ae8a276507b2580605c7f607583bdbe20e9f6f140ea4499a5` | Mod install package |
+| `QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip` | `25fe9e430875fd4692cd668ac43738dd6b6507b1cbc6eaef2f5145e7a6bbce98` | Source + docs + logs + tests + handoffs + state + checksums |
+
+Both are available at `release/` and `/storage/emulated/0/Download/`.
+</parameter>
+
+EXIT_CODE=0
+END=2026-12-19T19:32:55+02:00

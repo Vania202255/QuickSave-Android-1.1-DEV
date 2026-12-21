@@ -1,0 +1,13 @@
+PROJECT=/data/data/com.termux/files/home/QuickSave_Android_1.0
+SOURCE=/storage/emulated/0/Download/mods 2.0
+CYCLE=9
+AGENT=1
+MODEL=opencode/deepseek-v4.1-flash-free
+START=2026-12-19T20:21:33+02:00
+------------------------------------------
+[0m
+> build · deepseek-v4.1-flash-free
+[91m[1mError: [0mFree usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit
+
+EXIT_CODE=1
+END=2026-12-19T20:21:34+02:00

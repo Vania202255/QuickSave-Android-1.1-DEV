@@ -1,0 +1,69 @@
+name: QuickSave Android 1.1 DEV build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'QuickSave.csproj'
+      - 'src/**'
+      - 'tests/**'
+      - 'lib/**'
+      - 'manifest.json'
+      - 'i18n/**'
+      - 'tools/build_and_test.sh'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Verify references, compile mod, run offline tests
+        shell: bash
+        run: bash tools/build_and_test.sh
+
+      - name: Assemble install candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s bin/Release/QuickSave.dll
+          mkdir -p artifacts/QuickSave
+          cp bin/Release/QuickSave.dll artifacts/QuickSave/
+          cp manifest.json artifacts/QuickSave/
+          mkdir -p artifacts/QuickSave/i18n
+          cp i18n/default.json i18n/ru.json artifacts/QuickSave/i18n/
+          {
+            echo 'QuickSave Android 1.1 DEV'
+            echo "Commit: ${GITHUB_SHA}"
+            echo "SDK: $(dotnet --version)"
+            echo 'Build: PASS'
+            echo 'Offline tests: PASS (build script exit code 0)'
+            echo 'Android runtime: NOT TESTED'
+          } > artifacts/QuickSave/BUILD_INFO.txt
+          (cd artifacts && zip -qr QuickSave_Android_1.1_DEV_BUILD.zip QuickSave)
+          sha256sum artifacts/QuickSave_Android_1.1_DEV_BUILD.zip > artifacts/QuickSave_Android_1.1_DEV_BUILD.zip.sha256
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickSave_Android_1.1_DEV_BUILD
+          path: |
+            artifacts/QuickSave_Android_1.1_DEV_BUILD.zip
+            artifacts/QuickSave_Android_1.1_DEV_BUILD.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
