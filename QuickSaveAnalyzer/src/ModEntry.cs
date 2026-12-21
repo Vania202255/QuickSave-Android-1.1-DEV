@@ -25,7 +25,11 @@ public sealed class ModEntry : Mod
         this.Helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         this.Helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         this.Helper.Events.GameLoop.DayStarted += this.OnDayStarted;
+        this.Helper.Events.GameLoop.Saving += this.OnSaving;
+        this.Helper.Events.GameLoop.Saved += this.OnSaved;
         this.Helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
+        AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
+        AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
         this.Monitor.Log("QuickSave Analyzer loaded. Report is written when returning to title; graceful shutdown is best-effort.", LogLevel.Info);
     }
 
@@ -49,6 +53,24 @@ public sealed class ModEntry : Mod
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e) => this.Record("SaveLoaded");
     private void OnDayStarted(object? sender, DayStartedEventArgs e) => this.Record("DayStarted");
+    private void OnSaving(object? sender, SavingEventArgs e) => this.Record("Saving");
+    private void OnSaved(object? sender, SavedEventArgs e) => this.Record("Saved");
+
+    private void OnProcessExit(object? sender, EventArgs e)
+    {
+        this.FinalizeReport("process-exit", false);
+    }
+
+    private void OnUnhandledException(object? sender, UnhandledExceptionEventArgs e)
+    {
+        lock (this.sync)
+        {
+            if (this.session == null || this.finalized) return;
+            this.session.Exceptions.Add(Convert.ToString(e.ExceptionObject, CultureInfo.InvariantCulture) ?? "Unknown unhandled exception");
+            this.session.Events.Add(new EventRecord { Name = "UnhandledException", AtUtc = DateTime.UtcNow });
+            this.PersistJournal();
+        }
+    }
 
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
@@ -56,12 +78,6 @@ public sealed class ModEntry : Mod
         this.FinalizeReport("returned-to-title", false);
     }
 
-    public override void Dispose()
-    {
-        // SMAPI documents Dispose as best-effort; Android may terminate the process without calling it.
-        this.FinalizeReport("graceful-dispose", false);
-        base.Dispose();
-    }
 
     private void Record(string eventName)
     {
@@ -136,6 +152,10 @@ public sealed class ModEntry : Mod
         sb.AppendLine("EVENT TIMELINE");
         foreach (EventRecord item in report.Events)
             sb.AppendLine(item.AtUtc.ToString("O", CultureInfo.InvariantCulture) + " | " + item.Name);
+        sb.AppendLine();
+        sb.AppendLine("UNHANDLED EXCEPTIONS");
+        if (report.Exceptions.Count == 0) sb.AppendLine("None captured by the analyzer.");
+        foreach (string exception in report.Exceptions) sb.AppendLine(exception);
         sb.AppendLine();
         sb.AppendLine("SMAPI LOG SUMMARY");
         sb.AppendLine(this.ReadSmapiLogSummary());
@@ -239,6 +259,7 @@ public sealed class ModEntry : Mod
         public string SmapiVersion { get; set; } = "";
         public string Platform { get; set; } = "";
         public List<EventRecord> Events { get; set; } = new List<EventRecord>();
+        public List<string> Exceptions { get; set; } = new List<string>();
     }
 
     private sealed class EventRecord
