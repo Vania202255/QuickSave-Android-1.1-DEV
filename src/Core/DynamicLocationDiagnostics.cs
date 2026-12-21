@@ -174,9 +174,9 @@ internal static class DynamicLocationDiagnostics
     public static GameLocation? FindActive(string name)
     {
         if (name.StartsWith("UndergroundMine", StringComparison.OrdinalIgnoreCase))
-            return MineShaft.activeMines.FirstOrDefault(location => string.Equals(location.NameOrUniqueName, name, StringComparison.OrdinalIgnoreCase));
+            return MineShaft.activeMines.FirstOrDefault(location => string.Equals(location.Name, name, StringComparison.OrdinalIgnoreCase));
         if (name.StartsWith("VolcanoDungeon", StringComparison.OrdinalIgnoreCase))
-            return VolcanoDungeon.activeLevels.FirstOrDefault(location => string.Equals(location.NameOrUniqueName, name, StringComparison.OrdinalIgnoreCase));
+            return VolcanoDungeon.activeLevels.FirstOrDefault(location => string.Equals(location.Name, name, StringComparison.OrdinalIgnoreCase));
         return null;
     }
 
