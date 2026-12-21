@@ -19,9 +19,16 @@ internal static class LoadStagingOwnership
     private const string LegacyName2 = "__QuickSaveAndroid_LoadTemp__";
     private const string OwnerId = "DLX.QuickSave";
 
-    public static string CreateName()
+    public static string CreateName(ulong saveId)
     {
-        return Prefix + Guid.NewGuid().ToString("N");
+        if (saveId == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(saveId), "a non-zero Stardew save ID is required");
+        }
+
+        // SMAPI resolves the active save folder as <raw save name>_<unique ID>.
+        // Keep the generated GUID as the first name segment and preserve the active save ID.
+        return Prefix + Guid.NewGuid().ToString("N") + "_" + saveId.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public static bool IsGeneratedName(string? name)
@@ -32,20 +39,30 @@ internal static class LoadStagingOwnership
         }
 
         string suffix = name.Substring(Prefix.Length);
-        if (suffix.Length != 32)
+        // Keep accepting the previous GUID-only format so an owned 1.1 staging folder
+        // left behind by an interrupted load can still be safely recognized for cleanup.
+        if (suffix.Length == 32 && suffix.All(Uri.IsHexDigit))
+        {
+            return true;
+        }
+
+        // New format: 32 hexadecimal GUID characters, underscore, non-zero save ID.
+        if (suffix.Length < 34 || suffix[32] != '_')
         {
             return false;
         }
 
-        foreach (char ch in suffix)
+        string guid = suffix.Substring(0, 32);
+        if (!guid.All(Uri.IsHexDigit))
         {
-            if (!Uri.IsHexDigit(ch))
-            {
-                return false;
-            }
+            return false;
         }
 
-        return true;
+        return ulong.TryParse(
+            suffix.Substring(33),
+            System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out ulong parsedSaveId) && parsedSaveId != 0;
     }
 
     public static bool IsKnownTempName(string? name)
