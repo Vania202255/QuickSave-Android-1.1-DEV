@@ -151,6 +151,7 @@ public sealed class ModEntry : Mod
     {
         var candidates = new List<string>
         {
+            Path.Combine(Constants.LogDir, "SMAPI-latest.txt"),
             Path.Combine(Environment.CurrentDirectory, "ErrorLogs", "SMAPI-latest.txt"),
             Path.Combine(Environment.CurrentDirectory, "SMAPI-latest.txt"),
             Path.Combine(this.Helper.DirectoryPath, "..", "..", "ErrorLogs", "SMAPI-latest.txt")
