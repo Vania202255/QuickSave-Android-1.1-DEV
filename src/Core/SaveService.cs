@@ -175,6 +175,7 @@ internal sealed class SaveService
             }
 
             // 4. Build and serialize the vanilla save snapshot. Dynamic dungeon floors are added explicitly.
+            // Keep the snapshot and its metadata diagnostics generated from the same location graph.
             SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
             ModLog.Info("[" + attempt + "] dynamic location snapshot: count=" + payload.Summary.DynamicLocations.Count.ToString(CultureInfo.InvariantCulture)
                 + (payload.Summary.DynamicLocations.Count == 0 ? string.Empty : " | " + string.Join(" | ", payload.Summary.DynamicLocations.Select(location => location.Describe()))));
