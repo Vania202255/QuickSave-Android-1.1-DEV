@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
+using StardewValley;
 
 namespace QuickSaveAnalyzer;
 
@@ -148,13 +149,25 @@ public sealed class ModEntry : Mod
 
     private string ReadSmapiLogSummary()
     {
-        var candidates = new[]
+        var candidates = new List<string>
         {
             Path.Combine(Environment.CurrentDirectory, "ErrorLogs", "SMAPI-latest.txt"),
             Path.Combine(Environment.CurrentDirectory, "SMAPI-latest.txt"),
             Path.Combine(this.Helper.DirectoryPath, "..", "..", "ErrorLogs", "SMAPI-latest.txt")
         };
-        foreach (string candidate in candidates)
+
+        try
+        {
+            string savesRoot = Program.GetSavesFolder();
+            candidates.Add(Path.Combine(savesRoot, "QuickSaveAndroid_1.1", "logs", "QuickSave.log"));
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("Could not resolve the QuickSave log path: " + ex.Message, LogLevel.Trace);
+        }
+
+        var summaries = new List<string>();
+        foreach (string candidate in candidates.Distinct(StringComparer.Ordinal))
         {
             try
             {
@@ -165,13 +178,19 @@ public sealed class ModEntry : Mod
                         || line.IndexOf("WARN", StringComparison.OrdinalIgnoreCase) >= 0
                         || line.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0)
                     .TakeLast(120).ToArray();
-                return "Source: " + full + Environment.NewLine
+                summaries.Add("Source: " + full + Environment.NewLine
                     + "Matching lines: " + relevant.Length.ToString(CultureInfo.InvariantCulture)
-                    + Environment.NewLine + string.Join(Environment.NewLine, relevant);
+                    + Environment.NewLine + string.Join(Environment.NewLine, relevant));
             }
-            catch (Exception ex) { return "SMAPI log could not be read: " + ex.Message; }
+            catch (Exception ex)
+            {
+                summaries.Add("Could not read " + candidate + ": " + ex.Message);
+            }
         }
-        return "SMAPI-latest.txt was not found in checked locations. Lifecycle events are still reported.";
+
+        return summaries.Count == 0
+            ? "Neither SMAPI-latest.txt nor the QuickSave log was found in the checked locations. Lifecycle events are still reported."
+            : string.Join(Environment.NewLine + Environment.NewLine, summaries);
     }
 
     private string? WriteReport(string report)
