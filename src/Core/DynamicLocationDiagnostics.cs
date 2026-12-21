@@ -26,8 +26,8 @@ internal static class DynamicLocationDiagnostics
         else if (location is VolcanoDungeon volcano) { kind = "VolcanoDungeon"; level = volcano.level.Value; layout = volcano.layoutIndex.Value; }
         else kind = location.GetType().Name;
         return new DynamicLocationSummary { Name = location.NameOrUniqueName, Kind = kind, MapPath = location.mapPath.Value ?? string.Empty,
-            Level = level, LayoutId = layout, MapWidth = width, MapHeight = height, ObjectCount = location.Objects.Count,
-            CharacterCount = location.characters.Count, TerrainFeatureCount = location.terrainFeatures.Count,
+            Level = level, LayoutId = layout, MapWidth = width, MapHeight = height, ObjectCount = location.Objects.Count(),
+            CharacterCount = location.characters.Count, TerrainFeatureCount = location.terrainFeatures.Count(),
             LargeTerrainFeatureCount = location.largeTerrainFeatures.Count, ResourceClumpCount = location.resourceClumps.Count, DebrisCount = location.debris.Count };
     }
     public static GameLocation? FindActive(string name)
