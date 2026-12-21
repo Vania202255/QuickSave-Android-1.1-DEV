@@ -205,6 +205,13 @@ internal sealed class SaveService
 
             extraction = null; // everything is back in the live world
 
+            // Count again after FTM objects are restored. The XML excludes these custom
+            // instances; their sidecar payloads restore them separately during QuickLoad.
+            payload.Summary.DynamicLocations = DynamicLocationDiagnostics.Capture(DynamicLocationDiagnostics.BuildLocationList());
+            ModLog.Info("[" + attempt + "] dynamic location counts after FTM object restoration: "
+                + payload.Summary.DynamicLocations.Count.ToString(CultureInfo.InvariantCulture)
+                + (payload.Summary.DynamicLocations.Count == 0 ? string.Empty : " | " + string.Join(" | ", payload.Summary.DynamicLocations.Select(location => location.Describe()))));
+
             // 7. Saved lifecycle: FTM resets its GameIsSaving flag and restores protected spawns
             //    from the sidecar it keeps in memory.
             EventRaiseResult savedRaise = this.api.RaiseSaved();

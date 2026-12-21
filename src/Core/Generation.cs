@@ -67,11 +67,12 @@ internal sealed class DynamicLocationSummary
     public int ResourceClumpCount { get; set; }
     public int DebrisCount { get; set; }
     public bool MatchesSerializedGraph(DynamicLocationSummary other) => other != null
-        && this.Name == other.Name && this.Kind == other.Kind && this.MapPath == other.MapPath
+        && this.Name == other.Name && this.Kind == other.Kind
         && this.Level == other.Level && this.ObjectCount == other.ObjectCount && this.CharacterCount == other.CharacterCount
         && this.TerrainFeatureCount == other.TerrainFeatureCount && this.LargeTerrainFeatureCount == other.LargeTerrainFeatureCount
-        && this.ResourceClumpCount == other.ResourceClumpCount && this.DebrisCount == other.DebrisCount;
+        && this.ResourceClumpCount == other.ResourceClumpCount;
     public bool MatchesRuntimeState(DynamicLocationSummary other) => this.MatchesSerializedGraph(other)
+        && this.MapPath == other.MapPath && this.DebrisCount == other.DebrisCount
         && this.LayoutId == other.LayoutId && this.MapWidth == other.MapWidth && this.MapHeight == other.MapHeight;
     public string Describe() => this.Kind + " '" + this.Name + "' level=" + this.Level.ToString(CultureInfo.InvariantCulture)
         + " layout=" + this.LayoutId.ToString(CultureInfo.InvariantCulture) + " map='" + this.MapPath + "' size="

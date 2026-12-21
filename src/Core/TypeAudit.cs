@@ -7,6 +7,7 @@ using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.Characters;
 using StardewValley.Inventories;
+using StardewValley.Locations;
 using StardewValley.Objects;
 using StardewValley.SpecialOrders;
 using StardewValley.TerrainFeatures;
@@ -105,7 +106,7 @@ internal static class SaveGraphInspector
     {
         var result = new TypeAuditResult();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
-        foreach (GameLocation location in Game1.locations)
+        foreach (GameLocation location in EnumerateSerializedLocations())
         {
             AuditLocation(location, result, visited);
         }
@@ -363,10 +364,14 @@ internal static class SaveGraphInspector
         var result = new List<GameLocation>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
         foreach (GameLocation location in Game1.locations)
-        {
             AddLocations(location, result, visited);
-        }
-
+        // Generated floors live in separate static caches, not Game1.locations.
+        foreach (MineShaft mine in MineShaft.activeMines)
+            AddLocations(mine, result, visited);
+        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels)
+            AddLocations(level, result, visited);
+        if (Game1.currentLocation is MineShaft || Game1.currentLocation is VolcanoDungeon)
+            AddLocations(Game1.currentLocation, result, visited);
         return result;
     }
 
