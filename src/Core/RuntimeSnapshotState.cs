@@ -79,11 +79,11 @@ internal sealed class RuntimeSnapshotState
                 {
                     this.DynamicStateComplete = false;
                     this.DynamicStateError = rebindError;
-                    ModLog.Warn("Generated-floor cache rebind was incomplete: " + rebindError);
+                    ModLog.Warn("Generated-floor cache resolution was incomplete: " + rebindError);
                 }
                 else if (reboundCount > 0)
                 {
-                    ModLog.Info("Resolved " + reboundCount.ToString(CultureInfo.InvariantCulture) + " generated floor cache entr(y/ies) to deserialized snapshot instances.");
+                    ModLog.Info("Registered " + reboundCount.ToString(CultureInfo.InvariantCulture) + " loaded generated floor entr(y/ies) in vanilla active caches.");
                 }
 
                 foreach (DynamicLocationSummary expected in this.DynamicLocations)
@@ -93,7 +93,7 @@ internal sealed class RuntimeSnapshotState
                     {
                         this.DynamicStateComplete = false;
                         if (this.DynamicStateError.Length == 0)
-                            this.DynamicStateError = "Generated location was not rebound into the game's active cache: " + expected.Name;
+                            this.DynamicStateError = "Generated location was not resolved from the game's active cache: " + expected.Name;
                         continue;
                     }
 
