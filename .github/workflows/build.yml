@@ -56,14 +56,14 @@ jobs:
             echo 'Android runtime: NOT TESTED'
           } > artifacts/QuickSave/BUILD_INFO.txt
           (cd artifacts && zip -qr QuickSave_Android_1.2_TEST_INSTALL.zip QuickSave)
-          sha256sum artifacts/QuickSave_Android_1.1_DEV_BUILD.zip > artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip.sha256
+          sha256sum artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip > artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip.sha256
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: QuickSave_Android_1.2_TEST_INSTALL
           path: |
-            artifacts/QuickSave_Android_1.1_DEV_BUILD.zip
-            artifacts/QuickSave_Android_1.1_DEV_BUILD.zip.sha256
+            artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip
+            artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip.sha256
           if-no-files-found: error
           retention-days: 14
