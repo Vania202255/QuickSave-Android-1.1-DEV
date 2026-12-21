@@ -5,6 +5,7 @@ on:
   push:
     branches: [main, master, quicksave-1.2-test]
     paths:
+      - 'global.json'
       - 'QuickSave.csproj'
       - 'src/**'
       - 'tests/**'
