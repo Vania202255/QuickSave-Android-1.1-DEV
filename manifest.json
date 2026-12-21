@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.2.0-test.1",
-  "Description": "Test build: transactional quick saves with explicit in-day time, location and player-position restoration, plus SMAPI-compatible staging save identity. Not runtime-validated.",
+  "Version": "1.3.0-test.1",
+  "Description": "Test build: snapshots active MineShaft and VolcanoDungeon floors, verifies restored location collections and layout metadata, and records detailed diagnostics. Android runtime validation still required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",

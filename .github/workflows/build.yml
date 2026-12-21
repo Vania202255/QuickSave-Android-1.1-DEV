@@ -1,9 +1,9 @@
-name: QuickSave Android 1.2 TEST build
+name: QuickSave Android 1.3 TEST build
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, quicksave-1.2-test]
+    branches: [main, master, quicksave-1.2-test, quicksave-1.3-test]
     paths:
       - 'global.json'
       - 'QuickSave.csproj'
@@ -49,22 +49,22 @@ jobs:
           mkdir -p artifacts/QuickSave/i18n
           cp i18n/default.json i18n/ru.json artifacts/QuickSave/i18n/
           {
-            echo 'QuickSave Android 1.2 TEST'
+            echo 'QuickSave Android 1.3 TEST'
             echo "Commit: ${GITHUB_SHA}"
             echo "SDK: $(dotnet --version)"
             echo 'Build: PASS'
             echo 'Offline tests: PASS (build script exit code 0)'
-            echo 'Android runtime: NOT TESTED'
+            echo 'Android runtime: NOT TESTED — user device validation required'
           } > artifacts/QuickSave/BUILD_INFO.txt
-          (cd artifacts && zip -qr QuickSave_Android_1.2_TEST_INSTALL.zip QuickSave)
-          sha256sum artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip > artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip.sha256
+          (cd artifacts && zip -qr QuickSave_Android_1.3_TEST_INSTALL.zip QuickSave)
+          sha256sum artifacts/QuickSave_Android_1.3_TEST_INSTALL.zip > artifacts/QuickSave_Android_1.3_TEST_INSTALL.zip.sha256
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QuickSave_Android_1.2_TEST_INSTALL
+          name: QuickSave_Android_1.3_TEST_INSTALL
           path: |
-            artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip
-            artifacts/QuickSave_Android_1.2_TEST_INSTALL.zip.sha256
+            artifacts/QuickSave_Android_1.3_TEST_INSTALL.zip
+            artifacts/QuickSave_Android_1.3_TEST_INSTALL.zip.sha256
           if-no-files-found: error
           retention-days: 14

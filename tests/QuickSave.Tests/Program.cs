@@ -36,6 +36,7 @@ internal static class Program
         Run("generation build and verify includes runtime state", TestGenerationVerify);
         Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
         Run("invalid runtime metadata is rejected", TestInvalidRuntimeMetadataRejected);
+        Run("invalid dynamic location metadata is rejected", TestInvalidDynamicLocationMetadataRejected);
         Run("format 2 without runtime state is rejected", TestFormat2MissingRuntimeStateRejected);
         Run("invalid FTM owner count is rejected", TestInvalidFtmOwnerCountRejected);
         Run("unsafe FTM owner path is rejected", TestUnsafeFtmOwnerPathRejected);
@@ -178,6 +179,12 @@ internal static class Program
             FacingDirection = 2,
             FtmOwnerCount = 2,
             FtmOwnerPaths = new[] { "FarmTypeManager", "Packs/MyPack" },
+            DynamicLocations = new List<DynamicLocationSummary>
+            {
+                new DynamicLocationSummary { Name = "UndergroundMine55", Kind = "MineShaft", MapPath = "Maps\\Mines\\15", Level = 55,
+                    LayoutId = 15, MapWidth = 64, MapHeight = 64, ObjectCount = 21, CharacterCount = 3,
+                    TerrainFeatureCount = 0, LargeTerrainFeatureCount = 0, ResourceClumpCount = 0, DebrisCount = 2 },
+            },
             DataProbe = XmlRootProbe.Probe(data),
             InfoProbe = XmlRootProbe.Probe(info),
         };
@@ -475,6 +482,11 @@ internal static class Program
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "ftmOwnerCount"), "FTM owner count metadata");
         AssertEqual("FarmTypeManager", KeyValueFile.Get(ok.Meta!, "ftmOwner.0"), "first FTM owner path metadata");
         AssertEqual("Packs/MyPack", KeyValueFile.Get(ok.Meta!, "ftmOwner.1"), "second FTM owner path metadata");
+        AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic state metadata version");
+        AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicLocationCount"), "dynamic location count");
+        AssertEqual("UndergroundMine55", KeyValueFile.Get(ok.Meta!, "dynamicLocation.0.name"), "dynamic mine name");
+        AssertEqual("21", KeyValueFile.Get(ok.Meta!, "dynamicLocation.0.objects"), "dynamic mine object count");
+        AssertEqual("3", KeyValueFile.Get(ok.Meta!, "dynamicLocation.0.characters"), "dynamic mine monster/NPC count");
     }
 
     private static void ResignMetaAndReady(string genDir, Dictionary<string, string> meta)
@@ -493,10 +505,12 @@ internal static class Program
         GenerationBuild build = Build(Slot, "n1", "t1");
         WriteStaging(genDir, build);
         Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
-        foreach (string key in new[] { "runtimeStateVersion", "timeOfDay", "locationName", "playerX", "playerY", "facingDirection", "ftmOwnerCount", "ftmOwner.0", "ftmOwner.1" })
+        foreach (string key in new[] { "runtimeStateVersion", "timeOfDay", "locationName", "playerX", "playerY", "facingDirection", "ftmOwnerCount", "ftmOwner.0", "ftmOwner.1", "dynamicStateVersion", "dynamicLocationCount" })
         {
             meta.Remove(key);
         }
+        foreach (string key in meta.Keys.Where(key => key.StartsWith("dynamicLocation.", StringComparison.Ordinal)).ToList())
+            meta.Remove(key);
         meta["format"] = "1";
         Dictionary<string, string> legacyReady = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
         legacyReady["format"] = "1";
@@ -518,6 +532,20 @@ internal static class Program
         GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
         Assert(!result.Ok, "invalid runtime state must be rejected");
         AssertEqual("runtime-state-invalid", result.Code, "runtime state error code");
+    }
+
+    private static void TestInvalidDynamicLocationMetadataRejected()
+    {
+        string dir = NewDir("invalid-dynamic-state");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["dynamicLocationCount"] = "-1";
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "negative dynamic location count must be rejected");
+        AssertEqual("dynamic-state-invalid", result.Code, "dynamic state error code");
     }
 
     private static void TestFormat2MissingRuntimeStateRejected()

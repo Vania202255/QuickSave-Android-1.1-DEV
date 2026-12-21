@@ -60,7 +60,9 @@ internal static class SnapshotBuilder
             player.gameVersionLabel = Game1.versionLabel;
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
-            SaveGame snapshot = BuildSaveGame(team);
+            List<GameLocation> locations = DynamicLocationDiagnostics.BuildLocationList();
+            List<DynamicLocationSummary> dynamicLocations = DynamicLocationDiagnostics.Capture(locations);
+            SaveGame snapshot = BuildSaveGame(team, locations);
 
             byte[] dataBytes = Serialize(snapshot);
             byte[] infoBytes = Serialize(player);
@@ -77,10 +79,10 @@ internal static class SnapshotBuilder
                 throw new InvalidOperationException("serialized SaveGameInfo failed the XML check: " + (infoProbe.Ok ? "root is " + infoProbe.RootName : infoProbe.Error));
             }
 
-            if (verifyRoundTrip)
+            if (verifyRoundTrip || dynamicLocations.Count > 0)
             {
-                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe);
-                ModLog.Debug(diagnostics, "Snapshot round-trip deserialization succeeded.");
+                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicLocations);
+                ModLog.Info("Dynamic location XML round-trip verification passed: " + dynamicLocations.Count.ToString(CultureInfo.InvariantCulture) + " generated location(s).");
             }
 
             return new SnapshotPayload
@@ -103,6 +105,7 @@ internal static class SnapshotBuilder
                     PlayerX = player.Position.X,
                     PlayerY = player.Position.Y,
                     FacingDirection = player.FacingDirection,
+                    DynamicLocations = dynamicLocations,
                     DataProbe = dataProbe,
                     InfoProbe = infoProbe,
                 },
@@ -150,14 +153,14 @@ internal static class SnapshotBuilder
         }
     }
 
-    private static SaveGame BuildSaveGame(FarmerTeam team)
+    private static SaveGame BuildSaveGame(FarmerTeam team, List<GameLocation> locations)
     {
         Farm farm = Game1.getFarm() ?? throw new InvalidOperationException("the farm location is missing");
         var snapshot = new SaveGame
         {
             player = Game1.player,
             farmhands = new List<Farmer>(Game1.netWorldState.Value.farmhandData.Values),
-            locations = new List<GameLocation>(Game1.locations),
+            locations = locations,
             currentSeason = Game1.currentSeason,
             samBandName = Game1.samBandName,
             broadcastedMail = new HashSet<string>(team.broadcastedMail),
@@ -366,7 +369,7 @@ internal static class SnapshotBuilder
     /// Optional extra check: the freshly serialized XML must deserialize back into a
     /// SaveGame/Farmer with the same identity. Costs a full extra parse and object graph.
     /// </summary>
-    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe)
+    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, List<DynamicLocationSummary> expectedDynamicLocations)
     {
         SaveGame? world;
         using (var stream = new MemoryStream(dataBytes, writable: false))
@@ -408,6 +411,14 @@ internal static class SnapshotBuilder
         if (dataProbe.ElementCount == 0 || infoProbe.ElementCount == 0)
         {
             throw new InvalidOperationException("round-trip XML probe was empty");
+        }
+        foreach (DynamicLocationSummary expected in expectedDynamicLocations)
+        {
+            GameLocation? restored = world.locations.FirstOrDefault(location => string.Equals(location.NameOrUniqueName, expected.Name, StringComparison.Ordinal));
+            if (restored == null) throw new InvalidOperationException("dynamic location was omitted by XML round-trip: " + expected.Name);
+            DynamicLocationSummary actual = DynamicLocationDiagnostics.Capture(restored);
+            if (!expected.MatchesSerializedGraph(actual))
+                throw new InvalidOperationException("dynamic location collections changed during XML round-trip: expected [" + expected.Describe() + "], actual [" + actual.Describe() + "]");
         }
     }
 }

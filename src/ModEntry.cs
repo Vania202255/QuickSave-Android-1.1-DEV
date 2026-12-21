@@ -9,7 +9,7 @@ using StardewValley.Menus;
 
 namespace QuickSave;
 
-/// <summary>SMAPI entry class for QuickSave Android 1.1 development build (UniqueID DLX.QuickSave).</summary>
+/// <summary>SMAPI entry class for QuickSave Android 1.3 test build (UniqueID DLX.QuickSave).</summary>
 public sealed class ModEntry : Mod
 {
     private ModConfig config = new ModConfig();
@@ -58,7 +58,7 @@ public sealed class ModEntry : Mod
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
 
-        this.Monitor.Log("QuickSave Android 1.1.0-alpha.1 development build ready. Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+        this.Monitor.Log("QuickSave Android " + this.ModManifest.Version.ToString() + " test build ready. Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
     }
 
     /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>

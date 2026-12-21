@@ -43,9 +43,42 @@ internal sealed class GenerationSummary
 
     public string[] FtmOwnerPaths { get; set; } = Array.Empty<string>();
 
+    public List<DynamicLocationSummary> DynamicLocations { get; set; } = new List<DynamicLocationSummary>();
+
     public XmlProbeResult DataProbe { get; set; }
 
     public XmlProbeResult InfoProbe { get; set; }
+}
+
+/// <summary>Sealed diagnostic record for a generated mine or volcano floor.</summary>
+internal sealed class DynamicLocationSummary
+{
+    public string Name { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public string MapPath { get; set; } = string.Empty;
+    public int Level { get; set; } = -1;
+    public int LayoutId { get; set; } = -1;
+    public int MapWidth { get; set; }
+    public int MapHeight { get; set; }
+    public int ObjectCount { get; set; }
+    public int CharacterCount { get; set; }
+    public int TerrainFeatureCount { get; set; }
+    public int LargeTerrainFeatureCount { get; set; }
+    public int ResourceClumpCount { get; set; }
+    public int DebrisCount { get; set; }
+    public bool MatchesSerializedGraph(DynamicLocationSummary other) => other != null
+        && this.Name == other.Name && this.Kind == other.Kind && this.MapPath == other.MapPath
+        && this.Level == other.Level && this.ObjectCount == other.ObjectCount && this.CharacterCount == other.CharacterCount
+        && this.TerrainFeatureCount == other.TerrainFeatureCount && this.LargeTerrainFeatureCount == other.LargeTerrainFeatureCount
+        && this.ResourceClumpCount == other.ResourceClumpCount && this.DebrisCount == other.DebrisCount;
+    public bool MatchesRuntimeState(DynamicLocationSummary other) => this.MatchesSerializedGraph(other)
+        && this.LayoutId == other.LayoutId && this.MapWidth == other.MapWidth && this.MapHeight == other.MapHeight;
+    public string Describe() => this.Kind + " '" + this.Name + "' level=" + this.Level.ToString(CultureInfo.InvariantCulture)
+        + " layout=" + this.LayoutId.ToString(CultureInfo.InvariantCulture) + " map='" + this.MapPath + "' size="
+        + this.MapWidth.ToString(CultureInfo.InvariantCulture) + "x" + this.MapHeight.ToString(CultureInfo.InvariantCulture)
+        + " objects=" + this.ObjectCount.ToString(CultureInfo.InvariantCulture) + " characters=" + this.CharacterCount.ToString(CultureInfo.InvariantCulture)
+        + " terrain=" + this.TerrainFeatureCount.ToString(CultureInfo.InvariantCulture) + " largeTerrain=" + this.LargeTerrainFeatureCount.ToString(CultureInfo.InvariantCulture)
+        + " clumps=" + this.ResourceClumpCount.ToString(CultureInfo.InvariantCulture) + " debris=" + this.DebrisCount.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>All bytes of one generation except the READY marker, which is written last.</summary>
@@ -127,6 +160,8 @@ internal static class GenerationFiles
             ["playerX"] = summary.PlayerX.ToString("R", CultureInfo.InvariantCulture),
             ["playerY"] = summary.PlayerY.ToString("R", CultureInfo.InvariantCulture),
             ["facingDirection"] = summary.FacingDirection.ToString(CultureInfo.InvariantCulture),
+            ["dynamicStateVersion"] = "1",
+            ["dynamicLocationCount"] = summary.DynamicLocations.Count.ToString(CultureInfo.InvariantCulture),
             ["ftmOwnerCount"] = summary.FtmOwnerCount.ToString(CultureInfo.InvariantCulture),
             ["dataFile"] = dataFile,
             ["dataSize"] = dataStamp.Size.ToString(CultureInfo.InvariantCulture),
@@ -156,6 +191,29 @@ internal static class GenerationFiles
             meta["ftmOwner." + i.ToString(CultureInfo.InvariantCulture)] = ownerPath;
         }
 
+        for (int i = 0; i < summary.DynamicLocations.Count; i++)
+        {
+            DynamicLocationSummary location = summary.DynamicLocations[i];
+            if (location == null || string.IsNullOrWhiteSpace(location.Name)
+                || (location.Kind != "MineShaft" && location.Kind != "VolcanoDungeon")
+                || location.ObjectCount < 0 || location.CharacterCount < 0 || location.TerrainFeatureCount < 0
+                || location.LargeTerrainFeatureCount < 0 || location.ResourceClumpCount < 0 || location.DebrisCount < 0
+                || location.MapWidth < 0 || location.MapHeight < 0)
+                throw new InvalidOperationException("dynamic location diagnostics are invalid at index " + i.ToString(CultureInfo.InvariantCulture));
+            string prefix = "dynamicLocation." + i.ToString(CultureInfo.InvariantCulture) + ".";
+            meta[prefix + "name"] = location.Name; meta[prefix + "kind"] = location.Kind;
+            meta[prefix + "mapPath"] = location.MapPath ?? string.Empty;
+            meta[prefix + "level"] = location.Level.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "layoutId"] = location.LayoutId.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "mapWidth"] = location.MapWidth.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "mapHeight"] = location.MapHeight.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "objects"] = location.ObjectCount.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "characters"] = location.CharacterCount.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "terrainFeatures"] = location.TerrainFeatureCount.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "largeTerrainFeatures"] = location.LargeTerrainFeatureCount.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "resourceClumps"] = location.ResourceClumpCount.ToString(CultureInfo.InvariantCulture);
+            meta[prefix + "debris"] = location.DebrisCount.ToString(CultureInfo.InvariantCulture);
+        }
         byte[] metaBytes = KeyValueFile.SerializeToBytes(meta);
         string metaSha = Hashing.Sha256Hex(metaBytes);
 
@@ -341,6 +399,30 @@ internal static class GenerationVerifier
                 !int.TryParse(KeyValueFile.Get(meta, "facingDirection"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int savedFacing) || savedFacing < 0 || savedFacing > 3)
             {
                 return Fail(result, "runtime-state-invalid", "runtime snapshot metadata is missing or invalid");
+            }
+        }
+
+        string dynamicVersion = KeyValueFile.Get(meta, "dynamicStateVersion");
+        if (dynamicVersion.Length > 0)
+        {
+            if (dynamicVersion != "1" || !int.TryParse(KeyValueFile.Get(meta, "dynamicLocationCount"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int dynamicCount) || dynamicCount < 0 || dynamicCount > 100)
+                return Fail(result, "dynamic-state-invalid", "dynamic location snapshot metadata header is invalid");
+            for (int i = 0; i < dynamicCount; i++)
+            {
+                string prefix = "dynamicLocation." + i.ToString(CultureInfo.InvariantCulture) + ".";
+                string name = KeyValueFile.Get(meta, prefix + "name"), kind = KeyValueFile.Get(meta, prefix + "kind");
+                bool valid = !string.IsNullOrWhiteSpace(name) && (kind == "MineShaft" || kind == "VolcanoDungeon")
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "level"), NumberStyles.Integer, CultureInfo.InvariantCulture, out _)
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "layoutId"), NumberStyles.Integer, CultureInfo.InvariantCulture, out _)
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "mapWidth"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int mapWidth) && mapWidth >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "mapHeight"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int mapHeight) && mapHeight >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "objects"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int objects) && objects >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "characters"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int characters) && characters >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "terrainFeatures"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int terrain) && terrain >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "largeTerrainFeatures"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int largeTerrain) && largeTerrain >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "resourceClumps"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int clumps) && clumps >= 0
+                    && int.TryParse(KeyValueFile.Get(meta, prefix + "debris"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int debris) && debris >= 0;
+                if (!valid) return Fail(result, "dynamic-state-invalid", "dynamic location metadata is invalid at index " + i.ToString(CultureInfo.InvariantCulture));
             }
         }
 

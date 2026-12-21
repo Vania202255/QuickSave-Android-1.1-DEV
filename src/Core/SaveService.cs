@@ -176,7 +176,9 @@ internal sealed class SaveService
 
             // 4. Build and serialize the vanilla save snapshot.
             SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
-            ModLog.Info("[" + attempt + "] snapshot serialized: data=" + payload.DataBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.DataBytes) + "), info=" + payload.InfoBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.InfoBytes) + ").");
+            ModLog.Info("[" + attempt + "] dynamic location snapshot: count=" + payload.Summary.DynamicLocations.Count.ToString(CultureInfo.InvariantCulture)
+                + (payload.Summary.DynamicLocations.Count == 0 ? string.Empty : " | " + string.Join(" | ", payload.Summary.DynamicLocations.Select(location => location.Describe()))));
+            ModLog.Info("[" + attempt + "] snapshot serialized: data= + payload.DataBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.DataBytes) + "), info=" + payload.InfoBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.InfoBytes) + ").");
 
             // 5. Capture the FTM sidecar files FTM just wrote for this quick save.
             var ftmSet = new FtmSidecarSet();
@@ -656,12 +658,18 @@ internal sealed class SaveService
         {
             load.RuntimeStateRestored = true;
             load.RuntimeStateError = string.Empty;
+            load.DynamicStateComplete = load.RuntimeState.DynamicStateComplete;
+            load.DynamicStateError = load.RuntimeState.DynamicStateError;
             ModLog.Info("[" + load.Attempt + "] mid-day runtime state restored (" + stage + "): " + load.RuntimeState.Describe());
+            if (!load.DynamicStateComplete)
+                ModLog.Warn("[" + load.Attempt + "] generated-location state is partial (" + stage + "): " + load.DynamicStateError);
         }
         else
         {
             load.RuntimeStateRestored = false;
             load.RuntimeStateError = error;
+            load.DynamicStateComplete = false;
+            load.DynamicStateError = "Runtime state restore failed before generated-location verification: " + error;
             ModLog.Warn("[" + load.Attempt + "] mid-day runtime state restore failed (" + stage + "): " + error);
         }
     }
@@ -682,9 +690,10 @@ internal sealed class SaveService
             load.LoadingFlagSet = false;
             EventRaiseResult loadedRaise = this.api.RaiseLoaded();
             bool runtimeStateComplete = load.RuntimeState != null && load.RuntimeStateRestored && load.RuntimeStateFinalized && load.SawDayStarted;
-            bool quickLoadComplete = runtimeStateComplete && load.FtmStateComplete;
+            bool dynamicStateComplete = load.RuntimeState != null && load.DynamicStateComplete;
+            bool quickLoadComplete = runtimeStateComplete && dynamicStateComplete && load.FtmStateComplete;
             string loadStatus = quickLoadComplete ? "LOAD OK" : "LOAD PARTIAL";
-            ModLog.Info("[" + load.Attempt + "] " + loadStatus + " slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " runtimeState=" + (runtimeStateComplete ? "restored" : (load.RuntimeStateLegacy ? "legacy-missing" : "not-restored")) + " ftmState=" + (load.FtmStateComplete ? "complete" : "partial") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            ModLog.Info("[" + load.Attempt + "] " + loadStatus + " slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " runtimeState=" + (runtimeStateComplete ? "restored" : (load.RuntimeStateLegacy ? "legacy-missing" : "not-restored")) + " dynamicState=" + (dynamicStateComplete ? "verified" : "partial") + " ftmState=" + (load.FtmStateComplete ? "complete" : "partial") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
             string name = load.Selection.Generation != null ? KeyValueFile.Get(load.Selection.Generation.Meta ?? new Dictionary<string, string>(), "saveName", load.Selection.Generation.DisplayName) : load.Slot;
             if (!quickLoadComplete)
             {
@@ -692,6 +701,10 @@ internal sealed class SaveService
                 if (!runtimeStateComplete)
                 {
                     partialReasons.Add(load.RuntimeStateLegacy ? "This quick save was created by an older version and has no mid-day state." : (load.RuntimeStateError.Length > 0 ? load.RuntimeStateError : "The mid-day state could not be verified."));
+                }
+                if (!dynamicStateComplete)
+                {
+                    partialReasons.Add(load.DynamicStateError.Length > 0 ? load.DynamicStateError : "Generated mine/volcano floor state could not be verified.");
                 }
                 if (!load.FtmStateComplete)
                 {
@@ -1357,6 +1370,10 @@ internal sealed class SaveService
         public bool RuntimeStateFinalized;
 
         public string RuntimeStateError = string.Empty;
+
+        public bool DynamicStateComplete;
+
+        public string DynamicStateError = string.Empty;
 
         public bool FtmStateComplete = true;
 
