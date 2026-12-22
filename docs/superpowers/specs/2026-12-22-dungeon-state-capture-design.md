@@ -6,7 +6,8 @@ Make mid-session saves in generated, the regular Mines, Skull Cavern (floors 1â€
 ## Goals
 - Capture a deterministic, read-only fingerprint for each serialized location.
 - Include generated MineShaft and VolcanoDungeon instances already discovered by DynamicLocationSnapshot, plus ordinary and modded Game1.locations.
-- Fingerprint map identity and stable entity state: objects/items, terrain features, resource clumps, large terrain features, characters/monsters, debris, and furniture where present.
+- Fingerprint map identity and stable serialized entity state: objects/items, terrain features, resource clumps, large terrain features, characters/monsters, and furniture where present.
+- Treat transient Debris separately: GameLocation.debris is XmlIgnore in the inspected game source, so it cannot be claimed as preserved by the vanilla XML round-trip. A dedicated safe sidecar capture/restore must be implemented and tested before dropped ground loot is included in the guarantee.
 - Compare the live pre-serialization fingerprint with the deserialized round-trip world.
 - Fail closed on a verified mismatch; never rotate active/previous generations on a failed snapshot.
 - Log full exception stack traces and per-location mismatch details.
