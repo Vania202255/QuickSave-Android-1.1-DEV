@@ -114,24 +114,42 @@ Generation format 2 нужен, чтобы старая 1.0 не могла мо
 
 В материалах 1.0 есть противоречие между `.state/PROJECT_STATUS.md` и отчётом Session 25 о том, менялся ли `SaveService`. Это проблема достоверности отчётности, не игровая ошибка. В 1.1-dev исходный архив сохранён как база, а все новые изменения выделены в отдельном changelog/status-файле; историю 1.0 задним числом не переписывали.
 
-### P1 — SVE 1.15.11 / встроенный JsonAssets ItemMigrator (ошибка другого мода)
+### P1 — SVE 1.15.11 / встроенный JsonAssets ItemMigrator (source-level cause found; Android runtime confirmation pending)
 
-**Ошибка:**
+**Ошибка из Android-журнала:**
 
 `ArgumentNullException: Value cannot be null. (Parameter 'path1')`  
 `System.IO.Path.Combine(String path1, String path2, String path3)`  
-`JsonAssets.ItemMigrator...LoadDictionary`  
-`StardewValleyExpanded.ModEntry.OnSaveLoaded`.
+`JsonAssets.ItemMigrator.LoadDictionary(...)`  
+`StardewValleyExpanded.ModEntry.OnSaveLoaded(...)`.
 
-Та же сигнатура исключения и тот же стек SVE `ItemMigrator` публично встречались в обсуждении от 13.03.2025. Это указывает на ошибку в обработчике SVE/его встроенной миграции, а не на исключение из кода QuickSave. Но точное значение null без исходника SVE 1.15.11 и трассировки на Android пока не установлено.
+Исходник SVE 1.15.11 `Third Party/JA/ItemMigrator.cs` показывает точное выражение:
 
-**Решение/диагностика:**
+`Path.Combine(Constants.CurrentSavePath, "JsonAssets", filename)`.
 
-1. Проверить обычную загрузку исходного сохранения без QuickSave.
-2. Если ошибка повторяется — это независимая ошибка SVE/Android-пути; передать автору SVE точный лог и сведения об Android SMAPI.
-3. Если возникает только после QuickLoad — сравнить исходное имя/путь сохранения до и после staging; проверить SVE `Helper.DirectoryPath`/путь миграционных файлов.
-4. Проверить структуру всех трёх компонентов SVE: code mod, `[CP] Stardew Valley Expanded` и `[FTM] Stardew Valley Expanded`; каждый должен быть отдельной папкой с собственным `manifest.json` непосредственно в Mods. В руководстве SVE отдельно сказано, что папка с файлами без manifest — признак неправильной установки.
-5. Не пытаться исправлять SVE внутри QuickSave и не подавлять его исключение.
+SMAPI `Constants.CurrentSavePath` вычисляет текущую папку из `Game1.GetSaveGameName(false)` и `Game1.uniqueIDForThisGame`, ожидая каталог `<saveName>_<uniqueID>`; если такой каталог не существует, свойство возвращает null. QuickSave 1.4 загружал staging под именем `QuickSaveAndroidLoadTemp...`, а исходное имя фермы восстанавливал только после завершения `SaveLoaded`. Поэтому в обработчике SVE SMAPI искал путь для временного имени, которого нет в стандартной структуре папок. Это объясняет именно null в первом аргументе Path.Combine и связывает ошибку с взаимодействием staged load и SVE, а не с отсутствующим отдельным модом Json Assets.
+
+**Исправление в ветке `quicksave-1.4.1-runtime-state-fix`:**
+
+- На стадии SMAPI `Preloaded` QuickSave возвращает исходное имя сохранения до обычных `SaveLoaded` обработчиков.
+- До вызова сторонних обработчиков QuickSave проверяет `Constants.CurrentSavePath` и пишет точный путь или предупреждение.
+- Исключение SVE не подавляется, файлы SVE/Json Assets не изменяются.
+
+**Проверка, ещё обязательная на Android:**
+
+1. Сравнить обычную загрузку исходной фермы и QuickLoad нового поколения.
+2. В логе QuickLoad должна появиться строка `SMAPI CurrentSavePath is available before SaveLoaded handlers`.
+3. Убедиться, что `ItemMigrator` больше не выдаёт `ArgumentNullException(path1)`.
+4. Если ошибка возникает и при обычной загрузке, отдельно проверить установку code mod SVE, `[CP]` и `[FTM]` пакетов и передать автору SVE лог.
+5. Не устанавливать отдельный Json Assets наугад: в данном стеке выполняется встроенный в SVE `ItemMigrator`.
+
+### P1 — динамические шахты, Пещера Черепа и вулканические этажи (snapshot gap addressed; Android runtime pending)
+
+Сгенерированные этажи не покрываются одним только списком `Game1.locations`: игра держит активные экземпляры шахт и вулканических этажей в отдельных статических коллекциях `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`. В QuickSave 1.4 эти объекты не попадали в vanilla `SaveGame.locations`, поэтому после загрузки runtime-позиция могла вернуться на `UndergroundMine95`, но сам этаж генерировался заново.
+
+В 1.4.1 QuickSave добавляет активные generated levels в сериализуемый список локаций, переносит их обратно в игровые статические коллекции на `Preloaded` и сверяет число восстановленных этажей с метаданными поколения. Несовпадение даёт `LOAD PARTIAL`, а не ложный `LOAD OK`.
+
+Это source-level implementation; сохранение карты/объектов/монстров и точного состояния шахты, Пещеры Черепа и вулкана всё ещё должно быть подтверждено тестом на Android. Старые поколения 1.4 без `dynamicStateVersion=1` не содержат этих данных и должны быть пересозданы новой версией.
 
 ### P1 — несовпадение структуры Mods
 
