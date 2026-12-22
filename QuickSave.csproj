@@ -7,12 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.4.2-test.1</Version>
-    <AssemblyVersion>1.4.2.0</AssemblyVersion>
-    <FileVersion>1.4.2.0</FileVersion>
-    <InformationalVersion>1.4.2-test.1</InformationalVersion>
-    <Product>QuickSave Android 1.4.2 Dynamic State Verification</Product>
-    <Description>QuickSave Android 1.4.2 test build with exact dynamic mine/volcano location verification and safer staged-load compatibility.</Description>
+    <Version>1.4.3-test.1</Version>
+    <AssemblyVersion>1.4.3.0</AssemblyVersion>
+    <FileVersion>1.4.3.0</FileVersion>
+    <InformationalVersion>1.4.3-test.1</InformationalVersion>
+    <Product>QuickSave Android 1.4.3 Compatibility Trace</Product>
+    <Description>QuickSave Android 1.4.2 test build with exact dynamic mine/volcano verification plus non-invasive SMAPI/JsonAssets compatibility tracing.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
