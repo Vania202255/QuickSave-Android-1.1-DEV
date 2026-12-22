@@ -505,8 +505,8 @@ internal static class Program
         AssertEqual("1430", KeyValueFile.Get(ok.Meta!, "timeOfDay"), "runtime time metadata");
         AssertEqual("Farm", KeyValueFile.Get(ok.Meta!, "locationName"), "runtime location metadata");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "facingDirection"), "runtime facing metadata");
-        AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic location snapshot version");
-        AssertEqual("active-generated-locations-in-vanilla-savegraph", KeyValueFile.Get(ok.Meta!, "dynamicSerializationMode"), "generated dungeon instances are included in the SaveGame graph");
+        AssertEqual("3", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic location snapshot version");
+        AssertEqual(GenerationFiles.DynamicSerializationMode, KeyValueFile.Get(ok.Meta!, "dynamicSerializationMode"), "generated dungeon instances use the main-thread sidecar");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicMineCount"), "generated mine count metadata");
         AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicVolcanoCount"), "generated volcano count metadata");
         AssertEqual("PARTIAL_XML_AND_FARMER_ONLY", KeyValueFile.Get(ok.Meta!, "snapshotValidationStatus"), "partial dungeon validation status is persisted");
