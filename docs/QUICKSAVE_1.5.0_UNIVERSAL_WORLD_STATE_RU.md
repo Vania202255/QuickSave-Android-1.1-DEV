@@ -31,6 +31,17 @@ The load pipeline is:
 7. Rebuild or reapply transient state such as item debris only through verified constructors and fields.
 8. Compare the restored state against the canonical snapshot. Return LOAD EXACT only if every required category is covered and matches; otherwise LOAD PARTIAL with exact omissions and reasons.
 
+## Source finding: why a seed-only fix is insufficient
+
+The reviewed MineShaft source shows:
+- a private per-instance `mineRandom = new Random()`;
+- `generateContents()` calls `loadLevel(mineLevel)`, `chooseLevelType()`, `findLadder()`, then `populateLevel()`;
+- `chooseLevelType()` creates a separate deterministic Random from `DaysPlayed`, `mineLevel` and `uniqueIDForThisGame`, but that method controls lighting/level-type choices and is not the same as the private generation RNG used by the full floor-population pipeline.
+
+Therefore replaying the world seed or the `chooseLevelType` seed cannot guarantee the same rock, ore, ladder, chest, monster and loot coordinates. QuickSave must restore the captured final state after the normal floor factory has produced a valid map and tilesheet context. See the reviewed source: [MineShaft.generateContents / chooseLevelType](https://github.com/veywrn/StardewValley/blob/master/StardewValley/Locations/MineShaft.cs#L3035-L3240).
+
+The game fundamentals documentation distinguishes map tile coordinates from world-pixel coordinates. The sidecar must record tile positions for placed objects/features and pixel positions for moving characters/debris; do not mix these coordinate systems: [Game fundamentals](https://stardewvalleywiki.com/Modding:Modder_Guide/Game_Fundamentals#Positions).
+
 ## Sidecar format
 
 Use a versioned manifest plus one payload per location and one payload per adapter. Every file is included in the generation READY/hash manifest and is written into staging before the active/previous rotation.
