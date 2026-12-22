@@ -454,10 +454,16 @@ internal sealed class SaveService
             int generationVolcanoCount = KeyValueFile.GetInt(generationMeta, "dynamicVolcanoCount", 0);
             bool runtimeTargetsGeneratedDungeon = load.RuntimeState != null
                 && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName);
+            bool embeddedGeneratedLocations = string.Equals(dynamicSerializationMode, "active-generated-locations-in-vanilla-savegraph", StringComparison.Ordinal);
+            bool legacyLocationsOnly = string.Equals(dynamicSerializationMode, "vanilla-locations-only", StringComparison.Ordinal);
             if ((generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon)
-                && !string.Equals(dynamicSerializationMode, "vanilla-locations-only", StringComparison.Ordinal))
+                && !embeddedGeneratedLocations && !legacyLocationsOnly)
             {
-                throw new LoadAbortedException("this generation contains generated dungeon locations embedded in vanilla XML; create a new QuickSave with 1.4.9 before loading (the original save is unchanged)");
+                throw new LoadAbortedException("this generation uses an unknown generated-location serialization mode; refusing to load it (the original save is unchanged)");
+            }
+            if (legacyLocationsOnly && (generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon))
+            {
+                ModLog.Warn("[" + attempt + "] this is a legacy locations-only generation: dynamic floors were not embedded, so the game may regenerate them and the result must remain LOAD PARTIAL unless the full audit matches.");
             }
 
             // 1. Restore FTM sidecars into the live Mods folders before LoadingEvent so
