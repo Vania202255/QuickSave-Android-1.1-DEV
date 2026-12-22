@@ -28,6 +28,7 @@ internal static class Program
 
         Run("hashing known vector", TestHashing);
         Run("file path safety", TestPathSafety);
+        Run("QuickSave storage selects private primary and safe fallback", TestStorageResolver);
         Run("durable write", TestDurableWrite);
         Run("key-value escaping and parsing", TestKeyValue);
         Run("busy guard single flight", TestBusyGuard);
@@ -355,6 +356,29 @@ internal static class Program
         FileStamp stamp = Hashing.StampFile(file);
         AssertEqual(3L, stamp.Size, "stamp size");
         AssertEqual(Hashing.Sha256Hex("abc"), stamp.Sha256, "stamp hash");
+    }
+
+    private static void TestStorageResolver()
+    {
+        string root = NewDir("storage-resolver");
+        string mod = Path.Combine(root, "Mods", "QuickSaveAndroid");
+        string saves = Path.Combine(root, "Saves");
+        Directory.CreateDirectory(mod);
+        Directory.CreateDirectory(saves);
+
+        StorageResolution primary = StorageResolver.Resolve(mod, saves);
+        Assert(!primary.IsFallback, "writable mod folder should be selected");
+        AssertEqual(Path.Combine(mod, StorageResolver.DataFolderName), primary.Root, "primary root");
+        Assert(Directory.Exists(primary.Root), "primary storage created");
+
+        string blockedMod = Path.Combine(root, "BlockedMods", "QuickSaveAndroid");
+        Directory.CreateDirectory(blockedMod);
+        File.WriteAllText(Path.Combine(blockedMod, StorageResolver.DataFolderName), "not a directory");
+        StorageResolution fallback = StorageResolver.Resolve(blockedMod, saves);
+        Assert(fallback.IsFallback, "blocked primary should select fallback");
+        AssertEqual(Path.Combine(saves, StorageResolver.FallbackFolderName), fallback.Root, "fallback root");
+        Assert(Directory.Exists(fallback.Root), "fallback storage created");
+        Assert(File.Exists(Path.Combine(blockedMod, StorageResolver.DataFolderName)), "blocked primary marker remains untouched");
     }
 
     private static void TestPathSafety()
