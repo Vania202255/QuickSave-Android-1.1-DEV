@@ -51,6 +51,9 @@ internal sealed class GenerationSummary
 
     public string[] FtmOwnerPaths { get; set; } = Array.Empty<string>();
 
+    /// <summary>How much of the serialized world graph was actually verified before committing this generation.</summary>
+    public string SnapshotValidationStatus { get; set; } = "NOT_REQUESTED";
+
     public XmlProbeResult DataProbe { get; set; }
 
     public XmlProbeResult InfoProbe { get; set; }
@@ -155,6 +158,7 @@ internal static class GenerationFiles
             ["dynamicStateVersion"] = "2",
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
+            ["snapshotValidationStatus"] = summary.SnapshotValidationStatus,
             ["ftmOwnerCount"] = summary.FtmOwnerCount.ToString(CultureInfo.InvariantCulture),
             ["dataFile"] = dataFile,
             ["dataSize"] = dataStamp.Size.ToString(CultureInfo.InvariantCulture),
@@ -169,6 +173,13 @@ internal static class GenerationFiles
             ["ftmCount"] = ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture),
             ["ftmManifestSha256"] = ftmManifestSha,
         };
+
+        if (summary.SnapshotValidationStatus != "NOT_REQUESTED"
+            && summary.SnapshotValidationStatus != "FULL_WORLD_GRAPH_VERIFIED"
+            && summary.SnapshotValidationStatus != "PARTIAL_XML_AND_FARMER_ONLY")
+        {
+            throw new InvalidOperationException("unknown snapshot validation status: " + summary.SnapshotValidationStatus);
+        }
 
         if (summary.DynamicMineNames == null || summary.DynamicMineNames.Length != summary.DynamicMineCount
             || summary.DynamicVolcanoNames == null || summary.DynamicVolcanoNames.Length != summary.DynamicVolcanoCount)
