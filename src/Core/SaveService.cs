@@ -591,6 +591,27 @@ internal sealed class SaveService
             bool loader = Game1.currentLoader != null;
             int gameMode = Game1.gameMode;
 
+            // Observe the vanilla loader's last yielded progress value without advancing it.
+            // This helps distinguish XML deserialization, world initialization, and location loading.
+            if (loader)
+            {
+                try
+                {
+                    int progress = Game1.currentLoader!.Current;
+                    if (!load.LastLoaderProgress.HasValue || load.LastLoaderProgress.Value != progress)
+                    {
+                        load.LastLoaderProgress = progress;
+                        load.LastLoaderProgressMs = now;
+                        ModLog.Info("[" + attempt + "] vanilla loader progress changed: " + progress.ToString(CultureInfo.InvariantCulture)
+                            + " (gameMode=" + gameMode.ToString(CultureInfo.InvariantCulture) + ").");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Debug(this.Diagnostics, "[" + attempt + "] vanilla loader progress is not readable yet: " + ex.GetType().Name);
+                }
+            }
+
             if (gameMode == 6 || loader)
             {
                 if (!load.SawLoadingState)
@@ -901,7 +922,19 @@ internal sealed class SaveService
         long duration = Environment.TickCount64 - load.StartMs;
         try
         {
-            ModLog.Error("[" + load.Attempt + "] LOAD FAILED slot='" + load.Slot + "' generation=" + load.Selection.Kind + ": " + reason + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null") + ")");
+            long now = Environment.TickCount64;
+            string lastLoaderProgress = load.LastLoaderProgress.HasValue
+                ? load.LastLoaderProgress.Value.ToString(CultureInfo.InvariantCulture)
+                : "<unavailable>";
+            string loaderProgressAge = load.LastLoaderProgressMs > 0
+                ? Math.Max(0, now - load.LastLoaderProgressMs).ToString(CultureInfo.InvariantCulture)
+                : "<unavailable>";
+            ModLog.Error("[" + load.Attempt + "] LOAD FAILED slot='" + load.Slot + "' generation=" + load.Selection.Kind + ": " + reason
+                + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture)
+                + ", worldReady=" + Context.IsWorldReady.ToString()
+                + ", currentLoader=" + (Game1.currentLoader != null ? "set" : "null")
+                + ", lastLoaderProgress=" + lastLoaderProgress
+                + ", lastLoaderProgressAgeMs=" + loaderProgressAge + ")");
 
             // Roll back the FTM sidecars to their pre-load bytes (best effort).
             if (load.Ftm != null)
@@ -1524,6 +1557,10 @@ internal sealed class SaveService
         public long ReturnedMs;
 
         public long SaveLoadedMs;
+
+        public int? LastLoaderProgress;
+
+        public long LastLoaderProgressMs;
 
         public bool CallReturned;
 
