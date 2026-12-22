@@ -181,6 +181,8 @@ internal static class Program
             FacingDirection = 2,
             DynamicMineCount = 2,
             DynamicVolcanoCount = 1,
+            DynamicMineNames = new[] { "UndergroundMine95", "UndergroundMine96" },
+            DynamicVolcanoNames = new[] { "VolcanoDungeon5" },
             FtmOwnerCount = 2,
             FtmOwnerPaths = new[] { "FarmTypeManager", "Packs/MyPack" },
             DataProbe = XmlRootProbe.Probe(data),
@@ -496,9 +498,12 @@ internal static class Program
         AssertEqual("1430", KeyValueFile.Get(ok.Meta!, "timeOfDay"), "runtime time metadata");
         AssertEqual("Farm", KeyValueFile.Get(ok.Meta!, "locationName"), "runtime location metadata");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "facingDirection"), "runtime facing metadata");
-        AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic location snapshot version");
+        AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic location snapshot version");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicMineCount"), "generated mine count metadata");
         AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicVolcanoCount"), "generated volcano count metadata");
+        AssertEqual("UndergroundMine95", KeyValueFile.Get(ok.Meta!, "dynamicMine.0"), "first generated mine name metadata");
+        AssertEqual("UndergroundMine96", KeyValueFile.Get(ok.Meta!, "dynamicMine.1"), "second generated mine name metadata");
+        AssertEqual("VolcanoDungeon5", KeyValueFile.Get(ok.Meta!, "dynamicVolcano.0"), "generated volcano name metadata");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "ftmOwnerCount"), "FTM owner count metadata");
         AssertEqual("FarmTypeManager", KeyValueFile.Get(ok.Meta!, "ftmOwner.0"), "first FTM owner path metadata");
         AssertEqual("Packs/MyPack", KeyValueFile.Get(ok.Meta!, "ftmOwner.1"), "second FTM owner path metadata");

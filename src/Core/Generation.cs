@@ -43,6 +43,10 @@ internal sealed class GenerationSummary
 
     public int DynamicVolcanoCount { get; set; }
 
+    public string[] DynamicMineNames { get; set; } = Array.Empty<string>();
+
+    public string[] DynamicVolcanoNames { get; set; } = Array.Empty<string>();
+
     public int FtmOwnerCount { get; set; }
 
     public string[] FtmOwnerPaths { get; set; } = Array.Empty<string>();
@@ -66,6 +70,23 @@ internal sealed class GenerationBuild
 
 internal static class GenerationFiles
 {
+    private static void AddDynamicNames(Dictionary<string, string> meta, string prefix, string[] names)
+    {
+        string[] normalized = names
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        if (normalized.Length != names.Length)
+        {
+            throw new InvalidOperationException(prefix + " contains empty or duplicate location names");
+        }
+        for (int i = 0; i < normalized.Length; i++)
+        {
+            meta[prefix + "." + i.ToString(CultureInfo.InvariantCulture)] = normalized[i];
+        }
+    }
+
     public const string MetaFileName = "QuickSave.meta";
     public const string ReadyFileName = "READY";
     public const string InfoFileName = "SaveGameInfo";
@@ -131,7 +152,7 @@ internal static class GenerationFiles
             ["playerX"] = summary.PlayerX.ToString("R", CultureInfo.InvariantCulture),
             ["playerY"] = summary.PlayerY.ToString("R", CultureInfo.InvariantCulture),
             ["facingDirection"] = summary.FacingDirection.ToString(CultureInfo.InvariantCulture),
-            ["dynamicStateVersion"] = "1",
+            ["dynamicStateVersion"] = "2",
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
             ["ftmOwnerCount"] = summary.FtmOwnerCount.ToString(CultureInfo.InvariantCulture),
@@ -148,6 +169,14 @@ internal static class GenerationFiles
             ["ftmCount"] = ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture),
             ["ftmManifestSha256"] = ftmManifestSha,
         };
+
+        if (summary.DynamicMineNames == null || summary.DynamicMineNames.Length != summary.DynamicMineCount
+            || summary.DynamicVolcanoNames == null || summary.DynamicVolcanoNames.Length != summary.DynamicVolcanoCount)
+        {
+            throw new InvalidOperationException("dynamic location name lists do not match their counts");
+        }
+        AddDynamicNames(meta, "dynamicMine", summary.DynamicMineNames);
+        AddDynamicNames(meta, "dynamicVolcano", summary.DynamicVolcanoNames);
 
         if (summary.FtmOwnerPaths == null || summary.FtmOwnerPaths.Length != summary.FtmOwnerCount)
         {

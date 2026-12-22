@@ -61,8 +61,20 @@ internal static class SnapshotBuilder
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
             List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
-            int dynamicMineCount = serializedLocations.OfType<MineShaft>().Count(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName));
-            int dynamicVolcanoCount = serializedLocations.OfType<VolcanoDungeon>().Count(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName));
+            string[] dynamicMineNames = serializedLocations.OfType<MineShaft>()
+                .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
+                .Select(location => location.NameOrUniqueName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            string[] dynamicVolcanoNames = serializedLocations.OfType<VolcanoDungeon>()
+                .Where(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName))
+                .Select(location => location.NameOrUniqueName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            int dynamicMineCount = dynamicMineNames.Length;
+            int dynamicVolcanoCount = dynamicVolcanoNames.Length;
             SaveGame snapshot = BuildSaveGame(team, serializedLocations);
 
             byte[] dataBytes = Serialize(snapshot);
@@ -108,6 +120,8 @@ internal static class SnapshotBuilder
                     FacingDirection = player.FacingDirection,
                     DynamicMineCount = dynamicMineCount,
                     DynamicVolcanoCount = dynamicVolcanoCount,
+                    DynamicMineNames = dynamicMineNames,
+                    DynamicVolcanoNames = dynamicVolcanoNames,
                     DataProbe = dataProbe,
                     InfoProbe = infoProbe,
                 },

@@ -680,7 +680,7 @@ internal sealed class SaveService
     {
         Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
         string version = KeyValueFile.Get(meta, "dynamicStateVersion");
-        if (!string.Equals(version, "1", StringComparison.Ordinal))
+        if (version != "1" && version != "2")
         {
             load.DynamicStateVerified = true;
             load.DynamicStateComplete = false;
@@ -691,25 +691,66 @@ internal sealed class SaveService
 
         int expectedMines = KeyValueFile.GetInt(meta, "dynamicMineCount", -1);
         int expectedVolcano = KeyValueFile.GetInt(meta, "dynamicVolcanoCount", -1);
-        load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0;
-        load.DynamicStateComplete = load.DynamicStateVerified
+        bool countsMatch = expectedMines >= 0 && expectedVolcano >= 0
             && expectedMines == restored.MineCount
             && expectedVolcano == restored.VolcanoCount;
+
+        bool namesMatch = true;
+        if (version == "2")
+        {
+            string[] expectedMineNames = ReadDynamicNames(meta, "dynamicMine", expectedMines);
+            string[] expectedVolcanoNames = ReadDynamicNames(meta, "dynamicVolcano", expectedVolcano);
+            namesMatch = expectedMineNames != null && expectedVolcanoNames != null
+                && expectedMineNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.MineNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal)
+                && expectedVolcanoNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.VolcanoNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal);
+
+            if (namesMatch && load.RuntimeState != null && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName))
+            {
+                namesMatch = expectedMineNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal)
+                    || expectedVolcanoNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal);
+            }
+        }
+
+        load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0 && (version == "1" || namesMatch);
+        load.DynamicStateComplete = countsMatch && namesMatch;
 
         if (load.DynamicStateComplete)
         {
             load.DynamicStateError = string.Empty;
             ModLog.Info("[" + load.Attempt + "] dynamic location state restored: expectedMineLevels=" + expectedMines.ToString(CultureInfo.InvariantCulture)
-                + ", expectedVolcanoLevels=" + expectedVolcano.ToString(CultureInfo.InvariantCulture) + "; " + restored.Describe());
+                + ", expectedVolcanoLevels=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
+                + (version == "2" ? ", exactNames=verified" : ", exactNames=legacy-count-only") + "; " + restored.Describe());
         }
         else
         {
-            load.DynamicStateError = "dynamic location count mismatch or invalid metadata (expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
+            load.DynamicStateError = "dynamic location verification mismatch (expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + restored.MineCount.ToString(CultureInfo.InvariantCulture)
                 + "; expected volcano=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
-                + ", restored=" + restored.VolcanoCount.ToString(CultureInfo.InvariantCulture) + ")";
+                + ", restored=" + restored.VolcanoCount.ToString(CultureInfo.InvariantCulture)
+                + "; exactNamesMatch=" + namesMatch.ToString(CultureInfo.InvariantCulture) + ")";
             ModLog.Warn("[" + load.Attempt + "] " + load.DynamicStateError + "; " + restored.Describe());
         }
+    }
+
+    private static string[]? ReadDynamicNames(Dictionary<string, string> meta, string prefix, int count)
+    {
+        if (count < 0 || count > 10000)
+        {
+            return null;
+        }
+
+        var names = new List<string>(count);
+        for (int i = 0; i < count; i++)
+        {
+            string name = KeyValueFile.Get(meta, prefix + "." + i.ToString(CultureInfo.InvariantCulture));
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return null;
+            }
+            names.Add(name);
+        }
+
+        return names.Distinct(StringComparer.Ordinal).Count() == names.Count ? names.ToArray() : null;
     }
 
     private void ApplyRuntimeSnapshotState(ActiveLoad load, string stage)
