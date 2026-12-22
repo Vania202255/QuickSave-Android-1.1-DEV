@@ -9,7 +9,7 @@ using StardewValley.Menus;
 
 namespace QuickSave;
 
-/// <summary>SMAPI entry class for QuickSave Android 1.4.4 test build (UniqueID DLX.QuickSave).</summary>
+/// <summary>SMAPI entry class for QuickSave Android 1.5.0 test build (UniqueID DLX.QuickSave).</summary>
 public sealed class ModEntry : Mod
 {
     private ModConfig config = new ModConfig();

@@ -7,12 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.5.0-test.1</Version>
+    <Version>1.5.0-test.2</Version>
     <AssemblyVersion>1.5.0.0</AssemblyVersion>
     <FileVersion>1.5.0.0</FileVersion>
-    <InformationalVersion>1.5.0-test.1</InformationalVersion>
-    <Product>QuickSave Android 1.5.0 Generated Dungeon State</Product>
-    <Description>QuickSave Android 1.4.9 keeps generated dungeon caches out of vanilla XML serialization; generated dungeon restoration remains partial.</Description>
+    <InformationalVersion>1.5.0-test.2</InformationalVersion>
+    <Product>QuickSave Android 1.5.0 Main-thread Dungeon Sidecar</Product>
+    <Description>QuickSave Android 1.5.0 stores generated dungeon state in a sidecar restored on Stardew's game thread through vanilla location factories.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

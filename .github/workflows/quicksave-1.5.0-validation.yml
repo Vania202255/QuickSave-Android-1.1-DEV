@@ -75,10 +75,10 @@ jobs:
       - name: Upload install candidate
         uses: actions/upload-artifact@v4
         with:
-          name: QuickSave_Android_1.5.0-test.1_INSTALL
+          name: QuickSave_Android_1.5.0-test.2_INSTALL
           path: |
-            artifacts/QuickSave_Android_1.5.0-test.1_INSTALL.zip
-            artifacts/QuickSave_Android_1.5.0-test.1_INSTALL.zip.sha256
+            artifacts/QuickSave_Android_1.5.0-test.2_INSTALL.zip
+            artifacts/QuickSave_Android_1.5.0-test.2_INSTALL.zip.sha256
           if-no-files-found: error
           retention-days: 14
 
