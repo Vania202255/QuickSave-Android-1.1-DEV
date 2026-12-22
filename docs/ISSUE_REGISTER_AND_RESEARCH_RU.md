@@ -245,5 +245,5 @@ Vanilla SaveGame XML не является универсальным снимк
 - Точная source-level причина SVE `ItemMigrator` установлена: временное имя staging активно во время SVE `SaveLoaded`, из-за чего SMAPI `Constants.CurrentSavePath` не находит стандартную папку `<saveName>_<uniqueID>` и возвращает null.
 - Ветка `quicksave-1.4.1-runtime-state-fix` восстанавливает исходное имя на `Preloaded` до сторонних `SaveLoaded` обработчиков и логирует `Constants.CurrentSavePath`.
 - `DynamicLocationSnapshot` включает `MineShaft.activeMines` и `VolcanoDungeon.activeLevels` в snapshot, а затем reattach-ит десериализованные generated levels до runtime location restore.
-- FTM capture ограничен точным sidecar текущей фермы + unique ID; временные staging sidecars игнорируются.
+- FTM capture ограничен точным sidecar текущей фермы + unique ID; временные staging sidecars игнорируются. При загрузке старых поколений полный manifest проверяется, но временные staging entries не восстанавливаются; живые временные файлы кэшируются в карантин, а FTM assessment считает только ожидаемые current-save entries.
 - Offline/build проверки не заменяют Android runtime test. Проверить SVE, FTM, обычную шахту, Пещеру Черепа, вулкан и обычное сохранение после QuickLoad по `docs/ANDROID_TEST_1.4.1_RU.md`.
