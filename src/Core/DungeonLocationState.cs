@@ -113,6 +113,8 @@ internal sealed class DungeonLocationState
         object? key = ReadMember(entry, "Key");
         object? value = ReadMember(entry, "Value");
         object target = value ?? entry;
+        object? wrapped = ReadMember(target, "Value");
+        if (wrapped != null) target = wrapped;
         string keyToken = key == null ? string.Empty : DescribeScalar(key);
         string[] members = { "QualifiedItemId", "Name", "tileLocation", "Tile", "Position", "Health", "Stack", "ParentSheetIndex", "ItemId" };
         var values = new List<string>();
