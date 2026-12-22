@@ -1,0 +1,62 @@
+# QuickSave compatibility notes: Farm Type Manager and Content Patcher
+
+Status: source review completed; runtime validation on Android is still required.
+
+## Farm Type Manager (FTM)
+
+Official source reviewed:
+- [QuickSave API contract](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Compatibility/QuickSave/EnableQuickSave.cs)
+- [FTM Saving event](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Saving.cs)
+- [FTM Saved event](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Saved.cs)
+- [FTM DayStarted handler](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/DayStarted.cs)
+
+### Confirmed behavior
+
+1. FTM obtains `DLX.QuickSave` through SMAPI's mod registry during `GameLaunched`.
+2. FTM subscribes to QuickSave's `SavingEvent` and `SavedEvent`.
+3. While `IsSaving` or `IsLoading` is true, FTM adds the `_QuickSave` suffix to its own save-data filename.
+4. `SavingEvent` calls FTM's pre-save routine. It clears transient spawn/monster tracking, processes protected-spawn expiration, writes its own JSON sidecar, and removes managed objects from the live world for the vanilla XML snapshot.
+5. `SavedEvent` calls FTM's post-save routine and respawns protected objects.
+6. On load, FTM selects the QuickSave sidecar through `IsLoading`; its `DayStarted` handler loads data and restores protected spawns. It intentionally avoids the normal 6:00 AM timed-spawn pass during QuickLoad.
+7. FTM runs `DayStarted` at low event priority so Content Patcher token updates and other earlier handlers can complete first.
+
+### QuickSave requirements
+
+- Raise the FTM save event before extracting/serializing the vanilla world.
+- Capture each exact current-save `*_QuickSave_SaveData.save` file after FTM's pre-save callback has written it.
+- Do not mix stale files from previous staging names or another save slot.
+- Restore the sidecar bytes before starting the vanilla load and keep `IsLoading` true through SMAPI's load stages and `DayStarted`.
+- Do not claim FTM completeness when FTM owners exist but the expected sidecars are absent, incomplete, or fail hash verification.
+- FTM sidecars describe FTM-managed protected spawns and related trackers. They are not a complete serialization of every monster's live AI, health, or every world object.
+
+The current QuickSave implementation scans FTM and FTM content-pack manifests, captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. The Android test must still confirm all three detected owners in the user's setup: FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM].
+
+## Content Patcher
+
+Official source reviewed:
+- [Content Patcher source](https://github.com/Pathoschild/StardewMods/tree/develop/ContentPatcher)
+- [Content Patcher author guide](https://github.com/Pathoschild/StardewMods/blob/develop/ContentPatcher/docs/author-guide.md)
+- [SMAPI content asset API](https://github.com/Pathoschild/SMAPI/tree/develop/src/SMAPI/Events)
+
+### Confirmed behavior and integration boundary
+
+Content Patcher applies content-pack changes to game assets (including maps, data, images, and custom locations) through SMAPI's content pipeline. It is not an FTM-style mid-day sidecar owner and should not be treated as one by QuickSave.
+
+QuickSave must not attempt to serialize Content Patcher's internal token/cache state or force a global Content Patcher reload during snapshot creation. The game and SMAPI content pipeline remain responsible for loading and propagating edited map assets. QuickSave should preserve the vanilla location graph and avoid constructing generated MineShaft/VolcanoDungeon objects outside the normal map initialization lifecycle.
+
+FTM's low-priority `DayStarted` ordering is intentional: Content Patcher and other mods can update tokens before FTM reloads spawn data. QuickSave must preserve this event order.
+
+## Required Android test matrix
+
+1. Regular Mines: save/load on the same floor; verify player tile, ladders, objects, stones, monsters, and map state.
+2. Skull Cavern: test floors 1, 10, 50, 100, and 120; verify the internal generated-level name and the actual floor are consistent.
+3. Volcano Dungeon: test ordinary floors and Caldera; verify map tilesheets and doors/switches after load.
+4. FTM: verify all detected owners produce their own expected sidecar, and that sidecar count, size, and SHA-256 match after restore.
+5. Content Patcher: run with the user's installed SVE/Grandpa's Farm content packs; verify no manual asset reload or map reinitialization is performed by QuickSave.
+6. Debris: separately verify dropped items on the ground. Vanilla `GameLocation.debris` is not part of the normal XML save graph, so a successful vanilla XML round-trip alone does not prove debris persistence.
+
+## Verification labels
+
+- `FULL_WORLD_GRAPH_VERIFIED`: the isolated world-graph round-trip completed and the captured manifest matched.
+- `PARTIAL_XML_AND_FARMER_ONLY`: generated dungeon world-graph deserialization was intentionally skipped because the vanilla map/tilesheet initialization context is unavailable. This is not proof that the dungeon world graph round-trips.
+- Android runtime status must be reported separately from offline build/test status.
