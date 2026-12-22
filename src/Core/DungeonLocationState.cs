@@ -20,7 +20,7 @@ internal sealed class DungeonLocationState
 {
     private static readonly string[] Collections =
     {
-        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture", "debris"
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture", "debris", "doors", "interiorDoors"
     };
 
     public string LocationName { get; private set; } = string.Empty;
