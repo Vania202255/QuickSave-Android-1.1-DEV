@@ -448,12 +448,21 @@ internal sealed class SaveService
                 Game1.exitActiveMenu();
             }
 
+            Dictionary<string, string> generationMeta = selection.Generation.Meta ?? new Dictionary<string, string>();
+            string dynamicSerializationMode = KeyValueFile.Get(generationMeta, "dynamicSerializationMode");
+            int generationMineCount = KeyValueFile.GetInt(generationMeta, "dynamicMineCount", 0);
+            int generationVolcanoCount = KeyValueFile.GetInt(generationMeta, "dynamicVolcanoCount", 0);
+            if ((generationMineCount > 0 || generationVolcanoCount > 0)
+                && !string.Equals(dynamicSerializationMode, "vanilla-locations-only", StringComparison.Ordinal))
+            {
+                throw new LoadAbortedException("this generation contains generated dungeon locations embedded in vanilla XML; create a new QuickSave with 1.4.9 before loading (the original save is unchanged)");
+            }
+
             // 1. Restore FTM sidecars into the live Mods folders before LoadingEvent so
             //    FTM (and any other subscriber) sees the snapshotted sidecar state.
             string? modsRoot = this.modsRootProvider();
             List<string> currentFtmOwnerPaths = string.IsNullOrWhiteSpace(modsRoot) ? new List<string>() : FtmSidecarStore.FindFtmOwners(modsRoot, this.Diagnostics);
             bool modsRootAvailable = !string.IsNullOrWhiteSpace(modsRoot) && Directory.Exists(modsRoot);
-            Dictionary<string, string> generationMeta = selection.Generation.Meta ?? new Dictionary<string, string>();
             int savedFtmOwnerCount = KeyValueFile.GetInt(generationMeta, "ftmOwnerCount", -1);
             int expectedFtmSidecarCount = KeyValueFile.GetInt(generationMeta, "ftmCount", 0);
             var savedFtmOwnerPaths = new List<string>();
@@ -518,6 +527,7 @@ internal sealed class SaveService
             }
 
             SaveGame.CancelToTitle = false;
+            DynamicLocationSnapshot.ClearGeneratedCachesForLoad();
 
             // Android 1.6.15 SaveGame.Load expects a save NAME (folder name under Saves root),
             // not a full path. It resolves to Saves/<name>/<name> and Saves/<name>/SaveGameInfo.
@@ -803,7 +813,7 @@ internal sealed class SaveService
             {
                 try
                 {
-                    List<DungeonLocationState> actualAudit = DungeonLocationState.Capture(DynamicLocationSnapshot.BuildSerializedLocations());
+                    List<DungeonLocationState> actualAudit = DungeonLocationState.Capture(DynamicLocationSnapshot.BuildLiveLocations());
                     auditVerified = DungeonLocationState.VerifyAuditRecords(auditRecords, actualAudit, out auditError);
                 }
                 catch (Exception ex)
@@ -1048,9 +1058,11 @@ internal sealed class SaveService
 
         if (string.Equals(newStage, "Preloaded", StringComparison.Ordinal))
         {
-            DynamicLocationRestoreResult dynamicRestore = DynamicLocationSnapshot.RestoreFromLoadedWorld();
-            this.AssessDynamicLocationState(load, dynamicRestore);
+            DynamicLocationSnapshot.RestoreFromLoadedWorld();
             this.RestoreSaveNameBeforeModHandlers(load);
+            this.ApplyRuntimeSnapshotState(load, "LoadStageChanged:Preloaded");
+            this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
+            return;
         }
 
         this.ApplyRuntimeSnapshotState(load, "LoadStageChanged:" + newStage);
