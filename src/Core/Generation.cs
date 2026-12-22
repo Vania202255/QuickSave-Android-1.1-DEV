@@ -392,6 +392,23 @@ internal static class GenerationVerifier
             return Fail(result, "runtime-state-invalid", "format 2 generation is missing runtime-state metadata");
         }
 
+        string dungeonAuditVersion = KeyValueFile.Get(meta, "dungeonAuditVersion");
+        if (dungeonAuditVersion.Length > 0)
+        {
+            int auditCount = KeyValueFile.GetInt(meta, "dungeonAuditCount", -1);
+            if (dungeonAuditVersion != "1" || auditCount < 0 || auditCount > 10000)
+            {
+                return Fail(result, "dungeon-audit-invalid", "dungeon audit metadata version or count is invalid");
+            }
+            for (int i = 0; i < auditCount; i++)
+            {
+                if (string.IsNullOrWhiteSpace(KeyValueFile.Get(meta, "dungeonAudit." + i.ToString(CultureInfo.InvariantCulture))))
+                {
+                    return Fail(result, "dungeon-audit-invalid", "dungeon audit metadata is incomplete at index " + i.ToString(CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
         if (KeyValueFile.Get(meta, "runtimeStateVersion").Length > 0)
         {
             if (KeyValueFile.Get(meta, "runtimeStateVersion") != "1" ||
