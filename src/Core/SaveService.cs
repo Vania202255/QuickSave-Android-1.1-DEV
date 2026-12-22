@@ -180,7 +180,7 @@ internal sealed class SaveService
 
             // 4. Build and serialize the vanilla save snapshot.
             SnapshotPayload payload = SnapshotBuilder.Build(this.config.VerifySnapshotRoundTrip, this.Diagnostics);
-            ModLog.Info("[" + attempt + "] snapshot serialized: data=" + payload.DataBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.DataBytes) + "), info=" + payload.InfoBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.InfoBytes) + ").");
+            ModLog.Info("[" + attempt + "] snapshot serialized: data=" + payload.DataBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.DataBytes) + "), info=" + payload.InfoBytes.LongLength.ToString(CultureInfo.InvariantCulture) + " bytes (" + Hashing.Sha256Hex(payload.InfoBytes) + "), dynamicMineLevels=" + payload.Summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture) + ", dynamicVolcanoLevels=" + payload.Summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture) + ".");
 
             // 5. Capture the FTM sidecar files FTM just wrote for this quick save.
             var ftmSet = new FtmSidecarSet();
