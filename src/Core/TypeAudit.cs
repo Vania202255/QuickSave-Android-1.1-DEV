@@ -105,7 +105,7 @@ internal static class SaveGraphInspector
     {
         var result = new TypeAuditResult();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
-        foreach (GameLocation location in Game1.locations)
+        foreach (GameLocation location in EnumerateSerializedLocations())
         {
             AuditLocation(location, result, visited);
         }
@@ -362,7 +362,7 @@ internal static class SaveGraphInspector
     {
         var result = new List<GameLocation>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
-        foreach (GameLocation location in Game1.locations)
+        foreach (GameLocation location in DynamicLocationSnapshot.BuildSerializedLocations())
         {
             AddLocations(location, result, visited);
         }
