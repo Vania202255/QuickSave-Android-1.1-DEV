@@ -1,7 +1,7 @@
 # QuickSave 1.4.6 — Dungeon State Capture Design
 
 ## Intent
-Make mid-session saves in generated, special, and modded locations verifiable at the location-state level, not only by XML root and dynamic location names. Detect missing or altered floors, placed objects, loot, monsters, and location state before a generation is committed.
+Make mid-session saves in generated, the regular Mines, Skull Cavern (floors 1–120), and Volcano Dungeon verifiable at the location-state level, not only by XML root and dynamic location names. Detect missing or altered floors, placed objects, loot, monsters, and location state before a generation is committed.
 
 ## Goals
 - Capture a deterministic, read-only fingerprint for each serialized location.
@@ -25,7 +25,7 @@ Make mid-session saves in generated, special, and modded locations verifiable at
 3. Keep vanilla XML authoritative and add a deterministic read-only state manifest plus round-trip comparison — selected because it checks preservation without inventing a second world format.
 
 ## Architecture
-DynamicLocationSnapshot remains responsible for enumerating ordinary and generated location instances. A new LocationStateSnapshot captures a stable per-location manifest from live instances and from the deserialized SaveGame.locations. It records map identity and counts/fingerprints for supported entity collections. GenerationSummary and GenerationFiles persist the manifest/digest as integrity metadata. A mismatch aborts before generation commit; previous generations remain untouched. Save exceptions log Exception.ToString().
+DynamicLocationSnapshot remains responsible for enumerating generated MineShaft levels and VolcanoDungeon levels. A new LocationStateSnapshot captures a stable per-location manifest from live instances and from the deserialized SaveGame.locations. It records map identity and counts/fingerprints for supported entity collections. GenerationSummary and GenerationFiles persist the manifest/digest as integrity metadata. A mismatch aborts before generation commit; previous generations remain untouched. Save exceptions log Exception.ToString().
 
 ## Constraints
 - Game target: Stardew Valley Android 1.6.15.3 build 26177.
@@ -39,4 +39,4 @@ DynamicLocationSnapshot remains responsible for enumerating ordinary and generat
 - Unit tests prove stable ordering, empty/null collection handling, and mismatch detection.
 - CI compiles against checked-in Android reference assemblies and all offline tests pass.
 - Package contains only QuickSave/manifest.json, QuickSave.dll, QuickSave/i18n/* and build info.
-- Android testing on a copied save confirms save/load in ordinary mine, Skull Cavern, Volcano Dungeon, Ginger Island, and modded locations; reports same floor, player position, objects/loot, and monster state after load.
+- Android testing on a copied save confirms save/load in regular Mines, Skull Cavern floors 1–120, and Volcano Dungeon; reports same floor, player position, objects/loot, and monster state after load.
