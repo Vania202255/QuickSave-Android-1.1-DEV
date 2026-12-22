@@ -31,6 +31,7 @@ internal sealed class SaveService
     private readonly QuickSaveApi api;
     private readonly Func<string> savesRootProvider;
     private readonly Func<string?> modsRootProvider;
+    private readonly Func<string> modDirectoryProvider;
     private readonly Func<string, object?, string> translate;
     private readonly Action<string, bool> hud;
     private readonly BusyGuard busy = new BusyGuard();
@@ -57,6 +58,7 @@ internal sealed class SaveService
         QuickSaveApi api,
         Func<string> savesRootProvider,
         Func<string?> modsRootProvider,
+        Func<string> modDirectoryProvider,
         Func<string, object?, string> translate,
         Action<string, bool> hud)
     {
@@ -64,6 +66,7 @@ internal sealed class SaveService
         this.api = api;
         this.savesRootProvider = savesRootProvider;
         this.modsRootProvider = modsRootProvider;
+        this.modDirectoryProvider = modDirectoryProvider;
         this.translate = translate;
         this.hud = hud;
     }
@@ -977,9 +980,12 @@ internal sealed class SaveService
 
     private SlotStore GetStore()
     {
-        string root = this.savesRootProvider();
-        ModLog.Debug(this.Diagnostics, "saves root: " + root);
-        return new SlotStore(root);
+        string savesRoot = this.savesRootProvider();
+        StorageResolution storage = StorageResolver.Resolve(this.modDirectoryProvider(), savesRoot);
+        ModLog.Debug(this.Diagnostics, "QuickSave storage root: " + storage.Root +
+            "; mode=" + (storage.IsFallback ? "fallback" : "primary") +
+            (storage.IsFallback ? "; primaryError=" + storage.PrimaryError : string.Empty));
+        return new SlotStore(savesRoot, storage.Root);
     }
 
     private string ResolveSlot()
