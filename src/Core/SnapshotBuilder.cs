@@ -61,6 +61,7 @@ internal static class SnapshotBuilder
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
             List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
+            List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(serializedLocations);
             string[] dynamicMineNames = serializedLocations.OfType<MineShaft>()
                 .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
                 .Select(location => location.NameOrUniqueName)
@@ -99,7 +100,7 @@ internal static class SnapshotBuilder
             bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
             if (verifyThisSnapshot)
             {
-                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicMineNames, dynamicVolcanoNames);
+                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicMineNames, dynamicVolcanoNames, dungeonState);
                 ModLog.Info("Snapshot round-trip deserialization succeeded (reason="
                     + (hasGeneratedLocations ? "generated dynamic locations" : "config")
                     + ", mineLevels=" + dynamicMineCount.ToString(CultureInfo.InvariantCulture)
@@ -393,7 +394,7 @@ internal static class SnapshotBuilder
     /// Optional extra check: the freshly serialized XML must deserialize back into a
     /// SaveGame/Farmer with the same identity. Costs a full extra parse and object graph.
     /// </summary>
-    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, string[] expectedMineNames, string[] expectedVolcanoNames)
+    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, string[] expectedMineNames, string[] expectedVolcanoNames, IReadOnlyList<DungeonLocationState> expectedDungeonState)
     {
         // Match the vanilla SaveGame.Load lifecycle while probing the XML.
         // Stardew sets Game1.gameMode = 6 before deserializing a save; game callbacks
@@ -466,6 +467,9 @@ internal static class SnapshotBuilder
             throw new InvalidOperationException("round-trip dynamic volcano level names mismatch: expected=["
                 + string.Join(",", expectedVolcanoNames) + "], actual=[" + string.Join(",", actualVolcanoNames) + "]");
         }
+
+        List<DungeonLocationState> actualDungeonState = DungeonLocationState.Capture(world.locations);
+        DungeonLocationState.Verify(expectedDungeonState, actualDungeonState);
 
         if (farmer.Name != Game1.player.Name)
         {
