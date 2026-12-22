@@ -62,6 +62,13 @@ internal static class SnapshotBuilder
 
             List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
             List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(serializedLocations);
+            foreach (DungeonLocationState state in dungeonState)
+            {
+                ModLog.Info("Dungeon audit captured (read-only): " + state.LocationName + " type=" + state.RuntimeType
+                    + ", level=" + state.Level + ", mapPath=" + state.MapPath
+                    + ", collections=[" + string.Join(",", state.Counts.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value.ToString(CultureInfo.InvariantCulture)))
+                    + "], fingerprint=" + state.Digest + ".");
+            }
             string[] dynamicMineNames = serializedLocations.OfType<MineShaft>()
                 .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
                 .Select(location => location.NameOrUniqueName)
@@ -133,6 +140,7 @@ internal static class SnapshotBuilder
                     DynamicVolcanoCount = dynamicVolcanoCount,
                     DynamicMineNames = dynamicMineNames,
                     DynamicVolcanoNames = dynamicVolcanoNames,
+                    DungeonStateAudit = dungeonState.Select(state => state.ToAuditRecord()).ToArray(),
                     SnapshotValidationStatus = !verifyThisSnapshot
                         ? "NOT_REQUESTED"
                         : hasGeneratedLocations
