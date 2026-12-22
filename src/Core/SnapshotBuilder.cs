@@ -395,16 +395,32 @@ internal static class SnapshotBuilder
     /// </summary>
     private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, string[] expectedMineNames, string[] expectedVolcanoNames)
     {
+        // Match the vanilla SaveGame.Load lifecycle while probing the XML.
+        // Stardew sets Game1.gameMode = 6 before deserializing a save; game callbacks
+        // such as SandDuggy.OnWhackedChanged explicitly rely on that mode to avoid
+        // touching runtime-only state (e.g. XmlIgnore holeLocations) during loading.
+        // Running this probe in gameplay mode (3) invokes those callbacks against
+        // incomplete deserialized objects and can produce false snapshot failures.
+        int previousGameMode = Game1.gameMode;
         SaveGame? world;
-        using (var stream = new MemoryStream(dataBytes, writable: false))
-        {
-            world = SaveSerializer.Deserialize<SaveGame>(stream);
-        }
-
         Farmer? farmer;
-        using (var stream = new MemoryStream(infoBytes, writable: false))
+        try
         {
-            farmer = SaveSerializer.Deserialize<Farmer>(stream);
+            Game1.gameMode = 6;
+            using (var stream = new MemoryStream(dataBytes, writable: false))
+            {
+                world = SaveSerializer.Deserialize<SaveGame>(stream);
+            }
+
+            using (var stream = new MemoryStream(infoBytes, writable: false))
+            {
+                farmer = SaveSerializer.Deserialize<Farmer>(stream);
+            }
+        }
+        finally
+        {
+            // The probe must never leave the live game in the vanilla loading mode.
+            Game1.gameMode = previousGameMode;
         }
 
         if (world == null || farmer == null)
