@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net9.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings><AssemblyName>StardewAndroidRepairer</AssemblyName><RootNamespace>StardewAndroidRepairer</RootNamespace><Version>0.1.0-alpha.1</Version><EnableDefaultCompileItems>false</EnableDefaultCompileItems><SdvRefsPath>$(MSBuildThisFileDirectory)..\reference\lib</SdvRefsPath></PropertyGroup>
+<ItemGroup><Compile Include="src/**/*.cs" /></ItemGroup>
+<ItemGroup>
+<Reference Include="StardewModdingAPI"><HintPath>$(SdvRefsPath)/StardewModdingAPI.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="StardewValley"><HintPath>$(SdvRefsPath)/StardewValley.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="StardewValley.GameData"><HintPath>$(SdvRefsPath)/StardewValley.GameData.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="MonoGame.Framework"><HintPath>$(SdvRefsPath)/MonoGame.Framework.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="SMAPI.Toolkit"><HintPath>$(SdvRefsPath)/SMAPI.Toolkit.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="SMAPI.Toolkit.CoreInterfaces"><HintPath>$(SdvRefsPath)/SMAPI.Toolkit.CoreInterfaces.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="xTile"><HintPath>$(SdvRefsPath)/xTile.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="BmFont"><HintPath>$(SdvRefsPath)/BmFont.dll</HintPath><Private>false</Private></Reference>
+<Reference Include="Lidgren.Network"><HintPath>$(SdvRefsPath)/Lidgren.Network.dll</HintPath><Private>false</Private></Reference>
+</ItemGroup><ItemGroup><None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" Link="manifest.json" /></ItemGroup></Project>
