@@ -27,6 +27,7 @@
     <Compile Include="../../src/Core/FtmSidecarStore.cs" Link="Core/FtmSidecarStore.cs" />
     <Compile Include="../../src/Core/FtmStateVerifier.cs" Link="Core/FtmStateVerifier.cs" />
     <Compile Include="../../src/Core/SlotStore.cs" Link="Core/SlotStore.cs" />
+    <Compile Include="../../src/Core/StorageResolver.cs" Link="Core/StorageResolver.cs" />
   </ItemGroup>
 
 </Project>
