@@ -12,14 +12,15 @@ namespace QuickSave.Core;
 
 /// <summary>
 /// Read-only integrity manifest for generated mine and volcano locations.
-/// Vanilla SaveGame XML remains the only restoration source; this manifest detects
-/// loss or mutation of stable dungeon state during the snapshot round-trip.
+/// It observes objects, terrain, clumps, large features, characters, furniture and
+/// debris without invoking gameplay actions. Vanilla XML remains authoritative; this
+/// manifest is diagnostic evidence, not a restoration mechanism.
 /// </summary>
 internal sealed class DungeonLocationState
 {
     private static readonly string[] Collections =
     {
-        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture"
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture", "debris"
     };
 
     public string LocationName { get; private set; } = string.Empty;
@@ -116,13 +117,27 @@ internal sealed class DungeonLocationState
         object? wrapped = ReadMember(target, "Value");
         if (wrapped != null) target = wrapped;
         string keyToken = key == null ? string.Empty : DescribeScalar(key);
-        string[] members = { "QualifiedItemId", "Name", "tileLocation", "Tile", "Position", "Health", "Stack", "ParentSheetIndex", "ItemId" };
+        string[] members = { "QualifiedItemId", "Name", "name", "tileLocation", "Tile", "Position", "position", "Health", "health", "MaxHealth", "StunTime", "FacingDirection", "facingDirection", "Stack", "ParentSheetIndex", "ItemId", "ItemId", "isSpawnedObject", "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature", "flipped", "showNextIndex" };
         var values = new List<string>();
-        foreach (string member in members)
+        foreach (string member in members.Distinct(StringComparer.Ordinal))
         {
             object? memberValue = ReadMember(target, member);
             if (memberValue != null)
                 values.Add(member + "=" + DescribeScalar(memberValue));
+        }
+        // Debris is excluded from vanilla GameLocation XML. Record its item identity,
+        // stack and visible position in the read-only audit; never mutate or collect it.
+        object? item = ReadMember(target, "item");
+        if (item == null) item = ReadMember(target, "Item");
+        if (item != null)
+        {
+            string[] itemMembers = { "QualifiedItemId", "Name", "Stack", "ParentSheetIndex", "ItemId", "Quality", "Category" };
+            foreach (string member in itemMembers)
+            {
+                object? itemValue = ReadMember(item, member);
+                if (itemValue != null)
+                    values.Add("item." + member + "=" + DescribeScalar(itemValue));
+            }
         }
         return type.FullName + "|key=" + keyToken + "|" + string.Join("|", values);
     }
