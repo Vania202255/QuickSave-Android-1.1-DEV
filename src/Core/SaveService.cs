@@ -676,6 +676,44 @@ internal sealed class SaveService
         }
     }
 
+    private void LogCompatibilityState(ActiveLoad load, string stage)
+    {
+        try
+        {
+            string saveName;
+            try { saveName = Game1.GetSaveGameName(set_value: false) ?? "<null>"; }
+            catch (Exception ex) { saveName = "<error:" + ex.GetType().Name + ">"; }
+
+            string savePath;
+            try { savePath = Constants.CurrentSavePath ?? "<null>"; }
+            catch (Exception ex) { savePath = "<error:" + ex.GetType().Name + ">"; }
+
+            bool savePathExists = false;
+            try { savePathExists = !string.IsNullOrWhiteSpace(savePath) && !savePath.StartsWith("<", StringComparison.Ordinal) && Directory.Exists(savePath); }
+            catch { savePathExists = false; }
+
+            string location;
+            try { location = Game1.currentLocation?.NameOrUniqueName ?? "<null>"; }
+            catch (Exception ex) { location = "<error:" + ex.GetType().Name + ">"; }
+
+            ModLog.Info("[" + load.Attempt + "] COMPAT_TRACE stage=" + stage
+                + " saveName='" + saveName + "'"
+                + " uniqueId=" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture)
+                + " currentSavePath='" + savePath + "'"
+                + " currentSavePathExists=" + savePathExists.ToString(CultureInfo.InvariantCulture)
+                + " gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture)
+                + " worldReady=" + Context.IsWorldReady.ToString(CultureInfo.InvariantCulture)
+                + " currentLoader=" + (Game1.currentLoader != null ? "set" : "null")
+                + " location='" + location + "'"
+                + " isLoading=" + this.api.IsLoading.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+        catch (Exception ex)
+        {
+            // Diagnostic tracing must never change normal save/load behavior.
+            ModLog.Warn("[" + load.Attempt + "] COMPAT_TRACE failed at " + stage + ": " + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
     private void AssessDynamicLocationState(ActiveLoad load, DynamicLocationRestoreResult restored)
     {
         Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
@@ -927,6 +965,7 @@ internal sealed class SaveService
             return;
         }
 
+        this.LogCompatibilityState(load, "LoadStageChanged:" + newStage);
         ModLog.Info("[" + load.Attempt + "] LoadStageChanged observed stage=" + newStage + "; preparing compatibility state.");
 
         if (string.Equals(newStage, "Preloaded", StringComparison.Ordinal))
@@ -946,6 +985,7 @@ internal sealed class SaveService
         {
             load.SawSaveLoaded = true;
             load.SaveLoadedMs = Environment.TickCount64;
+            this.LogCompatibilityState(load, "SaveLoaded");
             ModLog.Info("[" + load.Attempt + "] SaveLoaded observed (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ", worldReady=" + Context.IsWorldReady.ToString() + ").");
             // SMAPI documents SaveLoaded immediately before DayStarted, while everything
             // is already initialized by DayStarted. Reapply here for mods which read state
@@ -968,6 +1008,7 @@ internal sealed class SaveService
         if (load != null)
         {
             load.SawDayStarted = true;
+            this.LogCompatibilityState(load, "DayStarted");
             ModLog.Info("[" + load.Attempt + "] DayStarted observed while IsLoading=" + this.api.IsLoading.ToString() + " (gameMode=" + Game1.gameMode.ToString(CultureInfo.InvariantCulture) + ").");
         }
     }
