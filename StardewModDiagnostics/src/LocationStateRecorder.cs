@@ -1,0 +1,251 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+
+namespace StardewModDiagnostics;
+
+/// <summary>
+/// Bounded snapshots of loaded locations using read-only reflection.
+/// Public state is preferred; failures are recorded, never allowed to affect gameplay.
+/// </summary>
+internal sealed class LocationStateRecorder
+{
+    private const int MaxSnapshots = 900;
+    private const int MaxEntriesPerCollection = 100;
+    private const int MaxLoadedLocations = 25;
+
+    private readonly IModHelper helper;
+    private readonly object gate = new();
+    private readonly List<string> snapshots = new();
+    private long lastPeriodicTick = -1;
+
+    public LocationStateRecorder(IModHelper helper) => this.helper = helper;
+
+    public void Start()
+    {
+        this.helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
+        this.helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
+        this.helper.Events.Player.Warped += this.OnWarped;
+        this.helper.Events.World.LocationListChanged += this.OnLocationListChanged;
+        this.helper.Events.World.ObjectListChanged += this.OnObjectListChanged;
+        this.helper.Events.World.NpcListChanged += this.OnNpcListChanged;
+        this.helper.Events.World.BuildingListChanged += this.OnBuildingListChanged;
+        this.helper.Events.World.TerrainFeatureListChanged += this.OnTerrainChanged;
+        this.helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+    }
+
+    public string[] GetSnapshot()
+    {
+        lock (this.gate) return this.snapshots.ToArray();
+    }
+
+    private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e) => this.CaptureAll("SAVE_LOADED");
+    private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e) => this.CaptureAll("RETURNED_TO_TITLE");
+    private void OnWarped(object? sender, WarpedEventArgs e) => this.CaptureLocation(e.NewLocation, "PLAYER_WARP");
+    private void OnLocationListChanged(object? sender, LocationListChangedEventArgs e)
+    {
+        foreach (var location in e.Added) this.CaptureLocation(location, "LOCATION_ADDED");
+        foreach (var location in e.Removed) this.Add("LOCATION_REMOVED name=" + Safe(() => location?.NameOrUniqueName));
+    }
+
+    private void OnObjectListChanged(object? sender, ObjectListChangedEventArgs e)
+        => this.CaptureLocation(e.Location, "OBJECT_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+
+    private void OnNpcListChanged(object? sender, NpcListChangedEventArgs e)
+        => this.CaptureLocation(e.Location, "NPC_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+
+    private void OnBuildingListChanged(object? sender, BuildingListChangedEventArgs e)
+        => this.CaptureLocation(e.Location, "BUILDING_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+
+    private void OnTerrainChanged(object? sender, TerrainFeatureListChangedEventArgs e)
+        => this.CaptureLocation(e.Location, "TERRAIN_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+
+    private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+    {
+        if (e.Ticks - this.lastPeriodicTick < 600) return; // every 10 seconds at 60 ticks/sec
+        this.lastPeriodicTick = e.Ticks;
+        if (Context.IsWorldReady) this.CaptureLocation(Game1.currentLocation, "PERIODIC_10S tick=" + e.Ticks);
+    }
+
+    private void CaptureAll(string reason)
+    {
+        try
+        {
+            if (!Context.IsWorldReady)
+            {
+                this.Add(reason + " worldReady=false");
+                return;
+            }
+
+            int count = 0;
+            foreach (var location in Game1.locations)
+            {
+                if (count++ >= MaxLoadedLocations) break;
+                this.CaptureLocation(location, reason + "_LOADED_LOCATION");
+            }
+            this.CaptureLocation(Game1.currentLocation, reason + "_CURRENT");
+        }
+        catch (Exception ex) { this.Add(reason + " SNAPSHOT_FAILED " + ex.GetType().Name + ": " + ex.Message); }
+    }
+
+    private void CaptureLocation(object? location, string reason)
+    {
+        if (location == null) { this.Add(reason + " location=null"); return; }
+
+        try
+        {
+            StringBuilder b = new();
+            string name = Read(location, "NameOrUniqueName") ?? Read(location, "Name") ?? location.GetType().Name;
+            b.Append(DateTime.UtcNow.ToString("O")).Append(" | LOCATION_SNAPSHOT | reason=").Append(reason)
+                .Append(" | name=").Append(Clean(name))
+                .Append(" | type=").Append(location.GetType().FullName);
+
+            object? map = Get(location, "Map");
+            object? layers = Get(map, "Layers");
+            object? firstLayer = First(layers);
+            string width = Read(firstLayer, "LayerWidth") ?? "unknown";
+            string height = Read(firstLayer, "LayerHeight") ?? "unknown";
+            b.Append(" | map=").Append(width).Append('x').Append(height);
+
+            string[] collections = { "Objects", "characters", "terrainFeatures", "buildings", "resourceClumps", "largeTerrainFeatures", "furniture", "debris" };
+            foreach (string collectionName in collections)
+            {
+                object? collection = Get(location, collectionName);
+                List<string> entries = Enumerate(collection, MaxEntriesPerCollection);
+                int? total = TryCount(collection);
+                b.AppendLine().Append("  ").Append(collectionName).Append(" count=").Append(total?.ToString(CultureInfo.InvariantCulture) ?? "unknown")
+                    .Append(" captured=").Append(entries.Count);
+                foreach (string entry in entries) b.AppendLine().Append("    ").Append(entry);
+                if (total.HasValue && total.Value > entries.Count) b.AppendLine().Append("    [truncated]");
+            }
+
+            object? farmers = Get(location, "farmers");
+            List<string> farmerEntries = Enumerate(farmers, 20);
+            b.AppendLine().Append("  farmers captured=").Append(farmerEntries.Count);
+            foreach (string entry in farmerEntries) b.AppendLine().Append("    ").Append(entry);
+
+            this.Add(b.ToString());
+        }
+        catch (Exception ex)
+        {
+            this.Add(DateTime.UtcNow.ToString("O") + " | LOCATION_SNAPSHOT_FAILED | reason=" + reason + " | " + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    private static List<string> Enumerate(object? collection, int limit)
+    {
+        List<string> result = new();
+        if (collection is not IEnumerable enumerable) return result;
+        try
+        {
+            foreach (object? item in enumerable)
+            {
+                if (result.Count >= limit) break;
+                object? value = item;
+                object? key = null;
+                if (item != null)
+                {
+                    Type t = item.GetType();
+                    key = Get(item, "Key");
+                    object? candidate = Get(item, "Value");
+                    if (key != null && candidate != null) value = candidate;
+                }
+                string kind = value?.GetType().Name ?? "null";
+                string name = Read(value, "Name") ?? Read(value, "DisplayName") ?? Read(value, "NameOrUniqueName") ?? "";
+                string pos = Position(value) ?? Position(key) ?? "";
+                string id = Read(value, "QualifiedItemId") ?? Read(value, "ParentSheetIndex") ?? Read(value, "Id") ?? "";
+                string stack = Read(value, "Stack") ?? "";
+                string keyText = key == null ? "" : " key=" + Clean(Convert.ToString(key, CultureInfo.InvariantCulture) ?? "");
+                result.Add(kind + (name.Length > 0 ? " name=" + Clean(name) : "")
+                    + (id.Length > 0 ? " id=" + Clean(id) : "")
+                    + pos + (stack.Length > 0 ? " stack=" + stack : "") + keyText);
+            }
+        }
+        catch (Exception ex) { result.Add("[enumeration failed: " + ex.GetType().Name + ": " + Clean(ex.Message) + "]"); }
+        return result;
+    }
+
+    private static string? Position(object? value)
+    {
+        object? tile = Get(value, "TileLocation") ?? Get(value, "Tile");
+        if (tile != null)
+        {
+            string x = Read(tile, "X") ?? Read(tile, "x") ?? "";
+            string y = Read(tile, "Y") ?? Read(tile, "y") ?? "";
+            if (x.Length > 0 && y.Length > 0) return " tile=(" + x + "," + y + ")";
+        }
+
+        object? pos = Get(value, "Position");
+        if (pos != null)
+        {
+            string x = Read(pos, "X") ?? "";
+            string y = Read(pos, "Y") ?? "";
+            if (float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out float px)
+                && float.TryParse(y, NumberStyles.Float, CultureInfo.InvariantCulture, out float py))
+                return " pixel=(" + px.ToString("F0", CultureInfo.InvariantCulture) + "," + py.ToString("F0", CultureInfo.InvariantCulture)
+                    + ") tile=(" + Math.Floor(px / 64d).ToString(CultureInfo.InvariantCulture) + "," + Math.Floor(py / 64d).ToString(CultureInfo.InvariantCulture) + ")";
+        }
+        return null;
+    }
+
+    private static object? First(object? value)
+    {
+        if (value is IEnumerable enumerable)
+            foreach (object? item in enumerable) return item;
+        return null;
+    }
+
+    private static int? TryCount(object? value)
+    {
+        if (value == null) return 0;
+        object? count = Get(value, "Count");
+        return count == null ? null : int.TryParse(Convert.ToString(count, CultureInfo.InvariantCulture), out int parsed) ? parsed : null;
+    }
+
+    private static object? Get(object? target, string name)
+    {
+        if (target == null) return null;
+        try
+        {
+            Type type = target.GetType();
+            PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+            if (property != null && property.GetIndexParameters().Length == 0) return property.GetValue(target);
+            FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public);
+            return field?.GetValue(target);
+        }
+        catch { return null; }
+    }
+
+    private static string? Read(object? target, string name)
+    {
+        object? value = Get(target, name);
+        if (value == null) return null;
+        try { return Convert.ToString(value, CultureInfo.InvariantCulture); }
+        catch { return null; }
+    }
+
+    private static string Safe(Func<string?> read)
+    {
+        try { return Clean(read() ?? "unknown"); }
+        catch { return "unknown"; }
+    }
+
+    private static string Clean(string value)
+        => value.Replace("\r", " ").Replace("\n", " ").Replace("|", "/");
+
+    private void Add(string value)
+    {
+        lock (this.gate)
+        {
+            if (this.snapshots.Count < MaxSnapshots)
+                this.snapshots.Add(value);
+        }
+    }
+}
