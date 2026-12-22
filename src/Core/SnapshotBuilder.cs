@@ -26,6 +26,8 @@ internal sealed class SnapshotPayload
 
     public byte[] InfoBytes { get; set; } = Array.Empty<byte>();
 
+    public byte[] DynamicLocationsBytes { get; set; } = Array.Empty<byte>();
+
     public GenerationSummary Summary { get; set; } = new GenerationSummary();
 }
 
@@ -61,7 +63,7 @@ internal static class SnapshotBuilder
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
             List<GameLocation> liveLocations = DynamicLocationSnapshot.BuildLiveLocations();
-            List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
+            List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildVanillaSaveLocations();
             List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(liveLocations);
             foreach (DungeonLocationState state in dungeonState)
             {
@@ -84,26 +86,7 @@ internal static class SnapshotBuilder
                 .ToArray();
             int dynamicMineCount = dynamicMineNames.Length;
             int dynamicVolcanoCount = dynamicVolcanoNames.Length;
-            string[] serializedMineNames = serializedLocations.OfType<MineShaft>()
-                .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
-                .Select(location => location.NameOrUniqueName)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray();
-            string[] serializedVolcanoNames = serializedLocations.OfType<VolcanoDungeon>()
-                .Where(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName))
-                .Select(location => location.NameOrUniqueName)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray();
-            if (!serializedMineNames.SequenceEqual(dynamicMineNames, StringComparer.Ordinal)
-                || !serializedVolcanoNames.SequenceEqual(dynamicVolcanoNames, StringComparer.Ordinal))
-            {
-                throw new InvalidOperationException("generated dungeon floor enumeration is incomplete: live mines=["
-                    + string.Join(",", dynamicMineNames) + "], serialized mines=[" + string.Join(",", serializedMineNames)
-                    + "], live volcano=[" + string.Join(",", dynamicVolcanoNames) + "], serialized volcano=["
-                    + string.Join(",", serializedVolcanoNames) + "]");
-            }
+            byte[] dynamicLocationsBytes = DynamicLocationSnapshot.SerializeSidecar(liveLocations);
             SaveGame snapshot = BuildSaveGame(team, serializedLocations);
 
             byte[] dataBytes = Serialize(snapshot);
@@ -129,7 +112,7 @@ internal static class SnapshotBuilder
             bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
             if (verifyThisSnapshot)
             {
-                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicMineNames, dynamicVolcanoNames, dungeonState);
+                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<DungeonLocationState>());
                 ModLog.Info("Snapshot validation status="
                     + (hasGeneratedLocations ? "PARTIAL_XML_AND_FARMER_ONLY" : "FULL_WORLD_GRAPH_VERIFIED")
                     + " (reason=" + (hasGeneratedLocations ? "generated dynamic locations" : "config")
@@ -141,6 +124,7 @@ internal static class SnapshotBuilder
             {
                 DataBytes = dataBytes,
                 InfoBytes = infoBytes,
+                DynamicLocationsBytes = dynamicLocationsBytes,
                 Summary = new GenerationSummary
                 {
                     SaveName = SafeSaveName(),
@@ -157,6 +141,7 @@ internal static class SnapshotBuilder
                     PlayerX = player.Position.X,
                     PlayerY = player.Position.Y,
                     FacingDirection = player.FacingDirection,
+                    DynamicSerializationMode = DynamicLocationSnapshot.SerializationMode,
                     DynamicMineCount = dynamicMineCount,
                     DynamicVolcanoCount = dynamicVolcanoCount,
                     DynamicMineNames = dynamicMineNames,

@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.0-test.1",
-  "Description": "Test build: includes the live generated MineShaft and VolcanoDungeon floor instances in the vanilla SaveGame graph, then reattaches them after loading. Object/character state is verified; exact map tile deltas and transient debris are not yet guaranteed. Android runtime testing required.",
+  "Version": "1.5.0-test.2",
+  "Description": "Test build: keeps generated MineShaft and VolcanoDungeon instances out of the worker-thread vanilla SaveGame XML. Their sidecar is restored on the game thread at SaveAddedLocations through vanilla location factories and NetFields transfer. Exact map tile deltas, debris physics, and full monster AI are not yet guaranteed. Android runtime testing required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",

@@ -1,4 +1,4 @@
-name: QuickSave 1.5.0 work-branch validation
+name: QuickSave 1.5.0-test.2 sidecar validation
 
 on:
   workflow_dispatch:
@@ -61,16 +61,16 @@ jobs:
           cp manifest.json artifacts/QuickSave/
           cp i18n/default.json i18n/ru.json artifacts/QuickSave/i18n/
           {
-            echo 'QuickSave Android 1.5.0-test.1'
+            echo 'QuickSave Android 1.5.0-test.2'
             echo "Commit: ${GITHUB_SHA}"
             echo "SDK: $(dotnet --version)"
             echo 'Build: PASS'
             echo 'Offline tests: PASS'
             echo 'Android runtime: NOT TESTED'
-            echo 'Coverage: generated floor instances included in SaveGame graph; exact map tile deltas and transient debris are not guaranteed.'
+            echo 'Coverage: generated floors stored in a sidecar and restored on the game thread via vanilla factories + NetFields; exact map tile deltas, transient debris physics and full monster AI are not guaranteed.'
           } > artifacts/QuickSave/BUILD_INFO.txt
-          (cd artifacts && zip -qr QuickSave_Android_1.5.0-test.1_INSTALL.zip QuickSave)
-          sha256sum artifacts/QuickSave_Android_1.5.0-test.1_INSTALL.zip > artifacts/QuickSave_Android_1.5.0-test.1_INSTALL.zip.sha256
+          (cd artifacts && zip -qr QuickSave_Android_1.5.0-test.2_INSTALL.zip QuickSave)
+          sha256sum artifacts/QuickSave_Android_1.5.0-test.2_INSTALL.zip > artifacts/QuickSave_Android_1.5.0-test.2_INSTALL.zip.sha256
 
       - name: Upload install candidate
         uses: actions/upload-artifact@v4

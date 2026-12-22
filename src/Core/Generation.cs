@@ -44,7 +44,7 @@ internal sealed class GenerationSummary
     public int DynamicVolcanoCount { get; set; }
 
     /// <summary>Serialization strategy used for generated dungeon locations.</summary>
-    public string DynamicSerializationMode { get; set; } = "active-generated-locations-in-vanilla-savegraph";
+    public string DynamicSerializationMode { get; set; } = "generated-location-sidecar-main-thread";
 
     public string[] DynamicMineNames { get; set; } = Array.Empty<string>();
 
@@ -101,6 +101,7 @@ internal static class GenerationFiles
     public const string InfoFileName = "SaveGameInfo";
     public const string DataRootName = "SaveGame";
     public const string InfoRootName = "Farmer";
+    public const string DynamicLocationsFileName = "DynamicLocations.xml";
 
     public static string DataFileName(string slot)
     {
@@ -113,6 +114,7 @@ internal static class GenerationFiles
         string txId,
         byte[] dataBytes,
         byte[] infoBytes,
+        byte[] dynamicLocationsBytes,
         FtmSidecarSet ftmSet,
         GenerationSummary summary)
     {
@@ -134,6 +136,18 @@ internal static class GenerationFiles
         string dataFile = DataFileName(slot);
         FileStamp dataStamp = Hashing.StampBytes(dataBytes);
         FileStamp infoStamp = Hashing.StampBytes(infoBytes);
+        bool hasDynamicLocations = dynamicLocationsBytes != null && dynamicLocationsBytes.Length > 0;
+        string dynamicLocationsSha = hasDynamicLocations ? Hashing.Sha256Hex(dynamicLocationsBytes) : string.Empty;
+        long dynamicLocationsSize = hasDynamicLocations ? dynamicLocationsBytes.LongLength : 0L;
+        int dynamicLocationCount = summary.DynamicMineCount + summary.DynamicVolcanoCount;
+        if (summary.DynamicSerializationMode == DynamicLocationSnapshot.SerializationMode && dynamicLocationCount > 0 && !hasDynamicLocations)
+            throw new InvalidOperationException("generated locations were detected but their sidecar is empty");
+        if (hasDynamicLocations)
+        {
+            XmlProbeResult dynamicProbe = XmlRootProbe.Probe(dynamicLocationsBytes);
+            if (!dynamicProbe.Ok || dynamicProbe.RootName != DataRootName || dynamicProbe.ElementCount <= 1)
+                throw new InvalidOperationException("generated-location sidecar failed XML validation: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+        }
 
         byte[] manifestBytes = FtmSidecarStore.BuildManifest(ftmSet);
         string ftmManifestSha = Hashing.Sha256Hex(manifestBytes);
@@ -165,6 +179,9 @@ internal static class GenerationFiles
             ["dynamicSerializationMode"] = summary.DynamicSerializationMode,
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
+            ["dynamicLocationsFile"] = hasDynamicLocations ? DynamicLocationsFileName : string.Empty,
+            ["dynamicLocationsSize"] = dynamicLocationsSize.ToString(CultureInfo.InvariantCulture),
+            ["dynamicLocationsSha256"] = dynamicLocationsSha,
             ["snapshotValidationStatus"] = summary.SnapshotValidationStatus,
             ["ftmOwnerCount"] = summary.FtmOwnerCount.ToString(CultureInfo.InvariantCulture),
             ["dataFile"] = dataFile,
@@ -238,6 +255,8 @@ internal static class GenerationFiles
             ["infoSize"] = infoStamp.Size.ToString(CultureInfo.InvariantCulture),
             ["ftmManifestSha256"] = ftmManifestSha,
             ["ftmCount"] = ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture),
+            ["dynamicLocationsSha256"] = dynamicLocationsSha,
+            ["dynamicLocationsSize"] = dynamicLocationsSize.ToString(CultureInfo.InvariantCulture),
         };
 
         var build = new GenerationBuild
@@ -249,6 +268,8 @@ internal static class GenerationFiles
         // READY must be written last; it lives outside Files and is added by the store after checks.
         build.Files[dataFile] = dataBytes;
         build.Files[InfoFileName] = infoBytes;
+        if (hasDynamicLocations)
+            build.Files[DynamicLocationsFileName] = dynamicLocationsBytes;
         for (int index = 0; index < ftmSet.Entries.Count; index++)
         {
             build.Files[FtmSidecarStore.StoredPathFor(index)] = ftmSet.Payloads[index];
@@ -285,6 +306,8 @@ internal sealed class GenerationVerifyResult
     public string DataSha256 => this.Meta != null ? KeyValueFile.Get(this.Meta, "dataSha256") : string.Empty;
 
     public string DataPath => this.Meta != null ? Path.Combine(this.Dir, KeyValueFile.Get(this.Meta, "dataFile")) : string.Empty;
+
+    public string DynamicLocationsPath => Path.Combine(this.Dir, GenerationFiles.DynamicLocationsFileName);
 
     public string DisplayName
     {
@@ -487,6 +510,35 @@ internal static class GenerationVerifier
         catch (Exception ex)
         {
             return Fail(result, "io-error", "cannot read generation files: " + ex.Message);
+        }
+
+        string dynamicMode = KeyValueFile.Get(meta, "dynamicSerializationMode");
+        int dynamicMineCount = KeyValueFile.GetInt(meta, "dynamicMineCount", 0);
+        int dynamicVolcanoCount = KeyValueFile.GetInt(meta, "dynamicVolcanoCount", 0);
+        if (dynamicMineCount < 0 || dynamicVolcanoCount < 0 || dynamicMineCount > 10000 || dynamicVolcanoCount > 10000)
+        {
+            return Fail(result, "dynamic-location-invalid", "dynamic location counts are invalid");
+        }
+        if (dynamicMode == DynamicLocationSnapshot.SerializationMode && dynamicMineCount + dynamicVolcanoCount > 0)
+        {
+            if (KeyValueFile.Get(meta, "dynamicLocationsFile") != GenerationFiles.DynamicLocationsFileName)
+                return Fail(result, "dynamic-location-invalid", "generated-location sidecar filename is missing or unexpected");
+            string dynamicPath = Path.Combine(dir, GenerationFiles.DynamicLocationsFileName);
+            if (!File.Exists(dynamicPath))
+                return Fail(result, "incomplete", "generated-location sidecar is missing");
+            try
+            {
+                FileStamp dynamicStamp = Hashing.StampFile(dynamicPath);
+                if (!StampMatches(meta, "dynamicLocations", dynamicStamp) || !StampMatches(ready, "dynamicLocations", dynamicStamp))
+                    return Fail(result, "hash-mismatch", "generated-location sidecar size/SHA-256 does not match metadata");
+                XmlProbeResult dynamicProbe = XmlRootProbe.ProbeFile(dynamicPath);
+                if (!dynamicProbe.Ok || dynamicProbe.RootName != GenerationFiles.DataRootName || dynamicProbe.ElementCount <= 1)
+                    return Fail(result, "xml-invalid", "generated-location sidecar XML is invalid: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+            }
+            catch (Exception ex)
+            {
+                return Fail(result, "io-error", "cannot read generated-location sidecar: " + ex.Message);
+            }
         }
 
         string ftmPath = FileOps.ResolveUnder(dir, FtmSidecarStore.ManifestRelPath);

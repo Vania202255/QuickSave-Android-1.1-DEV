@@ -34,7 +34,8 @@ internal static class Program
         Run("busy guard single flight", TestBusyGuard);
         Run("XML root probe", TestXmlProbe);
         Run("load staging deletion requires exact ownership marker", TestLoadStagingOwnership);
-        Run("generation build and verify includes runtime state", TestGenerationVerify);
+        Run("generation build and verify includes runtime and dynamic location sidecar", TestGenerationVerify);
+        Run("tampered generated-location sidecar is rejected", TestDynamicLocationSidecarTamper);
         Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
         Run("invalid runtime metadata is rejected", TestInvalidRuntimeMetadataRejected);
         Run("format 2 without runtime state is rejected", TestFormat2MissingRuntimeStateRejected);
@@ -190,7 +191,9 @@ internal static class Program
             DataProbe = XmlRootProbe.Probe(data),
             InfoProbe = XmlRootProbe.Probe(info),
         };
-        return GenerationFiles.Build(slot, nonce, txId, data, info, ftm ?? new FtmSidecarSet(), summary);
+        byte[] dynamicLocations = Encoding.UTF8.GetBytes("<SaveGame><locations><GameLocation /></locations></SaveGame>");
+        summary.DynamicSerializationMode = DynamicLocationSnapshot.SerializationMode;
+        return GenerationFiles.Build(slot, nonce, txId, data, info, dynamicLocations, ftm ?? new FtmSidecarSet(), summary);
     }
 
     private static void WriteStaging(string dir, GenerationBuild build)
@@ -496,6 +499,8 @@ internal static class Program
         AssertEqual("n1", ok.Nonce, "nonce");
         AssertEqual(GenerationFiles.DataFileName(Slot), Path.GetFileName(ok.DataPath), "data file name");
         AssertEqual(0, ok.FtmEntries.Count, "empty ftm count");
+        Assert(File.Exists(ok.DynamicLocationsPath), "generated-location sidecar exists");
+        AssertEqual(GenerationFiles.DynamicLocationsFileName, Path.GetFileName(ok.DynamicLocationsPath), "dynamic sidecar filename");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "format"), "generation format version");
         AssertEqual("1430", KeyValueFile.Get(ok.Meta!, "timeOfDay"), "runtime time metadata");
         AssertEqual("Farm", KeyValueFile.Get(ok.Meta!, "locationName"), "runtime location metadata");
@@ -522,6 +527,19 @@ internal static class Program
         Dictionary<string, string> ready = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
         ready["metaSha256"] = Hashing.Sha256Hex(File.ReadAllBytes(metaPath));
         FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.ReadyFileName), KeyValueFile.SerializeToBytes(ready));
+    }
+
+    private static void TestDynamicLocationSidecarTamper()
+    {
+        string dir = NewDir("dynamic-sidecar-tamper");
+        GenerationBuild build = Build(Slot, "n-sidecar", "t-sidecar");
+        string genDir = Path.Combine(dir, "gen");
+        WriteStaging(genDir, build);
+        string sidecar = Path.Combine(genDir, GenerationFiles.DynamicLocationsFileName);
+        File.WriteAllText(sidecar, "<SaveGame><locations><Changed /></locations></SaveGame>");
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "tampered dynamic sidecar must be rejected");
+        AssertEqual("hash-mismatch", result.Code, "dynamic sidecar hash mismatch code");
     }
 
     private static void TestLegacyGenerationVerify()
@@ -649,7 +667,7 @@ internal static class Program
         // Build itself refuses wrong roots up front.
         byte[] data = Encoding.UTF8.GetBytes("<SaveGame/>");
         var summary = new GenerationSummary { DataProbe = XmlRootProbe.Probe(data), InfoProbe = XmlRootProbe.Probe(Encoding.UTF8.GetBytes("<SaveGameInfo/>")) };
-        AssertThrows<InvalidOperationException>(() => GenerationFiles.Build(Slot, "n", "t", data, Encoding.UTF8.GetBytes("<SaveGameInfo/>"), new FtmSidecarSet(), summary), "Build rejects wrong info root");
+        AssertThrows<InvalidOperationException>(() => GenerationFiles.Build(Slot, "n", "t", data, Encoding.UTF8.GetBytes("<SaveGameInfo/>"), Array.Empty<byte>(), new FtmSidecarSet(), summary), "Build rejects wrong info root");
     }
 
     private static void TestCommitFirst()

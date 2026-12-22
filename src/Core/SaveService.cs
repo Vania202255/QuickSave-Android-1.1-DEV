@@ -226,7 +226,7 @@ internal sealed class SaveService
             string nonce = Guid.NewGuid().ToString("N");
             payload.Summary.FtmOwnerCount = ftmOwners.Count;
             payload.Summary.FtmOwnerPaths = ftmOwners.ToArray();
-            GenerationBuild build = GenerationFiles.Build(slot, nonce, txId, payload.DataBytes, payload.InfoBytes, ftmSet, payload.Summary);
+            GenerationBuild build = GenerationFiles.Build(slot, nonce, txId, payload.DataBytes, payload.InfoBytes, payload.DynamicLocationsBytes, ftmSet, payload.Summary);
             ModLog.Info("[" + attempt + "] committing generation to slot '" + slot + "' (tx=" + txId + ", nonce=" + nonce + ").");
             CommitResult commit = store.Commit(slot, build, txId, nonce, this.Diagnostics);
             if (!commit.Ok)
@@ -454,16 +454,21 @@ internal sealed class SaveService
             int generationVolcanoCount = KeyValueFile.GetInt(generationMeta, "dynamicVolcanoCount", 0);
             bool runtimeTargetsGeneratedDungeon = load.RuntimeState != null
                 && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName);
-            bool embeddedGeneratedLocations = string.Equals(dynamicSerializationMode, "active-generated-locations-in-vanilla-savegraph", StringComparison.Ordinal);
+            bool sidecarGeneratedLocations = string.Equals(dynamicSerializationMode, DynamicLocationSnapshot.SerializationMode, StringComparison.Ordinal);
             bool legacyLocationsOnly = string.Equals(dynamicSerializationMode, "vanilla-locations-only", StringComparison.Ordinal);
-            if ((generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon)
-                && !embeddedGeneratedLocations && !legacyLocationsOnly)
+            bool hasDynamicLocations = generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon;
+            if (hasDynamicLocations && !sidecarGeneratedLocations && !legacyLocationsOnly)
             {
-                throw new LoadAbortedException("this generation uses an unknown generated-location serialization mode; refusing to load it (the original save is unchanged)");
+                throw new LoadAbortedException("unsafe legacy generation embeds dynamic dungeon objects in the vanilla XML; this build refuses it because Stardew deserializes that graph on a worker thread. Create a new QuickSave with the sidecar build. The original save is unchanged.");
             }
-            if (legacyLocationsOnly && (generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon))
+            if (sidecarGeneratedLocations && generationMineCount + generationVolcanoCount > 0
+                && !File.Exists(selection.Generation.DynamicLocationsPath))
             {
-                ModLog.Warn("[" + attempt + "] this is a legacy locations-only generation: dynamic floors were not embedded, so the game may regenerate them and the result must remain LOAD PARTIAL unless the full audit matches.");
+                throw new LoadAbortedException("generated-location sidecar is missing; refusing to load an incomplete snapshot");
+            }
+            if (legacyLocationsOnly && hasDynamicLocations)
+            {
+                ModLog.Warn("[" + attempt + "] legacy locations-only generation has no generated-floor sidecar; floors may be regenerated and this load cannot be exact.");
             }
 
             // 1. Restore FTM sidecars into the live Mods folders before LoadingEvent so
@@ -759,7 +764,7 @@ internal sealed class SaveService
     {
         Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
         string version = KeyValueFile.Get(meta, "dynamicStateVersion");
-        if (version != "1" && version != "2")
+        if (version != "1" && version != "2" && version != "3")
         {
             load.DynamicStateVerified = true;
             load.DynamicStateComplete = false;
@@ -775,7 +780,7 @@ internal sealed class SaveService
             && expectedVolcano == restored.VolcanoCount;
 
         bool namesMatch = true;
-        if (version == "2")
+        if (version == "2" || version == "3")
         {
             string[]? expectedMineNames = ReadDynamicNames(meta, "dynamicMine", expectedMines);
             string[]? expectedVolcanoNames = ReadDynamicNames(meta, "dynamicVolcano", expectedVolcano);
@@ -835,19 +840,22 @@ internal sealed class SaveService
             auditError = "generation has no supported dungeon content fingerprint; create a new quick save";
         }
 
-        load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0 && (version == "1" || namesMatch);
+        if (version == "3" && !load.DynamicSidecarRestored)
+            namesMatch = false;
+
+        load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0 && namesMatch && (version != "3" || load.DynamicSidecarRestored);
         // The current audit intentionally does not yet fingerprint every map tile,
         // tile action/switch property, or full monster AI state. A matching partial
         // fingerprint is useful evidence, but must never be promoted to exact restore.
         bool auditCoverageComplete = auditVerified && auditCount == 0;
-        load.DynamicStateComplete = countsMatch && namesMatch && auditCoverageComplete;
+        load.DynamicStateComplete = countsMatch && namesMatch && auditCoverageComplete && load.DynamicSidecarRestored;
 
         if (load.DynamicStateComplete)
         {
             load.DynamicStateError = string.Empty;
             ModLog.Info("[" + load.Attempt + "] dynamic location state restored: expectedMineLevels=" + expectedMines.ToString(CultureInfo.InvariantCulture)
                 + ", expectedVolcanoLevels=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
-                + (version == "2" ? ", exactNames=verified" : ", exactNames=legacy-count-only") + ", dungeonFingerprint=verified; " + restored.Describe());
+                + (version == "2" || version == "3" ? ", exactNames=verified" : ", exactNames=legacy-count-only") + ", dungeonFingerprint=verified; " + restored.Describe());
         }
         else
         {
@@ -1055,21 +1063,66 @@ internal sealed class SaveService
     public void OnLoadStageChanged(string newStage)
     {
         ActiveLoad? load = this.activeLoad;
-        if (load == null
-            || (!string.Equals(newStage, "Preloaded", StringComparison.Ordinal) && !string.Equals(newStage, "Loaded", StringComparison.Ordinal)))
+        if (load == null)
+            return;
+
+        if (!string.Equals(newStage, "SaveAddedLocations", StringComparison.Ordinal)
+            && !string.Equals(newStage, "SaveLoadedLocations", StringComparison.Ordinal)
+            && !string.Equals(newStage, "Preloaded", StringComparison.Ordinal)
+            && !string.Equals(newStage, "Loaded", StringComparison.Ordinal))
+            return;
+
+        this.LogCompatibilityState(load, "LoadStageChanged:" + newStage);
+        ModLog.Info("[" + load.Attempt + "] LoadStageChanged observed stage=" + newStage + ".");
+
+        if (string.Equals(newStage, "SaveAddedLocations", StringComparison.Ordinal))
         {
+            Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
+            int mineCount = KeyValueFile.GetInt(meta, "dynamicMineCount", 0);
+            int volcanoCount = KeyValueFile.GetInt(meta, "dynamicVolcanoCount", 0);
+            string mode = KeyValueFile.Get(meta, "dynamicSerializationMode");
+            if (mineCount + volcanoCount == 0)
+            {
+                load.DynamicSidecarRestored = true;
+                ModLog.Info("[" + load.Attempt + "] no generated dungeon sidecar is required for this generation.");
+                return;
+            }
+
+            if (!string.Equals(mode, DynamicLocationSnapshot.SerializationMode, StringComparison.Ordinal))
+            {
+                load.DynamicSidecarRestored = false;
+                load.DynamicStateError = "this generation has no safe main-thread generated-location sidecar";
+                ModLog.Warn("[" + load.Attempt + "] " + load.DynamicStateError);
+                return;
+            }
+
+            try
+            {
+                DynamicLocationRestoreResult restored = DynamicLocationSnapshot.RestoreFromSidecar(load.Selection.Generation!.DynamicLocationsPath);
+                load.DynamicSidecarRestored = true;
+                ModLog.Info("[" + load.Attempt + "] generated-location sidecar applied at SaveAddedLocations: " + restored.Describe() + ".");
+            }
+            catch (Exception ex)
+            {
+                load.DynamicSidecarRestored = false;
+                load.DynamicStateError = "generated-location sidecar restore failed: " + ex.GetType().Name + ": " + ex.Message;
+                ModLog.Error("[" + load.Attempt + "] " + load.DynamicStateError + " | " + ex);
+                // Let vanilla loading continue so the player can still return to a usable
+                // world; the result will be explicitly marked partial and never reported exact.
+            }
             return;
         }
 
-        this.LogCompatibilityState(load, "LoadStageChanged:" + newStage);
-        ModLog.Info("[" + load.Attempt + "] LoadStageChanged observed stage=" + newStage + "; preparing compatibility state.");
+        if (string.Equals(newStage, "SaveLoadedLocations", StringComparison.Ordinal))
+        {
+            this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
+            return;
+        }
 
         if (string.Equals(newStage, "Preloaded", StringComparison.Ordinal))
         {
-            DynamicLocationSnapshot.RestoreFromLoadedWorld();
             this.RestoreSaveNameBeforeModHandlers(load);
             this.ApplyRuntimeSnapshotState(load, "LoadStageChanged:Preloaded");
-            this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
             return;
         }
 
@@ -1642,6 +1695,8 @@ internal sealed class SaveService
         public bool RuntimeStateFinalized;
 
         public string RuntimeStateError = string.Empty;
+
+        public bool DynamicSidecarRestored;
 
         public bool DynamicStateVerified;
 
