@@ -175,7 +175,7 @@ internal static class GenerationFiles
             ["playerX"] = summary.PlayerX.ToString("R", CultureInfo.InvariantCulture),
             ["playerY"] = summary.PlayerY.ToString("R", CultureInfo.InvariantCulture),
             ["facingDirection"] = summary.FacingDirection.ToString(CultureInfo.InvariantCulture),
-            ["dynamicStateVersion"] = "2",
+            ["dynamicStateVersion"] = "3",
             ["dynamicSerializationMode"] = summary.DynamicSerializationMode,
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),

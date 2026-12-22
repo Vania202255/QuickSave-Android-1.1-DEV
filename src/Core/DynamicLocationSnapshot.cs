@@ -44,6 +44,9 @@ internal static class DynamicLocationSnapshot
         return result;
     }
 
+    /// <summary>Locations inspected by the polymorphic type audit and FTM extraction, including generated sidecar floors.</summary>
+    public static List<GameLocation> BuildSerializedLocations() => BuildLiveLocations();
+
     /// <summary>Only ordinary registered locations belong in Stardew's worker-thread XML graph.</summary>
     public static List<GameLocation> BuildVanillaSaveLocations()
     {
