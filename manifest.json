@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.4.9-test.1",
-  "Description": "Test build: generated MineShaft and VolcanoDungeon caches are no longer embedded in vanilla SaveGame XML. Target floors are regenerated on load and reported partial until full dungeon sidecar restoration is implemented. Android runtime validation required.",
+  "Version": "1.5.0-test.1",
+  "Description": "Test build: includes the live generated MineShaft and VolcanoDungeon floor instances in the vanilla SaveGame graph, then reattaches them after loading. Object/character state is verified; exact map tile deltas and transient debris are not yet guaranteed. Android runtime testing required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
