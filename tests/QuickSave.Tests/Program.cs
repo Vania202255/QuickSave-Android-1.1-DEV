@@ -192,7 +192,7 @@ internal static class Program
             InfoProbe = XmlRootProbe.Probe(info),
         };
         byte[] dynamicLocations = Encoding.UTF8.GetBytes("<SaveGame><locations><GameLocation /></locations></SaveGame>");
-        summary.DynamicSerializationMode = DynamicLocationSnapshot.SerializationMode;
+        summary.DynamicSerializationMode = GenerationFiles.DynamicSerializationMode;
         return GenerationFiles.Build(slot, nonce, txId, data, info, dynamicLocations, ftm ?? new FtmSidecarSet(), summary);
     }
 

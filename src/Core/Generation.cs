@@ -102,6 +102,7 @@ internal static class GenerationFiles
     public const string DataRootName = "SaveGame";
     public const string InfoRootName = "Farmer";
     public const string DynamicLocationsFileName = "DynamicLocations.xml";
+    public const string DynamicSerializationMode = "generated-location-sidecar-main-thread";
 
     public static string DataFileName(string slot)
     {
@@ -136,11 +137,11 @@ internal static class GenerationFiles
         string dataFile = DataFileName(slot);
         FileStamp dataStamp = Hashing.StampBytes(dataBytes);
         FileStamp infoStamp = Hashing.StampBytes(infoBytes);
-        bool hasDynamicLocations = dynamicLocationsBytes != null && dynamicLocationsBytes.Length > 0;
+        bool hasDynamicLocations = dynamicLocationsBytes.Length > 0;
         string dynamicLocationsSha = hasDynamicLocations ? Hashing.Sha256Hex(dynamicLocationsBytes) : string.Empty;
         long dynamicLocationsSize = hasDynamicLocations ? dynamicLocationsBytes.LongLength : 0L;
         int dynamicLocationCount = summary.DynamicMineCount + summary.DynamicVolcanoCount;
-        if (summary.DynamicSerializationMode == DynamicLocationSnapshot.SerializationMode && dynamicLocationCount > 0 && !hasDynamicLocations)
+        if (summary.DynamicSerializationMode == DynamicSerializationMode && dynamicLocationCount > 0 && !hasDynamicLocations)
             throw new InvalidOperationException("generated locations were detected but their sidecar is empty");
         if (hasDynamicLocations)
         {
