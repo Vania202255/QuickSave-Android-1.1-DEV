@@ -674,6 +674,8 @@ internal sealed class SaveService
         {
             ModLog.Warn("[" + load.Attempt + "] SMAPI CurrentSavePath is still unavailable before SaveLoaded handlers (saveName='" + original + "', uniqueId=" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + "). Mods reading save-local paths may fail.");
         }
+
+        this.LogCompatibilityState(load, "PreloadedAfterSaveNameRestore");
     }
 
     private void LogCompatibilityState(ActiveLoad load, string stage)
