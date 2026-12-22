@@ -43,6 +43,9 @@ internal sealed class GenerationSummary
 
     public int DynamicVolcanoCount { get; set; }
 
+    /// <summary>Serialization strategy used for generated dungeon locations.</summary>
+    public string DynamicSerializationMode { get; set; } = "vanilla-locations-only";
+
     public string[] DynamicMineNames { get; set; } = Array.Empty<string>();
 
     public string[] DynamicVolcanoNames { get; set; } = Array.Empty<string>();
@@ -159,6 +162,7 @@ internal static class GenerationFiles
             ["playerY"] = summary.PlayerY.ToString("R", CultureInfo.InvariantCulture),
             ["facingDirection"] = summary.FacingDirection.ToString(CultureInfo.InvariantCulture),
             ["dynamicStateVersion"] = "2",
+            ["dynamicSerializationMode"] = summary.DynamicSerializationMode,
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
             ["snapshotValidationStatus"] = summary.SnapshotValidationStatus,

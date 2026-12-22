@@ -60,8 +60,9 @@ internal static class SnapshotBuilder
             player.gameVersionLabel = Game1.versionLabel;
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
+            List<GameLocation> liveLocations = DynamicLocationSnapshot.BuildLiveLocations();
             List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
-            List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(serializedLocations);
+            List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(liveLocations);
             foreach (DungeonLocationState state in dungeonState)
             {
                 ModLog.Info("Dungeon audit captured (read-only): " + state.LocationName + " type=" + state.RuntimeType
@@ -69,13 +70,13 @@ internal static class SnapshotBuilder
                     + ", collections=[" + string.Join(",", state.Counts.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value.ToString(CultureInfo.InvariantCulture)))
                     + "], fingerprint=" + state.Digest + ".");
             }
-            string[] dynamicMineNames = serializedLocations.OfType<MineShaft>()
+            string[] dynamicMineNames = liveLocations.OfType<MineShaft>()
                 .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
                 .Select(location => location.NameOrUniqueName)
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray();
-            string[] dynamicVolcanoNames = serializedLocations.OfType<VolcanoDungeon>()
+            string[] dynamicVolcanoNames = liveLocations.OfType<VolcanoDungeon>()
                 .Where(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName))
                 .Select(location => location.NameOrUniqueName)
                 .Distinct(StringComparer.Ordinal)
