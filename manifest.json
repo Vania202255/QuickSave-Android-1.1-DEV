@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.4.8-test.1",
-  "Description": "Test build: passive dungeon-content fingerprints compare generated mine and volcano floors before save and after load. The audit is read-only; Android runtime validation required.",
+  "Version": "1.4.8-test.2",
+  "Description": "Test build: read-only dungeon fingerprints and fail-closed load status. Generated floors remain LOAD PARTIAL until map tiles, tile actions and full monster state are verified. Android runtime validation required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
