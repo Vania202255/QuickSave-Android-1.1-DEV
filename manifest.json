@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.4.2-test.1",
-  "Description": "Test build: transactional quick saves with exact dynamic mine/volcano location verification and early save-path restoration for mod compatibility. Android runtime validation required.",
+  "Version": "1.4.3-test.1",
+  "Description": "Test build: transactional quick saves with exact dynamic mine/volcano verification and detailed staged-load compatibility tracing for save paths and lifecycle events. Android runtime validation required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
