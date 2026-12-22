@@ -92,10 +92,18 @@ internal static class SnapshotBuilder
                 throw new InvalidOperationException("serialized SaveGameInfo failed the XML check: " + (infoProbe.Ok ? "root is " + infoProbe.RootName : infoProbe.Error));
             }
 
-            if (verifyRoundTrip)
+            // Generated MineShaft/VolcanoDungeon instances are the highest-risk part of
+            // mid-day snapshots. Always deserialize these snapshots before committing,
+            // even when the optional full round-trip setting is disabled.
+            bool hasGeneratedLocations = dynamicMineCount > 0 || dynamicVolcanoCount > 0;
+            bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
+            if (verifyThisSnapshot)
             {
                 VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe);
-                ModLog.Debug(diagnostics, "Snapshot round-trip deserialization succeeded.");
+                ModLog.Info("Snapshot round-trip deserialization succeeded (reason="
+                    + (hasGeneratedLocations ? "generated dynamic locations" : "config")
+                    + ", mineLevels=" + dynamicMineCount.ToString(CultureInfo.InvariantCulture)
+                    + ", volcanoLevels=" + dynamicVolcanoCount.ToString(CultureInfo.InvariantCulture) + ").");
             }
 
             return new SnapshotPayload
