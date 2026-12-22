@@ -84,6 +84,26 @@ internal static class SnapshotBuilder
                 .ToArray();
             int dynamicMineCount = dynamicMineNames.Length;
             int dynamicVolcanoCount = dynamicVolcanoNames.Length;
+            string[] serializedMineNames = serializedLocations.OfType<MineShaft>()
+                .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
+                .Select(location => location.NameOrUniqueName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            string[] serializedVolcanoNames = serializedLocations.OfType<VolcanoDungeon>()
+                .Where(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName))
+                .Select(location => location.NameOrUniqueName)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToArray();
+            if (!serializedMineNames.SequenceEqual(dynamicMineNames, StringComparer.Ordinal)
+                || !serializedVolcanoNames.SequenceEqual(dynamicVolcanoNames, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException("generated dungeon floor enumeration is incomplete: live mines=["
+                    + string.Join(",", dynamicMineNames) + "], serialized mines=[" + string.Join(",", serializedMineNames)
+                    + "], live volcano=[" + string.Join(",", dynamicVolcanoNames) + "], serialized volcano=["
+                    + string.Join(",", serializedVolcanoNames) + "]");
+            }
             SaveGame snapshot = BuildSaveGame(team, serializedLocations);
 
             byte[] dataBytes = Serialize(snapshot);
