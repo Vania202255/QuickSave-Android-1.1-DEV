@@ -92,7 +92,7 @@ public sealed class ModEntry : Mod
                 b.AppendLine("Report trigger: " + reason);
                 b.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
                 b.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
-                b.AppendLine("Game: " + Constants.GameVersion);
+                b.AppendLine("Game: " + (typeof(Game1).Assembly.GetName().Version?.ToString() ?? "unknown"));
                 b.AppendLine("SMAPI: " + Constants.ApiVersion);
                 b.AppendLine("Platform: " + Environment.OSVersion);
                 b.AppendLine("World ready: " + Context.IsWorldReady);
@@ -109,7 +109,7 @@ public sealed class ModEntry : Mod
                     var m = mod.Manifest;
                     b.AppendLine("MOD | " + m.UniqueID + " | " + m.Name + " | " + m.Version + " | " + m.Author);
                     foreach (var dep in m.Dependencies)
-                        b.AppendLine("  DEP | " + dep.UniqueID + " | required=" + dep.IsRequired + " | minimum=" + dep.MinimumVersion + " | updateKey=" + dep.UpdateKeys);
+                        b.AppendLine("  DEP | " + dep.UniqueID + " | required=" + dep.IsRequired + " | minimum=" + dep.MinimumVersion);
                 }
                 b.AppendLine();
                 b.AppendLine("=== OBSERVED EVENT COUNTS ===");
