@@ -25,11 +25,14 @@ public sealed class ModEntry : Mod
     private readonly List<string> locationDetails = new();
     private readonly List<string> worldChangeDetails = new();
     private readonly DateTime startedUtc = DateTime.UtcNow;
+    private LocationStateRecorder? locationRecorder;
 
     public override void Entry(IModHelper helper)
     {
         this.Record("SMAPI mod Entry");
         new FailureTraceRecorder(this.Helper, this.Monitor).Start();
+        this.locationRecorder = new LocationStateRecorder(this.Helper);
+        this.locationRecorder.Start();
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         helper.Events.GameLoop.Saving += this.OnSaving;
@@ -262,6 +265,11 @@ public sealed class ModEntry : Mod
             b.AppendLine();
             b.AppendLine("=== WORLD CONTENT CHANGES ===");
             foreach (string line in worldSnapshot) b.AppendLine(line);
+            b.AppendLine();
+            b.AppendLine("=== LOCATION STATE SNAPSHOTS (bounded, read-only) ===");
+            b.AppendLine("Captures loaded/current location state at load, warp, world-list changes, and every 10 seconds.");
+            if (this.locationRecorder != null)
+                foreach (string line in this.locationRecorder.GetSnapshot()) b.AppendLine(line);
             b.AppendLine();
             b.AppendLine("=== EVENT TIMELINE (bounded) ===");
             foreach (string line in timelineSnapshot) b.AppendLine(line);
