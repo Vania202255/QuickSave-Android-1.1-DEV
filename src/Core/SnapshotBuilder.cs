@@ -60,7 +60,10 @@ internal static class SnapshotBuilder
             player.gameVersionLabel = Game1.versionLabel;
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
-            SaveGame snapshot = BuildSaveGame(team);
+            List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildSerializedLocations();
+            int dynamicMineCount = serializedLocations.OfType<MineShaft>().Count(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName));
+            int dynamicVolcanoCount = serializedLocations.OfType<VolcanoDungeon>().Count(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName));
+            SaveGame snapshot = BuildSaveGame(team, serializedLocations);
 
             byte[] dataBytes = Serialize(snapshot);
             byte[] infoBytes = Serialize(player);
@@ -103,6 +106,8 @@ internal static class SnapshotBuilder
                     PlayerX = player.Position.X,
                     PlayerY = player.Position.Y,
                     FacingDirection = player.FacingDirection,
+                    DynamicMineCount = dynamicMineCount,
+                    DynamicVolcanoCount = dynamicVolcanoCount,
                     DataProbe = dataProbe,
                     InfoProbe = infoProbe,
                 },
@@ -150,14 +155,14 @@ internal static class SnapshotBuilder
         }
     }
 
-    private static SaveGame BuildSaveGame(FarmerTeam team)
+    private static SaveGame BuildSaveGame(FarmerTeam team, List<GameLocation> serializedLocations)
     {
         Farm farm = Game1.getFarm() ?? throw new InvalidOperationException("the farm location is missing");
         var snapshot = new SaveGame
         {
             player = Game1.player,
             farmhands = new List<Farmer>(Game1.netWorldState.Value.farmhandData.Values),
-            locations = new List<GameLocation>(Game1.locations),
+            locations = serializedLocations,
             currentSeason = Game1.currentSeason,
             samBandName = Game1.samBandName,
             broadcastedMail = new HashSet<string>(team.broadcastedMail),
