@@ -60,7 +60,7 @@ public sealed class ModEntry : Mod
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
 
-        this.Monitor.Log("QuickSave Android 1.4.8-test.2 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+        this.Monitor.Log("QuickSave Android 1.4.9-test.1 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
     }
 
     /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>
