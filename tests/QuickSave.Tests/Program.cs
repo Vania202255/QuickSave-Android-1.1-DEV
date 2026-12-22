@@ -631,6 +631,10 @@ internal static class Program
         Assert(!Directory.Exists(store.PreviousDir(Slot)), "no previous");
         Assert(!Directory.Exists(store.StagingDir(Slot)), "staging removed");
         Assert(!File.Exists(store.JournalPath(Slot)), "journal removed");
+        Assert(Directory.Exists(store.ModDataRoot), "ModData namespace created");
+        Assert(Directory.Exists(store.WorldStateRoot), "WorldState namespace created");
+        Assert(Directory.Exists(store.DiagnosticsRoot), "Diagnostics namespace created");
+        Assert(Directory.Exists(store.TransactionsRoot), "Transactions namespace created");
         AssertEqual(0, active.FtmEntries.Count, "empty ftm entries");
     }
 
