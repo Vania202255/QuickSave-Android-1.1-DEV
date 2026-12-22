@@ -58,6 +58,7 @@ internal static class Program
         Run("load selection prefers active, falls back to previous", TestLoadSelection);
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
+        Run("FTM capture ignores temporary staging sidecars", TestFtmCaptureIgnoresTempStagingSidecars);
         Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
         Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
@@ -961,13 +962,31 @@ internal static class Program
         AssertEqual(2, owners.Count, "two FTM owners found");
         AssertEqual("FarmTypeManager", owners[0], "FTM mod owner");
         AssertEqual("Packs/MyPack", owners[1], "content pack owner");
-        FtmSidecarSet set = FtmSidecarStore.CaptureLive(mods, owners, false);
+        FtmSidecarSet set = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(2, set.Entries.Count, "captured only QuickSave sidecars");
         AssertEqual("FarmTypeManager", set.Entries[0].Owner, "entry 0 owner");
         AssertEqual(Slot + "_QuickSave_SaveData.save", set.Entries[0].FileName, "entry 0 file");
         AssertEqual("Packs/MyPack", set.Entries[1].Owner, "entry 1 owner");
         Assert(set.Entries[0].Sha256.Length == 64, "sha recorded");
         AssertEqual(0, FtmSidecarStore.FindFtmOwners(Path.Combine(dir, "does-not-exist"), false).Count, "missing root");
+    }
+
+    private static void TestFtmCaptureIgnoresTempStagingSidecars()
+    {
+        string dir = NewDir("ftm-ignore-temp");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+
+        string ftmData = Path.Combine(mods, "FarmTypeManager", "data");
+        string staleName = "QuickSaveAndroidLoadTemp96c9d9d01606404aa2523dc24c2cbce2_1234567890" + FtmSidecarStore.Suffix;
+        File.WriteAllText(Path.Combine(ftmData, staleName), "stale temporary sidecar");
+
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(2, captured.Entries.Count, "only one current-save sidecar per owner is captured");
+        Assert(!captured.Entries.Any(entry => entry.FileName.StartsWith("QuickSaveAndroidLoadTemp", StringComparison.Ordinal)),
+            "temporary staging sidecar must not enter the generation");
     }
 
     private static void TestFtmMissingSidecarAssessment()
