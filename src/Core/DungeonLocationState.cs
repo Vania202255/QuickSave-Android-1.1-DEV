@@ -19,7 +19,7 @@ internal sealed class DungeonLocationState
 {
     private static readonly string[] Collections =
     {
-        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "debris"
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture"
     };
 
     public string LocationName { get; private set; } = string.Empty;
@@ -63,7 +63,8 @@ internal sealed class DungeonLocationState
                 counts[collectionName] = count;
             }
 
-            string mapPath = Convert.ToString(ReadMember(location, "mapPath"), CultureInfo.InvariantCulture) ?? string.Empty;
+            object? mapPathValue = ReadMember(location, "mapPath");
+            string mapPath = mapPathValue == null ? string.Empty : DescribeScalar(mapPathValue);
             string level = Convert.ToString(ReadMember(location, "mineLevel"), CultureInfo.InvariantCulture)
                 ?? Convert.ToString(ReadMember(location, "level"), CultureInfo.InvariantCulture) ?? string.Empty;
             tokens.Sort(StringComparer.Ordinal);
