@@ -99,7 +99,7 @@ internal static class SnapshotBuilder
             bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
             if (verifyThisSnapshot)
             {
-                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe);
+                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicMineNames, dynamicVolcanoNames);
                 ModLog.Info("Snapshot round-trip deserialization succeeded (reason="
                     + (hasGeneratedLocations ? "generated dynamic locations" : "config")
                     + ", mineLevels=" + dynamicMineCount.ToString(CultureInfo.InvariantCulture)
@@ -393,7 +393,7 @@ internal static class SnapshotBuilder
     /// Optional extra check: the freshly serialized XML must deserialize back into a
     /// SaveGame/Farmer with the same identity. Costs a full extra parse and object graph.
     /// </summary>
-    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe)
+    private static void VerifyRoundTrip(byte[] dataBytes, byte[] infoBytes, XmlProbeResult dataProbe, XmlProbeResult infoProbe, string[] expectedMineNames, string[] expectedVolcanoNames)
     {
         SaveGame? world;
         using (var stream = new MemoryStream(dataBytes, writable: false))
@@ -425,6 +425,30 @@ internal static class SnapshotBuilder
         if (world.player == null || world.locations == null || world.farmhands == null)
         {
             throw new InvalidOperationException("round-trip world is missing core members");
+        }
+
+        string[] actualMineNames = world.locations.OfType<MineShaft>()
+            .Where(location => MineShaft.IsGeneratedLevel(location.NameOrUniqueName))
+            .Select(location => location.NameOrUniqueName)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        string[] actualVolcanoNames = world.locations.OfType<VolcanoDungeon>()
+            .Where(location => VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName))
+            .Select(location => location.NameOrUniqueName)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        if (!actualMineNames.SequenceEqual(expectedMineNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException("round-trip dynamic mine level names mismatch: expected=["
+                + string.Join(",", expectedMineNames) + "], actual=[" + string.Join(",", actualMineNames) + "]");
+        }
+        if (!actualVolcanoNames.SequenceEqual(expectedVolcanoNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal))
+        {
+            throw new InvalidOperationException("round-trip dynamic volcano level names mismatch: expected=["
+                + string.Join(",", expectedVolcanoNames) + "], actual=[" + string.Join(",", actualVolcanoNames) + "]");
         }
 
         if (farmer.Name != Game1.player.Name)
