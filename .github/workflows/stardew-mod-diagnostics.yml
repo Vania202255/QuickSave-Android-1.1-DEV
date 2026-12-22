@@ -11,11 +11,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            StardewModDiagnostics
+          sparse-checkout-cone-mode: true
       - uses: actions/checkout@v4
         with:
           repository: Vania202255/QuickSave-Android-1.1-DEV
           ref: main
           path: reference
+          fetch-depth: 1
+          sparse-checkout: |
+            lib
+          sparse-checkout-cone-mode: true
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
@@ -33,9 +42,9 @@ jobs:
           sha256sum out/StardewModDiagnostics_1.2.0-alpha.1_INSTALL.zip > out/StardewModDiagnostics_1.2.0-alpha.1_INSTALL.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: StardewModDiagnostics_1.1.0-alpha.1_INSTALL
+          name: StardewModDiagnostics_1.2.0-alpha.1_INSTALL
           path: |
-            out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip
-            out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip.sha256
+            out/StardewModDiagnostics_1.2.0-alpha.1_INSTALL.zip
+            out/StardewModDiagnostics_1.2.0-alpha.1_INSTALL.zip.sha256
           retention-days: 14
           if-no-files-found: error
