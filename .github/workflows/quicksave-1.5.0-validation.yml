@@ -1,0 +1,58 @@
+name: QuickSave 1.5.0 work-branch validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [quicksave-1.5.0-dungeon-state-replay]
+    paths:
+      - 'QuickSave.csproj'
+      - 'global.json'
+      - 'src/**'
+      - 'tests/**'
+      - 'lib/**'
+      - 'manifest.json'
+      - 'i18n/**'
+      - 'tools/build_and_test.sh'
+      - '.github/workflows/quicksave-1.5.0-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout build inputs only
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /QuickSave.csproj
+            /global.json
+            /manifest.json
+            /src/
+            /tests/
+            /lib/
+            /i18n/
+            /tools/
+            /.github/
+
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Verify Android references, compile and run offline tests
+        shell: bash
+        run: bash tools/build_and_test.sh
+
+      - name: Report validation boundary
+        if: always()
+        run: |
+          echo "This workflow validates source compilation and offline logic only."
+          echo "It does not run Stardew Valley or prove Android in-game restoration."
