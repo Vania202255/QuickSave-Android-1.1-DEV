@@ -39,7 +39,7 @@ internal sealed class RecoveryResult
 }
 
 /// <summary>
-/// Crash-safe storage for manual quick saves below <c>Saves/QuickSaveAndroid_1.1</c>.
+/// Crash-safe storage for manual quick saves below the resolved private QuickSaveData directory.
 ///
 /// Layout:
 ///   active/&lt;slot&gt;/        committed generation used by the next quick load
@@ -57,7 +57,7 @@ internal sealed class SlotStore
     public const string StoreFolderName = "QuickSaveAndroid_1.1";
     public const string JournalFormat = "1";
 
-    public SlotStore(string savesRoot)
+    public SlotStore(string savesRoot, string? storageRoot = null)
     {
         if (string.IsNullOrWhiteSpace(savesRoot))
         {
@@ -65,7 +65,9 @@ internal sealed class SlotStore
         }
 
         this.SavesRoot = Path.GetFullPath(savesRoot);
-        this.Root = Path.Combine(this.SavesRoot, StoreFolderName);
+        this.Root = string.IsNullOrWhiteSpace(storageRoot)
+            ? Path.Combine(this.SavesRoot, StoreFolderName)
+            : Path.GetFullPath(storageRoot);
         this.ActiveRoot = Path.Combine(this.Root, "active");
         this.PreviousRoot = Path.Combine(this.Root, "previous");
         this.StagingRoot = Path.Combine(this.Root, "staging");
