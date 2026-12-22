@@ -2,7 +2,6 @@ name: Stardew Mod Diagnostics build
 on:
   push:
     branches: [stardew-mod-diagnostics]
-    paths: ['StardewModDiagnostics/**','.github/workflows/stardew-mod-diagnostics.yml']
   workflow_dispatch:
 permissions:
   contents: read
