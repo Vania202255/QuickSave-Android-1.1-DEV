@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.4.7-test.1",
-  "Description": "Test build: generated dungeon XML validation avoids contextless MineShaft map deserialization. Targets regular mines, Skull Cavern floors 1-120, and Volcano Dungeon. Android runtime validation required.",
+  "Version": "1.4.7-test.2",
+  "Description": "Test build: generated dungeon snapshots report partial validation when isolated map/tilesheet context is unavailable. Targets regular mines, Skull Cavern floors 1-120, and Volcano Dungeon. Android runtime validation required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
