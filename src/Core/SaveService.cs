@@ -186,7 +186,9 @@ internal sealed class SaveService
             var ftmSet = new FtmSidecarSet();
             if (this.config.EnableFtmSidecarSnapshots && modsRoot != null && ftmOwners.Count > 0)
             {
-                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, this.Diagnostics);
+                string currentSaveName = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+                string expectedSidecarName = currentSaveName + "_" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + FtmSidecarStore.Suffix;
+                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, expectedSidecarName, this.Diagnostics);
             }
 
             if (modsRoot != null)
@@ -641,6 +643,68 @@ internal sealed class SaveService
         }
     }
 
+    private void RestoreSaveNameBeforeModHandlers(ActiveLoad load)
+    {
+        string? original = load.OriginalSaveName;
+        if (string.IsNullOrWhiteSpace(original))
+        {
+            ModLog.Warn("[" + load.Attempt + "] no original save name is available before SaveLoaded handlers; SMAPI CurrentSavePath may remain unavailable for mods that read save-local data.");
+            return;
+        }
+
+        if (!this.TryRestoreSaveName(original, "[" + load.Attempt + "] before SaveLoaded compatibility handlers"))
+        {
+            ModLog.Warn("[" + load.Attempt + "] could not restore the original save name before SaveLoaded handlers.");
+            return;
+        }
+
+        string? currentSavePath = Constants.CurrentSavePath;
+        if (!string.IsNullOrWhiteSpace(currentSavePath) && Directory.Exists(currentSavePath))
+        {
+            ModLog.Info("[" + load.Attempt + "] SMAPI CurrentSavePath is available before SaveLoaded handlers: '" + currentSavePath + "'.");
+        }
+        else
+        {
+            ModLog.Warn("[" + load.Attempt + "] SMAPI CurrentSavePath is still unavailable before SaveLoaded handlers (saveName='" + original + "', uniqueId=" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + "). Mods reading save-local paths may fail.");
+        }
+    }
+
+    private void AssessDynamicLocationState(ActiveLoad load, DynamicLocationRestoreResult restored)
+    {
+        Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
+        string version = KeyValueFile.Get(meta, "dynamicStateVersion");
+        if (!string.Equals(version, "1", StringComparison.Ordinal))
+        {
+            load.DynamicStateVerified = true;
+            load.DynamicStateComplete = false;
+            load.DynamicStateError = "this generation predates dynamic mine/volcano snapshots; create a new quick save to capture generated floors";
+            ModLog.Warn("[" + load.Attempt + "] dynamic location snapshot is unavailable in this generation; restored runtime location may be regenerated. " + restored.Describe());
+            return;
+        }
+
+        int expectedMines = KeyValueFile.GetInt(meta, "dynamicMineCount", -1);
+        int expectedVolcano = KeyValueFile.GetInt(meta, "dynamicVolcanoCount", -1);
+        load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0;
+        load.DynamicStateComplete = load.DynamicStateVerified
+            && expectedMines == restored.MineCount
+            && expectedVolcano == restored.VolcanoCount;
+
+        if (load.DynamicStateComplete)
+        {
+            load.DynamicStateError = string.Empty;
+            ModLog.Info("[" + load.Attempt + "] dynamic location state restored: expectedMineLevels=" + expectedMines.ToString(CultureInfo.InvariantCulture)
+                + ", expectedVolcanoLevels=" + expectedVolcano.ToString(CultureInfo.InvariantCulture) + "; " + restored.Describe());
+        }
+        else
+        {
+            load.DynamicStateError = "dynamic location count mismatch or invalid metadata (expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
+                + ", restored=" + restored.MineCount.ToString(CultureInfo.InvariantCulture)
+                + "; expected volcano=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
+                + ", restored=" + restored.VolcanoCount.ToString(CultureInfo.InvariantCulture) + ")";
+            ModLog.Warn("[" + load.Attempt + "] " + load.DynamicStateError + "; " + restored.Describe());
+        }
+    }
+
     private void ApplyRuntimeSnapshotState(ActiveLoad load, string stage)
     {
         if (load.RuntimeState == null)
@@ -686,9 +750,10 @@ internal sealed class SaveService
             load.LoadingFlagSet = false;
             EventRaiseResult loadedRaise = this.api.RaiseLoaded();
             bool runtimeStateComplete = load.RuntimeState != null && load.RuntimeStateRestored && load.RuntimeStateFinalized && load.SawDayStarted;
-            bool quickLoadComplete = runtimeStateComplete && load.FtmStateComplete;
+            bool dynamicStateComplete = load.DynamicStateVerified && load.DynamicStateComplete;
+            bool quickLoadComplete = runtimeStateComplete && load.FtmStateComplete && dynamicStateComplete;
             string loadStatus = quickLoadComplete ? "LOAD OK" : "LOAD PARTIAL";
-            ModLog.Info("[" + load.Attempt + "] " + loadStatus + " slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " runtimeState=" + (runtimeStateComplete ? "restored" : (load.RuntimeStateLegacy ? "legacy-missing" : "not-restored")) + " ftmState=" + (load.FtmStateComplete ? "complete" : "partial") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
+            ModLog.Info("[" + load.Attempt + "] " + loadStatus + " slot='" + load.Slot + "' generation=" + load.Selection.Kind + " nonce=" + (load.Selection.Generation?.Nonce ?? "?") + " runtimeState=" + (runtimeStateComplete ? "restored" : (load.RuntimeStateLegacy ? "legacy-missing" : "not-restored")) + " dynamicState=" + (dynamicStateComplete ? "complete" : "partial") + " ftmState=" + (load.FtmStateComplete ? "complete" : "partial") + " durationMs=" + duration.ToString(CultureInfo.InvariantCulture) + " LoadedEvent(handlers=" + loadedRaise.HandlerCount.ToString(CultureInfo.InvariantCulture) + ", failures=" + loadedRaise.Failures.Count.ToString(CultureInfo.InvariantCulture) + ").");
             string name = load.Selection.Generation != null ? KeyValueFile.Get(load.Selection.Generation.Meta ?? new Dictionary<string, string>(), "saveName", load.Selection.Generation.DisplayName) : load.Slot;
             if (!quickLoadComplete)
             {
@@ -696,6 +761,10 @@ internal sealed class SaveService
                 if (!runtimeStateComplete)
                 {
                     partialReasons.Add(load.RuntimeStateLegacy ? "This quick save was created by an older version and has no mid-day state." : (load.RuntimeStateError.Length > 0 ? load.RuntimeStateError : "The mid-day state could not be verified."));
+                }
+                if (!dynamicStateComplete)
+                {
+                    partialReasons.Add(load.DynamicStateError.Length > 0 ? load.DynamicStateError : "Generated mine/volcano location state could not be verified.");
                 }
                 if (!load.FtmStateComplete)
                 {
@@ -804,7 +873,15 @@ internal sealed class SaveService
             return;
         }
 
-        ModLog.Info("[" + load.Attempt + "] LoadStageChanged observed stage=" + newStage + "; attempting early mid-day runtime-state restore.");
+        ModLog.Info("[" + load.Attempt + "] LoadStageChanged observed stage=" + newStage + "; preparing compatibility state.");
+
+        if (string.Equals(newStage, "Preloaded", StringComparison.Ordinal))
+        {
+            DynamicLocationRestoreResult dynamicRestore = DynamicLocationSnapshot.RestoreFromLoadedWorld();
+            this.AssessDynamicLocationState(load, dynamicRestore);
+            this.RestoreSaveNameBeforeModHandlers(load);
+        }
+
         this.ApplyRuntimeSnapshotState(load, "LoadStageChanged:" + newStage);
     }
 
@@ -1368,6 +1445,12 @@ internal sealed class SaveService
         public bool RuntimeStateFinalized;
 
         public string RuntimeStateError = string.Empty;
+
+        public bool DynamicStateVerified;
+
+        public bool DynamicStateComplete;
+
+        public string DynamicStateError = string.Empty;
 
         public bool FtmStateComplete = true;
 
