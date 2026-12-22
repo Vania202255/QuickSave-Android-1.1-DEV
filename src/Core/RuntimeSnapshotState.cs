@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Xna.Framework;
 using StardewValley;
+using StardewValley.Locations;
 
 namespace QuickSave.Core;
 
@@ -59,7 +60,17 @@ internal sealed class RuntimeSnapshotState
         try
         {
             Farmer player = Game1.player ?? throw new InvalidOperationException("loaded farmer is unavailable");
-            GameLocation? location = Game1.getLocationFromName(this.LocationName);
+            // Generated dungeon locations live in static caches and may also remain in
+            // Game1's name lookup cache from the world being replaced. Resolve them through
+            // their owning factories after QuickLoad clears the stale dungeon registries.
+            GameLocation? location;
+            if (MineShaft.IsGeneratedLevel(this.LocationName))
+                location = MineShaft.GetMine(this.LocationName);
+            else if (VolcanoDungeon.IsGeneratedLevel(this.LocationName))
+                location = VolcanoDungeon.GetLevel(this.LocationName);
+            else
+                location = Game1.getLocationFromName(this.LocationName);
+
             if (location == null)
             {
                 throw new InvalidOperationException("saved location is not available after load: " + this.LocationName);
