@@ -520,7 +520,7 @@ internal static class GenerationVerifier
         {
             return Fail(result, "dynamic-location-invalid", "dynamic location counts are invalid");
         }
-        if (dynamicMode == DynamicLocationSnapshot.SerializationMode && dynamicMineCount + dynamicVolcanoCount > 0)
+        if (dynamicMode == DynamicSerializationMode && dynamicMineCount + dynamicVolcanoCount > 0)
         {
             if (KeyValueFile.Get(meta, "dynamicLocationsFile") != GenerationFiles.DynamicLocationsFileName)
                 return Fail(result, "dynamic-location-invalid", "generated-location sidecar filename is missing or unexpected");

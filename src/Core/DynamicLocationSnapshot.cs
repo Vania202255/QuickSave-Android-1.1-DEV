@@ -136,21 +136,44 @@ internal static class DynamicLocationSnapshot
         if (names.Any(string.IsNullOrWhiteSpace) || names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new InvalidDataException("generated-location sidecar contains empty or duplicate names");
 
-        // This invokes the vanilla location factories on the main thread, then transfers
-        // the standard saved collections (objects, characters, terrain, furniture, clumps).
-        SaveGame.loadDataToLocations(sources);
-
+        // First invoke Stardew's own factories on the game thread. This registers each
+        // floor in activeMines/activeLevels and gives it a fully initialized map context.
+        var pairs = new List<KeyValuePair<GameLocation, GameLocation>>();
         foreach (GameLocation source in sources)
         {
             GameLocation? target = Game1.getLocationFromName(source.NameOrUniqueName);
             if (target == null || target.GetType() != source.GetType())
                 throw new InvalidOperationException("vanilla location factory did not register the expected runtime type for " + source.NameOrUniqueName);
 
-            // MineShaft and VolcanoDungeon have important subclass NetFields (ladder state,
-            // floor flags, cooled lava, generation/layout data, gates, etc.) which the generic
-            // SaveGame location transfer doesn't copy.
+            // Copy the complete NetField graph (including subclass-only state) before the
+            // vanilla transfer applies its normal collections and initialization steps.
             target.NetFields.CopyFrom(source.NetFields);
             CopySerializableDerivedFields(source, target);
+            pairs.Add(new KeyValuePair<GameLocation, GameLocation>(source, target));
+        }
+
+        // Reuse the game's normal collection-transfer and post-load initialization path.
+        // This operates only on the generated sidecar list; the ordinary save graph is
+        // still loaded once by Stardew's own worker task.
+        SaveGame.loadDataToLocations(sources);
+
+        foreach (KeyValuePair<GameLocation, GameLocation> pair in pairs)
+        {
+            GameLocation source = pair.Key;
+            GameLocation target = pair.Value;
+            foreach (var character in target.characters)
+            {
+                // Utility.ForEachLocation in vanilla excludes generated floors by default.
+                // Set their owner explicitly; preserve the saved position even if an NPC's
+                // initialization routine applies its default spawn point.
+                var savedPosition = character.Position;
+                if (character is StardewValley.Monsters.Monster)
+                    character.currentLocation = target;
+                else
+                    SaveGame.initializeCharacter(character, target);
+                character.Position = savedPosition;
+                character.reloadSprite();
+            }
             DisposeDetachedMapContext(source);
         }
 
