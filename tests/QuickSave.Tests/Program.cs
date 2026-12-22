@@ -185,6 +185,7 @@ internal static class Program
             DynamicVolcanoNames = new[] { "VolcanoDungeon5" },
             FtmOwnerCount = 2,
             FtmOwnerPaths = new[] { "FarmTypeManager", "Packs/MyPack" },
+            SnapshotValidationStatus = "PARTIAL_XML_AND_FARMER_ONLY",
             DataProbe = XmlRootProbe.Probe(data),
             InfoProbe = XmlRootProbe.Probe(info),
         };
@@ -501,6 +502,7 @@ internal static class Program
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicStateVersion"), "dynamic location snapshot version");
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicMineCount"), "generated mine count metadata");
         AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicVolcanoCount"), "generated volcano count metadata");
+        AssertEqual("PARTIAL_XML_AND_FARMER_ONLY", KeyValueFile.Get(ok.Meta!, "snapshotValidationStatus"), "partial dungeon validation status is persisted");
         AssertEqual("UndergroundMine95", KeyValueFile.Get(ok.Meta!, "dynamicMine.0"), "first generated mine name metadata");
         AssertEqual("UndergroundMine96", KeyValueFile.Get(ok.Meta!, "dynamicMine.1"), "second generated mine name metadata");
         AssertEqual("VolcanoDungeon5", KeyValueFile.Get(ok.Meta!, "dynamicVolcano.0"), "generated volcano name metadata");
