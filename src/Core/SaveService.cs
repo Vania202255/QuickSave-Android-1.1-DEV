@@ -452,7 +452,9 @@ internal sealed class SaveService
             string dynamicSerializationMode = KeyValueFile.Get(generationMeta, "dynamicSerializationMode");
             int generationMineCount = KeyValueFile.GetInt(generationMeta, "dynamicMineCount", 0);
             int generationVolcanoCount = KeyValueFile.GetInt(generationMeta, "dynamicVolcanoCount", 0);
-            if ((generationMineCount > 0 || generationVolcanoCount > 0)
+            bool runtimeTargetsGeneratedDungeon = load.RuntimeState != null
+                && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName);
+            if ((generationMineCount > 0 || generationVolcanoCount > 0 || runtimeTargetsGeneratedDungeon)
                 && !string.Equals(dynamicSerializationMode, "vanilla-locations-only", StringComparison.Ordinal))
             {
                 throw new LoadAbortedException("this generation contains generated dungeon locations embedded in vanilla XML; create a new QuickSave with 1.4.9 before loading (the original save is unchanged)");
