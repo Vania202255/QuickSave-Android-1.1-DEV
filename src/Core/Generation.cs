@@ -39,6 +39,10 @@ internal sealed class GenerationSummary
 
     public int FacingDirection { get; set; }
 
+    public int DynamicMineCount { get; set; }
+
+    public int DynamicVolcanoCount { get; set; }
+
     public int FtmOwnerCount { get; set; }
 
     public string[] FtmOwnerPaths { get; set; } = Array.Empty<string>();
@@ -127,6 +131,9 @@ internal static class GenerationFiles
             ["playerX"] = summary.PlayerX.ToString("R", CultureInfo.InvariantCulture),
             ["playerY"] = summary.PlayerY.ToString("R", CultureInfo.InvariantCulture),
             ["facingDirection"] = summary.FacingDirection.ToString(CultureInfo.InvariantCulture),
+            ["dynamicStateVersion"] = "1",
+            ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
+            ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
             ["ftmOwnerCount"] = summary.FtmOwnerCount.ToString(CultureInfo.InvariantCulture),
             ["dataFile"] = dataFile,
             ["dataSize"] = dataStamp.Size.ToString(CultureInfo.InvariantCulture),
