@@ -818,7 +818,11 @@ internal sealed class SaveService
         }
 
         load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0 && (version == "1" || namesMatch);
-        load.DynamicStateComplete = countsMatch && namesMatch && auditVerified;
+        // The current audit intentionally does not yet fingerprint every map tile,
+        // tile action/switch property, or full monster AI state. A matching partial
+        // fingerprint is useful evidence, but must never be promoted to exact restore.
+        bool auditCoverageComplete = auditVerified && auditCount == 0;
+        load.DynamicStateComplete = countsMatch && namesMatch && auditCoverageComplete;
 
         if (load.DynamicStateComplete)
         {
@@ -829,7 +833,7 @@ internal sealed class SaveService
         }
         else
         {
-            load.DynamicStateError = "dynamic location verification mismatch (dungeonFingerprint=" + (auditVerified ? "verified" : "failed: " + auditError) + "; expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
+            load.DynamicStateError = "dynamic location verification mismatch (dungeonFingerprint=" + (auditVerified ? "verified" : "failed: " + auditError) + "; auditCoverage=" + (auditCoverageComplete ? "complete" : "partial: map tiles, tile actions/switches and full monster AI are not yet fingerprinted") + "; expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + restored.MineCount.ToString(CultureInfo.InvariantCulture)
                 + "; expected volcano=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + restored.VolcanoCount.ToString(CultureInfo.InvariantCulture)
