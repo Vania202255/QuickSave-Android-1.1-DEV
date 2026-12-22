@@ -14,7 +14,7 @@ Status: source/build work in branch `quicksave-1.4.1-runtime-state-fix`; Android
 ## Intentional safety tradeoffs
 - SaveGraph type audit is fail-closed for unknown external/runtime types in polymorphic slots; it is defensive but not proven complete for every 1.6.15/modded graph.
 - SnapshotBuilder skips `GameLocation.cleanupBeforeSave()` and trinket unapply to avoid mutating the live world during manual save; runtime side effects are unproven.
-- FTM sidecar discovery/capture is limited to manifests declaring `UniqueID == FarmTypeManager` and the exact current-farm + unique-ID filename `<saveName>_<uniqueID>_QuickSave_SaveData.save` under the owner's `data/` folder. Temporary staging-name sidecars and unexpected layouts are not captured.
+- FTM sidecar discovery/capture is limited to manifests declaring `UniqueID == FarmTypeManager` and the exact current-farm + unique-ID filename `<saveName>_<uniqueID>_QuickSave_SaveData.save` under the owner's `data/` folder. Temporary staging-name sidecars and unexpected layouts are not captured. On restore, legacy temporary entries are verified but ignored; only the exact saved-farm sidecar is restored, and other live sidecars are quarantined.
 - Load staging cleans only exact namespaced temp folders (`QuickSaveAndroidLoadTemp`, legacy `__QuickSaveAndroid_LoadTemp__`) under the saves root.
 
 ## Environment limits
