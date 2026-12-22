@@ -778,19 +778,58 @@ internal sealed class SaveService
             }
         }
 
+        // Counts and generated names are not proof that the same floor contents survived.
+        // Compare the passive pre-save fingerprint against the loaded world. This is read-only:
+        // it never regenerates a floor, moves an entity, or changes the loaded world.
+        bool auditVerified = false;
+        string auditError = string.Empty;
+        string auditVersion = KeyValueFile.Get(meta, "dungeonAuditVersion");
+        int auditCount = KeyValueFile.GetInt(meta, "dungeonAuditCount", -1);
+        if (auditVersion == "1" && auditCount >= 0 && auditCount <= 10000)
+        {
+            var auditRecords = new List<string>(auditCount);
+            for (int i = 0; i < auditCount; i++)
+            {
+                string record = KeyValueFile.Get(meta, "dungeonAudit." + i.ToString(CultureInfo.InvariantCulture));
+                if (string.IsNullOrWhiteSpace(record))
+                {
+                    auditError = "dungeon audit metadata is incomplete at index " + i.ToString(CultureInfo.InvariantCulture);
+                    break;
+                }
+                auditRecords.Add(record);
+            }
+
+            if (auditRecords.Count == auditCount)
+            {
+                try
+                {
+                    List<DungeonLocationState> actualAudit = DungeonLocationState.Capture(DynamicLocationSnapshot.BuildSerializedLocations());
+                    auditVerified = DungeonLocationState.VerifyAuditRecords(auditRecords, actualAudit, out auditError);
+                }
+                catch (Exception ex)
+                {
+                    auditError = "dungeon audit could not safely inspect the loaded world: " + ex.GetType().Name + ": " + ex.Message;
+                }
+            }
+        }
+        else
+        {
+            auditError = "generation has no supported dungeon content fingerprint; create a new quick save";
+        }
+
         load.DynamicStateVerified = expectedMines >= 0 && expectedVolcano >= 0 && (version == "1" || namesMatch);
-        load.DynamicStateComplete = countsMatch && namesMatch;
+        load.DynamicStateComplete = countsMatch && namesMatch && auditVerified;
 
         if (load.DynamicStateComplete)
         {
             load.DynamicStateError = string.Empty;
             ModLog.Info("[" + load.Attempt + "] dynamic location state restored: expectedMineLevels=" + expectedMines.ToString(CultureInfo.InvariantCulture)
                 + ", expectedVolcanoLevels=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
-                + (version == "2" ? ", exactNames=verified" : ", exactNames=legacy-count-only") + "; " + restored.Describe());
+                + (version == "2" ? ", exactNames=verified" : ", exactNames=legacy-count-only") + ", dungeonFingerprint=verified; " + restored.Describe());
         }
         else
         {
-            load.DynamicStateError = "dynamic location verification mismatch (expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
+            load.DynamicStateError = "dynamic location verification mismatch (dungeonFingerprint=" + (auditVerified ? "verified" : "failed: " + auditError) + "; expected mines=" + expectedMines.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + restored.MineCount.ToString(CultureInfo.InvariantCulture)
                 + "; expected volcano=" + expectedVolcano.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + restored.VolcanoCount.ToString(CultureInfo.InvariantCulture)
