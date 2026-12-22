@@ -1,6 +1,20 @@
 # QuickSave 1.5.0 — Universal World-State Restore Architecture
 
-Status: implementation specification for the 1.5.0 work branch. This document is not a claim that the features are already implemented or Android-tested.
+Status: partial implementation on `quicksave-1.5.0-dungeon-state-replay`; CI compiles and runs offline tests, but Android runtime restoration is not yet proven.
+
+Implemented in this branch:
+- generated MineShaft and VolcanoDungeon instances from the live static registries are included in the SaveGame location graph;
+- after vanilla loading, deserialized generated floors are reattached to their owning registries instead of creating replacement floors;
+- snapshot creation fails closed if the live generated-floor name set differs from the serialized set;
+- load accepts the new embedded-floor mode and retains legacy locations-only generations as partial;
+- a passive per-floor fingerprint still checks entity collections after loading.
+
+Not yet implemented/guaranteed:
+- exact dynamic map tile layout and map deltas;
+- transient debris item/physics restoration;
+- arbitrary modded monster AI state and unknown third-party runtime types.
+
+The branch's current CI run is source compilation plus offline logic tests only; it is not an Android game test.
 
 Target: Stardew Valley Android 1.6.15.3 build 26177, SMAPI Android 4.3.2.5, .NET 9. No Harmony, no paid dependencies, no cloud runtime dependency.
 
