@@ -221,7 +221,7 @@ Vanilla SaveGame XML не является универсальным снимк
    - Build guide требует .NET 9 и game assemblies из APK `Assemblies-1.6.15.3`: https://github.com/NRTnarathip/SMAPI-Android-Launcher/blob/master/Launcher/docs/building.md
    - Текущий публичный mod-reference-assemblies набор основан на SMAPI 4.4.0, поэтому он не заменяет точные SMAPI 4.3.2.5 refs: https://github.com/StardewModders/mod-reference-assemblies
 
-## Что реализовано в 1.1-dev
+## Исторический статус 1.1-dev (2026-12-19)
 
 - Добавлен `RuntimeSnapshotState.cs`.
 - Добавлен `LoadStagingOwnership.cs`: уникальные staging-папки с marker ownership и fail-closed deletion.
@@ -234,9 +234,16 @@ Vanilla SaveGame XML не является универсальным снимк
 - Добавлена ранняя попытка runtime-state restore через `Specialized.LoadStageChanged` на стадии `Loaded`; точный порядок события на Android ещё требует теста.
 - Добавлены offline-тесты staging ownership: marker, attempt, path containment, unexpected files.
 
-## Что ещё НЕ решено
+## Исторические незакрытые пункты 1.1-dev
 
 - FTM sidecar 1.26.1: путь/имя/условия создания должны быть подтверждены на устройстве.
-- SVE ItemMigrator: независимая ошибка, требует проверки обычной загрузки и/или обращения к автору SVE.
 - Состояние NPC и других модов после восстановления времени: требует runtime-теста.
-- Компиляция под точные assemblies Stardew Android 1.6.15.3 и реальный Android-тест не выполнены.
+- Реальный Android-тест не выполнен.
+
+## Дополнение: QuickSave 1.4.1-test.1
+
+- Точная source-level причина SVE `ItemMigrator` установлена: временное имя staging активно во время SVE `SaveLoaded`, из-за чего SMAPI `Constants.CurrentSavePath` не находит стандартную папку `<saveName>_<uniqueID>` и возвращает null.
+- Ветка `quicksave-1.4.1-runtime-state-fix` восстанавливает исходное имя на `Preloaded` до сторонних `SaveLoaded` обработчиков и логирует `Constants.CurrentSavePath`.
+- `DynamicLocationSnapshot` включает `MineShaft.activeMines` и `VolcanoDungeon.activeLevels` в snapshot, а затем reattach-ит десериализованные generated levels до runtime location restore.
+- FTM capture ограничен точным sidecar текущей фермы + unique ID; временные staging sidecars игнорируются.
+- Offline/build проверки не заменяют Android runtime test. Проверить SVE, FTM, обычную шахту, Пещеру Черепа, вулкан и обычное сохранение после QuickLoad по `docs/ANDROID_TEST_1.4.1_RU.md`.
