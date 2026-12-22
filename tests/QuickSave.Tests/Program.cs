@@ -38,6 +38,7 @@ internal static class Program
         Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
         Run("invalid runtime metadata is rejected", TestInvalidRuntimeMetadataRejected);
         Run("format 2 without runtime state is rejected", TestFormat2MissingRuntimeStateRejected);
+        Run("incomplete dungeon audit metadata is rejected", TestIncompleteDungeonAuditRejected);
         Run("invalid FTM owner count is rejected", TestInvalidFtmOwnerCountRejected);
         Run("unsafe FTM owner path is rejected", TestUnsafeFtmOwnerPathRejected);
         Run("signed generation with wrong XML root is rejected", TestWrongRootRejected);
@@ -503,6 +504,8 @@ internal static class Program
         AssertEqual("2", KeyValueFile.Get(ok.Meta!, "dynamicMineCount"), "generated mine count metadata");
         AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dynamicVolcanoCount"), "generated volcano count metadata");
         AssertEqual("PARTIAL_XML_AND_FARMER_ONLY", KeyValueFile.Get(ok.Meta!, "snapshotValidationStatus"), "partial dungeon validation status is persisted");
+        AssertEqual("1", KeyValueFile.Get(ok.Meta!, "dungeonAuditVersion"), "dungeon audit version");
+        AssertEqual("0", KeyValueFile.Get(ok.Meta!, "dungeonAuditCount"), "empty dungeon audit count");
         AssertEqual("UndergroundMine95", KeyValueFile.Get(ok.Meta!, "dynamicMine.0"), "first generated mine name metadata");
         AssertEqual("UndergroundMine96", KeyValueFile.Get(ok.Meta!, "dynamicMine.1"), "second generated mine name metadata");
         AssertEqual("VolcanoDungeon5", KeyValueFile.Get(ok.Meta!, "dynamicVolcano.0"), "generated volcano name metadata");
@@ -552,6 +555,22 @@ internal static class Program
         GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
         Assert(!result.Ok, "invalid runtime state must be rejected");
         AssertEqual("runtime-state-invalid", result.Code, "runtime state error code");
+    }
+
+    private static void TestIncompleteDungeonAuditRejected()
+    {
+        string dir = NewDir("incomplete-dungeon-audit");
+        string genDir = Path.Combine(dir, "gen");
+        GenerationBuild build = Build(Slot, "n1", "t1");
+        WriteStaging(genDir, build);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["dungeonAuditVersion"] = "1";
+        meta["dungeonAuditCount"] = "1";
+        // The declared record is intentionally absent.
+        ResignMetaAndReady(genDir, meta);
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "missing dungeon audit record must be rejected");
+        AssertEqual("dungeon-audit-invalid", result.Code, "dungeon audit metadata error code");
     }
 
     private static void TestFormat2MissingRuntimeStateRejected()
