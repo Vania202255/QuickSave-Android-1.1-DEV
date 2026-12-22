@@ -3,7 +3,7 @@ name: QuickSave Android 1.4.5 SandDuggy round-trip mode guard build
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, quicksave-1.4-bridge-architecture, quicksave-1.4.1-runtime-state-fix, quicksave-1.4.2-dynamic-state-verification, quicksave-1.4.3-compatibility-trace, quicksave-1.4.5-mine-roundtrip-guard, quicksave-1.4.5-sandduggy-roundtrip-mode-guard]
+    branches: [main, master, quicksave-1.4-bridge-architecture, quicksave-1.4.1-runtime-state-fix, quicksave-1.4.2-dynamic-state-verification, quicksave-1.4.3-compatibility-trace, quicksave-1.4.4-mine-roundtrip-guard, quicksave-1.4.5-sandduggy-roundtrip-mode-guard]
     paths:
       - 'QuickSave.csproj'
       - 'global.json'
