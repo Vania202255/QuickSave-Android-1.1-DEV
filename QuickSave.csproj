@@ -7,12 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.4.5-test.1</Version>
-    <AssemblyVersion>1.4.5.0</AssemblyVersion>
+    <Version>1.4.6-test.1</Version>
+    <AssemblyVersion>1.4.6.0</AssemblyVersion>
     <FileVersion>1.4.5.0</FileVersion>
-    <InformationalVersion>1.4.5-test.1</InformationalVersion>
-    <Product>QuickSave Android 1.4.5 SandDuggy Round-Trip Mode Guard</Product>
-    <Description>QuickSave Android 1.4.4 test build with vanilla loading-mode callback suppression during snapshot round-trip verification.</Description>
+    <InformationalVersion>1.4.6-test.1</InformationalVersion>
+    <Product>QuickSave Android 1.4.6 Dungeon State Capture</Product>
+    <Description>QuickSave Android 1.4.6 targeted dungeon state capture and round-trip verification.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
