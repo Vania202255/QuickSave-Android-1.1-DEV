@@ -1058,7 +1058,7 @@ internal static class Program
         Assert(owners.Contains("."), "root content pack owner retained");
         Assert(owners.Contains("FarmTypeManager"), "nested FTM mod not hidden by root manifest");
         Assert(owners.Contains("Packs/MyPack"), "nested FTM content pack not hidden by root manifest");
-        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(3, captured.Entries.Count, "all three owner sidecars captured");
     }
 
@@ -1070,7 +1070,7 @@ internal static class Program
         string ftmDir = MakeFtmTree(mods, Slot);
         string packData = Path.Combine(mods, "Packs", "MyPack", "data");
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
-        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         var store = new SlotStore(Path.Combine(dir, "saves"));
 
         CommitResult commit = store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false);
@@ -1116,7 +1116,7 @@ internal static class Program
         Directory.CreateDirectory(mods);
         string ftmDir = MakeFtmTree(mods, Slot);
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
-        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         var store = new SlotStore(Path.Combine(dir, "saves"));
         Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
         string before = File.ReadAllText(Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save"));
@@ -1173,7 +1173,7 @@ internal static class Program
         Directory.CreateDirectory(mods);
         MakeFtmTree(mods, Slot);
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
-        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         var store = new SlotStore(Path.Combine(dir, "saves"));
         Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
         FileOps.TryDeleteDirectory(Path.Combine(mods, "Packs", "MyPack"));
