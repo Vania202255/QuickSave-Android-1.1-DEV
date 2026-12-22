@@ -133,6 +133,11 @@ internal static class SnapshotBuilder
                     DynamicVolcanoCount = dynamicVolcanoCount,
                     DynamicMineNames = dynamicMineNames,
                     DynamicVolcanoNames = dynamicVolcanoNames,
+                    SnapshotValidationStatus = !verifyThisSnapshot
+                        ? "NOT_REQUESTED"
+                        : hasGeneratedLocations
+                            ? "PARTIAL_XML_AND_FARMER_ONLY"
+                            : "FULL_WORLD_GRAPH_VERIFIED",
                     DataProbe = dataProbe,
                     InfoProbe = infoProbe,
                 },
