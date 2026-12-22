@@ -1,8 +1,8 @@
 {
   "Name": "Stardew Mod Diagnostics",
   "Author": "Stardew Mod Diagnostics Project",
-  "Version": "1.1.0-alpha.1",
-  "Description": "Passive diagnostics for SMAPI mod events, asset pipeline, location lifecycle, and world changes.",
+  "Version": "1.2.0-alpha.1",
+  "Description": "Passive SMAPI diagnostics with focused load-failure traces and unfiltered error context.",
   "UniqueID": "DLX.StardewModDiagnostics",
   "EntryDll": "StardewModDiagnostics.dll",
   "MinimumApiVersion": "4.3.0",
