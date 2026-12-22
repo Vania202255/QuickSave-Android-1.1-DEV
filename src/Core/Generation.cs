@@ -47,6 +47,9 @@ internal sealed class GenerationSummary
 
     public string[] DynamicVolcanoNames { get; set; } = Array.Empty<string>();
 
+    /// <summary>Read-only fingerprints for dungeon locations; diagnostic verification only.</summary>
+    public string[] DungeonStateAudit { get; set; } = Array.Empty<string>();
+
     public int FtmOwnerCount { get; set; }
 
     public string[] FtmOwnerPaths { get; set; } = Array.Empty<string>();
@@ -188,6 +191,17 @@ internal static class GenerationFiles
         }
         AddDynamicNames(meta, "dynamicMine", summary.DynamicMineNames);
         AddDynamicNames(meta, "dynamicVolcano", summary.DynamicVolcanoNames);
+        string[] dungeonAudit = summary.DungeonStateAudit ?? Array.Empty<string>();
+        if (dungeonAudit.Length > 10000 || dungeonAudit.Any(string.IsNullOrWhiteSpace) || dungeonAudit.Distinct(StringComparer.Ordinal).Count() != dungeonAudit.Length)
+        {
+            throw new InvalidOperationException("dungeon audit records are invalid or exceed the supported limit");
+        }
+        meta["dungeonAuditVersion"] = "1";
+        meta["dungeonAuditCount"] = dungeonAudit.Length.ToString(CultureInfo.InvariantCulture);
+        for (int i = 0; i < dungeonAudit.Length; i++)
+        {
+            meta["dungeonAudit." + i.ToString(CultureInfo.InvariantCulture)] = dungeonAudit[i];
+        }
 
         if (summary.FtmOwnerPaths == null || summary.FtmOwnerPaths.Length != summary.FtmOwnerCount)
         {
