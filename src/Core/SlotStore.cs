@@ -98,6 +98,14 @@ internal sealed class SlotStore
 
     public string LogsRoot { get; }
 
+    public string ModDataRoot => Path.Combine(this.Root, "ModData");
+
+    public string WorldStateRoot => Path.Combine(this.Root, "WorldState");
+
+    public string DiagnosticsRoot => Path.Combine(this.Root, "Diagnostics");
+
+    public string TransactionsRoot => Path.Combine(this.Root, "Transactions");
+
     public static bool IsValidSlot(string slot)
     {
         if (string.IsNullOrEmpty(slot) || slot.Length > 160)
@@ -145,6 +153,10 @@ internal sealed class SlotStore
         Directory.CreateDirectory(this.TrashRoot);
         Directory.CreateDirectory(this.QuarantineRoot);
         Directory.CreateDirectory(this.CorruptRoot);
+        Directory.CreateDirectory(this.ModDataRoot);
+        Directory.CreateDirectory(this.WorldStateRoot);
+        Directory.CreateDirectory(this.DiagnosticsRoot);
+        Directory.CreateDirectory(this.TransactionsRoot);
     }
 
     /// <summary>Recovers interrupted transactions of every slot. Returns true when anything was changed.</summary>
