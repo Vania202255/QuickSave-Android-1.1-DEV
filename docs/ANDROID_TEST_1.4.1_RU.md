@@ -18,8 +18,9 @@
 3. **Пещера Черепа:** повтори тест на динамическом этаже Пещеры Черепа.
 4. **Вулкан:** повтори тест на этаже вулканического подземелья. В логе проверь `dynamicVolcanoLevels` больше нуля.
 5. **FTM:** в логе при сохранении для каждого владельца должно быть указано `expectedCurrentSave='<имя фермы>_<uniqueID>_QuickSave_SaveData.save'`. В поколение не должны попадать файлы, начинающиеся с `QuickSaveAndroidLoadTemp`.
-6. После успешного QuickLoad сделай обычное внутриигровое сохранение/сон и перезапусти игру. Убедись, что обычная ферма открывается и не подменена временным именем.
-7. При QuickLoad проверь лог: `SMAPI CurrentSavePath is available before SaveLoaded handlers`. Ошибка SVE `ItemMigrator` не должна повторяться.
+6. Если загружаешь поколение, созданное QuickSave 1.4, проверь фильтрацию старого FTM manifest: в логе должны быть `manifestEntries`, `expectedCurrentSave`, `ignoredLegacy` и `quarantinedStale`. Восстанавливается только `<saveName>_<uniqueID>_QuickSave_SaveData.save`; временные `QuickSaveAndroidLoadTemp...` не должны возвращаться в активные FTM data-папки.
+7. После успешного QuickLoad сделай обычное внутриигровое сохранение/сон и перезапусти игру. Убедись, что обычная ферма открывается и не подменена временным именем.
+8. При QuickLoad проверь лог: `SMAPI CurrentSavePath is available before SaveLoaded handlers`. Ошибка SVE `ItemMigrator` не должна повторяться.
 
 ## Что прислать после теста
 
