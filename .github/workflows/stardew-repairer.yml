@@ -25,9 +25,9 @@ jobs:
       - name: Package installable ZIP
         run: |
           set -euo pipefail
-          test -s StardewAndroidRepairer/bin/Release/StardewAndroidRepairer.dll
+          test -s StardewAndroidRepairer/bin/Release/net9.0/StardewAndroidRepairer.dll
           mkdir -p out/StardewAndroidRepairer
-          cp StardewAndroidRepairer/bin/Release/StardewAndroidRepairer.dll out/StardewAndroidRepairer/
+          cp StardewAndroidRepairer/bin/Release/net9.0/StardewAndroidRepairer.dll out/StardewAndroidRepairer/
           cp StardewAndroidRepairer/manifest.json out/StardewAndroidRepairer/
           cp StardewAndroidRepairer/README_RU.md out/StardewAndroidRepairer/
           (cd out && zip -qr StardewAndroidRepairer_0.1.0-alpha.1.zip StardewAndroidRepairer)
