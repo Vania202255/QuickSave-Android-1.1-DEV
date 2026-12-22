@@ -444,7 +444,7 @@ internal static class FtmSidecarStore
     /// are not part of the snapshot are moved to quarantine (never deleted). The returned
     /// transaction can roll the live folder back to its previous bytes.
     /// </summary>
-    public static FtmRestoreTransaction PrepareRestore(string generationDir, string modsRoot, string quarantineDir, bool diagnostics)
+    public static FtmRestoreTransaction PrepareRestore(string generationDir, string modsRoot, string quarantineDir, string expectedFileName, bool diagnostics)
     {
         var transaction = new FtmRestoreTransaction();
         string manifestPath = FileOps.ResolveUnder(generationDir, ManifestRelPath);
@@ -465,6 +465,33 @@ internal static class FtmSidecarStore
             return transaction;
         }
 
+        if (!IsValidSidecarFileName(expectedFileName))
+        {
+            transaction.IgnoredLegacyCount = entries.Count;
+            ModLog.Warn("FTM sidecar restore skipped: generation has no valid current-save sidecar filename; no staged sidecars were restored.");
+            return transaction;
+        }
+
+        // Older QuickSave 1.4 generations may contain several temporary
+        // QuickSaveAndroidLoadTemp*.save files. Verify the complete stored manifest,
+        // but only restore the exact farm + unique-ID sidecar for this generation.
+        List<FtmManifestEntry> currentSaveEntries = entries
+            .Where(entry => string.Equals(entry.FileName, expectedFileName, StringComparison.Ordinal))
+            .ToList();
+        transaction.ExpectedCount = currentSaveEntries.Count;
+        transaction.IgnoredLegacyCount = entries.Count - currentSaveEntries.Count;
+
+        if (transaction.IgnoredLegacyCount > 0)
+        {
+            ModLog.Warn("FTM legacy generation contains " + transaction.IgnoredLegacyCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + " sidecar(s) for temporary or unrelated save names; they will not be restored.");
+        }
+
+        if (currentSaveEntries.Count == 0 && (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot)))
+        {
+            return transaction;
+        }
+
         if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
         {
             throw new InvalidOperationException("Mods folder is unavailable; cannot restore FTM sidecars");
@@ -473,7 +500,7 @@ internal static class FtmSidecarStore
         modsRoot = Path.GetFullPath(modsRoot);
 
         var planned = new List<(FtmManifestEntry Entry, string DataDir, string Target, byte[] Bytes)>();
-        foreach (FtmManifestEntry entry in entries)
+        foreach (FtmManifestEntry entry in currentSaveEntries)
         {
             string ownerDir = ResolveOwnerDir(modsRoot, entry.Owner);
             if (!Directory.Exists(ownerDir))
@@ -511,11 +538,19 @@ internal static class FtmSidecarStore
                 ModLog.Debug(diagnostics, "FTM sidecar restored: " + item.Entry.Owner + " data/" + item.Entry.FileName);
             }
 
-            // Quarantine stale *_QuickSave_SaveData.save files that are not part of this snapshot.
+            // Quarantine all other live sidecars for owners listed in this generation,
+            // including temporary staging names which were present in older manifests.
             var listedTargets = new HashSet<string>(planned.Select(p => p.Target), StringComparer.Ordinal);
-            foreach (var group in planned.GroupBy(p => p.DataDir, StringComparer.Ordinal))
+            IEnumerable<string> ownerPaths = entries.Select(entry => entry.Owner).Distinct(StringComparer.Ordinal);
+            foreach (string owner in ownerPaths)
             {
-                string dataDir = group.Key;
+                string ownerDir = ResolveOwnerDir(modsRoot, owner);
+                string dataDir = Path.Combine(ownerDir, "data");
+                if (!Directory.Exists(dataDir))
+                {
+                    continue;
+                }
+
                 foreach (string live in Directory.GetFiles(dataDir, "*" + Suffix, SearchOption.TopDirectoryOnly))
                 {
                     string full = Path.GetFullPath(live);
@@ -530,7 +565,6 @@ internal static class FtmSidecarStore
                     }
 
                     // Quarantine by owner folder so equal file names of different packs never collide.
-                    string ownerDir = Path.GetDirectoryName(dataDir)!;
                     string ownerRelative = Path.GetRelativePath(modsRoot, ownerDir).Replace('\\', '/');
                     if (ownerRelative == ".")
                     {
@@ -582,6 +616,10 @@ internal sealed class FtmRestoreTransaction
     public List<(string Original, string Quarantined)> Quarantined { get; } = new List<(string, string)>();
 
     public List<string> Skipped { get; } = new List<string>();
+
+    public int ExpectedCount { get; set; }
+
+    public int IgnoredLegacyCount { get; set; }
 
     public int RestoredCount => this.Applied.Count;
 
