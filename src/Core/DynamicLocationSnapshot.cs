@@ -7,28 +7,43 @@ using StardewValley.Locations;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Keeps vanilla save serialization separate from transient generated dungeon caches.
-/// Stardew's own SaveGame.getSaveEnumerator serializes Game1.locations; generated
-/// MineShaft/VolcanoDungeon instances live in static registries and aren't part of that list.
+/// Builds the location graph written into QuickSave's vanilla-format SaveGame XML.
+/// Generated MineShaft and VolcanoDungeon instances are held in game-owned static
+/// registries, so they must be added to the snapshot graph explicitly. On load they
+/// are reattached to those registries at Preloaded, before the player location is restored.
 /// </summary>
 internal static class DynamicLocationSnapshot
 {
-    /// <summary>
-    /// Return exactly the vanilla location collection for SaveGame XML.
-    /// Do not append activeMines or VolcanoDungeon.activeLevels here: those are transient
-    /// runtime caches and serializing them as ordinary locations is not a supported vanilla
-    /// save path. Their live state is audited separately and currently reported as partial.
-    /// </summary>
     public static List<GameLocation> BuildSerializedLocations()
     {
         var result = new List<GameLocation>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+
         foreach (GameLocation location in Game1.locations)
             Add(location, result, visited);
+
+        // These are the actual live floor instances, not regenerated replacements.
+        // Including them in SaveGame.locations lets the game's normal serializer persist
+        // their objects, terrain features, resource clumps, characters and doors.
+        foreach (MineShaft mine in MineShaft.activeMines)
+        {
+            if (IsGeneratedMine(mine))
+                Add(mine, result, visited);
+        }
+
+        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels)
+        {
+            if (IsGeneratedVolcano(level))
+                Add(level, result, visited);
+        }
+
+        if (IsGeneratedLocation(Game1.currentLocation))
+            Add(Game1.currentLocation!, result, visited);
+
         return result;
     }
 
-    /// <summary>Capture all currently reachable locations for passive audit only.</summary>
+    /// <summary>Capture all currently reachable locations, including dynamic caches.</summary>
     public static List<GameLocation> BuildLiveLocations()
     {
         var result = new List<GameLocation>();
@@ -58,20 +73,20 @@ internal static class DynamicLocationSnapshot
     }
 
     /// <summary>
-    /// Drop stale generated-floor caches from the world being replaced by QuickLoad.
-    /// The quickload target's runtime location is resolved again after vanilla loading.
+    /// Clear stale instances from the world being replaced. The target instances will be
+    /// deserialized from the staged SaveGame XML and reattached at Preloaded.
     /// </summary>
     public static void ClearGeneratedCachesForLoad()
     {
         Game1.locations.RemoveAll(IsGeneratedLocation);
         MineShaft.clearActiveMines();
         VolcanoDungeon.ClearAllLevels();
-        ModLog.Info("Generated dungeon caches cleared before vanilla QuickLoad; target floor will be resolved after world loading.");
+        ModLog.Info("Generated dungeon caches cleared before vanilla QuickLoad; serialized floor instances will be reattached after SaveGame.Load.");
     }
 
     /// <summary>
-    /// Reattach generated locations which are actually present in a legacy serialized
-    /// location list. New generations don't serialize these transient locations.
+    /// Reattach generated locations deserialized from SaveGame.locations to their
+    /// owning game registries. Never create a replacement floor here.
     /// </summary>
     public static DynamicLocationRestoreResult RestoreFromLoadedWorld()
     {
