@@ -199,12 +199,17 @@ internal static class FtmSidecarStore
     /// <summary>
     /// Reads every live <c>*_QuickSave_SaveData.save</c> file from each owner's <c>data</c> folder.
     /// </summary>
-    public static FtmSidecarSet CaptureLive(string modsRoot, IEnumerable<string> owners, bool diagnostics)
+    public static FtmSidecarSet CaptureLive(string modsRoot, IEnumerable<string> owners, string expectedFileName, bool diagnostics)
     {
         var set = new FtmSidecarSet();
         if (string.IsNullOrWhiteSpace(modsRoot))
         {
             return set;
+        }
+
+        if (!IsValidSidecarFileName(expectedFileName))
+        {
+            throw new InvalidOperationException("the expected current-save FTM sidecar filename is invalid");
         }
 
         foreach (string owner in owners.Distinct(StringComparer.Ordinal).OrderBy(o => o, StringComparer.Ordinal))
@@ -228,12 +233,22 @@ internal static class FtmSidecarStore
             }
 
             Array.Sort(files, StringComparer.Ordinal);
-            ModLog.Debug(diagnostics, "FTM sidecar scan owner='" + owner + "' dataDir='" + dataDir + "' matchingFiles=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            ModLog.Debug(diagnostics, "FTM sidecar scan owner='" + owner + "' dataDir='" + dataDir + "' matchingFiles=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ", expectedCurrentSave='" + expectedFileName + "', candidates=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (string file in files)
             {
                 string name = Path.GetFileName(file);
                 if (!IsValidSidecarFileName(name))
                 {
+                    continue;
+                }
+
+                // FTM may leave sidecars for temporary staging names from previous QuickLoad
+                // attempts. Only the exact current farm + unique-ID sidecar belongs to this
+                // snapshot; importing every suffix match mixes unrelated generations.
+                if (!string.Equals(name, expectedFileName, StringComparison.Ordinal))
+                {
+                    ModLog.Debug(diagnostics, "FTM sidecar ignored (not the current save): " + owner + " data/" + name);
                     continue;
                 }
 
