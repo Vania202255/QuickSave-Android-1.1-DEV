@@ -35,6 +35,7 @@ internal sealed class SaveService
     private readonly Func<string, object?, string> translate;
     private readonly Action<string, bool> hud;
     private readonly BusyGuard busy = new BusyGuard();
+    private StorageResolution? storageResolution;
 
     private long attempts;
 
@@ -981,11 +982,15 @@ internal sealed class SaveService
     private SlotStore GetStore()
     {
         string savesRoot = this.savesRootProvider();
-        StorageResolution storage = StorageResolver.Resolve(this.modDirectoryProvider(), savesRoot);
-        ModLog.Debug(this.Diagnostics, "QuickSave storage root: " + storage.Root +
-            "; mode=" + (storage.IsFallback ? "fallback" : "primary") +
-            (storage.IsFallback ? "; primaryError=" + storage.PrimaryError : string.Empty));
-        return new SlotStore(savesRoot, storage.Root);
+        if (this.storageResolution == null)
+        {
+            this.storageResolution = StorageResolver.Resolve(this.modDirectoryProvider(), savesRoot);
+            ModLog.Info("QuickSave storage root selected: '" + this.storageResolution.Root +
+                "' (mode=" + (this.storageResolution.IsFallback ? "fallback" : "primary") + ").");
+            if (this.storageResolution.IsFallback)
+                ModLog.Warn("Primary QuickSave storage is unavailable; using fallback. " + this.storageResolution.PrimaryError);
+        }
+        return new SlotStore(savesRoot, this.storageResolution.Root);
     }
 
     private string ResolveSlot()
