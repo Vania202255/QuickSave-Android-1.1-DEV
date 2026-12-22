@@ -15,6 +15,7 @@ public sealed class ModEntry : Mod
     private ModConfig config = new ModConfig();
     private readonly QuickSaveApi api = new QuickSaveApi();
     private SaveService? service;
+    private StorageResolution? storageResolution;
     private bool fileLoggingConfigured;
 
     public override void Entry(IModHelper helper)
@@ -38,6 +39,7 @@ public sealed class ModEntry : Mod
             this.api,
             this.GetSavesRoot,
             this.GetModsRoot,
+            this.GetModDirectory,
             this.Translate,
             this.ShowHud);
         Lib.Main.Initialize(this.service);
@@ -184,7 +186,8 @@ public sealed class ModEntry : Mod
         {
             string savesRoot = this.GetSavesRoot();
             this.LogSavesRootIdentity(savesRoot);
-            string logPath = Path.Combine(savesRoot, SlotStore.StoreFolderName, "logs", "QuickSave.log");
+            string storageRoot = this.GetStorageRoot();
+            string logPath = Path.Combine(storageRoot, "logs", "QuickSave.log");
             ModLog.Configure(logPath, this.WriteConsole);
             this.fileLoggingConfigured = true;
             ModLog.Info("File logging enabled: " + logPath);
@@ -298,6 +301,24 @@ public sealed class ModEntry : Mod
         {
             ModLog.Warn("Could not log saves root identity: " + ex.Message);
         }
+    }
+
+    private string GetModDirectory()
+    {
+        return Path.GetFullPath(this.Helper.DirectoryPath);
+    }
+
+    private string GetStorageRoot()
+    {
+        if (this.storageResolution == null)
+        {
+            this.storageResolution = StorageResolver.Resolve(this.GetModDirectory(), this.GetSavesRoot());
+            ModLog.Info("QuickSave storage selected: '" + this.storageResolution.Root +
+                "' (mode=" + (this.storageResolution.IsFallback ? "fallback" : "primary") + ").");
+            if (this.storageResolution.IsFallback)
+                ModLog.Warn("Primary QuickSave folder is not writable; using dedicated fallback storage. " + this.storageResolution.PrimaryError);
+        }
+        return this.storageResolution.Root;
     }
 
     /// <summary>Finds the Mods folder that contains this mod (or an explicit config override).</summary>
