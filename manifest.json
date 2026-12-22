@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.4.5-test.1",
-  "Description": "Test build: performs snapshot round-trip deserialization under vanilla loading callback suppression; retains dynamic-location checks and loader progress tracing. Android runtime validation required.",
+  "Version": "1.4.6-test.1",
+  "Description": "Test build: targeted mine, Skull Cavern floors 1-120, and Volcano Dungeon location-state capture and round-trip validation. Android runtime validation required.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
