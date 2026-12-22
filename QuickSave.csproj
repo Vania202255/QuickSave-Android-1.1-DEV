@@ -11,8 +11,8 @@
     <AssemblyVersion>1.4.7.0</AssemblyVersion>
     <FileVersion>1.4.7.0</FileVersion>
     <InformationalVersion>1.4.7-test.1</InformationalVersion>
-    <Product>QuickSave Android 1.4.6 Dungeon State Capture</Product>
-    <Description>QuickSave Android 1.4.6 targeted dungeon state capture with safe generated-dungeon validation.</Description>
+    <Product>QuickSave Android 1.4.7 Dungeon Roundtrip Guard</Product>
+    <Description>QuickSave Android 1.4.7 dungeon snapshot validation with explicit partial-verification status.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
