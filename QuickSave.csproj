@@ -7,12 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.4.8-test.1</Version>
+    <Version>1.4.8-test.2</Version>
     <AssemblyVersion>1.4.7.0</AssemblyVersion>
     <FileVersion>1.4.7.0</FileVersion>
-    <InformationalVersion>1.4.8-test.1</InformationalVersion>
+    <InformationalVersion>1.4.8-test.2</InformationalVersion>
     <Product>QuickSave Android 1.4.8 Passive Dungeon Audit</Product>
-    <Description>QuickSave Android 1.4.8 read-only dungeon content audit with fail-closed load verification.</Description>
+    <Description>QuickSave Android 1.4.8 read-only dungeon audit with explicit incomplete-coverage guard.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
