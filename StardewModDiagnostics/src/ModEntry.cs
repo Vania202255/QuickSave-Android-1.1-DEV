@@ -29,6 +29,7 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.Record("SMAPI mod Entry");
+        new FailureTraceRecorder(this.Helper, this.Monitor).Start();
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         helper.Events.GameLoop.Saving += this.OnSaving;
