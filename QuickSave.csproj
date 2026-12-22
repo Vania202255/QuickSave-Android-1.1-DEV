@@ -7,11 +7,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.4.9-test.1</Version>
-    <AssemblyVersion>1.4.9.0</AssemblyVersion>
-    <FileVersion>1.4.9.0</FileVersion>
-    <InformationalVersion>1.4.9-test.1</InformationalVersion>
-    <Product>QuickSave Android 1.4.9 Vanilla Dungeon Load Path</Product>
+    <Version>1.5.0-test.1</Version>
+    <AssemblyVersion>1.5.0.0</AssemblyVersion>
+    <FileVersion>1.5.0.0</FileVersion>
+    <InformationalVersion>1.5.0-test.1</InformationalVersion>
+    <Product>QuickSave Android 1.5.0 Generated Dungeon State</Product>
     <Description>QuickSave Android 1.4.9 keeps generated dungeon caches out of vanilla XML serialization; generated dungeon restoration remains partial.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
