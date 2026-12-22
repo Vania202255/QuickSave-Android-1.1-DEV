@@ -8,11 +8,11 @@
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
     <Version>1.4.0-alpha.1</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
     <InformationalVersion>1.4.0-alpha.1</InformationalVersion>
     <Product>QuickSave Android 1.4 Bridge Architecture</Product>
-    <Description>Development rebuild of QuickSave Android with explicit mid-day runtime-state capture and restore.</Description>
+    <Description>QuickSave Android 1.4 alpha with isolated transactional storage and a versioned compatibility protocol.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
