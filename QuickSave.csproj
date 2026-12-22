@@ -9,8 +9,8 @@
     <RootNamespace>QuickSave</RootNamespace>
     <Version>1.4.1-test.1</Version>
     <AssemblyVersion>1.4.1.0</AssemblyVersion>
-    <FileVersion>1.4.0.0</FileVersion>
-    <InformationalVersion>1.4.0-alpha.1</InformationalVersion>
+    <FileVersion>1.4.1.0</FileVersion>
+    <InformationalVersion>1.4.1-test.1</InformationalVersion>
     <Product>QuickSave Android 1.4.1 Runtime State Fix</Product>
     <Description>QuickSave Android 1.4.1 test build with dynamic mine/volcano snapshots and safer staged-load compatibility.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
