@@ -44,7 +44,7 @@ internal sealed class GenerationSummary
     public int DynamicVolcanoCount { get; set; }
 
     /// <summary>Serialization strategy used for generated dungeon locations.</summary>
-    public string DynamicSerializationMode { get; set; } = "vanilla-locations-only";
+    public string DynamicSerializationMode { get; set; } = "active-generated-locations-in-vanilla-savegraph";
 
     public string[] DynamicMineNames { get; set; } = Array.Empty<string>();
 
