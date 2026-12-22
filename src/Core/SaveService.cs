@@ -248,7 +248,7 @@ internal sealed class SaveService
         catch (Exception ex)
         {
             string reason = ShortReason(ex);
-            ModLog.Error("[" + attempt + "] SAVE FAILED: " + reason + (ex is SaveAbortedException ? string.Empty : " | " + ex));
+            ModLog.Error("[" + attempt + "] SAVE FAILED: " + reason + " | " + ex.ToString());
             this.Show("button.save.failed", true, new { reason });
             return false;
         }
