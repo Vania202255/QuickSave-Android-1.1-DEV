@@ -401,12 +401,12 @@ internal static class SnapshotBuilder
         // touching runtime-only state (e.g. XmlIgnore holeLocations) during loading.
         // Running this probe in gameplay mode (3) invokes those callbacks against
         // incomplete deserialized objects and can produce false snapshot failures.
-        int previousGameMode = Game1.gameMode;
+        byte previousGameMode = Game1.gameMode;
         SaveGame? world;
         Farmer? farmer;
         try
         {
-            Game1.gameMode = 6;
+            Game1.gameMode = (byte)6;
             using (var stream = new MemoryStream(dataBytes, writable: false))
             {
                 world = SaveSerializer.Deserialize<SaveGame>(stream);
