@@ -465,20 +465,25 @@ internal sealed class SaveService
                 }
             }
 
+            string savedFarmName = KeyValueFile.Get(generationMeta, "saveName");
+            string savedUniqueId = KeyValueFile.Get(generationMeta, "uniqueId");
+            string expectedCurrentFtmFileName = savedFarmName + "_" + savedUniqueId + FtmSidecarStore.Suffix;
+
             FtmRestoreTransaction? ftm = null;
             if (this.config.EnableFtmSidecarSnapshots)
             {
                 string quarantine = Path.Combine(this.GetStore().QuarantineRoot, "ftm-load-" + txId + "-" + Timestamp());
-                ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, this.Diagnostics);
+                ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, expectedCurrentFtmFileName, this.Diagnostics);
                 load.Ftm = ftm;
             }
 
+            int expectedCurrentFtmSidecarCount = ftm?.ExpectedCount ?? expectedFtmSidecarCount;
             FtmStateAssessment ftmAssessment = FtmStateVerifier.Assess(
                 enabled: this.config.EnableFtmSidecarSnapshots,
                 modsRootAvailable: modsRootAvailable,
                 savedOwnerPaths: savedFtmOwnerPaths,
                 savedOwnerCount: savedFtmOwnerCount,
-                expectedSidecarCount: expectedFtmSidecarCount,
+                expectedSidecarCount: expectedCurrentFtmSidecarCount,
                 currentOwnerPaths: currentFtmOwnerPaths,
                 restoredSidecarCount: ftm?.RestoredCount ?? 0,
                 skippedSidecarCount: ftm?.Skipped.Count ?? 0
@@ -489,8 +494,10 @@ internal sealed class SaveService
             ModLog.Info("[" + attempt + "] FTM sidecars prepared for load: enabled=" + this.config.EnableFtmSidecarSnapshots
                 + ", ownersAtLoad=" + currentFtmOwnerPaths.Count.ToString(CultureInfo.InvariantCulture) + " [" + string.Join(",", currentFtmOwnerPaths) + "]"
                 + ", ownersAtSave=" + savedFtmOwnerCount.ToString(CultureInfo.InvariantCulture) + " [" + string.Join(",", savedFtmOwnerPaths) + "]"
-                + ", expected=" + expectedFtmSidecarCount.ToString(CultureInfo.InvariantCulture)
+                + ", manifestEntries=" + expectedFtmSidecarCount.ToString(CultureInfo.InvariantCulture)
+                + ", expectedCurrentSave=" + expectedCurrentFtmSidecarCount.ToString(CultureInfo.InvariantCulture)
                 + ", restored=" + (ftm?.RestoredCount ?? 0).ToString(CultureInfo.InvariantCulture)
+                + ", ignoredLegacy=" + (ftm?.IgnoredLegacyCount ?? 0).ToString(CultureInfo.InvariantCulture)
                 + ", quarantinedStale=" + (ftm?.Quarantined.Count ?? 0).ToString(CultureInfo.InvariantCulture)
                 + ", skipped=" + (ftm?.Skipped.Count ?? 0).ToString(CultureInfo.InvariantCulture) + ".");
             if (!load.FtmStateComplete)
