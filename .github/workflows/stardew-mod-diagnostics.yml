@@ -1,7 +1,7 @@
 name: Stardew Mod Diagnostics build
 on:
   push:
-    branches: [stardew-mod-diagnostics]
+    branches: [stardew-mod-diagnostics, stardew-mod-diagnostics-v1.1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,13 +29,13 @@ jobs:
           cp StardewModDiagnostics/bin/Release/StardewModDiagnostics.dll out/StardewModDiagnostics/
           cp StardewModDiagnostics/manifest.json out/StardewModDiagnostics/
           cp StardewModDiagnostics/README_RU.md out/StardewModDiagnostics/
-          (cd out && zip -qr StardewModDiagnostics_1.0.0-alpha.1.zip StardewModDiagnostics)
-          sha256sum out/StardewModDiagnostics_1.0.0-alpha.1.zip > out/StardewModDiagnostics_1.0.0-alpha.1.zip.sha256
+          (cd out && zip -qr StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip StardewModDiagnostics)
+          sha256sum out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip > out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: StardewModDiagnostics_1.0.0-alpha.1
+          name: StardewModDiagnostics_1.1.0-alpha.1_INSTALL
           path: |
-            out/StardewModDiagnostics_1.0.0-alpha.1.zip
-            out/StardewModDiagnostics_1.0.0-alpha.1.zip.sha256
+            out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip
+            out/StardewModDiagnostics_1.1.0-alpha.1_INSTALL.zip.sha256
           retention-days: 14
           if-no-files-found: error

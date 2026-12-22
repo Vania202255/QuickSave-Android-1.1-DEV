@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Diagnostics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -11,18 +12,22 @@ namespace StardewModDiagnostics;
 
 public sealed class ModEntry : Mod
 {
+    private const int MaxTimelineEntries = 6000;
+    private const int MaxAssetDetails = 1800;
+    private const int MaxLogLines = 1200;
     private readonly object gate = new();
-    private readonly Dictionary<string, long> events = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> counters = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> timeline = new();
-    private DateTime startedUtc;
-    private DateTime lastFlushUtc;
-    private long sampledTicks;
-    private long slowSamples;
-    private bool reportWritten;
+    private readonly Dictionary<string, long> assetRequests = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> assetReady = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> assetPending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<string> assetDetails = new();
+    private readonly List<string> locationDetails = new();
+    private readonly List<string> worldChangeDetails = new();
+    private readonly DateTime startedUtc = DateTime.UtcNow;
 
     public override void Entry(IModHelper helper)
     {
-        this.startedUtc = DateTime.UtcNow;
         this.Record("SMAPI mod Entry");
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
@@ -30,11 +35,26 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.Saved += this.OnSaved;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         helper.Events.GameLoop.OneSecondUpdateTicked += this.OnOneSecondUpdateTicked;
+        helper.Events.GameLoop.TimeChanged += this.OnTimeChanged;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.Player.Warped += this.OnWarped;
+        helper.Events.Player.InventoryChanged += this.OnInventoryChanged;
         helper.Events.Display.MenuChanged += this.OnMenuChanged;
+        helper.Events.Content.AssetRequested += this.OnAssetRequested;
+        helper.Events.Content.AssetReady += this.OnAssetReady;
+        helper.Events.Content.AssetsInvalidated += this.OnAssetsInvalidated;
+        helper.Events.World.LocationListChanged += this.OnLocationListChanged;
+        helper.Events.World.NpcListChanged += this.OnNpcListChanged;
+        helper.Events.World.ObjectListChanged += this.OnObjectListChanged;
+        helper.Events.World.BuildingListChanged += this.OnBuildingListChanged;
+        helper.Events.World.TerrainFeatureListChanged += this.OnTerrainFeatureListChanged;
+        helper.Events.World.DebrisListChanged += this.OnDebrisListChanged;
+        helper.Events.World.FurnitureListChanged += this.OnFurnitureListChanged;
+        helper.Events.World.LargeTerrainFeatureListChanged += this.OnLargeTerrainFeatureListChanged;
+        helper.Events.Multiplayer.ModMessageReceived += this.OnModMessageReceived;
+        helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
-        this.Monitor.Log("Passive diagnostics recording started. No game or mod files will be changed.", LogLevel.Info);
+        this.Monitor.Log("Passive diagnostics 1.1 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
     }
 
     private void OnGameLaunched(object? s, GameLaunchedEventArgs e) => this.Record("GameLaunched");
@@ -42,129 +62,261 @@ public sealed class ModEntry : Mod
     private void OnSaving(object? s, SavingEventArgs e) => this.Record("Saving");
     private void OnSaved(object? s, SavedEventArgs e) { this.Record("Saved"); this.WriteReport("saved-event"); }
     private void OnReturnedToTitle(object? s, ReturnedToTitleEventArgs e) { this.Record("ReturnedToTitle"); this.WriteReport("returned-to-title"); }
-    private void OnWarped(object? s, WarpedEventArgs e) => this.Record("Warped: " + (e.NewLocation?.NameOrUniqueName ?? "unknown"));
-    private void OnMenuChanged(object? s, MenuChangedEventArgs e) => this.Record("MenuChanged: " + (e.NewMenu?.GetType().FullName ?? "none"));
+    private void OnTimeChanged(object? s, TimeChangedEventArgs e) => this.Record("TimeChanged: " + e.OldTime + " -> " + e.NewTime);
+
+    private void OnWarped(object? s, WarpedEventArgs e)
+    {
+        string oldName = e.OldLocation?.NameOrUniqueName ?? "none";
+        string newName = e.NewLocation?.NameOrUniqueName ?? "unknown";
+        this.Record("Warped: " + oldName + " -> " + newName);
+        lock (this.gate) this.AddBounded(this.locationDetails, DateTime.UtcNow.ToString("O") + " | PLAYER_WARP | " + oldName + " -> " + newName);
+    }
+
+    private void OnMenuChanged(object? s, MenuChangedEventArgs e)
+        => this.Record("MenuChanged: " + (e.OldMenu?.GetType().FullName ?? "none") + " -> " + (e.NewMenu?.GetType().FullName ?? "none"));
+
+    private void OnLoadStageChanged(object? s, LoadStageChangedEventArgs e)
+        => this.Record("LoadStageChanged: " + e.OldStage + " -> " + e.NewStage);
 
     private void OnOneSecondUpdateTicked(object? s, OneSecondUpdateTickedEventArgs e)
     {
-        this.Record("OneSecondUpdateTicked");
-        this.SampleRuntime();
+        string location = Context.IsWorldReady ? (Game1.currentLocation?.NameOrUniqueName ?? "unknown") : "title-screen";
+        string clock = Context.IsWorldReady ? Game1.timeOfDay.ToString() : "n/a";
+        this.Record("Runtime heartbeat: location=" + location + "; time=" + clock + "; tick=" + e.Ticks);
     }
 
     private void OnUpdateTicked(object? s, UpdateTickedEventArgs e)
     {
-        if (e.IsMultipleOf(60)) this.Record("UpdateTicked/60");
+        if (e.IsMultipleOf(600))
+            this.Record("Update checkpoint: tick=" + e.Ticks + "; worldReady=" + Context.IsWorldReady);
     }
 
-    private void SampleRuntime()
+    private void OnAssetRequested(object? s, AssetRequestedEventArgs e)
     {
-        try
+        string name = e.Name.ToString();
+        lock (this.gate)
         {
-            long start = DateTime.UtcNow.Ticks;
-            _ = Context.IsWorldReady ? Game1.currentLocation?.NameOrUniqueName : "title-screen";
-            long elapsed = DateTime.UtcNow.Ticks - start;
-            lock (this.gate) { this.sampledTicks++; if (elapsed > TimeSpan.TicksPerMillisecond * 10) this.slowSamples++; }
+            this.assetRequests[name] = this.assetRequests.TryGetValue(name, out long count) ? count + 1 : 1;
+            this.assetPending[name] = Stopwatch.GetTimestamp();
+            this.Increment("AssetRequested");
+            if (this.assetDetails.Count < MaxAssetDetails)
+                this.assetDetails.Add(DateTime.UtcNow.ToString("O") + " | REQUEST | " + name);
         }
-        catch (Exception ex) { this.Record("Runtime sample exception: " + ex.GetType().Name + ": " + ex.Message); }
     }
+
+    private void OnAssetReady(object? s, AssetReadyEventArgs e)
+    {
+        string name = e.Name.ToString();
+        long now = Stopwatch.GetTimestamp();
+        string duration = "unknown";
+        lock (this.gate)
+        {
+            this.assetReady[name] = this.assetReady.TryGetValue(name, out long count) ? count + 1 : 1;
+            this.Increment("AssetReady");
+            if (this.assetPending.TryGetValue(name, out long started))
+            {
+                double ms = (now - started) * 1000d / Stopwatch.Frequency;
+                duration = ms.ToString("F2") + "ms";
+                this.assetPending.Remove(name);
+                if (ms >= 100) this.Increment("AssetReadyOver100ms");
+            }
+            if (this.assetDetails.Count < MaxAssetDetails)
+                this.assetDetails.Add(DateTime.UtcNow.ToString("O") + " | READY | " + name + " | request-to-ready=" + duration);
+        }
+    }
+
+    private void OnAssetsInvalidated(object? s, AssetsInvalidatedEventArgs e)
+    {
+        foreach (var name in e.Names) this.Record("AssetInvalidated: " + name);
+    }
+
+    private void OnLocationListChanged(object? s, LocationListChangedEventArgs e)
+    {
+        foreach (var location in e.Added)
+        {
+            string name = location?.NameOrUniqueName ?? "unknown";
+            this.Record("LocationAdded: " + name);
+            lock (this.gate) this.AddBounded(this.locationDetails, DateTime.UtcNow.ToString("O") + " | LOCATION_ADDED | " + name);
+        }
+        foreach (var location in e.Removed)
+        {
+            string name = location?.NameOrUniqueName ?? "unknown";
+            this.Record("LocationRemoved: " + name);
+            lock (this.gate) this.AddBounded(this.locationDetails, DateTime.UtcNow.ToString("O") + " | LOCATION_REMOVED | " + name);
+        }
+    }
+
+    private void OnNpcListChanged(object? s, NpcListChangedEventArgs e)
+        => this.RecordWorldChange("NPC", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnObjectListChanged(object? s, ObjectListChangedEventArgs e)
+        => this.RecordWorldChange("OBJECT", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnBuildingListChanged(object? s, BuildingListChangedEventArgs e)
+        => this.RecordWorldChange("BUILDING", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnTerrainFeatureListChanged(object? s, TerrainFeatureListChangedEventArgs e)
+        => this.RecordWorldChange("TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnDebrisListChanged(object? s, DebrisListChangedEventArgs e)
+        => this.RecordWorldChange("DEBRIS", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnFurnitureListChanged(object? s, FurnitureListChangedEventArgs e)
+        => this.RecordWorldChange("FURNITURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+    private void OnLargeTerrainFeatureListChanged(object? s, LargeTerrainFeatureListChangedEventArgs e)
+        => this.RecordWorldChange("LARGE_TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+
+    private void OnInventoryChanged(object? s, InventoryChangedEventArgs e)
+        => this.Record("InventoryChanged: added=" + e.Added.Count() + "; removed=" + e.Removed.Count() + "; quantityChanged=" + e.QuantityChanged.Count());
+
+    private void OnModMessageReceived(object? s, ModMessageReceivedEventArgs e)
+        => this.Record("ModMessageReceived: from=" + e.FromModID + "; type=" + e.Type);
+
+    private void RecordWorldChange(string kind, string? location, int added, int removed, bool current)
+    {
+        string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
+        this.Record(message);
+        lock (this.gate) this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | " + message);
+    }
+
+    private void Increment(string key)
+        => this.counters[key] = this.counters.TryGetValue(key, out long count) ? count + 1 : 1;
 
     private void Record(string item)
     {
         lock (this.gate)
         {
-            this.events[item] = this.events.TryGetValue(item, out long count) ? count + 1 : 1;
-            if (this.timeline.Count < 1200)
+            this.Increment(item);
+            if (this.timeline.Count < MaxTimelineEntries)
                 this.timeline.Add(DateTime.UtcNow.ToString("O") + " | " + item);
         }
+    }
+
+    private void AddBounded(List<string> list, string item)
+    {
+        if (list.Count < MaxTimelineEntries) list.Add(item);
     }
 
     private void OnProcessExit(object? s, EventArgs e) => this.WriteReport("process-exit");
 
     private void WriteReport(string reason)
     {
+        StringBuilder b = new();
+        Dictionary<string, long> counterSnapshot;
+        List<string> timelineSnapshot, assetSnapshot, locationSnapshot, worldSnapshot;
+        Dictionary<string, long> requestSnapshot, readySnapshot;
         lock (this.gate)
         {
-            if (this.reportWritten && reason == "process-exit") return;
-            try
+            counterSnapshot = new Dictionary<string, long>(this.counters, StringComparer.OrdinalIgnoreCase);
+            timelineSnapshot = new List<string>(this.timeline);
+            assetSnapshot = new List<string>(this.assetDetails);
+            locationSnapshot = new List<string>(this.locationDetails);
+            worldSnapshot = new List<string>(this.worldChangeDetails);
+            requestSnapshot = new Dictionary<string, long>(this.assetRequests, StringComparer.OrdinalIgnoreCase);
+            readySnapshot = new Dictionary<string, long>(this.assetReady, StringComparer.OrdinalIgnoreCase);
+        }
+
+        try
+        {
+            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.1");
+            b.AppendLine("Report trigger: " + reason);
+            b.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
+            b.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
+            b.AppendLine("Game assembly: " + (typeof(Game1).Assembly.GetName().Version?.ToString() ?? "unknown"));
+            b.AppendLine("SMAPI: " + Constants.ApiVersion);
+            b.AppendLine("Platform: " + Environment.OSVersion);
+            b.AppendLine("World ready: " + Context.IsWorldReady);
+            if (Context.IsWorldReady)
             {
-                var b = new StringBuilder();
-                b.AppendLine("STARDEW MOD DIAGNOSTICS");
-                b.AppendLine("Report trigger: " + reason);
-                b.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
-                b.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
-                b.AppendLine("Game: " + (typeof(Game1).Assembly.GetName().Version?.ToString() ?? "unknown"));
-                b.AppendLine("SMAPI: " + Constants.ApiVersion);
-                b.AppendLine("Platform: " + Environment.OSVersion);
-                b.AppendLine("World ready: " + Context.IsWorldReady);
-                if (Context.IsWorldReady)
+                b.AppendLine("Location: " + (Game1.currentLocation?.NameOrUniqueName ?? "unknown"));
+                b.AppendLine("In-game date: " + Game1.Date);
+                b.AppendLine("Time: " + Game1.timeOfDay);
+            }
+
+            b.AppendLine();
+            b.AppendLine("=== DETECTED MODS AND DECLARED DEPENDENCIES ===");
+            foreach (var mod in this.Helper.ModRegistry.GetAll().OrderBy(p => p.Manifest.UniqueID, StringComparer.OrdinalIgnoreCase))
+            {
+                var m = mod.Manifest;
+                b.AppendLine("MOD | " + m.UniqueID + " | " + m.Name + " | " + m.Version + " | " + m.Author);
+                foreach (var dep in m.Dependencies)
+                    b.AppendLine("  DEP | " + dep.UniqueID + " | required=" + dep.IsRequired + " | minimum=" + dep.MinimumVersion);
+            }
+
+            b.AppendLine();
+            b.AppendLine("=== EVENT COUNTS ===");
+            foreach (var item in counterSnapshot.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+                b.AppendLine(item.Key + " = " + item.Value);
+
+            b.AppendLine();
+            b.AppendLine("=== ASSET REQUEST / READY COUNTS ===");
+            b.AppendLine("Unique requested asset names: " + requestSnapshot.Count);
+            b.AppendLine("Unique ready asset names: " + readySnapshot.Count);
+            foreach (var item in requestSnapshot.OrderByDescending(p => p.Value).Take(250))
+                b.AppendLine("REQUESTS | " + item.Value + " | " + item.Key);
+            foreach (var item in readySnapshot.OrderByDescending(p => p.Value).Take(250))
+                b.AppendLine("READY | " + item.Value + " | " + item.Key);
+
+            b.AppendLine();
+            b.AppendLine("=== ASSET PIPELINE DETAILS (bounded) ===");
+            foreach (string line in assetSnapshot) b.AppendLine(line);
+            b.AppendLine();
+            b.AppendLine("=== LOCATION LOAD / TRANSITION DETAILS ===");
+            foreach (string line in locationSnapshot) b.AppendLine(line);
+            b.AppendLine();
+            b.AppendLine("=== WORLD CONTENT CHANGES ===");
+            foreach (string line in worldSnapshot) b.AppendLine(line);
+            b.AppendLine();
+            b.AppendLine("=== EVENT TIMELINE (bounded) ===");
+            foreach (string line in timelineSnapshot) b.AppendLine(line);
+
+            b.AppendLine();
+            b.AppendLine("=== SMAPI LOG: WARNINGS / ERRORS / EXCEPTIONS / MOD REFERENCES ===");
+            string logPath = Path.Combine(Constants.LogDir, "SMAPI-latest.txt");
+            b.AppendLine("Log path: " + logPath);
+            if (File.Exists(logPath))
+            {
+                int count = 0;
+                foreach (string line in File.ReadLines(logPath))
                 {
-                    b.AppendLine("Location: " + (Game1.currentLocation?.NameOrUniqueName ?? "unknown"));
-                    b.AppendLine("In-game date: " + Game1.Date);
-                    b.AppendLine("Time: " + Game1.timeOfDay);
-                }
-                b.AppendLine();
-                b.AppendLine("=== DETECTED MODS AND DECLARED DEPENDENCIES ===");
-                foreach (var mod in this.Helper.ModRegistry.GetAll().OrderBy(p => p.Manifest.UniqueID, StringComparer.OrdinalIgnoreCase))
-                {
-                    var m = mod.Manifest;
-                    b.AppendLine("MOD | " + m.UniqueID + " | " + m.Name + " | " + m.Version + " | " + m.Author);
-                    foreach (var dep in m.Dependencies)
-                        b.AppendLine("  DEP | " + dep.UniqueID + " | required=" + dep.IsRequired + " | minimum=" + dep.MinimumVersion);
-                }
-                b.AppendLine();
-                b.AppendLine("=== OBSERVED EVENT COUNTS ===");
-                foreach (var item in this.events.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
-                    b.AppendLine(item.Key + " = " + item.Value);
-                b.AppendLine("Runtime samples: " + this.sampledTicks);
-                b.AppendLine("Samples over 10ms (sampling overhead only, NOT per-mod performance): " + this.slowSamples);
-                b.AppendLine();
-                b.AppendLine("=== EVENT TIMELINE (up to 1200 entries) ===");
-                foreach (string line in this.timeline) b.AppendLine(line);
-                b.AppendLine();
-                b.AppendLine("=== SMAPI LOG: WARNINGS / ERRORS / MOD REFERENCES ===");
-                string logPath = Path.Combine(Constants.LogDir, "SMAPI-latest.txt");
-                b.AppendLine("Log path: " + logPath);
-                if (File.Exists(logPath))
-                {
-                    int count = 0;
-                    foreach (string line in File.ReadLines(logPath))
+                    if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("WARN", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("Exception", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("Content Patcher", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("Farm Type Manager", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("Stardew Valley Expanded", StringComparison.OrdinalIgnoreCase)
+                        || line.Contains("Grandpa", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (line.Contains("ERROR", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("WARN", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("Exception", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("PatoShield", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("Content Patcher", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("Farm Type Manager", StringComparison.OrdinalIgnoreCase)
-                            || line.Contains("Stardew Valley Expanded", StringComparison.OrdinalIgnoreCase))
-                        {
-                            b.AppendLine(line);
-                            if (++count >= 500) { b.AppendLine("[truncated at 500 matching lines]"); break; }
-                        }
+                        b.AppendLine(line);
+                        if (++count >= MaxLogLines) { b.AppendLine("[truncated at " + MaxLogLines + " matching lines]"); break; }
                     }
                 }
-                else b.AppendLine("SMAPI-latest.txt unavailable to this mod.");
-                b.AppendLine();
-                b.AppendLine("=== INTERPRETATION LIMITS ===");
-                b.AppendLine("This report records SMAPI-visible mod manifests, declared dependencies, game lifecycle events and matching log lines.");
-                b.AppendLine("It cannot observe every private call between mods or prove which mod caused a symptom. Timing samples measure only this recorder's tiny sampling operation.");
-                b.AppendLine("No files belonging to other mods or saves were changed.");
-                string name = "StardewModDiagnostics_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
-                string? saved = null;
-                string[] dirs = { "/storage/emulated/0/Download", "/sdcard/Download", Path.Combine(this.Helper.DirectoryPath, "Reports") };
-                foreach (string dir in dirs)
-                {
-                    try { Directory.CreateDirectory(dir); string path = Path.Combine(dir, name); File.WriteAllText(path, b.ToString(), new UTF8Encoding(false)); saved = path; break; }
-                    catch (Exception ex) { this.Monitor.Log("Report destination unavailable (" + dir + "): " + ex.Message, LogLevel.Trace); }
-                }
-                if (saved != null)
-                {
-                    this.reportWritten = true;
-                    this.lastFlushUtc = DateTime.UtcNow;
-                    this.Monitor.Log("Diagnostic report written: " + saved, LogLevel.Info);
-                }
-                else this.Monitor.Log("Could not write report to Downloads or mod Reports folder.", LogLevel.Error);
             }
-            catch (Exception ex) { this.Monitor.Log("Diagnostic report generation failed: " + ex, LogLevel.Error); }
+            else b.AppendLine("SMAPI-latest.txt unavailable to this mod.");
+
+            b.AppendLine();
+            b.AppendLine("=== INTERPRETATION LIMITS ===");
+            b.AppendLine("AssetRequested means requested by the content pipeline; AssetReady means the pipeline reported the asset ready. Request-to-ready timing is approximate and is not a per-mod timing measurement.");
+            b.AppendLine("Warped records the transition after it happened. LocationListChanged records locations added or removed. These events do not expose every internal map-generation step.");
+            b.AppendLine("World change events report counts of observed NPC/object/building/terrain/debris/furniture changes, not a complete world snapshot.");
+            b.AppendLine("ModMessageReceived records SMAPI mod messages only. It does not expose private method calls, arbitrary API calls, Harmony patches, or every interaction between mods.");
+            b.AppendLine("No Harmony patches, game-state edits, save writes, or changes to other mods are performed by this diagnostic mod.");
+            b.AppendLine("Timing and event capture are bounded to reduce overhead; detailed lists may be capped.");
+
+            string name = "StardewModDiagnostics_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+            string[] dirs = { "/storage/emulated/0/Download", "/sdcard/Download", Path.Combine(this.Helper.DirectoryPath, "Reports") };
+            string? saved = null;
+            foreach (string dir in dirs)
+            {
+                try
+                {
+                    Directory.CreateDirectory(dir);
+                    string path = Path.Combine(dir, name);
+                    File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+                    saved = path;
+                    break;
+                }
+                catch (Exception ex) { this.Monitor.Log("Report destination unavailable (" + dir + "): " + ex.Message, LogLevel.Trace); }
+            }
+
+            if (saved != null) this.Monitor.Log("Diagnostic report written: " + saved, LogLevel.Info);
+            else this.Monitor.Log("Could not write report to Downloads or mod Reports folder.", LogLevel.Error);
         }
+        catch (Exception ex) { this.Monitor.Log("Diagnostic report generation failed: " + ex, LogLevel.Error); }
     }
 }
