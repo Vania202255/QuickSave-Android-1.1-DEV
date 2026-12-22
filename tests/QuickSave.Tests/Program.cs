@@ -59,6 +59,7 @@ internal static class Program
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
         Run("FTM capture ignores temporary staging sidecars", TestFtmCaptureIgnoresTempStagingSidecars);
+        Run("FTM restore filters legacy temporary staging sidecars", TestFtmLegacyTempSidecarsIgnoredOnRestore);
         Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
         Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
@@ -1088,7 +1089,7 @@ internal static class Program
         string normal = Path.Combine(ftmDir, "data", Slot + "_SaveData.save");
         string quarantine = Path.Combine(dir, "quarantine");
 
-        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, false);
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(2, tx.RestoredCount, "restored two sidecars");
         AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "ftm sidecar restored");
         AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "pack sidecar restored");
@@ -1103,10 +1104,63 @@ internal static class Program
         AssertEqual("{\"normal\":true}", File.ReadAllText(normal), "normal file untouched by rollback");
 
         // Apply again and keep it (successful load).
-        FtmRestoreTransaction tx2 = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, false);
+        FtmRestoreTransaction tx2 = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "second restore ftm");
         AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "second restore pack");
         AssertEqual(2, tx2.RestoredCount, "second restore count");
+    }
+
+    private static void TestFtmLegacyTempSidecarsIgnoredOnRestore()
+    {
+        string dir = NewDir("ftm-legacy-temp-restore");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        string ftmDir = MakeFtmTree(mods, Slot);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+
+        string staleName = "QuickSaveAndroidLoadTemp96c9d9d01606404aa2523dc24c2cbce2_1234567890" + FtmSidecarStore.Suffix;
+        var legacy = new FtmSidecarSet();
+        legacy.Add("FarmTypeManager", Slot + FtmSidecarStore.Suffix, Encoding.UTF8.GetBytes("{\"ftm\":\"saved\"}"));
+        legacy.Add("FarmTypeManager", staleName, Encoding.UTF8.GetBytes("legacy temp payload"));
+        legacy.Add("Packs/MyPack", Slot + FtmSidecarStore.Suffix, Encoding.UTF8.GetBytes("{\"pack\":\"saved\"}"));
+
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+        Assert(store.Commit(Slot, Build(Slot, "legacy1", "legacytx", ftm: legacy), "legacytx", "legacy1", false).Ok, "legacy generation commit");
+
+        string ftmSidecar = Path.Combine(ftmDir, "data", Slot + FtmSidecarStore.Suffix);
+        File.WriteAllText(ftmSidecar, "live modified");
+        string liveStale = Path.Combine(ftmDir, "data", staleName);
+        File.WriteAllText(liveStale, "stale live temp sidecar");
+        string packSidecar = Path.Combine(mods, "Packs", "MyPack", "data", Slot + FtmSidecarStore.Suffix);
+        File.Delete(packSidecar);
+
+        string quarantine = Path.Combine(dir, "quarantine");
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(
+            store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
+
+        AssertEqual(2, tx.ExpectedCount, "only current-save entries count as expected");
+        AssertEqual(1, tx.IgnoredLegacyCount, "legacy temp entry ignored");
+        AssertEqual(2, tx.RestoredCount, "both current-save sidecars restored");
+        AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "current FTM sidecar restored");
+        AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(packSidecar), "current pack sidecar restored");
+        Assert(!File.Exists(liveStale), "legacy temp sidecar quarantined instead of restored");
+        AssertEqual(1, Directory.GetFiles(quarantine, staleName + "*", SearchOption.AllDirectories).Length, "legacy temp sidecar present in quarantine");
+
+        FtmStateAssessment assessment = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: owners,
+            savedOwnerCount: owners.Count,
+            expectedSidecarCount: tx.ExpectedCount,
+            currentOwnerPaths: owners,
+            restoredSidecarCount: tx.RestoredCount,
+            skippedSidecarCount: tx.Skipped.Count);
+        Assert(assessment.IsComplete, "ignored legacy staging files must not make current FTM restore partial: " + assessment.Reason);
+
+        Assert(tx.Rollback(), "legacy restore rollback");
+        AssertEqual("live modified", File.ReadAllText(ftmSidecar), "rollback restores current FTM sidecar");
+        AssertEqual("stale live temp sidecar", File.ReadAllText(liveStale), "rollback restores quarantined temp sidecar");
+        Assert(!File.Exists(packSidecar), "rollback removes newly created pack sidecar");
     }
 
     private static void TestFtmTamper()
@@ -1126,7 +1180,7 @@ internal static class Program
         File.WriteAllText(payload, "{\"ftm\":\"TAMPERED\"}");
         GenerationVerifyResult v = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
         Assert(!v.Ok && v.Code == "ftm-invalid", "tampered stored sidecar rejected: " + v.Code);
-        AssertThrows<InvalidOperationException>(() => FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), false), "PrepareRestore refuses tampered payload");
+        AssertThrows<InvalidOperationException>(() => FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), Slot + FtmSidecarStore.Suffix, false), "PrepareRestore refuses tampered payload");
         AssertEqual(before, File.ReadAllText(Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save")), "live file unchanged after refused restore");
     }
 
@@ -1177,7 +1231,7 @@ internal static class Program
         var store = new SlotStore(Path.Combine(dir, "saves"));
         Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
         FileOps.TryDeleteDirectory(Path.Combine(mods, "Packs", "MyPack"));
-        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), false);
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(1, tx.RestoredCount, "only existing owner restored");
         AssertEqual(1, tx.Skipped.Count, "missing owner skipped");
         Assert(tx.Skipped[0].Contains("Packs/MyPack", StringComparison.Ordinal), "skip detail names owner");
