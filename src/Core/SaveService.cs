@@ -698,16 +698,22 @@ internal sealed class SaveService
         bool namesMatch = true;
         if (version == "2")
         {
-            string[] expectedMineNames = ReadDynamicNames(meta, "dynamicMine", expectedMines);
-            string[] expectedVolcanoNames = ReadDynamicNames(meta, "dynamicVolcano", expectedVolcano);
-            namesMatch = expectedMineNames != null && expectedVolcanoNames != null
-                && expectedMineNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.MineNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal)
-                && expectedVolcanoNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.VolcanoNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal);
-
-            if (namesMatch && load.RuntimeState != null && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName))
+            string[]? expectedMineNames = ReadDynamicNames(meta, "dynamicMine", expectedMines);
+            string[]? expectedVolcanoNames = ReadDynamicNames(meta, "dynamicVolcano", expectedVolcano);
+            if (expectedMineNames != null && expectedVolcanoNames != null)
             {
-                namesMatch = expectedMineNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal)
-                    || expectedVolcanoNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal);
+                namesMatch = expectedMineNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.MineNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal)
+                    && expectedVolcanoNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(restored.VolcanoNames.OrderBy(name => name, StringComparer.Ordinal), StringComparer.Ordinal);
+
+                if (namesMatch && load.RuntimeState != null && DynamicLocationSnapshot.IsGeneratedLocationName(load.RuntimeState.LocationName))
+                {
+                    namesMatch = expectedMineNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal)
+                        || expectedVolcanoNames.Contains(load.RuntimeState.LocationName, StringComparer.Ordinal);
+                }
+            }
+            else
+            {
+                namesMatch = false;
             }
         }
 
