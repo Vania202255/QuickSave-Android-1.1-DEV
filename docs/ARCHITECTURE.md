@@ -20,15 +20,16 @@ Target framework: `net9.0`; reference assemblies: Stardew Valley 1.6.15.2 build 
 
 | File | Namespace | Responsibility |
 |---|---|---|
-| `src/ModEntry.cs` | `QuickSave` | SMAPI `Mod` entry point. Reads config, configures logging, registers `quicksave_manual` / `quickload_manual`, subscribes `GameLaunched`, `UpdateTicked`, `SaveLoaded`, `DayStarted`, `ReturnedToTitle`, returns `QuickSaveApi` from `GetApi()`, forwards HUD/translation/saves-root/Mods-root. |
+| `src/ModEntry.cs` | `QuickSave` | SMAPI `Mod` entry point. Reads config, configures logging, registers `quicksave_manual` / `quickload_manual`, subscribes `GameLaunched`, `UpdateTicked`, `LoadStageChanged`, `SaveLoaded`, `DayStarted`, `ReturnedToTitle`, returns `QuickSaveApi` from `GetApi()`, forwards HUD/translation/saves-root/Mods-root. |
 | `src/ModConfig.cs` | `QuickSave` | `EnableDiagnostics`, `VerifySnapshotRoundTrip`, `EnableFtmSidecarSnapshots`, `ModsRootPath`. |
 | `src/Lib/Main.cs` | `QuickSave.Lib` | `public static class Main` with `public static void TrySave()` / `TryLoad()`. Reflection contract targeted by SMAPI Android `StardewModdingAPI.Mobile.ModQuickSaveOptionPage`. Stateless pass-through to `SaveService`. |
 | `src/Api/IQuickSaveAPI.cs` | `QuickSave.API` | Compatibility API interface matching Farm Type Manager's `IQuickSaveAPI` (`IsSaving`, `IsLoading`, four lifecycle events and marker event-arg interfaces with nested delegates). |
 | `src/Api/QuickSaveApi.cs` | `QuickSave.API` | Thread-safe event hub. Invokes every handler individually, collects failures in `EventRaiseResult`, exposes `IsSaving`/`IsLoading` and handler counts. |
 | `src/Core/SaveService.cs` | `QuickSave.Core` | Orchestrates save and load flows, busy guard, deferred load, load watchdog, lifecycle events, HUD/translation calls, slot resolution. |
-| `src/Core/SnapshotBuilder.cs` | `QuickSave.Core` | Builds the vanilla `SaveGame` snapshot and serializes it plus `Game1.player` with `SaveSerializer`. Optional round-trip deserialization check. |
-| `src/Core/TypeAudit.cs` | `QuickSave.Core` | Fail-closed type audit of known polymorphic save-graph slots; temporary extraction/restoration of FTM `Object`s from `location.objects`. |
-| `src/Core/FtmSidecarStore.cs` | `QuickSave.Core` | FTM owner discovery, sidecar capture, manifest + payload storage, hash-verified restore, quarantine, rollback. No game/SMAPI dependencies. |
+| `src/Core/SnapshotBuilder.cs` | `QuickSave.Core` | Builds the vanilla `SaveGame` snapshot from `DynamicLocationSnapshot.BuildSerializedLocations()` and serializes it plus `Game1.player` with `SaveSerializer`. Optional round-trip deserialization check. |
+| `src/Core/TypeAudit.cs` | `QuickSave.Core` | Fail-closed type audit of known polymorphic save-graph slots, including active generated mine/volcano levels; temporary extraction/restoration of FTM `Object`s from `location.objects`. |
+| `src/Core/DynamicLocationSnapshot.cs` | `QuickSave.Core` | Adds active generated mine and volcano instances to the save graph; reattaches deserialized instances to the game's static active registries during `Preloaded`. |
+| `src/Core/FtmSidecarStore.cs` | `QuickSave.Core` | FTM owner discovery, exact-current-save sidecar capture, manifest + payload storage, hash-verified restore, quarantine, rollback. No game/SMAPI dependencies. |
 | `src/Core/SlotStore.cs` | `QuickSave.Core` | Journal, staging, verification, commit/rotation, roll-forward/rollback, recovery, load selection. No game/SMAPI dependencies. |
 | `src/Core/Generation.cs` | `QuickSave.Core` | Generation file format (`QuickSave.meta`, `READY`, data XML, `SaveGameInfo`, FTM manifest) and read-only verifier. No game/SMAPI dependencies. |
 | `src/Core/KeyValueFile.cs` | `QuickSave.Core` | Line-based `key=percentEscape(value)` format; strict UTF-8, duplicate/format rejection; atomic durable writes. |
@@ -52,10 +53,10 @@ Target framework: `net9.0`; reference assemblies: Stardew Valley 1.6.15.2 build 
 6. `SaveGraphInspector.ExtractFtmObjects()` removes FTM-typed `Object`s from every `GameLocation.objects` (including building interiors) into a temporary list.
 7. `SaveGraphInspector.Audit()` scans known polymorphic slots; any object whose assembly is not trusted is a finding and aborts the save with slot/type/assembly logged.
 8. `SnapshotBuilder.Build()` builds `SaveGame` from live state and serializes `<SaveGame>` + `<Farmer>`. Root probes (and optional round-trip deserialization) run here. Live object graph is not replaced (only `player.saveTime/gameVersion/gameVersionLabel` are temporarily set and restored in `finally`).
-9. Capture FTM sidecar files under each FTM owner's `data/` into memory with SHA-256.
+9. Capture only the exact current farm + unique-ID sidecar (`<saveName>_<uniqueID>_QuickSave_SaveData.save`) under each FTM owner's `data/` into memory with SHA-256; temporary staging-name sidecars are ignored.
 10. Restore extracted FTM objects into their exact location/tile and verify reference equality (up to 3 attempts per object). Failure aborts; `finally` retries restoration.
 11. Raise `SavedEvent` (FTM recreates protected spawns and resets its saving flag), then `api.SetSaving(false)`. A handler failure aborts before commit.
-12. `GenerationFiles.Build(...)` + `store.Commit(...)`: journal + staging + verification + atomic rotation. On success HUD `button.save.done` and a detailed `SAVE OK` log line (slot, action, nonce, both SHA-256 values, FTM count, duration).
+12. `GenerationFiles.Build(...)` + `store.Commit(...)`: journal + staging + verification + atomic rotation. Generation metadata includes dynamic mine/volcano level counts. On success HUD `button.save.done` and a detailed `SAVE OK` log line (slot, action, nonce, both SHA-256 values, FTM count, duration).
 13. `finally`: restore any still-extracted objects, raise a late `SavedEvent` if `SavingEvent` ran but `SavedEvent` did not, force `IsSaving=false`, release busy, log duration.
 
 Important ordering note: `SavedEvent` runs **before** the file commit so the live world is restored before any new generation becomes active, and a handler failure cannot leave a committed generation that the world was not restored for. If the file commit then fails, the user sees save failure, no new generation is active and the live world remains intact (the previous active generation is preserved by the commit protocol). This differs from old 1.6.x where `SavedEvent` was post-commit; see `reports/KNOWN_LIMITATIONS_AND_RISKS.md`.
@@ -73,14 +74,15 @@ On the next `UpdateTicked`, `BeginPendingLoad()`:
 1. Re-check game readiness. Close any `Game1.activeClickableMenu` via `Game1.exitActiveMenu()` so menus do not interfere.
 2. If FTM sidecar snapshots are enabled, `FtmSidecarStore.PrepareRestore(...)` hash-verifies every stored payload before touching live files, writes the generation's sidecars durably, quarantines unlisted stale `*_QuickSave_SaveData.save` files in the affected `data/` folders (never deletes them), skips owners no longer installed. Returns a rollback-capable transaction.
 3. `api.SetLoading(true)`, raise `LoadingEvent`. Failure aborts and rolls back sidecars.
-4. `SaveGame.CancelToTitle = false`; `SaveGame.Load(<generationDir>/<slot>_ManualQS, false, false)`.
-5. `MonitorActiveLoad()` runs on each `UpdateTicked`:
+4. `SaveGame.CancelToTitle = false`; `SaveGame.Load(<generationDir>/<slot>_ManualQS, false, false)` using Android's namespaced staging folder.
+5. At `LoadStageChanged:Preloaded`, `DynamicLocationSnapshot` moves deserialized generated mine/volcano levels from `Game1.locations` back into `MineShaft.activeMines` / `VolcanoDungeon.activeLevels`. QuickSave restores the original farm name before third-party `SaveLoaded` handlers, then logs whether SMAPI `Constants.CurrentSavePath` resolves to the original save folder. This prevents SVE's built-in JsonAssets `ItemMigrator` from receiving a null `CurrentSavePath` while the staged temp name is active.
+6. `MonitorActiveLoad()` runs on each `UpdateTicked`:
    - observes loading state (`gameMode == 6` or `currentLoader != null`);
    - aborts on `Game1.exitToTitle` or a 120 s timeout;
    - aborts if `SaveGame.Load` returned but no loading state appeared within 8 s;
    - completes when `SawSaveLoaded && gameMode == 3 && currentLoader == null && Context.IsWorldReady && currentLocation != null`; fallback completion allows `SawDayStarted` or `SawLoadingState` under the same gameplay conditions once `SaveGame.Load` returned.
-6. `CompleteActiveLoad`: `SetLoading(false)`, raise `LoadedEvent`, clear the FTM transaction without rollback, HUD `button.load.done`, release busy.
-7. `OnReturnedToTitle` cancels a pending load or fails an active load. `FailActiveLoad`: roll back FTM sidecars, `CancelToTitle=false`, `SetLoading(false)`, raise `LoadedEvent` (so handlers can reset), HUD `button.load.failed`, release busy.
+7. `CompleteActiveLoad`: `SetLoading(false)`, raise `LoadedEvent`, clear the FTM transaction without rollback, HUD `button.load.done` only when runtime, dynamic-location and FTM states are verified; otherwise `LOAD PARTIAL` with the exact missing state. Release busy.
+8. `OnReturnedToTitle` cancels a pending load or fails an active load. `FailActiveLoad`: roll back FTM sidecars, `CancelToTitle=false`, `SetLoading(false)`, raise `LoadedEvent` (so handlers can reset), HUD `button.load.failed`, release busy.
 
 `IsLoading` stays `true` through `SaveLoaded` and `DayStarted` while a load is active, so FTM can read its `_QuickSave` sidecar during `DayStarted` before `LoadedEvent` is raised.
 
