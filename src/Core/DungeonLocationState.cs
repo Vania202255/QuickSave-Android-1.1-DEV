@@ -1,0 +1,159 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using StardewValley;
+using StardewValley.Locations;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Read-only integrity manifest for generated mine and volcano locations.
+/// Vanilla SaveGame XML remains the only restoration source; this manifest detects
+/// loss or mutation of stable dungeon state during the snapshot round-trip.
+/// </summary>
+internal sealed class DungeonLocationState
+{
+    private static readonly string[] Collections =
+    {
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "debris"
+    };
+
+    public string LocationName { get; private set; } = string.Empty;
+    public string RuntimeType { get; private set; } = string.Empty;
+    public string MapPath { get; private set; } = string.Empty;
+    public string Level { get; private set; } = string.Empty;
+    public Dictionary<string, int> Counts { get; private set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+    public string Digest { get; private set; } = string.Empty;
+
+    public static List<DungeonLocationState> Capture(IEnumerable<GameLocation> locations)
+    {
+        var result = new List<DungeonLocationState>();
+        foreach (GameLocation location in locations)
+        {
+            if (location is not MineShaft && location is not VolcanoDungeon)
+                continue;
+
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var tokens = new List<string>();
+            foreach (string collectionName in Collections)
+            {
+                object? collection = ReadMember(location, collectionName);
+                if (collection == null)
+                    throw new InvalidOperationException("Dungeon state collection is unavailable: " + location.NameOrUniqueName + "." + collectionName);
+
+                int count = 0;
+                if (collection is IEnumerable enumerable)
+                {
+                    foreach (object? entry in enumerable)
+                    {
+                        if (entry == null)
+                            throw new InvalidOperationException("Null entry in " + location.NameOrUniqueName + "." + collectionName);
+                        count++;
+                        tokens.Add(collectionName + "|" + DescribeEntry(entry));
+                    }
+                }
+                else
+                {
+                    throw new InvalidOperationException("Dungeon state member is not enumerable: " + location.NameOrUniqueName + "." + collectionName);
+                }
+                counts[collectionName] = count;
+            }
+
+            string mapPath = Convert.ToString(ReadMember(location, "mapPath"), CultureInfo.InvariantCulture) ?? string.Empty;
+            string level = Convert.ToString(ReadMember(location, "mineLevel"), CultureInfo.InvariantCulture)
+                ?? Convert.ToString(ReadMember(location, "level"), CultureInfo.InvariantCulture) ?? string.Empty;
+            tokens.Sort(StringComparer.Ordinal);
+            string canonical = location.NameOrUniqueName + "\n" + location.GetType().FullName + "\n" + mapPath + "\n" + level
+                + "\n" + string.Join("\n", counts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value.ToString(CultureInfo.InvariantCulture)))
+                + "\n" + string.Join("\n", tokens);
+            result.Add(new DungeonLocationState
+            {
+                LocationName = location.NameOrUniqueName,
+                RuntimeType = location.GetType().FullName ?? location.GetType().Name,
+                MapPath = mapPath,
+                Level = level,
+                Counts = counts,
+                Digest = Hashing.Sha256Hex(canonical)
+            });
+        }
+
+        return result.OrderBy(p => p.LocationName, StringComparer.Ordinal).ToList();
+    }
+
+    public static void Verify(IReadOnlyList<DungeonLocationState> expected, IReadOnlyList<DungeonLocationState> actual)
+    {
+        if (expected.Count != actual.Count)
+            throw new InvalidOperationException("Dungeon round-trip location count mismatch: expected=" + expected.Count + ", actual=" + actual.Count);
+
+        var actualByName = actual.ToDictionary(p => p.LocationName, StringComparer.Ordinal);
+        foreach (DungeonLocationState before in expected)
+        {
+            if (!actualByName.TryGetValue(before.LocationName, out DungeonLocationState? after))
+                throw new InvalidOperationException("Dungeon round-trip location missing: " + before.LocationName);
+            if (!string.Equals(before.Digest, after.Digest, StringComparison.Ordinal))
+            {
+                string differences = string.Join(", ", before.Counts.Keys.OrderBy(k => k, StringComparer.Ordinal)
+                    .Where(k => !after.Counts.TryGetValue(k, out int value) || value != before.Counts[k])
+                    .Select(k => k + ":" + before.Counts[k].ToString(CultureInfo.InvariantCulture) + "->"
+                        + (after.Counts.TryGetValue(k, out int value) ? value.ToString(CultureInfo.InvariantCulture) : "missing")));
+                throw new InvalidOperationException("Dungeon round-trip state mismatch at " + before.LocationName
+                    + " (" + before.RuntimeType + "); collection differences=[" + differences + "]; before=" + before.Digest + "; after=" + after.Digest);
+            }
+        }
+    }
+
+    private static string DescribeEntry(object entry)
+    {
+        Type type = entry.GetType();
+        object? key = ReadMember(entry, "Key");
+        object? value = ReadMember(entry, "Value");
+        object target = value ?? entry;
+        string keyToken = key == null ? string.Empty : DescribeScalar(key);
+        string[] members = { "QualifiedItemId", "Name", "tileLocation", "Tile", "Position", "Health", "Stack", "ParentSheetIndex", "ItemId" };
+        var values = new List<string>();
+        foreach (string member in members)
+        {
+            object? memberValue = ReadMember(target, member);
+            if (memberValue != null)
+                values.Add(member + "=" + DescribeScalar(memberValue));
+        }
+        return type.FullName + "|key=" + keyToken + "|" + string.Join("|", values);
+    }
+
+    private static string DescribeScalar(object value)
+    {
+        object? unwrapped = ReadMember(value, "Value");
+        if (unwrapped != null && !ReferenceEquals(unwrapped, value))
+            value = unwrapped;
+        Type type = value.GetType();
+        if (type == typeof(string) || type.IsPrimitive || type.IsEnum || type == typeof(decimal))
+            return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+        object? x = ReadMember(value, "X");
+        object? y = ReadMember(value, "Y");
+        if (x != null && y != null)
+            return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
+        return type.FullName ?? type.Name;
+    }
+
+    private static object? ReadMember(object instance, string name)
+    {
+        Type type = instance.GetType();
+        PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (property != null && property.GetIndexParameters().Length == 0)
+        {
+            try { return property.GetValue(instance); }
+            catch { }
+        }
+        FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (field != null)
+        {
+            try { return field.GetValue(instance); }
+            catch { }
+        }
+        return null;
+    }
+}
