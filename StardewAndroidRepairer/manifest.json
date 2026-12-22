@@ -1,0 +1,10 @@
+{
+  "Name": "Stardew Android Repairer",
+  "Author": "Stardew Android Repair Project",
+  "Version": "0.1.0-alpha.1",
+  "Description": "One-run safe diagnostic and repair assistant for Stardew Valley Android SMAPI installations.",
+  "UniqueID": "DLX.StardewAndroidRepairer",
+  "EntryDll": "StardewAndroidRepairer.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": []
+}
