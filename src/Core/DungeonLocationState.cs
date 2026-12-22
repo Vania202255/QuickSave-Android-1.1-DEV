@@ -30,6 +30,57 @@ internal sealed class DungeonLocationState
     public Dictionary<string, int> Counts { get; private set; } = new Dictionary<string, int>(StringComparer.Ordinal);
     public string Digest { get; private set; } = string.Empty;
 
+    public string ToAuditRecord()
+    {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(this.LocationName)) + ":" + this.Digest;
+    }
+
+    public static bool VerifyAuditRecords(IReadOnlyList<string> expectedRecords, IReadOnlyList<DungeonLocationState> actual, out string error)
+    {
+        error = string.Empty;
+        var expected = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string record in expectedRecords)
+        {
+            int separator = record.IndexOf(':');
+            if (separator <= 0 || separator == record.Length - 1)
+            {
+                error = "dungeon audit record is malformed";
+                return false;
+            }
+            string name;
+            try { name = Encoding.UTF8.GetString(Convert.FromBase64String(record.Substring(0, separator))); }
+            catch { error = "dungeon audit location name is malformed"; return false; }
+            string digest = record.Substring(separator + 1);
+            if (string.IsNullOrWhiteSpace(name) || digest.Length != 64 || !digest.All(Uri.IsHexDigit) || expected.ContainsKey(name))
+            {
+                error = "dungeon audit record has an invalid name, digest, or duplicate";
+                return false;
+            }
+            expected.Add(name, digest);
+        }
+
+        var actualByName = actual.ToDictionary(state => state.LocationName, StringComparer.Ordinal);
+        if (expected.Count != actualByName.Count)
+        {
+            error = "dungeon audit location count mismatch: expected=" + expected.Count + ", actual=" + actualByName.Count;
+            return false;
+        }
+        foreach (var pair in expected)
+        {
+            if (!actualByName.TryGetValue(pair.Key, out DungeonLocationState? state))
+            {
+                error = "dungeon audit location missing after load: " + pair.Key;
+                return false;
+            }
+            if (!string.Equals(pair.Value, state.Digest, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "dungeon audit fingerprint mismatch at " + pair.Key + " (before=" + pair.Value + ", after=" + state.Digest + ")";
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static List<DungeonLocationState> Capture(IEnumerable<GameLocation> locations)
     {
         var result = new List<DungeonLocationState>();
