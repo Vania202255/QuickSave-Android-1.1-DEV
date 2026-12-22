@@ -94,15 +94,17 @@ internal static class SnapshotBuilder
             }
 
             // Generated MineShaft/VolcanoDungeon instances are the highest-risk part of
-            // mid-day snapshots. Always deserialize these snapshots before committing,
-            // even when the optional full round-trip setting is disabled.
+            // mid-day snapshots. Their isolated world-graph deserialization needs vanilla
+            // map/tilesheet initialization, so VerifyRoundTrip performs XML + farmer checks
+            // and explicitly reports a partial verification for those snapshots.
             bool hasGeneratedLocations = dynamicMineCount > 0 || dynamicVolcanoCount > 0;
             bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
             if (verifyThisSnapshot)
             {
                 VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, dynamicMineNames, dynamicVolcanoNames, dungeonState);
-                ModLog.Info("Snapshot round-trip deserialization succeeded (reason="
-                    + (hasGeneratedLocations ? "generated dynamic locations" : "config")
+                ModLog.Info("Snapshot validation status="
+                    + (hasGeneratedLocations ? "PARTIAL_XML_AND_FARMER_ONLY" : "FULL_WORLD_GRAPH_VERIFIED")
+                    + " (reason=" + (hasGeneratedLocations ? "generated dynamic locations" : "config")
                     + ", mineLevels=" + dynamicMineCount.ToString(CultureInfo.InvariantCulture)
                     + ", volcanoLevels=" + dynamicVolcanoCount.ToString(CultureInfo.InvariantCulture) + ").");
             }
