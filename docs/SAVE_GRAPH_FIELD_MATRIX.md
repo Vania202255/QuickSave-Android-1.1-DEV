@@ -1,13 +1,13 @@
-# Save Graph Field Matrix — Stardew Valley 1.6.15.2 (build 26086 reference assemblies)
+# Save Graph Field Matrix — Stardew Valley Android 1.6.15.3 (build 26177 target)
 
 Sources of truth used for this matrix:
 
-- `SaveGame.getSaveEnumerator()` in the decompiled 1.6.15.2 Android reference `SaveGame.cs` (reference study copy under `/data/data/com.termux/files/usr/tmp/opencode/study/directfix/.../DECOMPILED/SaveGame.cs`).
-- Generated serializer `XmlSerializationWriter1.Write375_SaveGame` in `/data/data/com.termux/files/usr/tmp/opencode/XmlSerializationWriter1.cs`: 88 `SaveGame` members are written under the `<SaveGame>` root.
-- `src/Core/SnapshotBuilder.cs` in this project: 84 of those 88 members are assigned; the four legacy members are intentionally left at their defaults (see §3).
-- Type-audit coverage in `src/Core/TypeAudit.cs` (§4).
+- The original 88-member field map was derived from the decompiled Stardew Valley 1.6.15.2 Android `SaveGame` serializer.
+- Current `lib/` reference assemblies are documented in `lib/REFERENCE_DLLS_VERSION.txt` as Stardew Valley Android **1.6.15.3 build 26177** and SMAPI Android **4.3.2.5**.
+- The 1.4.1 branch compiles against those exact 1.6.15.3 references; this confirms referenced members and method signatures compile, but does not by itself re-derive the complete XML serializer member count.
+- `src/Core/SnapshotBuilder.cs`, `src/Core/DynamicLocationSnapshot.cs`, and `src/Core/TypeAudit.cs` are the current snapshot/audit implementation.
 
-**Target-version caveat:** the reference assemblies in `lib/` are **1.6.15.2 build 26086**. The historical project notes name **1.6.15.3 build 26177** as the target device build. No 1.6.15.3 assemblies were available here. Compile-time member binding proves only that the fields exist in 1.6.15.2; a patch-level change in 1.6.15.3 could add/rename serialized members and is NOT TESTED. See `reports/KNOWN_LIMITATIONS_AND_RISKS.md` R-01. Reflection-based members (`FarmerTeam.allowChatCheats`, `FarmerTeam.hasDedicatedHost`, `TutorialManager`) fail the save closed if missing.
+**Version caveat:** the 88-member count and original mapping remain based on the 1.6.15.2 decompilation until the 1.6.15.3 serializer is independently re-dumped. The current target assemblies are 1.6.15.3 build 26177; no claim is made that the 1.6.15.2 serializer count has been freshly revalidated. Reflection-based members (`FarmerTeam.allowChatCheats`, `FarmerTeam.hasDedicatedHost`, `TutorialManager`) fail the save closed if missing.
 
 ## 1. `<SaveGame>` members (88 serialized; 84 mapped, 4 legacy excluded)
 
@@ -15,7 +15,7 @@ Sources of truth used for this matrix:
 |---:|---|---|---|
 | 1 | `player` | `Game1.player` | mapped |
 | 2 | `farmhands` | `Game1.netWorldState.Value.farmhandData.Values` | mapped |
-| 3 | `locations` | `Game1.locations` | mapped |
+| 3 | `locations` | `DynamicLocationSnapshot.BuildSerializedLocations()` = `Game1.locations` + generated `MineShaft.activeMines` + generated `VolcanoDungeon.activeLevels` + generated current location (reference-deduplicated) | mapped in 1.4.1 |
 | 4 | `currentSeason` | `Game1.currentSeason` | mapped |
 | 5 | `samBandName` | `Game1.samBandName` | mapped |
 | 6 | `elliottBookName` | `Game1.elliottBookName` | mapped |
@@ -132,12 +132,12 @@ The generated XML serializer recognizes only a closed set of CLR types. A runtim
 
 | Save-graph slot | Serialized through | Preflight | FTM objects |
 |---|---|---|---|
-| `Game1.locations[*].characters` | `GameLocation.characters` (NPC) | audited per location (including `building.indoors` recursively, cycle-safe `visited` set) | not extracted; an external NPC (e.g. `MummyFTM`) is a finding → abort |
-| `Game1.locations[*].objects` | `GameLocation.objects` (`SerializableDictionary<Vector2, Object>`) | audited per location | **extracted** into memory if assembly name starts with `FarmTypeManager`; restored afterwards |
-| `Game1.locations[*].terrainFeatures` | `GameLocation.terrainFeatures` | audited per location | no |
-| `Game1.locations[*].resourceClumps` | `GameLocation.resourceClumps` | audited per location and indoors | no |
-| `Game1.locations[*].furniture` | `GameLocation.furniture` | audited per location and indoors | no |
-| `Game1.locations[*].buildings` | public field `GameLocation.buildings` | audited per location; `building.indoors.Value` recursed | no |
+| `serializedLocations[*].characters` | `GameLocation.characters` (NPC) | audited per location (including `building.indoors` recursively, cycle-safe `visited` set) | not extracted; an external NPC (e.g. `MummyFTM`) is a finding → abort |
+| `serializedLocations[*].objects` | `GameLocation.objects` (`SerializableDictionary<Vector2, Object>`) | audited per location | **extracted** into memory if assembly name starts with `FarmTypeManager`; restored afterwards |
+| `serializedLocations[*].terrainFeatures` | `GameLocation.terrainFeatures` | audited per location | no |
+| `serializedLocations[*].resourceClumps` | `GameLocation.resourceClumps` | audited per location and indoors | no |
+| `serializedLocations[*].furniture` | `GameLocation.furniture` | audited per location and indoors | no |
+| `serializedLocations[*].buildings` | public field `GameLocation.buildings` | audited per location; `building.indoors.Value` recursed | no |
 | `farm.getAllFarmAnimals()` | `Farm.animals` (`FarmAnimal`) | audited (`farmName.farmAnimals`) | no |
 | `Game1.getAllFarmers()` → `Items` | `Farmer.Items` | audited per farmer | no |
 | `player.team.globalInventories[*]` | `FarmerTeam.globalInventories` (`Item[]`) | audited for every key | no |
@@ -149,7 +149,7 @@ Not explicitly audited (residual risk; see R-05): arbitrary `Item`-typed fields 
 
 ## 5. FTM object extraction and restoration
 
-- `ExtractFtmObjects()`: for every location reachable from `Game1.locations` (plus `building.indoors`), iterate `location.objects.Pairs`; where `IsFtmType(pair.Value)` (assembly name starts with `FarmTypeManager`), remove via `location.objects.Remove(tile)` and record `(location, tile, object)`.
+- `ExtractFtmObjects()`: for every location returned by `DynamicLocationSnapshot.BuildSerializedLocations()` (root locations + generated active mine/volcano levels; plus `building.indoors`), iterate `location.objects.Pairs`; where `IsFtmType(pair.Value)` (assembly name starts with `FarmTypeManager`), remove via `location.objects.Remove(tile)` and record `(location, tile, object)`.
 - `RestoreFtmObjects(extraction)`: for each record, writes `location.objects[tile] = value` and verifies `TryGetValue(tile)` returns the same instance (`ReferenceEquals`); up to 3 attempts per object. If an object still cannot be restored, logs the tile/location and returns `false`. Any failure aborts the save before commit; `finally` in `SaveService` retries and logs.
 - Order: restore happens **before** `SavedEvent` and before the file commit. If the save fails after extraction, the `finally` block restores all extracted objects and raises a late `SavedEvent` when `SavingEvent` ran but `SavedEvent` did not.
 
