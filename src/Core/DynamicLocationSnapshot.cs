@@ -64,8 +64,8 @@ internal static class DynamicLocationSnapshot
     public static void ClearGeneratedCachesForLoad()
     {
         Game1.locations.RemoveAll(IsGeneratedLocation);
-        MineShaft.activeMines.Clear();
-        VolcanoDungeon.activeLevels.Clear();
+        MineShaft.clearActiveMines();
+        VolcanoDungeon.ClearAllLevels();
         ModLog.Info("Generated dungeon caches cleared before vanilla QuickLoad; target floor will be resolved after world loading.");
     }
 
