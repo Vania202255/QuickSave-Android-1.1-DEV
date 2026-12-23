@@ -112,6 +112,8 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid or duplicate tilesheet identity at " + floor.Name);
                 if (sheet.SheetWidth <= 0 || sheet.SheetHeight <= 0 || sheet.TileWidth <= 0 || sheet.TileHeight <= 0)
                     throw new InvalidDataException("invalid tilesheet dimensions at " + floor.Name + "/" + sheet.Id);
+                if (sheet.TileIndexProperties == null)
+                    throw new InvalidDataException("tilesheet tile-index properties are null at " + floor.Name + "/" + sheet.Id);
             }
 
             var entityKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -172,6 +174,8 @@ internal sealed class DungeonTilesheetDto
     public int SheetHeight { get; set; }
     public int TileWidth { get; set; }
     public int TileHeight { get; set; }
+    public Dictionary<int, Dictionary<string, string>> TileIndexProperties { get; set; }
+        = new Dictionary<int, Dictionary<string, string>>();
 }
 
 internal sealed class DungeonEntityDto
@@ -194,6 +198,7 @@ internal sealed class DungeonTileDeltaDto
     public int X { get; set; }
     public int Y { get; set; }
     public string TileSheetId { get; set; } = string.Empty;
+    public string TileType { get; set; } = string.Empty;
     public int TileIndex { get; set; }
     public bool FlipHorizontal { get; set; }
     public bool FlipVertical { get; set; }
