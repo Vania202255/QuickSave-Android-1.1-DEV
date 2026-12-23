@@ -503,19 +503,25 @@ internal static class DungeonStateCapture
                 if (field != null) value = field.GetValue(target);
             }
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException("Unable to read dungeon state member " + type.FullName + "." + name, ex);
+        }
 
         if (value == null || value is string) return value;
-        try
+        PropertyInfo? wrapped = value.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
+        if (wrapped != null && wrapped.GetIndexParameters().Length == 0)
         {
-            PropertyInfo? wrapped = value.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
-            if (wrapped != null && wrapped.GetIndexParameters().Length == 0)
+            try
             {
                 object? inner = wrapped.GetValue(value);
                 if (inner != null) return inner;
             }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException("Unable to unwrap dungeon state member " + type.FullName + "." + name, ex);
+            }
         }
-        catch { }
         return value;
     }
 
