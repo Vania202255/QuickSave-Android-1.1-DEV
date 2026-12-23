@@ -172,7 +172,24 @@ internal static class DungeonStateCapture
                     object? sheet = ReadMember(tile, "TileSheet");
                     delta.TileSheetId = ReadString(sheet, "Id") ?? string.Empty;
                     delta.TileType = tile.GetType().FullName ?? tile.GetType().Name;
+                    delta.BlendMode = ReadString(tile, "BlendMode") ?? string.Empty;
                     delta.TileIndex = ReadInt(tile, "TileIndex");
+                    object? frames = ReadMember(tile, "TileFrames");
+                    if (frames is IEnumerable frameList)
+                    {
+                        delta.FrameInterval = ReadLong(tile, "FrameInterval");
+                        foreach (object? frame in frameList)
+                        {
+                            if (frame == null) continue;
+                            object? frameSheet = ReadMember(frame, "TileSheet");
+                            delta.Frames.Add(new DungeonTileFrameDto
+                            {
+                                TileSheetId = ReadString(frameSheet, "Id") ?? string.Empty,
+                                TileIndex = ReadInt(frame, "TileIndex"),
+                                BlendMode = ReadString(frame, "BlendMode") ?? string.Empty
+                            });
+                        }
+                    }
                     CaptureProperties(ReadMember(tile, "Properties"), delta.Properties);
                     floor.TileDeltas.Add(delta);
                     continue;
@@ -397,6 +414,12 @@ internal static class DungeonStateCapture
     {
         object? value = ReadMember(target, name);
         return int.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : 0;
+    }
+
+    private static long ReadLong(object? target, string name)
+    {
+        object? value = ReadMember(target, name);
+        return long.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out long result) ? result : 0L;
     }
 
     private static float ReadFloat(object? target, string name)
