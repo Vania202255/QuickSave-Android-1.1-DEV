@@ -110,7 +110,7 @@ internal sealed class DungeonLocationState
                         object target = entryValue ?? entry;
                         // FTM-managed entities are persisted by FTM's own _QuickSave sidecar.
                         // Exclude them from this independent dungeon fingerprint on both save and post-DayStarted audit.
-                        if (TypeAudit.IsFtmType(target))
+                        if (SaveGraphInspector.IsFtmType(target))
                             continue;
                         count++;
                         tokens.Add(collectionName + "|" + DescribeEntry(entry));
