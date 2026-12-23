@@ -343,7 +343,7 @@ internal sealed class DungeonTilesheetDto
     public int MarginHeight { get; set; }
     public int SpacingWidth { get; set; }
     public int SpacingHeight { get; set; }
-    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string?> Properties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public Dictionary<int, Dictionary<string, string>> TileIndexPropertyTypes { get; set; } = new Dictionary<int, Dictionary<string, string>>();
     public Dictionary<int, Dictionary<string, string?>> TileIndexProperties { get; set; }
@@ -379,7 +379,7 @@ internal sealed class DungeonTileDeltaDto
     public bool FlipVertical { get; set; }
     public bool FlipDiagonal { get; set; }
     public bool Removed { get; set; }
-    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string?> Properties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
