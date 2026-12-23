@@ -43,9 +43,10 @@
 - `ExternalFilesDir = Application.Context.GetExternalFilesDir(null).AbsolutePath`
 - `DataPath = EarlyConstants.ExternalFilesDir`
 - `SavesPath = Path.Combine(Constants.DataPath, "Saves")`
+- Android `Program.Main` explicitly sets `modsPath = Path.Combine(EarlyConstants.ExternalFilesDir, "Mods")`
 - `RawApiVersion = 4.3.2`, `AndroidFixBugVersionCode = 5`.
 
-Источник точного релизного commit: https://github.com/NRTnarathip/SMAPI-Android/blob/6a34bbe/src/SMAPI/Constants.cs
+Источники точного релизного commit: https://github.com/NRTnarathip/SMAPI-Android/blob/6a34bbe/src/SMAPI/Constants.cs и https://github.com/NRTnarathip/SMAPI-Android/blob/6a34bbe/src/SMAPI/Program.cs
 
 Следствие: для пользователя с package `abc.smapi.gameloader` путь `.../Android/data/abc.smapi.gameloader/files/Saves` соответствует архитектуре SMAPI 4.3.2.5. Путь vanilla `com.chucklefish.stardewvalley` из обычной инструкции Stardew нельзя подставлять вместо SMAPI package.
 
@@ -227,14 +228,26 @@ QuickSave 1.5.1 уже реализует QuickSave API и exact-owner sidecar c
 ### 7.3 Item/clothing mods и Fashion Sense
 
 - Fashion Sense поддерживает аксессуары, причёски, hats, shirts, pants, shoes и сохранённые outfits.
+- Изученный Fashion Sense source подписывается на `SaveLoaded` и хранит часть выбора/цветов/идентификаторов внешности в `Game1.player.modData`; некоторые служебные ключи могут существовать со значением null.
+- Это подтверждает, что для одежды важно сохранить не только предметы инвентаря, но и player.modData, а также точные item IDs/appearance IDs. Нельзя нормализовать null в пустую строку или удалять ключ.
 - Моды предметов могут хранить дополнительные данные в item.modData и собственных save files/API. Одного vanilla item ID/stack недостаточно для произвольного modded item.
 - Для каждого известного мода нужен адаптер/API, если его state не полностью находится в vanilla SaveGame/modData. Нельзя копировать весь каталог Mods в snapshot: это захватит конфиги, кэши, DLL и посторонние данные.
 - Неизвестные сторонние sidecars классифицировать как unsupported/needs adapter, а не объявлять их сохранёнными автоматически.
+
+Источники: https://github.com/Floogen/FashionSense/blob/07bbe541823b0ba86398d2da9996187d4204727e/FashionSense/FashionSense.cs и https://www.curseforge.com/stardewvalley/mods/fashion-sense
 
 Источники:
 - https://www.curseforge.com/stardewvalley/mods/fashion-sense
 - https://stardewvalleywiki.com/Modding:Modder_Guide/APIs/Data
 - https://stardewvalleywiki.com/Modding:Items
+
+### 7.4 SpaceCore и пользовательские типы сохранения
+
+- SpaceCore регистрирует custom types и патчит `SaveSerializer.GetSerializer`, `SaveGame.Load`, `SaveGame` save/load enumerators; он строит XML serializers с `SpaceCore.ModTypes`.
+- Текущий QuickSave `TypeAudit` доверяет только vanilla/game/framework assemblies и fail-closed отклоняет внешний assembly type, включая типы SpaceCore, даже если SpaceCore зарегистрировал свой serializer. Это безопасное поведение, но не полная совместимость с SpaceCore.
+- Не добавлять `SpaceCore` в общий список trusted assemblies. Нужен отдельный адаптер, который подтверждает, что конкретный runtime type зарегистрирован в текущем SaveSerializer и корректно round-trip тестируется на target Android build.
+
+Источники: https://github.com/spacechase0/StardewValleyMods/blob/c1f7c3f8d8ce6e4d79425ab97ac011008883553d/framework/SpaceCore/Patches/SaveGamePatcher.cs и https://github.com/spacechase0/StardewValleyMods/blob/c1f7c3f8d8ce6e4d79425ab97ac011008883553d/framework/SpaceCore/Framework/SerializerManager.cs
 
 ## 8. Повторная проверка текущего QuickSave 1.5.1 DTO
 
@@ -246,9 +259,9 @@ QuickSave 1.5.1 уже реализует QuickSave API и exact-owner sidecar c
 
 ### 8.1 Обнаруженные пробелы в текущем capture
 
-1. `CaptureProperties` и `CaptureTileIndexProperties` записывают только пары, где строковое представление значения не null. Но xTile PropertyValue поддерживает string-null; это состояние теряется. Нужна явная модель `IsNull` или типизированные property records; нельзя смешивать отсутствующий ключ и ключ со значением null.
-2. В `DungeonTileFrameDto` нет свойств/типов свойств кадра; capture не вызывает `CaptureProperties` для AnimatedTile frame. Android SMAPI FastMapCache source подтверждает, что у frame StaticTile может быть собственная PropertyCollection. Нужны frame-level properties и их null/type metadata.
-3. `CaptureEntityPayload` отдельно захватывает `modData`, `switches` и `localSwitches`, в том числе рекурсивно для вложенных объектов. Но `CaptureStructuredValue` сейчас распознаёт dictionary pair только если и key, и value не null; null-valued entries теряют исходный ключ. Нужны тесты и явное сохранение null/empty dictionary values для Item/Character/TerrainFeature/GameLocation.
+1. Исправление внесено на HEAD `0a45c400`: property bags теперь хранят nullable strings; null-string остаётся присутствующим ключом с типом System.String, а null для Boolean/Int32/Single отклоняется. Schema version повышена до 2, чтобы старый формат не проходил незаметно.
+2. Исправление внесено на HEAD `0a45c400`: AnimatedTile frame DTO теперь хранит собственные Properties и PropertyTypes; capture читает свойства каждого StaticTile frame.
+3. `CaptureEntityPayload` отдельно захватывает `modData`, `switches` и `localSwitches`, в том числе рекурсивно для вложенных объектов. `CaptureStructuredValue` теперь сохраняет dictionary pair даже при null value. Это исправление внесено на HEAD `0a45c400`; latest CI должен подтвердить warning-free compile/tests.
 4. `CollectionNames` — явный allow-list. Перед обещанием полной совместимости нужно сверить его с persisted members каждого класса MineShaft/VolcanoDungeon и GameLocation; отдельно классифицировать transient fields.
 5. `CompareWithRuntime` вызывает `CaptureMap(... includeTileCells:false)`, а compatibility checker не сравнивает tile cell grid. Одинаковые MapPath/размеры/tilesheets при разных CP map patches или изменённых runtime tile cells могут пройти preflight. Нужен base-asset fingerprint, отдельный generated-floor state fingerprint и явная версия/набор активных content packs.
 6. Animated frames хранятся только как sheet/index/blend/interval. Frame property metadata и runtime-specific transforms должны быть частью DTO.
