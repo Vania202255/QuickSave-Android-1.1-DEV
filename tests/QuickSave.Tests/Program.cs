@@ -161,6 +161,33 @@ internal static class Program
     // Helpers
     // ------------------------------------------------------------------
 
+    private static DungeonStateDocument CreateTestDungeonDocument(long saveId = 1234567890, string gameVersion = "1.6.15.2")
+    {
+        var document = new DungeonStateDocument
+        {
+            GameVersion = gameVersion,
+            SaveUniqueId = saveId,
+            CapturedUtc = "2026-12-23T07:04:30Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                CreateTestDungeonFloor("UndergroundMine95", "mine", 95),
+                CreateTestDungeonFloor("UndergroundMine96", "mine", 96),
+                CreateTestDungeonFloor("VolcanoDungeon5", "volcano", 5)
+            }
+        };
+        return document;
+    }
+
+    private static DungeonFloorDto CreateTestDungeonFloor(string name, string kind, int level)
+    {
+        return new DungeonFloorDto
+        {
+            Name = name, Kind = kind, Level = level, MapPath = "Maps\\TestDungeon", MapWidth = 1, MapHeight = 1,
+            Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Back", Width = 1, Height = 1, TileWidth = 64, TileHeight = 64 } },
+            Tilesheets = new List<DungeonTilesheetDto> { new DungeonTilesheetDto { Id = "test", ImageSource = "Maps\\TestDungeon", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 } }
+        };
+    }
+
     private static GenerationBuild Build(
         string slot,
         string nonce,
@@ -197,7 +224,7 @@ internal static class Program
             DataProbe = XmlRootProbe.Probe(data),
             InfoProbe = XmlRootProbe.Probe(info),
         };
-        byte[] dynamicLocations = Encoding.UTF8.GetBytes("<SaveGame><locations><GameLocation /></locations></SaveGame>");
+        byte[] dynamicLocations = CreateTestDungeonDocument().Serialize();
         summary.DynamicSerializationMode = GenerationFiles.DynamicSerializationMode;
         return GenerationFiles.Build(slot, nonce, txId, data, info, dynamicLocations, ftm ?? new FtmSidecarSet(), summary);
     }
