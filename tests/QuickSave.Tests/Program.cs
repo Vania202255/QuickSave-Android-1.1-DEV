@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("xTile PropertyValue wrappers retain native CLR types", TestUnwrapXTilePropertyValue);
+        Run("dungeon reflection reader fails closed on getter errors", TestDungeonReflectionReader);
                 Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
@@ -1396,6 +1397,21 @@ internal static class Program
         AssertEqual("ordinary", XTilePropertyValueCodec.Unwrap("ordinary"), "non-wrapper values pass through");
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
+    }
+    private static void TestDungeonReflectionReader()
+    {
+        var fixture = new ReflectionReaderFixture();
+        AssertEqual("public-value", DungeonReflection.ReadMember(fixture, "Good"), "public property read");
+        AssertEqual("private-value", DungeonReflection.ReadMember(fixture, "hidden"), "private field read");
+        AssertEqual(null, DungeonReflection.ReadMember(fixture, "Missing"), "missing optional member returns null");
+        AssertThrows<InvalidOperationException>(() => DungeonReflection.ReadMember(fixture, "Broken"), "throwing property getter is not silently treated as missing");
+    }
+    private sealed class ReflectionReaderFixture
+    {
+        private readonly string hidden = "private-value";
+        public string Good => "public-value";
+        public string Broken => throw new InvalidOperationException("fixture getter failure");
+        public string ReadHidden() => this.hidden;
     }
     private static void TestDungeonTileIndexPropertyKey()
     {
