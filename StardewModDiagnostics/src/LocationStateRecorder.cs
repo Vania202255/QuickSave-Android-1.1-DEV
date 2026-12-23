@@ -17,9 +17,12 @@ namespace StardewModDiagnostics;
 /// </summary>
 internal sealed class LocationStateRecorder
 {
-    private const int MaxSnapshots = 900;
-    private const int MaxEntriesPerCollection = 100;
-    private const int MaxLoadedLocations = 25;
+    private const int MaxSnapshots = 120;
+    private const int MaxEntriesPerCollection = 60;
+    private const int MaxLoadedLocations = 12;
+    private const int MaxSnapshotChars = 14000;
+    private const int MaxTotalSnapshotChars = 700000;
+    private int snapshotChars;
 
     private readonly IModHelper helper;
     private readonly object gate = new();
@@ -56,20 +59,40 @@ internal sealed class LocationStateRecorder
     }
 
     private void OnObjectListChanged(object? sender, ObjectListChangedEventArgs e)
-        => this.CaptureLocation(e.Location, "OBJECT_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+    {
+        int added = e.Added.Count(), removed = e.Removed.Count();
+        this.Add("WORLD_CHANGE OBJECT location=" + Safe(() => e.Location?.NameOrUniqueName) + " added=" + added + " removed=" + removed);
+        if (added + removed >= 8)
+            this.CaptureLocation(e.Location, "ADAPTIVE_SUSPICIOUS_OBJECT_CHANGE added=" + added + " removed=" + removed);
+    }
 
     private void OnNpcListChanged(object? sender, NpcListChangedEventArgs e)
-        => this.CaptureLocation(e.Location, "NPC_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+    {
+        int added = e.Added.Count(), removed = e.Removed.Count();
+        this.Add("WORLD_CHANGE NPC location=" + Safe(() => e.Location?.NameOrUniqueName) + " added=" + added + " removed=" + removed);
+        if (added + removed >= 6)
+            this.CaptureLocation(e.Location, "ADAPTIVE_SUSPICIOUS_NPC_CHANGE added=" + added + " removed=" + removed);
+    }
 
     private void OnBuildingListChanged(object? sender, BuildingListChangedEventArgs e)
-        => this.CaptureLocation(e.Location, "BUILDING_LIST_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+    {
+        int added = e.Added.Count(), removed = e.Removed.Count();
+        this.Add("WORLD_CHANGE BUILDING location=" + Safe(() => e.Location?.NameOrUniqueName) + " added=" + added + " removed=" + removed);
+        if (added + removed >= 3)
+            this.CaptureLocation(e.Location, "ADAPTIVE_SUSPICIOUS_BUILDING_CHANGE added=" + added + " removed=" + removed);
+    }
 
     private void OnTerrainChanged(object? sender, TerrainFeatureListChangedEventArgs e)
-        => this.CaptureLocation(e.Location, "TERRAIN_CHANGED added=" + e.Added.Count() + " removed=" + e.Removed.Count());
+    {
+        int added = e.Added.Count(), removed = e.Removed.Count();
+        this.Add("WORLD_CHANGE TERRAIN location=" + Safe(() => e.Location?.NameOrUniqueName) + " added=" + added + " removed=" + removed);
+        if (added + removed >= 12)
+            this.CaptureLocation(e.Location, "ADAPTIVE_SUSPICIOUS_TERRAIN_CHANGE added=" + added + " removed=" + removed);
+    }
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
-        if (e.Ticks - this.lastPeriodicTick < 600) return; // every 10 seconds at 60 ticks/sec
+        if (e.Ticks - this.lastPeriodicTick < 1800) return; // balanced background sample: every 30 seconds
         this.lastPeriodicTick = e.Ticks;
         if (Context.IsWorldReady) this.CaptureLocation(Game1.currentLocation, "PERIODIC_10S tick=" + e.Ticks);
     }
@@ -244,8 +267,18 @@ internal sealed class LocationStateRecorder
     {
         lock (this.gate)
         {
-            if (this.snapshots.Count < MaxSnapshots)
+            if (value.Length > MaxSnapshotChars)
+                value = value.Substring(0, MaxSnapshotChars) + Environment.NewLine + "  [snapshot truncated by character limit]";
+            while (this.snapshots.Count > 0 && (this.snapshots.Count >= MaxSnapshots || this.snapshotChars + value.Length > MaxTotalSnapshotChars))
+            {
+                this.snapshotChars -= this.snapshots[0].Length;
+                this.snapshots.RemoveAt(0);
+            }
+            if (value.Length <= MaxTotalSnapshotChars)
+            {
                 this.snapshots.Add(value);
+                this.snapshotChars += value.Length;
+            }
         }
     }
 }
