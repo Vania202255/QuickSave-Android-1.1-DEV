@@ -132,7 +132,7 @@ internal sealed class DungeonStateDocument
             foreach (DungeonLayerDto layer in floor.Layers)
             {
                 if (layer == null || string.IsNullOrWhiteSpace(layer.Id) || layer.Width <= 0 || layer.Height <= 0
-                    || layerSizes.ContainsKey(layer.Id))
+                    || layer.Properties == null || layerSizes.ContainsKey(layer.Id))
                     throw new InvalidDataException("invalid or duplicate layer metadata at " + floor.Name);
                 layerSizes.Add(layer.Id, layer);
             }
@@ -149,8 +149,8 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid or duplicate tilesheet identity at " + floor.Name);
                 if (sheet.SheetWidth <= 0 || sheet.SheetHeight <= 0 || sheet.TileWidth <= 0 || sheet.TileHeight <= 0)
                     throw new InvalidDataException("invalid tilesheet dimensions at " + floor.Name + "/" + sheet.Id);
-                if (sheet.TileIndexProperties == null)
-                    throw new InvalidDataException("tilesheet tile-index properties are null at " + floor.Name + "/" + sheet.Id);
+                if (sheet.TileIndexProperties == null || sheet.Properties == null)
+                    throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
                 foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
                 {
                     if (indexProperties.Key < 0 || indexProperties.Value == null
@@ -232,6 +232,7 @@ internal sealed class DungeonLayerDto
     public string Id { get; set; } = string.Empty;
     public int Width { get; set; }
     public int Height { get; set; }
+    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 internal sealed class DungeonTilesheetDto
@@ -242,6 +243,7 @@ internal sealed class DungeonTilesheetDto
     public int SheetHeight { get; set; }
     public int TileWidth { get; set; }
     public int TileHeight { get; set; }
+    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public Dictionary<int, Dictionary<string, string>> TileIndexProperties { get; set; }
         = new Dictionary<int, Dictionary<string, string>>();
 }
