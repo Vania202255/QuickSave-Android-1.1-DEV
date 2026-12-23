@@ -14,9 +14,11 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="XTilePropertyValueStub.cs" />
     <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
     <Compile Include="../../src/Core/DungeonStateDto.cs" Link="Core/DungeonStateDto.cs" />
+    <Compile Include="../../src/Core/XTilePropertyValueCodec.cs" Link="Core/XTilePropertyValueCodec.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
