@@ -10,7 +10,7 @@ namespace QuickSave.Core;
 /// Tracks generated dungeon floors and enforces the DTO migration safety boundary.
 /// Complete MineShaft/VolcanoDungeon XML serialization is disabled because the XML
 /// reader can invoke map-dependent callbacks before a factory-created map exists.
-—
+///
 /// </summary>
 internal static class DynamicLocationSnapshot
 {
