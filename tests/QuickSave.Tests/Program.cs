@@ -1338,7 +1338,8 @@ internal static class Program
                     },
                     TileDeltas = new List<DungeonTileDeltaDto>
                     {
-                        new DungeonTileDeltaDto { Layer = "Buildings", X = 12, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.StaticTile", TileIndex = 124, Properties = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "Mine" } }
+                        new DungeonTileDeltaDto { Layer = "Buildings", X = 12, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.StaticTile", BlendMode = "Alpha", TileIndex = 124, Properties = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "Mine" } },
+                        new DungeonTileDeltaDto { Layer = "Back", X = 13, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.AnimatedTile", BlendMode = "Alpha", TileIndex = 124, FrameInterval = 120, Frames = new List<DungeonTileFrameDto> { new DungeonTileFrameDto { TileSheetId = "mine", TileIndex = 124, BlendMode = "Alpha" }, new DungeonTileFrameDto { TileSheetId = "mine", TileIndex = 125, BlendMode = "Alpha" } } }
                     }
                 }
             }
@@ -1350,6 +1351,8 @@ internal static class Program
         AssertEqual(64, restored.Floors[0].FloorSha256.Length, "floor hash is populated");
         AssertEqual("mine", restored.Floors[0].TileDeltas[0].TileSheetId, "tile sheet identity round-trips");
         AssertEqual("xTile.Tiles.StaticTile", restored.Floors[0].TileDeltas[0].TileType, "tile runtime type round-trips");
+        AssertEqual(2, restored.Floors[0].TileDeltas[1].Frames.Count, "animated tile frames round-trip");
+        AssertEqual(120L, restored.Floors[0].TileDeltas[1].FrameInterval, "animated tile frame interval round-trips");
         AssertEqual("Stone", restored.Floors[0].Tilesheets[0].TileIndexProperties[124]["Type"], "tile-index properties round-trip");
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
