@@ -1,12 +1,6 @@
 name: QuickSave dungeon DTO schema tests
 
 on:
-  push:
-    branches: [quicksave-1.5.1-dungeon-state-dto]
-    paths:
-      - 'src/Core/DungeonStateDto.cs'
-      - 'tests/QuickSave.Tests/**'
-      - '.github/workflows/dungeon-dto-schema-validation.yml'
   workflow_dispatch:
 
 permissions:
