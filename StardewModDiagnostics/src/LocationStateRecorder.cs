@@ -221,14 +221,33 @@ internal sealed class LocationStateRecorder
                     if (key != null && candidate != null) value = candidate;
                 }
                 string kind = value?.GetType().Name ?? "null";
-                string name = Read(value, "Name") ?? Read(value, "DisplayName") ?? Read(value, "NameOrUniqueName") ?? "";
+                string name = Read(value, "Name") ?? Read(value, "DisplayName") ?? Read(value, "NameOrUniqueName")
+                    ?? Read(value, "BuildingType") ?? Read(value, "TreeType") ?? "";
                 string pos = Position(value) ?? Position(key) ?? "";
                 string id = Read(value, "QualifiedItemId") ?? Read(value, "ParentSheetIndex") ?? Read(value, "Id") ?? "";
                 string stack = Read(value, "Stack") ?? "";
                 string keyText = key == null ? "" : " key=" + Clean(Convert.ToString(key, CultureInfo.InvariantCulture) ?? "");
-                result.Add(kind + (name.Length > 0 ? " name=" + Clean(name) : "")
-                    + (id.Length > 0 ? " id=" + Clean(id) : "")
-                    + pos + (stack.Length > 0 ? " stack=" + stack : "") + keyText);
+                StringBuilder detail = new();
+                detail.Append(kind).Append(name.Length > 0 ? " name=" + Clean(name) : "")
+                    .Append(id.Length > 0 ? " id=" + Clean(id) : "")
+                    .Append(pos).Append(stack.Length > 0 ? " stack=" + stack : "").Append(keyText);
+                string[] stateFields = { "Quality", "BigCraftable", "MinutesUntilReady", "ReadyForHarvest", "GrowthStage", "DaysUntilMature", "FruitCount", "Health", "Owner", "IsWatered", "IsOn" };
+                foreach (string field in stateFields)
+                {
+                    string? state = Read(value, field);
+                    if (!string.IsNullOrEmpty(state)) detail.Append(" ").Append(field).Append("=").Append(Clean(state));
+                }
+                int? modDataCount = TryCount(Get(value, "modData"));
+                if (modDataCount.HasValue && modDataCount.Value > 0) detail.Append(" modDataEntries=").Append(modDataCount.Value);
+                object? contents = Get(value, "Items") ?? Get(value, "items");
+                if (contents is IEnumerable childItems)
+                {
+                    List<string> contained = Enumerate(childItems, 10);
+                    detail.Append(" contents=").Append(TryCount(contents)?.ToString(CultureInfo.InvariantCulture) ?? "unknown")
+                        .Append(" [").Append(string.Join("; ", contained)).Append("]");
+                    if (TryCount(contents) is int contentCount && contentCount > contained.Count) detail.Append(" [contents truncated]");
+                }
+                result.Add(detail.ToString());
             }
         }
         catch (Exception ex) { result.Add("[enumeration failed: " + ex.GetType().Name + ": " + Clean(ex.Message) + "]"); }
