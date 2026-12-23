@@ -119,9 +119,6 @@ internal sealed class DungeonStateDocument
                 throw new InvalidDataException("dungeon DTO has an empty or duplicate floor name");
             if (floor.Kind != "mine" && floor.Kind != "volcano")
                 throw new InvalidDataException("unsupported dungeon floor kind at " + floor.Name);
-            if (floor.FloorSha256 == null || floor.FloorSha256.Length != 64
-                || !string.Equals(floor.FloorSha256, ComputeFloorSha256(floor), StringComparison.Ordinal))
-                throw new InvalidDataException("dungeon floor hash mismatch at " + floor.Name);
             if (floor.Level < 0 || floor.MapWidth <= 0 || floor.MapHeight <= 0
                 || string.IsNullOrWhiteSpace(floor.MapPath))
                 throw new InvalidDataException("invalid floor level, map dimensions, or map asset path at " + floor.Name);
@@ -192,6 +189,9 @@ internal sealed class DungeonStateDocument
                     }
                 }
             }
+            if (floor.FloorSha256 == null || floor.FloorSha256.Length != 64
+                || !string.Equals(floor.FloorSha256, ComputeFloorSha256(floor), StringComparison.Ordinal))
+                throw new InvalidDataException("dungeon floor hash mismatch at " + floor.Name);
         }
     }
 }
