@@ -155,8 +155,8 @@ internal static class DungeonMapCompatibility
 
         foreach (string key in saved.Keys.Union(current.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
         {
-            bool hasSaved = saved.TryGetValue(key, out string? a);
-            bool hasCurrent = current.TryGetValue(key, out string? b);
+            bool hasSaved = saved.TryGetValue(key, out T? a);
+            bool hasCurrent = current.TryGetValue(key, out T? b);
             if (!hasSaved || !hasCurrent || !EqualityComparer<T>.Default.Equals(a!, b!))
                 mismatches.Add(path + "[" + key + "] differs");
         }
@@ -174,8 +174,8 @@ internal static class DungeonMapCompatibility
 
         foreach (int index in saved.Keys.Union(current.Keys).OrderBy(x => x))
         {
-            bool hasSaved = saved.TryGetValue(index, out Dictionary<string, string>? a);
-            bool hasCurrent = current.TryGetValue(index, out Dictionary<string, string>? b);
+            bool hasSaved = saved.TryGetValue(index, out Dictionary<string, T>? a);
+            bool hasCurrent = current.TryGetValue(index, out Dictionary<string, T>? b);
             if (!hasSaved || !hasCurrent)
             {
                 mismatches.Add(path + "[" + index + "] differs");
