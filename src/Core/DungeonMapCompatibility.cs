@@ -74,6 +74,7 @@ internal static class DungeonMapCompatibility
                 CompareValue(path + ".tileWidth", a.TileWidth, b.TileWidth, mismatches);
                 CompareValue(path + ".tileHeight", a.TileHeight, b.TileHeight, mismatches);
                 CompareDictionary(path + ".properties", a.Properties, b.Properties, mismatches);
+                CompareDictionary(path + ".propertyTypes", a.PropertyTypes, b.PropertyTypes, mismatches);
             });
 
         CompareById("tilesheet", saved.Tilesheets, current.Tilesheets, x => x.Id, mismatches,
@@ -89,7 +90,9 @@ internal static class DungeonMapCompatibility
                 CompareValue(path + ".spacingWidth", a.SpacingWidth, b.SpacingWidth, mismatches);
                 CompareValue(path + ".spacingHeight", a.SpacingHeight, b.SpacingHeight, mismatches);
                 CompareDictionary(path + ".properties", a.Properties, b.Properties, mismatches);
+                CompareDictionary(path + ".propertyTypes", a.PropertyTypes, b.PropertyTypes, mismatches);
                 CompareNestedDictionary(path + ".tileIndexProperties", a.TileIndexProperties, b.TileIndexProperties, mismatches);
+                CompareNestedDictionary(path + ".tileIndexPropertyTypes", a.TileIndexPropertyTypes, b.TileIndexPropertyTypes, mismatches);
             });
 
         return new DungeonMapCompatibilityResult(mismatches);

@@ -123,7 +123,7 @@ internal sealed class DungeonStateDocument
                 || string.IsNullOrWhiteSpace(floor.MapPath))
                 throw new InvalidDataException("invalid floor level, map dimensions, or map asset path at " + floor.Name);
             if (floor.Layers == null || floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
-                || floor.TileDeltas == null || floor.MapProperties == null)
+                || floor.TileDeltas == null || floor.MapProperties == null || floor.MapPropertyTypes == null)
                 throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
 
             if (floor.Layers.Count == 0)
@@ -132,7 +132,7 @@ internal sealed class DungeonStateDocument
             foreach (DungeonLayerDto layer in floor.Layers)
             {
                 if (layer == null || string.IsNullOrWhiteSpace(layer.Id) || layer.Width <= 0 || layer.Height <= 0
-                    || layer.TileWidth <= 0 || layer.TileHeight <= 0 || layer.Properties == null || layerSizes.ContainsKey(layer.Id))
+                    || layer.TileWidth <= 0 || layer.TileHeight <= 0 || layer.Properties == null || layer.PropertyTypes == null || layerSizes.ContainsKey(layer.Id))
                     throw new InvalidDataException("invalid or duplicate layer metadata at " + floor.Name);
                 layerSizes.Add(layer.Id, layer);
             }
@@ -151,7 +151,7 @@ internal sealed class DungeonStateDocument
                 if (sheet.SheetWidth <= 0 || sheet.SheetHeight <= 0 || sheet.TileWidth <= 0 || sheet.TileHeight <= 0
                     || sheet.MarginWidth < 0 || sheet.MarginHeight < 0 || sheet.SpacingWidth < 0 || sheet.SpacingHeight < 0)
                     throw new InvalidDataException("invalid tilesheet dimensions, margin, or spacing at " + floor.Name + "/" + sheet.Id);
-                if (sheet.TileIndexProperties == null || sheet.Properties == null)
+                if (sheet.TileIndexProperties == null || sheet.TileIndexPropertyTypes == null || sheet.Properties == null || sheet.PropertyTypes == null)
                     throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
                 tilesheetsById.Add(sheet.Id, sheet);
                 foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
@@ -201,7 +201,7 @@ internal sealed class DungeonStateDocument
                 string key = tile.Layer + "|" + tile.X.ToString(CultureInfo.InvariantCulture) + "|" + tile.Y.ToString(CultureInfo.InvariantCulture);
                 if (!tileKeys.Add(key))
                     throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
-                if (tile.Frames == null || tile.Properties == null)
+                if (tile.Frames == null || tile.Properties == null || tile.PropertyTypes == null)
                     throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
                 if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
                     || string.IsNullOrWhiteSpace(tile.TileType) || string.IsNullOrWhiteSpace(tile.BlendMode)
@@ -271,6 +271,7 @@ internal sealed class DungeonFloorDto
     public List<DungeonEntityDto> Collections { get; set; } = new List<DungeonEntityDto>();
     public List<DungeonTileDeltaDto> TileDeltas { get; set; } = new List<DungeonTileDeltaDto>();
     public Dictionary<string, string> MapProperties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string> MapPropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 internal sealed class DungeonLayerDto
@@ -282,6 +283,7 @@ internal sealed class DungeonLayerDto
     public int TileHeight { get; set; }
     public bool Visible { get; set; } = true;
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 internal sealed class DungeonTilesheetDto
@@ -297,6 +299,8 @@ internal sealed class DungeonTilesheetDto
     public int SpacingWidth { get; set; }
     public int SpacingHeight { get; set; }
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<int, Dictionary<string, string>> TileIndexPropertyTypes { get; set; } = new Dictionary<int, Dictionary<string, string>>();
     public Dictionary<int, Dictionary<string, string>> TileIndexProperties { get; set; }
         = new Dictionary<int, Dictionary<string, string>>();
 }
@@ -331,6 +335,7 @@ internal sealed class DungeonTileDeltaDto
     public bool FlipDiagonal { get; set; }
     public bool Removed { get; set; }
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 internal sealed class DungeonTileFrameDto
