@@ -1334,7 +1334,7 @@ internal static class Program
                     Scalars = new Dictionary<string, string>(StringComparer.Ordinal) { ["mapImageSource"] = "Maps\\Mines\\mine" },
                     Collections = new List<DungeonEntityDto>
                     {
-                        new DungeonEntityDto { Collection = "objects", Key = "12,18", TypeId = "StardewValley.Object", TileX = 12, TileY = 18, PayloadFormat = "json", Payload = "{\\"qualifiedItemId\\":\\"(O)751\\",\\"stack\\":3,\\"quality\\":2}" }
+                        new DungeonEntityDto { Collection = "objects", Key = "12,18", TypeId = "StardewValley.Object", TileX = 12, TileY = 18, PayloadFormat = "json", Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3,\"quality\":2}" }
                     },
                     TileDeltas = new List<DungeonTileDeltaDto>
                     {
@@ -1414,7 +1414,7 @@ internal static class Program
                             Key = "12,18",
                             TypeId = "StardewValley.Object",
                             PayloadFormat = "json",
-                            Payload = "{\\"qualifiedItemId\\":\\"(O)751\\",\\"stack\\":3}"
+                            Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3}"
                         }
                     }
                 }
