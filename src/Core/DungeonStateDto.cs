@@ -173,8 +173,9 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
                 if (tile.Frames == null || tile.Properties == null)
                     throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
-                if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId) || tile.TileIndex < 0))
-                    throw new InvalidDataException("tile delta has invalid tilesheet identity or index at " + floor.Name + ": " + key);
+                if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
+                    || string.IsNullOrWhiteSpace(tile.TileType) || tile.TileIndex < 0))
+                    throw new InvalidDataException("tile delta has invalid tilesheet identity, runtime type, or index at " + floor.Name + ": " + key);
                 if (!tile.Removed && tile.TileType.IndexOf("AnimatedTile", StringComparison.Ordinal) >= 0)
                 {
                     if (tile.Frames.Count == 0 || tile.FrameInterval <= 0)
@@ -182,7 +183,8 @@ internal sealed class DungeonStateDocument
                     foreach (DungeonTileFrameDto frame in tile.Frames)
                     {
                         if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
-                            || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0)
+                            || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0
+                            || string.IsNullOrWhiteSpace(frame.BlendMode))
                             throw new InvalidDataException("animated tile frame has invalid tilesheet identity or index at " + floor.Name + ": " + key);
                     }
                 }
