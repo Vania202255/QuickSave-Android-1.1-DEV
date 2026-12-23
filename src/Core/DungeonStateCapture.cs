@@ -241,7 +241,7 @@ internal static class DungeonStateCapture
                 bool positionIsTile = false;
                 if (position == null)
                 {
-                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile");
+                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile") ?? ReadMember(target, "tilePosition");
                     positionIsTile = position != null;
                 }
                 float rawX = ReadFloat(position, "X");
