@@ -65,6 +65,7 @@ internal static class DungeonMapCompatibility
         CompareValue("map.path", saved.MapPath, current.MapPath, mismatches);
         CompareValue("map.width", saved.MapWidth, current.MapWidth, mismatches);
         CompareValue("map.height", saved.MapHeight, current.MapHeight, mismatches);
+        // Map-level xTile properties affect collision/actions too; compare both values and native CLR types.
         CompareDictionary("map.properties", saved.MapProperties, current.MapProperties, mismatches);
         CompareDictionary("map.propertyTypes", saved.MapPropertyTypes, current.MapPropertyTypes, mismatches);
 
