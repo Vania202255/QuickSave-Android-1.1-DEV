@@ -94,6 +94,8 @@ internal sealed class DungeonLocationState
             foreach (string collectionName in Collections)
             {
                 object? collection = ReadMember(location, collectionName);
+                if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
+                    continue;
                 if (collection == null)
                     throw new InvalidOperationException("Dungeon state collection is unavailable: " + location.NameOrUniqueName + "." + collectionName);
 
