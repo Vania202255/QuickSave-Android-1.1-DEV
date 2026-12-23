@@ -454,7 +454,7 @@ internal static class DungeonStateCapture
         return ToInvariantString(value);
     }
 
-    internal static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
+    private static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
     {
         if (properties is not IEnumerable entries) return;
         foreach (object? entry in entries)
