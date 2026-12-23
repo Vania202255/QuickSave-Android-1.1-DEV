@@ -27,6 +27,7 @@ internal static class Program
         ModLog.Configure(null, (message, level) => { });
 
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
@@ -1308,6 +1309,28 @@ internal static class Program
         Assert(!File.Exists(store.JournalPath(Slot)), "slot A journal removed");
         AssertEqual("a1", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "slot A active untouched");
         AssertEqual("b1", GenerationVerifier.Verify(store.ActiveDir(SlotB), SlotB).Nonce, "slot B active untouched");
+    }
+
+    private static void TestDungeonTileIndexPropertyKey()
+    {
+        Assert(
+            DungeonTileIndexPropertyKey.TryParse("@TileIndex@124@Type", out int tileIndex, out string propertyName),
+            "valid xTile tile-index property key must parse");
+        AssertEqual(124, tileIndex, "tile index is preserved");
+        AssertEqual("Type", propertyName, "property name is preserved");
+
+        Assert(
+            DungeonTileIndexPropertyKey.TryParse("@TileIndex@0@Action", out int zeroIndex, out string zeroProperty),
+            "zero tile index must parse");
+        AssertEqual(0, zeroIndex, "zero tile index is preserved");
+        AssertEqual("Action", zeroProperty, "zero-index property name is preserved");
+
+        Assert(!DungeonTileIndexPropertyKey.TryParse("@TileIndex@-1@Type", out _, out _),
+            "negative tile indices must be rejected");
+        Assert(!DungeonTileIndexPropertyKey.TryParse("@TileIndex@124@", out _, out _),
+            "empty property names must be rejected");
+        Assert(!DungeonTileIndexPropertyKey.TryParse("OrdinarySheetProperty", out _, out _),
+            "ordinary sheet properties must not be mistaken for tile-index properties");
     }
 
     private static void TestDungeonStateDtoRoundTrip()
