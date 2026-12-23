@@ -1077,6 +1077,15 @@ internal sealed class SaveService
 
         if (string.Equals(newStage, "SaveAddedLocations", StringComparison.Ordinal))
         {
+            // SMAPI documents this stage as location instances added but their saved
+            // location data not yet restored. Applying a DTO here would be overwritten
+            // by the following vanilla location-deserialization stage.
+            ModLog.Info("[" + load.Attempt + "] generated-floor DTO apply deferred: SaveAddedLocations precedes location-data restoration.");
+            return;
+        }
+
+        if (string.Equals(newStage, "SaveLoadedLocations", StringComparison.Ordinal))
+        {
             Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
             int mineCount = KeyValueFile.GetInt(meta, "dynamicMineCount", 0);
             int volcanoCount = KeyValueFile.GetInt(meta, "dynamicVolcanoCount", 0);
@@ -1085,36 +1094,29 @@ internal sealed class SaveService
             {
                 load.DynamicSidecarRestored = true;
                 ModLog.Info("[" + load.Attempt + "] no generated dungeon sidecar is required for this generation.");
-                return;
             }
-
-            if (!string.Equals(mode, DynamicLocationSnapshot.SerializationMode, StringComparison.Ordinal))
+            else if (!string.Equals(mode, DynamicLocationSnapshot.SerializationMode, StringComparison.Ordinal))
             {
                 load.DynamicSidecarRestored = false;
-                load.DynamicStateError = "this generation has no safe main-thread generated-location sidecar";
+                load.DynamicStateError = "this generation has no supported generated-location DTO sidecar";
                 ModLog.Warn("[" + load.Attempt + "] " + load.DynamicStateError);
-                return;
             }
-
-            try
+            else
             {
-                DynamicLocationRestoreResult restored = DynamicLocationSnapshot.RestoreFromSidecar(load.Selection.Generation!.DynamicLocationsPath);
-                load.DynamicSidecarRestored = true;
-                ModLog.Info("[" + load.Attempt + "] generated-location sidecar applied at SaveAddedLocations: " + restored.Describe() + ".");
+                try
+                {
+                    DynamicLocationRestoreResult restored = DynamicLocationSnapshot.RestoreFromSidecar(load.Selection.Generation!.DynamicLocationsPath);
+                    load.DynamicSidecarRestored = true;
+                    ModLog.Info("[" + load.Attempt + "] generated-location DTO applied after location-data restoration: " + restored.Describe() + ".");
+                }
+                catch (Exception ex)
+                {
+                    load.DynamicSidecarRestored = false;
+                    load.DynamicStateError = "generated-location DTO restore failed: " + ex.GetType().Name + ": " + ex.Message;
+                    ModLog.Error("[" + load.Attempt + "] " + load.DynamicStateError + " | " + ex);
+                    // Continue vanilla loading for a usable world, but report LOAD PARTIAL.
+                }
             }
-            catch (Exception ex)
-            {
-                load.DynamicSidecarRestored = false;
-                load.DynamicStateError = "generated-location sidecar restore failed: " + ex.GetType().Name + ": " + ex.Message;
-                ModLog.Error("[" + load.Attempt + "] " + load.DynamicStateError + " | " + ex);
-                // Let vanilla loading continue so the player can still return to a usable
-                // world; the result will be explicitly marked partial and never reported exact.
-            }
-            return;
-        }
-
-        if (string.Equals(newStage, "SaveLoadedLocations", StringComparison.Ordinal))
-        {
             this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
             return;
         }
