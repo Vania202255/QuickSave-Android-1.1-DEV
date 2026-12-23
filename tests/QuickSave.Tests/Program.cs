@@ -1382,9 +1382,9 @@ internal static class Program
     private static void TestUnwrapXTilePropertyValue()
     {
         object? text = XTilePropertyValueCodec.Unwrap(new PropertyValue("Stone"));
-        object? boolean = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(true));
-        object? integer = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(42));
-        object? single = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(1.25f));
+        object? boolean = XTilePropertyValueCodec.Unwrap(new PropertyValue(true));
+        object? integer = XTilePropertyValueCodec.Unwrap(new PropertyValue(42));
+        object? single = XTilePropertyValueCodec.Unwrap(new PropertyValue(1.25f));
         AssertEqual(typeof(string), text?.GetType(), "xTile string native type");
         AssertEqual(typeof(bool), boolean?.GetType(), "xTile bool native type");
         AssertEqual(typeof(int), integer?.GetType(), "xTile int native type");
