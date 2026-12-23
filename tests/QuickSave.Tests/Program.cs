@@ -1352,7 +1352,7 @@ internal static class Program
                     MapHeight = 64,
                     Layers = new List<DungeonLayerDto>
                     {
-                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" } },
+                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" } },
                         new DungeonLayerDto { Id = "Back", Width = 64, Height = 64 }
                     },
                     Tilesheets = new List<DungeonTilesheetDto>
@@ -1387,6 +1387,9 @@ internal static class Program
         AssertEqual(1, restored.Floors[0].Tilesheets[0].SpacingWidth, "tilesheet horizontal spacing round-trips");
         AssertEqual(2, restored.Floors[0].Tilesheets[0].SpacingHeight, "tilesheet vertical spacing round-trips");
         AssertEqual("LayerValue", restored.Floors[0].Layers[0].Properties["LayerProp"], "layer properties round-trip");
+        AssertEqual(64, restored.Floors[0].Layers[0].TileWidth, "layer tile width round-trips");
+        AssertEqual(64, restored.Floors[0].Layers[0].TileHeight, "layer tile height round-trips");
+        Assert(!restored.Floors[0].Layers[0].Visible, "layer visibility round-trips");
         AssertEqual("SheetValue", restored.Floors[0].Tilesheets[0].Properties["SheetProp"], "tilesheet properties round-trip");
         restored.Floors[0].Tilesheets[0].SpacingWidth = -1;
         AssertThrows<InvalidDataException>(() => restored.Validate(), "negative tilesheet spacing must be rejected");
