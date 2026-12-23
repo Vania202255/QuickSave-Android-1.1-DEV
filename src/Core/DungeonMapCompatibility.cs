@@ -76,6 +76,7 @@ internal static class DungeonMapCompatibility
                 CompareValue(path + ".height", a.Height, b.Height, mismatches);
                 CompareValue(path + ".tileWidth", a.TileWidth, b.TileWidth, mismatches);
                 CompareValue(path + ".tileHeight", a.TileHeight, b.TileHeight, mismatches);
+                CompareValue(path + ".visible", a.Visible, b.Visible, mismatches);
                 CompareDictionary(path + ".properties", a.Properties, b.Properties, mismatches);
                 CompareDictionary(path + ".propertyTypes", a.PropertyTypes, b.PropertyTypes, mismatches);
             });
