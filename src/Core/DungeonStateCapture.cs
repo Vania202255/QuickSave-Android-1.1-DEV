@@ -40,7 +40,8 @@ internal static class DungeonStateCapture
         "whichFloor", "netName", "triggeredOpen", "opened", "pressedSwitches", "gateIndex",
         "tilePosition", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
         "isHardModeMonster", "isPrismatic", "wasKilled", "isInvincible", "resilience",
-        "slipperiness", "treeType", "stump", "tapped", "fertilized", "hasSeed", "state",
+        "slipperiness", "Position", "position", "tileLocation", "velocity", "scale",
+        "treeType", "stump", "tapped", "fertilized", "hasSeed", "state",
         "fertilizer", "wateringCan", "isFertilized", "soilType", "preserve", "preservedType",
         "preservedParentSheetIndex", "preservedItemId", "preservedStack", "furniture_type",
         "rotation", "currentRotation", "x", "y", "X", "Y", "TargetName", "TargetX",
@@ -234,18 +235,28 @@ internal static class DungeonStateCapture
                 object? key = ReadMember(entry, "Key");
                 object? value = ReadMember(entry, "Value");
                 object target = value ?? entry;
-                string keyText = ToInvariantString(key) ?? ordinal.ToString(CultureInfo.InvariantCulture);
-                Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
-
-                object? position = ReadMember(target, "Position") ?? ReadMember(target, "position")
-                    ?? ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile");
-                float px = ReadFloat(position, "X");
-                float py = ReadFloat(position, "Y");
+                object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
+                bool positionIsTile = false;
+                if (position == null)
+                {
+                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile");
+                    positionIsTile = position != null;
+                }
+                float rawX = ReadFloat(position, "X");
+                float rawY = ReadFloat(position, "Y");
                 if (position == null && key != null)
                 {
-                    px = ReadFloat(key, "X");
-                    py = ReadFloat(key, "Y");
+                    rawX = ReadFloat(key, "X");
+                    rawY = ReadFloat(key, "Y");
+                    positionIsTile = true;
                 }
+                float px = positionIsTile ? rawX * 64f : rawX;
+                float py = positionIsTile ? rawY * 64f : rawY;
+                int tileX = (int)Math.Floor(positionIsTile ? rawX : rawX / 64f);
+                int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
+                string keyText = ToInvariantString(key)
+                    ?? (target.GetType().Name + "@" + tileX.ToString(CultureInfo.InvariantCulture) + "," + tileY.ToString(CultureInfo.InvariantCulture));
+                Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
 
                 floor.Collections.Add(new DungeonEntityDto
                 {
@@ -254,8 +265,8 @@ internal static class DungeonStateCapture
                     TypeId = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name,
                     PositionX = px,
                     PositionY = py,
-                    TileX = (int)Math.Floor(px / 64f),
-                    TileY = (int)Math.Floor(py / 64f),
+                    TileX = tileX,
+                    TileY = tileY,
                     PayloadFormat = "json",
                     Payload = JsonSerializer.Serialize(payload)
                 });
