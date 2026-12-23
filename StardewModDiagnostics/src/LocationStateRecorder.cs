@@ -28,7 +28,7 @@ internal sealed class LocationStateRecorder
     private readonly object gate = new();
     private readonly List<string> snapshots = new();
     private readonly Dictionary<string, HashSet<string>> previousSamples = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, int> previousCounts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int?> previousCounts = new(StringComparer.OrdinalIgnoreCase);
     private long lastPeriodicTick = -1;
 
     public LocationStateRecorder(IModHelper helper) => this.helper = helper;
@@ -175,24 +175,24 @@ internal sealed class LocationStateRecorder
             {
                 List<string> added = current.Except(previous, StringComparer.Ordinal).Take(12).ToList();
                 List<string> removed = previous.Except(current, StringComparer.Ordinal).Take(12).ToList();
-                int oldCount = this.previousCounts.TryGetValue(key, out int value) ? value : -1;
-                int newCount = total ?? entries.Count;
-                if (added.Count > 0 || removed.Count > 0 || (oldCount >= 0 && oldCount != newCount))
+                int? oldCount = this.previousCounts.TryGetValue(key, out int? value) ? value : null;
+                int? newCount = total;
+                if (added.Count > 0 || removed.Count > 0 || (oldCount.HasValue && newCount.HasValue && oldCount.Value != newCount.Value))
                 {
                     StringBuilder diff = new();
                     diff.Append(DateTime.UtcNow.ToString("O")).Append(" | SAMPLED_WORLD_DIFF | location=").Append(Clean(location))
                         .Append(" | collection=").Append(collection)
-                        .Append(" | totalCount=").Append(oldCount).Append("->").Append(newCount)
+                        .Append(" | totalCount=").Append(oldCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown").Append("->").Append(newCount?.ToString(CultureInfo.InvariantCulture) ?? "unknown")
                         .Append(" | sampleAdded=").Append(added.Count)
                         .Append(" | sampleRemoved=").Append(removed.Count)
-                        .Append(" | coverage=").Append(total.HasValue && total.Value > entries.Count ? "PARTIAL" : "OBSERVED_SET");
+                        .Append(" | coverage=").Append(!total.HasValue ? "UNKNOWN" : total.Value > entries.Count ? "PARTIAL" : "COMPLETE");
                     foreach (string item in added) diff.AppendLine().Append("  + ").Append(item);
                     foreach (string item in removed) diff.AppendLine().Append("  - ").Append(item);
                     this.Add(diff.ToString());
                 }
             }
             this.previousSamples[key] = current;
-            this.previousCounts[key] = total ?? entries.Count;
+            this.previousCounts[key] = total;
             while (this.previousSamples.Count > MaxLoadedLocations * 8)
             {
                 string oldest = this.previousSamples.Keys.First();
