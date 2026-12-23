@@ -1449,9 +1449,24 @@ internal static class Program
             }
         };
 
+        saved.MapProperties["MapFlag"] = "1";
+        saved.MapPropertyTypes["MapFlag"] = "System.String";
+        current.MapProperties["MapFlag"] = "1";
+        current.MapPropertyTypes["MapFlag"] = "System.String";
+
         DungeonMapCompatibilityResult matching = DungeonMapCompatibility.Compare(saved, current);
         Assert(matching.IsCompatible, "same structure is compatible regardless of layer order");
         AssertEqual(0, matching.Mismatches.Count, "matching map has no diagnostics");
+
+        current.MapPropertyTypes["MapFlag"] = "System.Int32";
+        DungeonMapCompatibilityResult wrongMapPropertyType = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongMapPropertyType.IsCompatible, "map-level property type mismatch is rejected");
+        Assert(wrongMapPropertyType.Mismatches.Any(x => x.Contains("map.propertyTypes", StringComparison.Ordinal)), "map property type mismatch has a precise path");
+        current.MapPropertyTypes["MapFlag"] = "System.String";
+        current.MapProperties["MapFlag"] = "2";
+        DungeonMapCompatibilityResult wrongMapPropertyValue = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongMapPropertyValue.IsCompatible, "map-level property value mismatch is rejected");
+        current.MapProperties["MapFlag"] = "1";
 
         current.Tilesheets[0].ImageSource = "Mods/OtherPack/Maps/mine";
         DungeonMapCompatibilityResult wrongSheet = DungeonMapCompatibility.Compare(saved, current);
