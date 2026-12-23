@@ -15,7 +15,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DynamicLocationSnapshot
 {
-    public const string SerializationMode = "generated-location-dto-pending";
+    public const string SerializationMode = GenerationFiles.DynamicSerializationMode;
 
     public static List<GameLocation> BuildLiveLocations()
     {
@@ -48,10 +48,7 @@ internal static class DynamicLocationSnapshot
     }
 
     /// <summary>
-    /// DTO migration safety gate. Full MineShaft/VolcanoDungeon XML serialization is
-    /// intentionally disabled: MineShaft deserialization invokes map callbacks before
-    /// a factory-created map exists. A generated-floor snapshot is rejected until the
-    /// DTO capture adapter is implemented; it is never silently omitted.
+    /// The DTO capture path is read-only. It remains fail-closed until transactional restore is implemented.
     /// </summary>
     public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations)
     {
