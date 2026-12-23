@@ -59,3 +59,11 @@ G. Only after all gates pass, publish an install candidate. CI build/offline tes
 - Decompiled Stardew 1.6 source: `MineShaft.initNetFields` attaches a `mapImageSource` change callback which accesses `base.Map.TileSheets[0]`; `GetMine(name)` constructs a fresh floor and calls `generateContents()`.
 - Stardew location/map documentation: a location is saved state; its map is a content asset reloaded when the save is loaded or the map changes.
 - SMAPI event docs: `SaveAddedLocations` means instances have been created but location save data has not yet been restored; `SaveLoadedLocations` is after that restore.
+
+## Implementation update — 2026-12-23
+
+- The generation container now has a distinct `DynamicLocations.json` path for schema-v2 DTO data and retains `DynamicLocations.xml` only as an explicit legacy format. The two formats are validated by separate code paths.
+- Before a generation can be committed, the JSON DTO is checked against the generation's save unique ID, game version, exact mine/volcano floor names, and per-kind counts. The generation verifier repeats these checks after the stored sidecar's size and SHA-256 are verified.
+- Offline coverage now includes a valid multi-floor JSON DTO generation and rejects a re-signed DTO whose save unique ID differs from the generation. A simple hash check alone is not treated as proof of the correct save identity.
+- The restore pipeline no longer attempts to apply generated-floor data at `SaveAddedLocations`. It explicitly defers to `SaveLoadedLocations`, after vanilla has restored location data, so a future adapter won't have its changes overwritten by the remainder of the vanilla load.
+- These changes align the storage contract and load-stage seam; they **do not** implement the missing apply adapter. The capture path still rejects generated-floor snapshots and the restore path still fails closed. This branch is not ready for an Android install test involving generated dungeon floors.
