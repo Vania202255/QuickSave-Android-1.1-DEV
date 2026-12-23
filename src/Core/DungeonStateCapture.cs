@@ -99,7 +99,7 @@ internal static class DungeonStateCapture
         };
 
         CaptureScalars(location, floor);
-        CaptureMap(map, floor);
+        CaptureMap(map, floor, includeTileCells: true);
         CaptureCollections(location, floor);
         return floor;
     }
@@ -117,7 +117,29 @@ internal static class DungeonStateCapture
         }
     }
 
-    private static void CaptureMap(object map, DungeonFloorDto floor)
+    internal static DungeonMapCompatibilityResult CompareWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (runtimeLocation == null) throw new ArgumentNullException(nameof(runtimeLocation));
+        if (!IsGenerated(runtimeLocation))
+            throw new InvalidOperationException("Runtime location is not a generated mine or volcano floor.");
+
+        object? map = ReadMember(runtimeLocation, "Map") ?? ReadMember(runtimeLocation, "map");
+        if (map == null)
+            throw new InvalidOperationException("Runtime dungeon floor has no initialized xTile map: " + runtimeLocation.NameOrUniqueName);
+
+        var current = new DungeonFloorDto
+        {
+            Name = runtimeLocation.NameOrUniqueName,
+            Kind = runtimeLocation is MineShaft ? "mine" : "volcano",
+            Level = ReadInt(runtimeLocation, runtimeLocation is MineShaft ? "mineLevel" : "level"),
+            MapPath = ReadString(runtimeLocation, "mapPath") ?? string.Empty
+        };
+        CaptureMap(map, current, includeTileCells: false);
+        return DungeonMapCompatibility.Compare(saved, current);
+    }
+
+    private static void CaptureMap(object map, DungeonFloorDto floor, bool includeTileCells)
     {
         object? sheets = ReadMember(map, "TileSheets") ?? ReadMember(map, "Tilesheets");
         if (sheets is IEnumerable sheetList)
@@ -171,6 +193,9 @@ internal static class DungeonStateCapture
             floor.Layers.Add(layerDto);
             layerRecords.Add((layer, id, width, height));
         }
+
+        if (!includeTileCells)
+            return;
 
         foreach (var record in layerRecords)
         {
