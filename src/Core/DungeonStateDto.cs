@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Location-independent data contract for generated dungeon floors.
+/// This file intentionally has no Stardew/xTile/Netcode references so its format and
+/// validation can be tested without loading game assemblies.
+/// Runtime capture/apply adapters are implemented separately.
+/// </summary>
+internal sealed class DungeonStateDocument
+{
+    public const int CurrentSchemaVersion = 1;
+    private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never
+    };
+
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+    public string GameVersion { get; set; } = string.Empty;
+    public long SaveUniqueId { get; set; }
+    public string CapturedUtc { get; set; } = string.Empty;
+    public List<DungeonFloorDto> Floors { get; set; } = new List<DungeonFloorDto>();
+
+    public byte[] Serialize()
+    {
+        Validate();
+        return JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
+    }
+
+    public static DungeonStateDocument Deserialize(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length == 0)
+            throw new InvalidDataException("dungeon DTO document is empty");
+        DungeonStateDocument? document = JsonSerializer.Deserialize<DungeonStateDocument>(bytes, JsonOptions);
+        if (document == null)
+            throw new InvalidDataException("dungeon DTO document deserialized to null");
+        document.Validate();
+        return document;
+    }
+
+    public void Validate()
+    {
+        if (SchemaVersion != CurrentSchemaVersion)
+            throw new InvalidDataException("unsupported dungeon DTO schema version: " + SchemaVersion.ToString(CultureInfo.InvariantCulture));
+        if (string.IsNullOrWhiteSpace(GameVersion))
+            throw new InvalidDataException("dungeon DTO game version is missing");
+        if (SaveUniqueId == 0)
+            throw new InvalidDataException("dungeon DTO save unique ID is missing");
+        if (!DateTimeOffset.TryParse(CapturedUtc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _))
+            throw new InvalidDataException("dungeon DTO capture timestamp is invalid");
+        if (Floors == null || Floors.Count == 0)
+            throw new InvalidDataException("dungeon DTO contains no floors");
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (DungeonFloorDto floor in Floors)
+        {
+            if (floor == null || string.IsNullOrWhiteSpace(floor.Name) || !names.Add(floor.Name))
+                throw new InvalidDataException("dungeon DTO has an empty or duplicate floor name");
+            if (floor.Kind != "mine" && floor.Kind != "volcano")
+                throw new InvalidDataException("unsupported dungeon floor kind at " + floor.Name);
+            if (floor.Level < 0 || floor.MapWidth < 0 || floor.MapHeight < 0)
+                throw new InvalidDataException("negative floor level or map dimensions at " + floor.Name);
+            if (floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
+                || floor.TileDeltas == null || floor.MapProperties == null)
+                throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
+
+            var entityKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DungeonEntityDto entity in floor.Collections)
+            {
+                if (entity == null || string.IsNullOrWhiteSpace(entity.Collection)
+                    || string.IsNullOrWhiteSpace(entity.TypeId) || string.IsNullOrWhiteSpace(entity.Key)
+                    || !entityKeys.Add(entity.Collection + "|" + entity.Key))
+                    throw new InvalidDataException("invalid or duplicate entity record at " + floor.Name);
+                if (entity.Payload == null || entity.PayloadFormat != "xml-fragment" && entity.PayloadFormat != "json")
+                    throw new InvalidDataException("invalid entity payload at " + floor.Name + "/" + entity.Key);
+            }
+
+            var tileKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DungeonTileDeltaDto tile in floor.TileDeltas)
+            {
+                if (tile == null || string.IsNullOrWhiteSpace(tile.Layer)
+                    || tile.X < 0 || tile.Y < 0 || tile.X >= floor.MapWidth || tile.Y >= floor.MapHeight)
+                    throw new InvalidDataException("invalid map tile delta at " + floor.Name);
+                string key = tile.Layer + "|" + tile.X.ToString(CultureInfo.InvariantCulture) + "|" + tile.Y.ToString(CultureInfo.InvariantCulture);
+                if (!tileKeys.Add(key))
+                    throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
+                if (!tile.Removed && string.IsNullOrWhiteSpace(tile.TileSheetId))
+                    throw new InvalidDataException("tile delta has no tilesheet identity at " + floor.Name + ": " + key);
+            }
+        }
+    }
+}
+
+internal sealed class DungeonFloorDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public int Level { get; set; }
+    public string MapPath { get; set; } = string.Empty;
+    public int MapWidth { get; set; }
+    public int MapHeight { get; set; }
+    public List<DungeonTilesheetDto> Tilesheets { get; set; } = new List<DungeonTilesheetDto>();
+    public Dictionary<string, string> Scalars { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public List<DungeonEntityDto> Collections { get; set; } = new List<DungeonEntityDto>();
+    public List<DungeonTileDeltaDto> TileDeltas { get; set; } = new List<DungeonTileDeltaDto>();
+    public Dictionary<string, string> MapProperties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+internal sealed class DungeonTilesheetDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string ImageSource { get; set; } = string.Empty;
+    public int SheetWidth { get; set; }
+    public int SheetHeight { get; set; }
+    public int TileWidth { get; set; }
+    public int TileHeight { get; set; }
+}
+
+internal sealed class DungeonEntityDto
+{
+    public string Collection { get; set; } = string.Empty;
+    public string Key { get; set; } = string.Empty;
+    public string TypeId { get; set; } = string.Empty;
+    public float PositionX { get; set; }
+    public float PositionY { get; set; }
+    public int TileX { get; set; }
+    public int TileY { get; set; }
+    public string PayloadFormat { get; set; } = "json";
+    public string Payload { get; set; } = string.Empty;
+    public string PayloadSha256 { get; set; } = string.Empty;
+}
+
+internal sealed class DungeonTileDeltaDto
+{
+    public string Layer { get; set; } = string.Empty;
+    public int X { get; set; }
+    public int Y { get; set; }
+    public string TileSheetId { get; set; } = string.Empty;
+    public int TileIndex { get; set; }
+    public bool FlipHorizontal { get; set; }
+    public bool FlipVertical { get; set; }
+    public bool FlipDiagonal { get; set; }
+    public bool Removed { get; set; }
+    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
