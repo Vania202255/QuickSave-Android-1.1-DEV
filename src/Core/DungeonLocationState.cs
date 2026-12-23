@@ -242,21 +242,8 @@ internal sealed class DungeonLocationState
         return type.FullName ?? type.Name;
     }
 
-    private static object? ReadMember(object instance, string name)
+    private static object? ReadMember(object? instance, string name)
     {
-        Type type = instance.GetType();
-        PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        if (property != null && property.GetIndexParameters().Length == 0)
-        {
-            try { return property.GetValue(instance); }
-            catch { }
-        }
-        FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        if (field != null)
-        {
-            try { return field.GetValue(instance); }
-            catch { }
-        }
-        return null;
+        return DungeonReflection.ReadMember(instance, name);
     }
 }
