@@ -152,6 +152,8 @@ internal sealed class FailureTraceRecorder
             output.AppendLine("Source: " + logPath);
             if (File.Exists(logPath))
             {
+                try
+                {
                 Queue<string> recentLines = new();
                 int totalSourceLines = 0;
                 foreach (string sourceLine in File.ReadLines(logPath))
@@ -194,6 +196,11 @@ internal sealed class FailureTraceRecorder
                 output.AppendLine("Showing lines " + (tailStart + 1) + "-" + lines.Length + " of " + lines.Length);
                 for (int i = tailStart; i < lines.Length; i++)
                     output.AppendLine("L" + (i + 1) + " | " + lines[i]);
+                }
+                catch (Exception ex)
+                {
+                    output.AppendLine("SMAPI log read failed; report generation continued: " + ex.GetType().Name + ": " + ex.Message);
+                }
             }
             else
             {
@@ -205,7 +212,7 @@ internal sealed class FailureTraceRecorder
             output.AppendLine("This recorder observes public SMAPI events and the accessible SMAPI-latest.txt log. It cannot see arbitrary private calls, hidden Harmony activity, or identify a mod as the cause unless the source log explicitly attributes the failure.");
             output.AppendLine("The trace is passive. It does not patch methods, alter game state, write save data, or change other mods.");
 
-            string filename = "StardewModDiagnostics_Forensic_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+            string filename = "StardewModDiagnostics_Forensic_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".txt";
             string[] destinations =
             {
                 "/storage/emulated/0/Download",
