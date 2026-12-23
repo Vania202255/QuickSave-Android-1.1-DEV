@@ -1459,11 +1459,16 @@ internal static class Program
             () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(tampered)),
             "payload tampering must be rejected");
 
-        string mapTampered = json.Replace("Buildings", "Back", StringComparison.Ordinal);
-        Assert(mapTampered != json, "map tamper fixture changed tile layer");
+        string mapTampered = json.Replace("LayerValue", "ChangedLayerValue", StringComparison.Ordinal);
+        Assert(mapTampered != json, "map tamper fixture changed layer property");
         AssertThrows<InvalidDataException>(
             () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(mapTampered)),
             "map/tile tampering must be rejected by the floor hash");
+
+        document.Floors[0].Collections[0].Payload = "{not-json";
+        AssertThrows<InvalidDataException>(
+            () => document.Serialize(),
+            "malformed JSON entity payloads must be rejected before a snapshot is committed");
     }
 
 }
