@@ -99,6 +99,32 @@ internal sealed class DungeonStateDocument
         return document;
     }
 
+
+    private static void ValidateTypedProperties(
+        IDictionary<string, string> values,
+        IDictionary<string, string> types,
+        string path)
+    {
+        if (values == null || types == null)
+            throw new InvalidDataException("property values or type metadata are null at " + path);
+
+        foreach (string key in values.Keys)
+        {
+            if (string.IsNullOrWhiteSpace(key) || !types.TryGetValue(key, out string? typeName)
+                || string.IsNullOrWhiteSpace(typeName))
+                throw new InvalidDataException("property type metadata is missing at " + path + "/" + key);
+            if (typeName != "System.Boolean" && typeName != "System.Int32"
+                && typeName != "System.Single" && typeName != "System.String")
+                throw new InvalidDataException("unsupported xTile property value type at " + path + "/" + key + ": " + typeName);
+        }
+
+        foreach (string key in types.Keys)
+        {
+            if (!values.ContainsKey(key))
+                throw new InvalidDataException("orphan property type metadata at " + path + "/" + key);
+        }
+    }
+
     public void Validate()
     {
         if (SchemaVersion != CurrentSchemaVersion)
@@ -126,6 +152,8 @@ internal sealed class DungeonStateDocument
                 || floor.TileDeltas == null || floor.MapProperties == null || floor.MapPropertyTypes == null)
                 throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
 
+            ValidateTypedProperties(floor.MapProperties, floor.MapPropertyTypes, floor.Name + "/map");
+
             if (floor.Layers.Count == 0)
                 throw new InvalidDataException("dungeon DTO contains no layers at " + floor.Name);
             var layerSizes = new Dictionary<string, DungeonLayerDto>(StringComparer.Ordinal);
@@ -134,6 +162,7 @@ internal sealed class DungeonStateDocument
                 if (layer == null || string.IsNullOrWhiteSpace(layer.Id) || layer.Width <= 0 || layer.Height <= 0
                     || layer.TileWidth <= 0 || layer.TileHeight <= 0 || layer.Properties == null || layer.PropertyTypes == null || layerSizes.ContainsKey(layer.Id))
                     throw new InvalidDataException("invalid or duplicate layer metadata at " + floor.Name);
+                ValidateTypedProperties(layer.Properties, layer.PropertyTypes, floor.Name + "/layer/" + layer.Id);
                 layerSizes.Add(layer.Id, layer);
             }
             if (floor.MapWidth != layerSizes.Values.Max(layer => layer.Width)
@@ -153,6 +182,18 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid tilesheet dimensions, margin, or spacing at " + floor.Name + "/" + sheet.Id);
                 if (sheet.TileIndexProperties == null || sheet.TileIndexPropertyTypes == null || sheet.Properties == null || sheet.PropertyTypes == null)
                     throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
+                ValidateTypedProperties(sheet.Properties, sheet.PropertyTypes, floor.Name + "/tilesheet/" + sheet.Id);
+                foreach (KeyValuePair<int, Dictionary<string, string>> typedIndex in sheet.TileIndexProperties)
+                {
+                    if (!sheet.TileIndexPropertyTypes.TryGetValue(typedIndex.Key, out Dictionary<string, string>? indexTypes))
+                        throw new InvalidDataException("tile-index property types are missing at " + floor.Name + "/" + sheet.Id + "/" + typedIndex.Key.ToString(CultureInfo.InvariantCulture));
+                    ValidateTypedProperties(typedIndex.Value, indexTypes, floor.Name + "/tilesheet/" + sheet.Id + "/tile-index/" + typedIndex.Key.ToString(CultureInfo.InvariantCulture));
+                }
+                foreach (int typedIndex in sheet.TileIndexPropertyTypes.Keys)
+                {
+                    if (!sheet.TileIndexProperties.ContainsKey(typedIndex))
+                        throw new InvalidDataException("orphan tile-index property types at " + floor.Name + "/" + sheet.Id);
+                }
                 tilesheetsById.Add(sheet.Id, sheet);
                 foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
                 {
@@ -203,6 +244,7 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
                 if (tile.Frames == null || tile.Properties == null || tile.PropertyTypes == null)
                     throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
+                ValidateTypedProperties(tile.Properties, tile.PropertyTypes, floor.Name + "/tile/" + key);
                 if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
                     || string.IsNullOrWhiteSpace(tile.TileType) || string.IsNullOrWhiteSpace(tile.BlendMode)
                     || tile.TileIndex < 0 || tile.TileIndex >= tilesheetsById[tile.TileSheetId].SheetWidth * tilesheetsById[tile.TileSheetId].SheetHeight))
