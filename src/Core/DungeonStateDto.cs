@@ -171,10 +171,21 @@ internal sealed class DungeonStateDocument
                 string key = tile.Layer + "|" + tile.X.ToString(CultureInfo.InvariantCulture) + "|" + tile.Y.ToString(CultureInfo.InvariantCulture);
                 if (!tileKeys.Add(key))
                     throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
-                if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || tile.TileIndex < 0))
+                if (tile.Frames == null || tile.Properties == null)
+                    throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
+                if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId) || tile.TileIndex < 0))
                     throw new InvalidDataException("tile delta has invalid tilesheet identity or index at " + floor.Name + ": " + key);
-                if (tile.Properties == null)
-                    throw new InvalidDataException("tile delta properties are null at " + floor.Name + ": " + key);
+                if (!tile.Removed && tile.TileType.IndexOf("AnimatedTile", StringComparison.Ordinal) >= 0)
+                {
+                    if (tile.Frames.Count == 0 || tile.FrameInterval <= 0)
+                        throw new InvalidDataException("animated tile has no valid frames or interval at " + floor.Name + ": " + key);
+                    foreach (DungeonTileFrameDto frame in tile.Frames)
+                    {
+                        if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
+                            || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0)
+                            throw new InvalidDataException("animated tile frame has invalid tilesheet identity or index at " + floor.Name + ": " + key);
+                    }
+                }
             }
         }
     }
@@ -229,10 +240,20 @@ internal sealed class DungeonTileDeltaDto
     public int Y { get; set; }
     public string TileSheetId { get; set; } = string.Empty;
     public string TileType { get; set; } = string.Empty;
+    public string BlendMode { get; set; } = string.Empty;
     public int TileIndex { get; set; }
+    public long FrameInterval { get; set; }
+    public List<DungeonTileFrameDto> Frames { get; set; } = new List<DungeonTileFrameDto>();
     public bool FlipHorizontal { get; set; }
     public bool FlipVertical { get; set; }
     public bool FlipDiagonal { get; set; }
     public bool Removed { get; set; }
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+internal sealed class DungeonTileFrameDto
+{
+    public string TileSheetId { get; set; } = string.Empty;
+    public int TileIndex { get; set; }
+    public string BlendMode { get; set; } = string.Empty;
 }
