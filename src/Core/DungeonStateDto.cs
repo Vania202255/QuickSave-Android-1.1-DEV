@@ -18,7 +18,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -101,7 +101,7 @@ internal sealed class DungeonStateDocument
 
 
     private static void ValidateTypedProperties(
-        IDictionary<string, string> values,
+        IDictionary<string, string?> values,
         IDictionary<string, string> types,
         string path)
     {
@@ -116,6 +116,8 @@ internal sealed class DungeonStateDocument
             if (typeName != "System.Boolean" && typeName != "System.Int32"
                 && typeName != "System.Single" && typeName != "System.String")
                 throw new InvalidDataException("unsupported xTile property value type at " + path + "/" + key + ": " + typeName);
+            if (values[key] == null && typeName != "System.String")
+                throw new InvalidDataException("only System.String xTile properties may have a null value at " + path + "/" + key);
         }
 
         foreach (string key in types.Keys)
@@ -183,7 +185,7 @@ internal sealed class DungeonStateDocument
                 if (sheet.TileIndexProperties == null || sheet.TileIndexPropertyTypes == null || sheet.Properties == null || sheet.PropertyTypes == null)
                     throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
                 ValidateTypedProperties(sheet.Properties, sheet.PropertyTypes, floor.Name + "/tilesheet/" + sheet.Id);
-                foreach (KeyValuePair<int, Dictionary<string, string>> typedIndex in sheet.TileIndexProperties)
+                foreach (KeyValuePair<int, Dictionary<string, string?>> typedIndex in sheet.TileIndexProperties)
                 {
                     if (!sheet.TileIndexPropertyTypes.TryGetValue(typedIndex.Key, out Dictionary<string, string>? indexTypes))
                         throw new InvalidDataException("tile-index property types are missing at " + floor.Name + "/" + sheet.Id + "/" + typedIndex.Key.ToString(CultureInfo.InvariantCulture));
@@ -195,7 +197,7 @@ internal sealed class DungeonStateDocument
                         throw new InvalidDataException("orphan tile-index property types at " + floor.Name + "/" + sheet.Id);
                 }
                 tilesheetsById.Add(sheet.Id, sheet);
-                foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
+                foreach (KeyValuePair<int, Dictionary<string, string?>> indexProperties in sheet.TileIndexProperties)
                 {
                     if (indexProperties.Key < 0 || indexProperties.Key >= sheet.SheetWidth * sheet.SheetHeight
                         || indexProperties.Value == null || indexProperties.Value.Keys.Any(string.IsNullOrWhiteSpace))
@@ -258,8 +260,9 @@ internal sealed class DungeonStateDocument
                         if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
                             || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0
                             || frame.TileIndex >= tilesheetsById[frame.TileSheetId].SheetWidth * tilesheetsById[frame.TileSheetId].SheetHeight
-                            || string.IsNullOrWhiteSpace(frame.BlendMode))
-                            throw new InvalidDataException("animated tile frame has invalid tilesheet identity or index at " + floor.Name + ": " + key);
+                            || string.IsNullOrWhiteSpace(frame.BlendMode) || frame.Properties == null || frame.PropertyTypes == null)
+                            throw new InvalidDataException("animated tile frame has invalid tilesheet identity, index, or properties at " + floor.Name + ": " + key);
+                        ValidateTypedProperties(frame.Properties, frame.PropertyTypes, floor.Name + "/tile-frame/" + key);
                     }
                 }
             }
@@ -312,7 +315,7 @@ internal sealed class DungeonFloorDto
     public Dictionary<string, string> Scalars { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public List<DungeonEntityDto> Collections { get; set; } = new List<DungeonEntityDto>();
     public List<DungeonTileDeltaDto> TileDeltas { get; set; } = new List<DungeonTileDeltaDto>();
-    public Dictionary<string, string> MapProperties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string?> MapProperties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> MapPropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
@@ -324,7 +327,7 @@ internal sealed class DungeonLayerDto
     public int TileWidth { get; set; }
     public int TileHeight { get; set; }
     public bool Visible { get; set; } = true;
-    public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public Dictionary<string, string?> Properties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
@@ -343,8 +346,8 @@ internal sealed class DungeonTilesheetDto
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public Dictionary<int, Dictionary<string, string>> TileIndexPropertyTypes { get; set; } = new Dictionary<int, Dictionary<string, string>>();
-    public Dictionary<int, Dictionary<string, string>> TileIndexProperties { get; set; }
-        = new Dictionary<int, Dictionary<string, string>>();
+    public Dictionary<int, Dictionary<string, string?>> TileIndexProperties { get; set; }
+        = new Dictionary<int, Dictionary<string, string?>>();
 }
 
 internal sealed class DungeonEntityDto
@@ -385,4 +388,6 @@ internal sealed class DungeonTileFrameDto
     public string TileSheetId { get; set; } = string.Empty;
     public int TileIndex { get; set; }
     public string BlendMode { get; set; } = string.Empty;
+    public Dictionary<string, string?> Properties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
+    public Dictionary<string, string> PropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
