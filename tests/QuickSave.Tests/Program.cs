@@ -28,6 +28,7 @@ internal static class Program
 
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
+        Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
@@ -1469,6 +1470,45 @@ internal static class Program
         Assert(!duplicateLayer.IsCompatible, "duplicate layer identity is rejected");
 
         AssertEqual("Maps\\Mines\\mine", saved.Tilesheets[0].ImageSource, "preflight does not mutate the saved DTO");
+    }
+
+    private static void TestDungeonDocumentCompatibility()
+    {
+        DungeonFloorDto mine = new DungeonFloorDto
+        {
+            Name = "UndergroundMine90", Kind = "mine", Level = 90, MapPath = "Maps\\Mines\\10",
+            MapWidth = 64, MapHeight = 64,
+            Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 } },
+            Tilesheets = new List<DungeonTilesheetDto> { new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 } }
+        };
+        DungeonFloorDto second = new DungeonFloorDto
+        {
+            Name = "UndergroundMine91", Kind = "mine", Level = 91, MapPath = "Maps\\Mines\\11",
+            MapWidth = 64, MapHeight = 64,
+            Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 } },
+            Tilesheets = new List<DungeonTilesheetDto> { new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 } }
+        };
+        var saved = new DungeonStateDocument { SchemaVersion = 1, GameVersion = "1.6.15.3", SaveUniqueId = 434910128, Floors = new List<DungeonFloorDto> { mine, second } };
+        var current = new DungeonStateDocument { SchemaVersion = 1, GameVersion = "1.6.15.3", SaveUniqueId = 434910128, Floors = new List<DungeonFloorDto> { second, mine } };
+
+        DungeonMapCompatibilityResult matching = DungeonMapCompatibility.CompareDocuments(saved, current);
+        Assert(matching.IsCompatible, "all expected floors match regardless of collection order");
+
+        current.Floors.RemoveAt(1);
+        DungeonMapCompatibilityResult missing = DungeonMapCompatibility.CompareDocuments(saved, current);
+        Assert(!missing.IsCompatible, "missing generated floor is rejected");
+        Assert(missing.Mismatches.Any(x => x.Contains("UndergroundMine90", StringComparison.Ordinal)), "missing floor diagnostic identifies exact floor");
+
+        current.Floors.Add(new DungeonFloorDto
+        {
+            Name = "VolcanoDungeon5", Kind = "volcano", Level = 5, MapPath = "Maps\\VolcanoDungeon",
+            MapWidth = 64, MapHeight = 64,
+            Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 } },
+            Tilesheets = new List<DungeonTilesheetDto> { new DungeonTilesheetDto { Id = "volcano", ImageSource = "Maps\\VolcanoDungeon", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 } }
+        });
+        DungeonMapCompatibilityResult unexpected = DungeonMapCompatibility.CompareDocuments(saved, current);
+        Assert(!unexpected.IsCompatible, "unexpected runtime floor is rejected");
+        Assert(unexpected.Mismatches.Any(x => x.Contains("VolcanoDungeon5", StringComparison.Ordinal)), "unexpected floor diagnostic identifies exact floor");
     }
 
     private static void TestDungeonStateDtoRejectsInvalidData()
