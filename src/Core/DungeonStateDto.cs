@@ -122,9 +122,23 @@ internal sealed class DungeonStateDocument
             if (floor.Level < 0 || floor.MapWidth <= 0 || floor.MapHeight <= 0
                 || string.IsNullOrWhiteSpace(floor.MapPath))
                 throw new InvalidDataException("invalid floor level, map dimensions, or map asset path at " + floor.Name);
-            if (floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
+            if (floor.Layers == null || floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
                 || floor.TileDeltas == null || floor.MapProperties == null)
                 throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
+
+            if (floor.Layers.Count == 0)
+                throw new InvalidDataException("dungeon DTO contains no layers at " + floor.Name);
+            var layerSizes = new Dictionary<string, DungeonLayerDto>(StringComparer.Ordinal);
+            foreach (DungeonLayerDto layer in floor.Layers)
+            {
+                if (layer == null || string.IsNullOrWhiteSpace(layer.Id) || layer.Width <= 0 || layer.Height <= 0
+                    || layerSizes.ContainsKey(layer.Id))
+                    throw new InvalidDataException("invalid or duplicate layer metadata at " + floor.Name);
+                layerSizes.Add(layer.Id, layer);
+            }
+            if (floor.MapWidth != layerSizes.Values.Max(layer => layer.Width)
+                || floor.MapHeight != layerSizes.Values.Max(layer => layer.Height))
+                throw new InvalidDataException("floor dimensions do not match its layer dimensions at " + floor.Name);
 
             if (floor.Tilesheets.Count == 0)
                 throw new InvalidDataException("dungeon DTO contains no tilesheets at " + floor.Name);
@@ -165,8 +179,8 @@ internal sealed class DungeonStateDocument
             var tileKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (DungeonTileDeltaDto tile in floor.TileDeltas)
             {
-                if (tile == null || string.IsNullOrWhiteSpace(tile.Layer)
-                    || tile.X < 0 || tile.Y < 0 || tile.X >= floor.MapWidth || tile.Y >= floor.MapHeight)
+                if (tile == null || string.IsNullOrWhiteSpace(tile.Layer) || !layerSizes.TryGetValue(tile.Layer, out DungeonLayerDto? layer)
+                    || tile.X < 0 || tile.Y < 0 || tile.X >= layer.Width || tile.Y >= layer.Height)
                     throw new InvalidDataException("invalid map tile delta at " + floor.Name);
                 string key = tile.Layer + "|" + tile.X.ToString(CultureInfo.InvariantCulture) + "|" + tile.Y.ToString(CultureInfo.InvariantCulture);
                 if (!tileKeys.Add(key))
@@ -202,6 +216,7 @@ internal sealed class DungeonFloorDto
     public string Kind { get; set; } = string.Empty;
     public int Level { get; set; }
     public string MapPath { get; set; } = string.Empty;
+    public List<DungeonLayerDto> Layers { get; set; } = new List<DungeonLayerDto>();
     public string FloorSha256 { get; set; } = string.Empty;
     public int MapWidth { get; set; }
     public int MapHeight { get; set; }
@@ -210,6 +225,13 @@ internal sealed class DungeonFloorDto
     public List<DungeonEntityDto> Collections { get; set; } = new List<DungeonEntityDto>();
     public List<DungeonTileDeltaDto> TileDeltas { get; set; } = new List<DungeonTileDeltaDto>();
     public Dictionary<string, string> MapProperties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+}
+
+internal sealed class DungeonLayerDto
+{
+    public string Id { get; set; } = string.Empty;
+    public int Width { get; set; }
+    public int Height { get; set; }
 }
 
 internal sealed class DungeonTilesheetDto
