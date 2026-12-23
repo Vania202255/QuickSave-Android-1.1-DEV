@@ -101,8 +101,10 @@ internal static class GenerationFiles
     public const string InfoFileName = "SaveGameInfo";
     public const string DataRootName = "SaveGame";
     public const string InfoRootName = "Farmer";
-    public const string DynamicLocationsFileName = "DynamicLocations.xml";
-    public const string DynamicSerializationMode = "generated-location-sidecar-main-thread";
+    public const string DynamicLocationsFileName = "DynamicLocations.json";
+    public const string LegacyDynamicLocationsFileName = "DynamicLocations.xml";
+    public const string DynamicSerializationMode = "generated-location-dto-json-v2";
+    public const string LegacyDynamicSerializationMode = "generated-location-sidecar-main-thread";
 
     public static string DataFileName(string slot)
     {
@@ -308,7 +310,16 @@ internal sealed class GenerationVerifyResult
 
     public string DataPath => this.Meta != null ? Path.Combine(this.Dir, KeyValueFile.Get(this.Meta, "dataFile")) : string.Empty;
 
-    public string DynamicLocationsPath => Path.Combine(this.Dir, GenerationFiles.DynamicLocationsFileName);
+    public string DynamicLocationsPath
+    {
+        get
+        {
+            string file = this.Meta == null ? string.Empty : KeyValueFile.Get(this.Meta, "dynamicLocationsFile");
+            if (file != GenerationFiles.DynamicLocationsFileName && file != GenerationFiles.LegacyDynamicLocationsFileName)
+                return string.Empty;
+            return Path.Combine(this.Dir, file);
+        }
+    }
 
     public string DisplayName
     {
