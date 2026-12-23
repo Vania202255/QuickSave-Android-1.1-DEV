@@ -1354,12 +1354,12 @@ internal static class Program
                     MapHeight = 64,
                     Layers = new List<DungeonLayerDto>
                     {
-                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" } },
+                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" }, PropertyTypes = new Dictionary<string, string> { ["LayerProp"] = "System.String" } },
                         new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 }
                     },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
-                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, MarginWidth = 2, MarginHeight = 3, SpacingWidth = 1, SpacingHeight = 2, Properties = new Dictionary<string, string> { ["SheetProp"] = "SheetValue" }, TileIndexProperties = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "Stone" } } }
+                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, MarginWidth = 2, MarginHeight = 3, SpacingWidth = 1, SpacingHeight = 2, Properties = new Dictionary<string, string> { ["SheetProp"] = "SheetValue" }, PropertyTypes = new Dictionary<string, string> { ["SheetProp"] = "System.String" }, TileIndexProperties = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "Stone" } }, TileIndexPropertyTypes = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "System.String" } } }
                     },
                     Scalars = new Dictionary<string, string>(StringComparer.Ordinal) { ["mapImageSource"] = "Maps\\Mines\\mine" },
                     Collections = new List<DungeonEntityDto>
@@ -1368,7 +1368,7 @@ internal static class Program
                     },
                     TileDeltas = new List<DungeonTileDeltaDto>
                     {
-                        new DungeonTileDeltaDto { Layer = "Buildings", X = 12, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.StaticTile", BlendMode = "Alpha", TileIndex = 124, Properties = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "Mine" } },
+                        new DungeonTileDeltaDto { Layer = "Buildings", X = 12, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.StaticTile", BlendMode = "Alpha", TileIndex = 124, Properties = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "Mine" }, PropertyTypes = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "System.String" } },
                         new DungeonTileDeltaDto { Layer = "Back", X = 13, Y = 18, TileSheetId = "mine", TileType = "xTile.Tiles.AnimatedTile", BlendMode = "Alpha", TileIndex = 124, FrameInterval = 120, Frames = new List<DungeonTileFrameDto> { new DungeonTileFrameDto { TileSheetId = "mine", TileIndex = 124, BlendMode = "Alpha" }, new DungeonTileFrameDto { TileSheetId = "mine", TileIndex = 125, BlendMode = "Alpha" } } }
                     }
                 }
@@ -1393,6 +1393,15 @@ internal static class Program
         AssertEqual(64, restored.Floors[0].Layers[0].TileHeight, "layer tile height round-trips");
         Assert(!restored.Floors[0].Layers[0].Visible, "layer visibility round-trips");
         AssertEqual("SheetValue", restored.Floors[0].Tilesheets[0].Properties["SheetProp"], "tilesheet properties round-trip");
+        AssertEqual("System.String", restored.Floors[0].Layers[0].PropertyTypes["LayerProp"], "layer property native type round-trips");
+        AssertEqual("System.String", restored.Floors[0].Tilesheets[0].PropertyTypes["SheetProp"], "tilesheet property native type round-trips");
+        AssertEqual("System.String", restored.Floors[0].Tilesheets[0].TileIndexPropertyTypes[124]["Type"], "tile-index property native type round-trips");
+        restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.Int32";
+        AssertThrows<InvalidDataException>(() => restored.Validate(), "property type metadata with a changed type must be rejected");
+        restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.String";
+        restored.Floors[0].Layers[0].PropertyTypes.Remove("LayerProp");
+        AssertThrows<InvalidDataException>(() => restored.Validate(), "missing property type metadata must be rejected");
+        restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.String";
         restored.Floors[0].Tilesheets[0].SpacingWidth = -1;
         AssertThrows<InvalidDataException>(() => restored.Validate(), "negative tilesheet spacing must be rejected");
         restored.Floors[0].Tilesheets[0].SpacingWidth = 1;
@@ -1412,7 +1421,7 @@ internal static class Program
             MapHeight = 64,
             Layers = new List<DungeonLayerDto>
             {
-                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" } },
+                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" }, PropertyTypes = new Dictionary<string, string> { ["Type"] = "System.String" } },
                 new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 }
             },
             Tilesheets = new List<DungeonTilesheetDto>
@@ -1432,7 +1441,7 @@ internal static class Program
             Layers = new List<DungeonLayerDto>
             {
                 new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 },
-                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" } }
+                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" }, PropertyTypes = new Dictionary<string, string> { ["Type"] = "System.String" } }
             },
             Tilesheets = new List<DungeonTilesheetDto>
             {
