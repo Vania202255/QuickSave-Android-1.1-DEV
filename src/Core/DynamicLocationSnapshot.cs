@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using StardewValley;
 using StardewValley.Locations;
@@ -80,9 +81,34 @@ internal static class DynamicLocationSnapshot
     /// </summary>
     public static DynamicLocationRestoreResult RestoreFromSidecar(string sidecarPath)
     {
+        if (Game1.gameMode != 6)
+            throw new InvalidOperationException("generated dungeon DTO validation must run inside Stardew's loading mode");
+        if (SaveGame.loaded == null)
+            throw new InvalidOperationException("SaveGame.loaded is unavailable at SaveAddedLocations");
+        if (string.IsNullOrWhiteSpace(sidecarPath) || !File.Exists(sidecarPath))
+            throw new FileNotFoundException("generated dungeon DTO sidecar is missing", sidecarPath);
+
+        DungeonStateDocument document = DungeonStateDocument.Deserialize(File.ReadAllBytes(sidecarPath));
+        if (document.SaveUniqueId != (long)Game1.uniqueIDForThisGame)
+            throw new InvalidDataException("generated dungeon DTO belongs to a different save slot");
+        if (!string.Equals(document.GameVersion, Game1.version, StringComparison.Ordinal))
+            throw new InvalidDataException("generated dungeon DTO game version mismatch: saved="
+                + document.GameVersion + ", current=" + Game1.version);
+
+        foreach (DungeonFloorDto floor in document.Floors)
+        {
+            bool validName = floor.Kind == "mine"
+                ? MineShaft.IsGeneratedLevel(floor.Name)
+                : VolcanoDungeon.IsGeneratedLevel(floor.Name);
+            if (!validName)
+                throw new InvalidDataException("generated dungeon DTO floor identity does not match its kind: " + floor.Name);
+            if (string.IsNullOrWhiteSpace(floor.MapPath) || floor.MapWidth <= 0 || floor.MapHeight <= 0)
+                throw new InvalidDataException("generated dungeon DTO has incomplete map identity: " + floor.Name);
+        }
+
+        ModLog.Warn("Generated dungeon DTO sidecar passed schema, payload, floor-hash, save-ID and game-version checks, but no transactional DTO apply adapter is available. No saved floor data was applied.");
         throw new NotSupportedException(
-            "Generated dungeon XML sidecars are disabled because deserialization can fail before a map exists. " +
-            "A validated location-independent DTO restore adapter is not yet available.");
+            "Generated dungeon DTO was validated, but restore is blocked until the xTile/entity apply adapter and rollback transaction are implemented.");
     }
 
     public static bool IsGeneratedLocationName(string? name)
