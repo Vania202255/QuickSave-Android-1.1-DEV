@@ -58,11 +58,19 @@ internal static class DynamicLocationSnapshot
         if (generated.Count == 0)
             return Array.Empty<byte>();
 
-        string[] names = generated.Select(location => location.NameOrUniqueName)
-            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        DungeonStateDocument document = DungeonStateCapture.Capture(generated);
+        byte[] dtoBytes = document.Serialize();
+        int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
+        int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
+        ModLog.Info("Generated dungeon DTO capture completed in read-only mode: floors="
+            + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", tiles=" + tileRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", entities=" + entityRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", restore=NOT_IMPLEMENTED.");
         throw new NotSupportedException(
-            "Generated dungeon snapshot was not created. The unsafe full-location XML path is disabled; " +
-            "the location-independent DTO capture/apply adapter is not ready. Floors: " + string.Join(", ", names));
+            "Generated dungeon DTO was captured and validated, but no transactional DTO restore adapter exists yet. " +
+            "The snapshot is deliberately rejected to prevent a QuickLoad that cannot restore these floors.");
     }
 
     /// <summary>
