@@ -294,8 +294,9 @@ internal static class DungeonStateCapture
                 ? parsed : ordinal;
             var properties = new Dictionary<string, string>(StringComparer.Ordinal);
             CaptureProperties(value ?? entry, properties);
-            if (properties.Count > 0)
-                output[index] = properties;
+            // Preserve empty entries too: an empty property set is meaningful when
+            // restoring a tile sheet over a map whose generated defaults differ.
+            output[index] = properties;
             ordinal++;
         }
     }
