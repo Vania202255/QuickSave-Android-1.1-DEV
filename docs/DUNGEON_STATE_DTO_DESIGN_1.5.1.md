@@ -38,6 +38,10 @@ The durable format is a versioned, location-independent DTO document. It contain
 - The current capture adapter is observational only; it does not mutate or restore maps/entities. Its data is rejected before snapshot commit until a transactional restore path exists.
 - Exact map restoration requires a tested xTile tile-delta adapter. Until implemented and runtime-tested, the result must be explicitly partial.
 
+## Read-only map compatibility preflight
+
+A structural preflight now compares a saved floor DTO against a freshly captured runtime-floor DTO before any future apply operation. It checks exact floor identity (name/kind/level), map asset path and dimensions, layer identity/geometry/properties, and tilesheet identity/image source/dimensions/tile size/margins/spacing/properties/tile-index properties. Layer and tilesheet order does not matter. Missing, unexpected, duplicate, null, or changed structural entries are reported as explicit mismatches. The comparison is read-only and does not mutate either DTO. It is a guard primitive only; it is not yet wired into a restore transaction and does not itself make restore available.
+
 ## Implementation gates
 
 A. Pure DTO schema + versioning + validation tests (no Stardew assemblies): schema CI has passed; payload hashes and per-floor hashes now cover entity records and map/tile data.
