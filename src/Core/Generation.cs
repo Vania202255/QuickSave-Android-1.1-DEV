@@ -106,6 +106,25 @@ internal static class GenerationFiles
     public const string DynamicSerializationMode = "generated-location-dto-json-v2";
     public const string LegacyDynamicSerializationMode = "generated-location-sidecar-main-thread";
 
+    private static void ValidateDungeonDto(byte[] bytes, GenerationSummary summary)
+    {
+        DungeonStateDocument document = DungeonStateDocument.Deserialize(bytes);
+        if (document.SaveUniqueId != summary.UniqueId)
+            throw new InvalidOperationException("generated dungeon DTO belongs to a different save identity");
+        if (!string.Equals(document.GameVersion, summary.GameVersion, StringComparison.Ordinal))
+            throw new InvalidOperationException("generated dungeon DTO game version does not match the generation");
+        string[] expectedNames = (summary.DynamicMineNames ?? Array.Empty<string>())
+            .Concat(summary.DynamicVolcanoNames ?? Array.Empty<string>())
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        string[] actualNames = document.Floors.Select(floor => floor.Name)
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        if (!expectedNames.SequenceEqual(actualNames, StringComparer.Ordinal))
+            throw new InvalidOperationException("generated dungeon DTO floor names do not match generation metadata");
+        int mineCount = document.Floors.Count(floor => floor.Kind == "mine");
+        int volcanoCount = document.Floors.Count(floor => floor.Kind == "volcano");
+        if (mineCount != summary.DynamicMineCount || volcanoCount != summary.DynamicVolcanoCount)
+            throw new InvalidOperationException("generated dungeon DTO floor kinds do not match generation counts");
+    }
     public static string DataFileName(string slot)
     {
         return slot + "_ManualQS";
@@ -143,13 +162,29 @@ internal static class GenerationFiles
         string dynamicLocationsSha = hasDynamicLocations ? Hashing.Sha256Hex(dynamicLocationsBytes) : string.Empty;
         long dynamicLocationsSize = hasDynamicLocations ? dynamicLocationsBytes.LongLength : 0L;
         int dynamicLocationCount = summary.DynamicMineCount + summary.DynamicVolcanoCount;
-        if (summary.DynamicSerializationMode == DynamicSerializationMode && dynamicLocationCount > 0 && !hasDynamicLocations)
-            throw new InvalidOperationException("generated locations were detected but their sidecar is empty");
-        if (hasDynamicLocations)
+        string dynamicLocationsFile = string.Empty;
+        if (dynamicLocationCount < 0 || summary.DynamicMineCount < 0 || summary.DynamicVolcanoCount < 0)
+            throw new InvalidOperationException("generated location counts cannot be negative");
+        if (dynamicLocationCount == 0 && hasDynamicLocations)
+            throw new InvalidOperationException("a generated-location sidecar was supplied but no generated floors were recorded");
+        if (dynamicLocationCount > 0)
         {
-            XmlProbeResult dynamicProbe = XmlRootProbe.Probe(dynamicLocationsBytes);
-            if (!dynamicProbe.Ok || dynamicProbe.RootName != DataRootName || dynamicProbe.ElementCount <= 1)
-                throw new InvalidOperationException("generated-location sidecar failed XML validation: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+            if (!hasDynamicLocations)
+                throw new InvalidOperationException("generated locations were detected but their sidecar is empty");
+            if (summary.DynamicSerializationMode == DynamicSerializationMode)
+            {
+                ValidateDungeonDto(dynamicLocationsBytes, summary);
+                dynamicLocationsFile = DynamicLocationsFileName;
+            }
+            else if (summary.DynamicSerializationMode == LegacyDynamicSerializationMode)
+            {
+                XmlProbeResult dynamicProbe = XmlRootProbe.Probe(dynamicLocationsBytes);
+                if (!dynamicProbe.Ok || dynamicProbe.RootName != DataRootName || dynamicProbe.ElementCount <= 1)
+                    throw new InvalidOperationException("legacy generated-location sidecar failed XML validation: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+                dynamicLocationsFile = LegacyDynamicLocationsFileName;
+            }
+            else
+                throw new InvalidOperationException("generated floors cannot be committed with unsupported serialization mode: " + summary.DynamicSerializationMode);
         }
 
         byte[] manifestBytes = FtmSidecarStore.BuildManifest(ftmSet);
@@ -182,7 +217,7 @@ internal static class GenerationFiles
             ["dynamicSerializationMode"] = summary.DynamicSerializationMode,
             ["dynamicMineCount"] = summary.DynamicMineCount.ToString(CultureInfo.InvariantCulture),
             ["dynamicVolcanoCount"] = summary.DynamicVolcanoCount.ToString(CultureInfo.InvariantCulture),
-            ["dynamicLocationsFile"] = hasDynamicLocations ? DynamicLocationsFileName : string.Empty,
+            ["dynamicLocationsFile"] = dynamicLocationsFile,
             ["dynamicLocationsSize"] = dynamicLocationsSize.ToString(CultureInfo.InvariantCulture),
             ["dynamicLocationsSha256"] = dynamicLocationsSha,
             ["snapshotValidationStatus"] = summary.SnapshotValidationStatus,
@@ -272,7 +307,7 @@ internal static class GenerationFiles
         build.Files[dataFile] = dataBytes;
         build.Files[InfoFileName] = infoBytes;
         if (hasDynamicLocations)
-            build.Files[DynamicLocationsFileName] = dynamicLocationsBytes;
+            build.Files[dynamicLocationsFile] = dynamicLocationsBytes;
         for (int index = 0; index < ftmSet.Entries.Count; index++)
         {
             build.Files[FtmSidecarStore.StoredPathFor(index)] = ftmSet.Payloads[index];
