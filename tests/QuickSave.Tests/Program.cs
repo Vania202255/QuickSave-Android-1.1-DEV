@@ -1327,6 +1327,11 @@ internal static class Program
                     MapPath = "Maps\\Mines\\10",
                     MapWidth = 64,
                     MapHeight = 64,
+                    Layers = new List<DungeonLayerDto>
+                    {
+                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64 },
+                        new DungeonLayerDto { Id = "Back", Width = 64, Height = 64 }
+                    },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
                         new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, TileIndexProperties = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "Stone" } } }
@@ -1388,6 +1393,7 @@ internal static class Program
                     MapPath = "Maps\\Mines\\11",
                     MapWidth = 20,
                     MapHeight = 20,
+                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 20, Height = 20 } },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
                         new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
@@ -1417,6 +1423,14 @@ internal static class Program
                     Name = "UndergroundMine90",
                     Kind = "mine",
                     Level = 90,
+                    MapPath = "Maps\\Mines\\10",
+                    MapWidth = 64,
+                    MapHeight = 64,
+                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64 } },
+                    Tilesheets = new List<DungeonTilesheetDto>
+                    {
+                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
+                    },
                     Collections = new List<DungeonEntityDto>
                     {
                         new DungeonEntityDto
