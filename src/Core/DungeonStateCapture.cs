@@ -158,6 +158,7 @@ internal static class DungeonStateCapture
                 throw new InvalidOperationException("Invalid xTile layer metadata at " + floor.Name);
             floor.MapWidth = Math.Max(floor.MapWidth, width);
             floor.MapHeight = Math.Max(floor.MapHeight, height);
+            floor.Layers.Add(new DungeonLayerDto { Id = id, Width = width, Height = height });
             layerRecords.Add((layer, id, width, height));
         }
 
