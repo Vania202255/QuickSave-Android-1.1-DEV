@@ -328,6 +328,7 @@ public sealed class ModEntry : Mod
         Dictionary<string, long> counterSnapshot;
         List<string> timelineSnapshot, assetSnapshot, locationSnapshot, worldSnapshot;
         Dictionary<string, long> requestSnapshot, readySnapshot;
+        int pendingRequestCount;
         lock (this.gate)
         {
             counterSnapshot = new Dictionary<string, long>(this.counters, StringComparer.OrdinalIgnoreCase);
@@ -337,6 +338,7 @@ public sealed class ModEntry : Mod
             worldSnapshot = new List<string>(this.worldChangeDetails);
             requestSnapshot = new Dictionary<string, long>(this.assetRequests, StringComparer.OrdinalIgnoreCase);
             readySnapshot = new Dictionary<string, long>(this.assetReady, StringComparer.OrdinalIgnoreCase);
+            pendingRequestCount = this.assetPending.Sum(p => p.Value.Count);
         }
 
         try
@@ -384,7 +386,7 @@ public sealed class ModEntry : Mod
 
             b.AppendLine();
             b.AppendLine("=== ASSET PIPELINE DETAILS (bounded) ===");
-            b.AppendLine("Unmatched outstanding request queues: " + assetPending.Sum(p => p.Value.Count));
+            b.AppendLine("Unmatched outstanding request queues: " + pendingRequestCount);
             foreach (string line in assetSnapshot) b.AppendLine(line);
             b.AppendLine();
             b.AppendLine("=== LOCATION LOAD / TRANSITION DETAILS ===");
