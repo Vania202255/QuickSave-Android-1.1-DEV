@@ -202,7 +202,7 @@ internal sealed class LocationStateRecorder
         }
     }
 
-    private static List<string> Enumerate(object? collection, int limit)
+    private static List<string> Enumerate(object? collection, int limit, int depth = 0)
     {
         List<string> result = new();
         if (collection is not IEnumerable enumerable) return result;
@@ -240,9 +240,9 @@ internal sealed class LocationStateRecorder
                 int? modDataCount = TryCount(Get(value, "modData"));
                 if (modDataCount.HasValue && modDataCount.Value > 0) detail.Append(" modDataEntries=").Append(modDataCount.Value);
                 object? contents = Get(value, "Items") ?? Get(value, "items");
-                if (contents is IEnumerable childItems)
+                if (depth == 0 && contents is IEnumerable childItems)
                 {
-                    List<string> contained = Enumerate(childItems, 10);
+                    List<string> contained = Enumerate(childItems, 10, 1);
                     detail.Append(" contents=").Append(TryCount(contents)?.ToString(CultureInfo.InvariantCulture) ?? "unknown")
                         .Append(" [").Append(string.Join("; ", contained)).Append("]");
                     if (TryCount(contents) is int contentCount && contentCount > contained.Count) detail.Append(" [contents truncated]");
