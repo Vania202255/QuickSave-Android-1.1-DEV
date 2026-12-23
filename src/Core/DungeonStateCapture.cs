@@ -355,7 +355,10 @@ internal static class DungeonStateCapture
 
     private static Dictionary<string, object?> CaptureEntityPayload(object target, int depth)
     {
-        var payload = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["$type"] = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name
+        };
         foreach (string member in EntityMembers)
         {
             object? value = ReadMember(target, member);
@@ -371,7 +374,15 @@ internal static class DungeonStateCapture
                 payload[dictionaryMember] = CaptureStructuredValue(dictionary, depth + 1);
         }
 
-        if (depth >= 4) return payload;
+        if (depth >= 4)
+        {
+            foreach (string member in NestedEntityMembers)
+            {
+                if (ReadMember(target, member) != null)
+                    throw new InvalidOperationException("Nested entity payload exceeds the supported depth at " + target.GetType().FullName + "." + member);
+            }
+            return payload;
+        }
         foreach (string member in NestedEntityMembers)
         {
             object? nested = ReadMember(target, member);
@@ -397,7 +408,8 @@ internal static class DungeonStateCapture
     private static object? CaptureStructuredValue(object? value, int depth)
     {
         if (value == null) return null;
-        if (depth > 5) return "<depth-limit>";
+        if (depth > 5)
+            throw new InvalidOperationException("Structured dungeon payload exceeds the supported depth at " + value.GetType().FullName);
         string? scalar = value is string || value.GetType().IsPrimitive || value is decimal || value is Enum
             ? Convert.ToString(value, CultureInfo.InvariantCulture)
             : null;
