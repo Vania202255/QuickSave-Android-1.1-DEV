@@ -1385,11 +1385,16 @@ internal static class Program
                     Name = "UndergroundMine91",
                     Kind = "mine",
                     Level = 91,
+                    MapPath = "Maps\\Mines\\11",
                     MapWidth = 20,
                     MapHeight = 20,
+                    Tilesheets = new List<DungeonTilesheetDto>
+                    {
+                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
+                    },
                     TileDeltas = new List<DungeonTileDeltaDto>
                     {
-                        new DungeonTileDeltaDto { Layer = "Buildings", X = 20, Y = 2, TileSheetId = "mine", TileIndex = 1 }
+                        new DungeonTileDeltaDto { Layer = "Buildings", X = 20, Y = 2, TileSheetId = "mine", TileType = "xTile.Tiles.StaticTile", BlendMode = "Alpha", TileIndex = 1 }
                     }
                 }
             }
