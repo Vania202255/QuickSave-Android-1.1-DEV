@@ -51,9 +51,10 @@ The common floor adapter must inventory the actual location collections separate
 - Apply only after the vanilla factory has created and loaded the map. Resolve tilesheets by ID, not by list index.
 - Restore non-map collections and map changes transactionally, then compare stable keys/counts and a deterministic map digest.
 
-## Implementation status
+## Implementation status (updated 2026-12-23)
 
-- DTO schema, JSON round-trip, payload SHA-256 validation, and basic invalid-map validation exist.
+- DTO schema, JSON round-trip, payload SHA-256 validation, and basic invalid-map validation exist; schema CI passes.
+- The previous full-location XML sidecar writer and reader have been disabled. New snapshots containing generated floors now fail explicitly instead of writing an unsafe sidecar; old sidecars are rejected before restore.
 - No MineShaft or VolcanoDungeon capture/apply adapter is wired to live events yet.
 - No item/monster/dwarf-gate payload registry or xTile tile-delta adapter is complete.
-- Therefore this field matrix is design evidence only and is not an installable or runtime-tested mod build.
+- The current branch is a migration safety checkpoint, not an installable mod. Do not install it as a QuickSave replacement. The approved 1.1 baseline remains separate and unchanged.
