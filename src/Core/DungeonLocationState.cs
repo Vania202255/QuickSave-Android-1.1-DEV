@@ -20,7 +20,7 @@ internal sealed class DungeonLocationState
 {
     private static readonly string[] Collections =
     {
-        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture", "debris", "doors", "interiorDoors"
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures", "characters", "furniture", "debris", "doors", "interiorDoors", "warps", "dwarfGates"
     };
 
     public string LocationName { get; private set; } = string.Empty;
@@ -122,6 +122,7 @@ internal sealed class DungeonLocationState
             tokens.Sort(StringComparer.Ordinal);
             string canonical = location.NameOrUniqueName + "\n" + location.GetType().FullName + "\n" + mapPath + "\n" + level
                 + "\n" + string.Join("\n", counts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value.ToString(CultureInfo.InvariantCulture)))
+                + "\nlocation.modData=" + DescribeModData(ReadMember(location, "modData"))
                 + "\n" + string.Join("\n", tokens);
             result.Add(new DungeonLocationState
             {
@@ -176,8 +177,13 @@ internal sealed class DungeonLocationState
             if (memberValue != null)
                 values.Add(member + "=" + DescribeScalar(memberValue));
         }
+        // Include mod-owned metadata because it can be the only durable state for custom entities.
+        string entityModData = DescribeModData(ReadMember(target, "modData"));
+        if (entityModData.Length > 0)
+            values.Add("modData=" + entityModData);
+
         // Debris is excluded from vanilla GameLocation XML. Record its item identity,
-        // stack and visible position in the read-only audit; never mutate or collect it.
+        // stack, modData and visible position in the read-only audit; never mutate or collect it.
         object? item = ReadMember(target, "item");
         if (item == null) item = ReadMember(target, "Item");
         if (item != null)
@@ -189,8 +195,28 @@ internal sealed class DungeonLocationState
                 if (itemValue != null)
                     values.Add("item." + member + "=" + DescribeScalar(itemValue));
             }
+            string itemModData = DescribeModData(ReadMember(item, "modData"));
+            if (itemModData.Length > 0)
+                values.Add("item.modData=" + itemModData);
         }
         return type.FullName + "|key=" + keyToken + "|" + string.Join("|", values);
+    }
+
+    private static string DescribeModData(object? dictionary)
+    {
+        if (dictionary is not IEnumerable entries || dictionary is string)
+            return string.Empty;
+        var pairs = new List<string>();
+        foreach (object? entry in entries)
+        {
+            if (entry == null) continue;
+            object? key = ReadMember(entry, "Key");
+            object? value = ReadMember(entry, "Value");
+            if (key == null) continue;
+            pairs.Add(DescribeScalar(key) + "=" + (value == null ? "<null>" : DescribeScalar(value)));
+        }
+        pairs.Sort(StringComparer.Ordinal);
+        return string.Join(";", pairs);
     }
 
     private static string DescribeScalar(object value)
