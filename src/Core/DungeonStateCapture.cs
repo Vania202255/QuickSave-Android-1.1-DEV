@@ -476,7 +476,7 @@ internal static class DungeonStateCapture
         if (nativeType == typeof(float) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float single) && !float.IsNaN(single) && !float.IsInfinity(single)) return single;
         throw new InvalidOperationException("Unsupported or unreadable xTile PropertyValue native type: " + (nativeType?.FullName ?? "unknown"));
     }
-    private static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
+    internal static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
     {
         if (properties is not IEnumerable entries) return;
         foreach (object? entry in entries)
