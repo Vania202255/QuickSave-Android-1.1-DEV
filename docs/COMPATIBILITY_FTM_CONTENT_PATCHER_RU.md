@@ -19,6 +19,7 @@ Official source reviewed:
 5. `SavedEvent` calls FTM's post-save routine and respawns protected objects.
 6. On load, FTM selects the QuickSave sidecar through `IsLoading`; its `DayStarted` handler loads data and restores protected spawns. It intentionally avoids the normal 6:00 AM timed-spawn pass during QuickLoad.
 7. FTM runs `DayStarted` at low event priority so Content Patcher token updates and other earlier handlers can complete first.
+8. QuickSave's post-DayStarted monitor runs after the low-priority FTM handler and performs a second read-only dungeon audit, so the comparison sees FTM-managed spawns after FTM has reloaded its `_QuickSave` data.
 
 ### QuickSave requirements
 
