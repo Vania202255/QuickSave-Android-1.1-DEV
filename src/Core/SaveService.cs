@@ -669,6 +669,19 @@ internal sealed class SaveService
                 // Reapply after every DayStarted subscriber has run. This prevents a mod's
                 // day-start initialization from leaving the player at the vanilla bed/6 AM.
                 this.ApplyRuntimeSnapshotState(load, "after DayStarted");
+                // FTM 1.26.1 restores its _QuickSave sidecar from its low-priority DayStarted
+                // handler. Re-audit generated floors only after all DayStarted handlers ran.
+                try
+                {
+                    this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
+                }
+                catch (Exception auditEx)
+                {
+                    load.DynamicStateVerified = false;
+                    load.DynamicStateComplete = false;
+                    load.DynamicStateError = "post-DayStarted dungeon audit failed: " + ShortReason(auditEx);
+                    ModLog.Warn("[" + attempt + "] " + load.DynamicStateError);
+                }
                 load.RuntimeStateFinalized = true;
             }
 
