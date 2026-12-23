@@ -276,7 +276,7 @@ internal static class DungeonStateCapture
                 object? value = ReadMember(entry, "Value");
                 object target = value ?? entry;
                 // FTM entities are captured/restored by their own versioned sidecars.
-                if (TypeAudit.IsFtmType(target))
+                if (SaveGraphInspector.IsFtmType(target))
                     continue;
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
                 bool positionIsTile = false;
@@ -473,7 +473,7 @@ internal static class DungeonStateCapture
         {
             if (entry == null) continue;
             string? key = ToInvariantString(ReadMember(entry, "Key"));
-            object? rawValue = UnwrapXTilePropertyValue(ReadMember(entry, "Value"));
+            object? rawValue = XTilePropertyValueCodec.Unwrap(ReadMember(entry, "Value"));
             string? value = ToInvariantString(rawValue);
             if (key != null && !key.StartsWith("@TileIndex@", StringComparison.Ordinal))
             {
