@@ -266,7 +266,7 @@ internal static class DungeonStateCapture
             if (collection is not IEnumerable entries)
                 throw new InvalidOperationException("Dungeon collection is unavailable: " + floor.Name + "." + collectionName);
 
-            int ordinal = 0;
+            var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (object? entry in entries)
             {
                 if (entry == null)
@@ -297,20 +297,25 @@ internal static class DungeonStateCapture
                 string keyText = ToInvariantString(key)
                     ?? (target.GetType().Name + "@" + tileX.ToString(CultureInfo.InvariantCulture) + "," + tileY.ToString(CultureInfo.InvariantCulture));
                 Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
+                string payloadJson = JsonSerializer.Serialize(payload);
+                string stableIdentity = key != null
+                    ? keyText
+                    : keyText + ":" + Hashing.Sha256Hex(System.Text.Encoding.UTF8.GetBytes(payloadJson));
+                duplicateOrdinals.TryGetValue(stableIdentity, out int duplicateOrdinal);
+                duplicateOrdinals[stableIdentity] = duplicateOrdinal + 1;
 
                 floor.Collections.Add(new DungeonEntityDto
                 {
                     Collection = collectionName,
-                    Key = keyText + "#" + ordinal.ToString(CultureInfo.InvariantCulture),
+                    Key = stableIdentity + "#" + duplicateOrdinal.ToString(CultureInfo.InvariantCulture),
                     TypeId = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name,
                     PositionX = px,
                     PositionY = py,
                     TileX = tileX,
                     TileY = tileY,
                     PayloadFormat = "json",
-                    Payload = JsonSerializer.Serialize(payload)
+                    Payload = payloadJson
                 });
-                ordinal++;
             }
         }
     }
