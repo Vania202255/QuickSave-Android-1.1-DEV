@@ -143,6 +143,7 @@ internal sealed class DungeonStateDocument
             if (floor.Tilesheets.Count == 0)
                 throw new InvalidDataException("dungeon DTO contains no tilesheets at " + floor.Name);
             var tilesheetIds = new HashSet<string>(StringComparer.Ordinal);
+            var tilesheetsById = new Dictionary<string, DungeonTilesheetDto>(StringComparer.Ordinal);
             foreach (DungeonTilesheetDto sheet in floor.Tilesheets)
             {
                 if (sheet == null || string.IsNullOrWhiteSpace(sheet.Id) || !tilesheetIds.Add(sheet.Id))
@@ -151,6 +152,7 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid tilesheet dimensions at " + floor.Name + "/" + sheet.Id);
                 if (sheet.TileIndexProperties == null || sheet.Properties == null)
                     throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
+                tilesheetsById.Add(sheet.Id, sheet);
                 foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
                 {
                     if (indexProperties.Key < 0 || indexProperties.Value == null
@@ -188,8 +190,9 @@ internal sealed class DungeonStateDocument
                 if (tile.Frames == null || tile.Properties == null)
                     throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
                 if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
-                    || string.IsNullOrWhiteSpace(tile.TileType) || tile.TileIndex < 0))
-                    throw new InvalidDataException("tile delta has invalid tilesheet identity, runtime type, or index at " + floor.Name + ": " + key);
+                    || string.IsNullOrWhiteSpace(tile.TileType) || string.IsNullOrWhiteSpace(tile.BlendMode)
+                    || tile.TileIndex < 0 || tile.TileIndex >= tilesheetsById[tile.TileSheetId].SheetWidth * tilesheetsById[tile.TileSheetId].SheetHeight))
+                    throw new InvalidDataException("tile delta has invalid tilesheet identity, runtime type, blend mode, or index at " + floor.Name + ": " + key);
                 if (!tile.Removed && tile.TileType.IndexOf("AnimatedTile", StringComparison.Ordinal) >= 0)
                 {
                     if (tile.Frames.Count == 0 || tile.FrameInterval <= 0)
@@ -198,6 +201,7 @@ internal sealed class DungeonStateDocument
                     {
                         if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
                             || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0
+                            || frame.TileIndex >= tilesheetsById[frame.TileSheetId].SheetWidth * tilesheetsById[frame.TileSheetId].SheetHeight
                             || string.IsNullOrWhiteSpace(frame.BlendMode))
                             throw new InvalidDataException("animated tile frame has invalid tilesheet identity or index at " + floor.Name + ": " + key);
                     }
