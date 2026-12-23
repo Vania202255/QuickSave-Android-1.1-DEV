@@ -26,6 +26,8 @@ internal static class Program
         baseDir = Directory.CreateTempSubdirectory("quicksave-tests-").FullName;
         ModLog.Configure(null, (message, level) => { });
 
+        Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("hashing known vector", TestHashing);
         Run("file path safety", TestPathSafety);
         Run("QuickSave storage selects private primary and safe fallback", TestStorageResolver);
@@ -1306,4 +1308,86 @@ internal static class Program
         AssertEqual("a1", GenerationVerifier.Verify(store.ActiveDir(Slot), Slot).Nonce, "slot A active untouched");
         AssertEqual("b1", GenerationVerifier.Verify(store.ActiveDir(SlotB), SlotB).Nonce, "slot B active untouched");
     }
+
+    private static void TestDungeonStateDtoRoundTrip()
+    {
+        var document = new DungeonStateDocument
+        {
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 434910128,
+            CapturedUtc = "2026-12-23T07:04:30Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto
+                {
+                    Name = "UndergroundMine90",
+                    Kind = "mine",
+                    Level = 90,
+                    MapPath = "Maps\\Mines\\10",
+                    MapWidth = 64,
+                    MapHeight = 64,
+                    Tilesheets = new List<DungeonTilesheetDto>
+                    {
+                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
+                    },
+                    Scalars = new Dictionary<string, string>(StringComparer.Ordinal) { ["mapImageSource"] = "Maps\\Mines\\mine" },
+                    Collections = new List<DungeonEntityDto>
+                    {
+                        new DungeonEntityDto { Collection = "objects", Key = "12,18", TypeId = "StardewValley.Object", TileX = 12, TileY = 18, PayloadFormat = "json", Payload = "{\\"qualifiedItemId\\":\\"(O)751\\",\\"stack\\":3,\\"quality\\":2}" }
+                    },
+                    TileDeltas = new List<DungeonTileDeltaDto>
+                    {
+                        new DungeonTileDeltaDto { Layer = "Buildings", X = 12, Y = 18, TileSheetId = "mine", TileIndex = 124, Properties = new Dictionary<string, string>(StringComparer.Ordinal) { ["Action"] = "Mine" } }
+                    }
+                }
+            }
+        };
+        byte[] bytes = document.Serialize();
+        DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
+        AssertEqual(1, restored.Floors.Count, "one floor round-trips");
+        AssertEqual("UndergroundMine90", restored.Floors[0].Name, "floor identity round-trips");
+        AssertEqual("mine", restored.Floors[0].TileDeltas[0].TileSheetId, "tile sheet identity round-trips");
+        AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
+        AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
+    }
+
+    private static void TestDungeonStateDtoRejectsInvalidData()
+    {
+        var duplicate = new DungeonStateDocument
+        {
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 1,
+            CapturedUtc = "2026-12-23T07:04:30Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto { Name = "UndergroundMine90", Kind = "mine", Level = 90 },
+                new DungeonFloorDto { Name = "UndergroundMine90", Kind = "mine", Level = 90 }
+            }
+        };
+        AssertThrows<InvalidDataException>(() => duplicate.Validate(), "duplicate floor names must be rejected");
+
+        var invalidTile = new DungeonStateDocument
+        {
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 1,
+            CapturedUtc = "2026-12-23T07:04:30Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto
+                {
+                    Name = "UndergroundMine91",
+                    Kind = "mine",
+                    Level = 91,
+                    MapWidth = 20,
+                    MapHeight = 20,
+                    TileDeltas = new List<DungeonTileDeltaDto>
+                    {
+                        new DungeonTileDeltaDto { Layer = "Buildings", X = 20, Y = 2, TileSheetId = "mine", TileIndex = 1 }
+                    }
+                }
+            }
+        };
+        AssertThrows<InvalidDataException>(() => invalidTile.Validate(), "out-of-bounds tile deltas must be rejected");
+    }
+
 }
