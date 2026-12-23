@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.0-test.2",
-  "Description": "Test build: keeps generated MineShaft and VolcanoDungeon instances out of the worker-thread vanilla SaveGame XML. Their sidecar is restored on the game thread at SaveAddedLocations through vanilla location factories and NetFields transfer. Exact map tile deltas, debris physics, and full monster AI are not yet guaranteed. Android runtime testing required.",
+  "Version": "1.5.1-dev.1",
+  "Description": "Development safety build. Full generated-dungeon XML serialization is disabled until the location-independent DTO capture and restore adapters are implemented. Not an install candidate; generated-floor snapshots are explicitly rejected.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
