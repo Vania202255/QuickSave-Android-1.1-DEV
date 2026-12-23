@@ -333,7 +333,7 @@ internal static class DungeonStateCapture
             if (!DungeonTileIndexPropertyKey.TryParse(encodedKey, out int tileIndex, out string propertyName))
                 continue;
 
-            object? rawValue = ReadMember(entry, "Value");
+            object? rawValue = UnwrapXTilePropertyValue(ReadMember(entry, "Value"));
             string? propertyValue = ToInvariantString(rawValue);
             if (!output.TryGetValue(tileIndex, out Dictionary<string, string?>? properties))
             {
@@ -454,6 +454,28 @@ internal static class DungeonStateCapture
         return ToInvariantString(value);
     }
 
+    internal static object? UnwrapXTilePropertyValue(object? value)
+    {
+        if (value == null || !string.Equals(value.GetType().FullName, "xTile.ObjectModel.PropertyValue", StringComparison.Ordinal))
+            return value;
+
+        // xTile stores native bool/int/float/string values inside PropertyValue. Its public
+        // Type property exposes the native type, but the value itself is private; read the
+        // backing field so DTO metadata records System.Boolean/Int32/Single/String rather
+        // than the wrapper type xTile.ObjectModel.PropertyValue.
+        FieldInfo? field = value.GetType().GetField("m_value", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field != null)
+            return field.GetValue(value);
+
+        PropertyInfo? typeProperty = value.GetType().GetProperty("Type", BindingFlags.Instance | BindingFlags.Public);
+        Type? nativeType = typeProperty?.GetValue(value) as Type;
+        string? text = value.ToString();
+        if (nativeType == typeof(string)) return text;
+        if (nativeType == typeof(bool) && bool.TryParse(text, out bool boolean)) return boolean;
+        if (nativeType == typeof(int) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int integer)) return integer;
+        if (nativeType == typeof(float) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float single) && !float.IsNaN(single) && !float.IsInfinity(single)) return single;
+        throw new InvalidOperationException("Unsupported or unreadable xTile PropertyValue native type: " + (nativeType?.FullName ?? "unknown"));
+    }
     private static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
     {
         if (properties is not IEnumerable entries) return;
@@ -461,7 +483,7 @@ internal static class DungeonStateCapture
         {
             if (entry == null) continue;
             string? key = ToInvariantString(ReadMember(entry, "Key"));
-            object? rawValue = ReadMember(entry, "Value");
+            object? rawValue = UnwrapXTilePropertyValue(ReadMember(entry, "Value"));
             string? value = ToInvariantString(rawValue);
             if (key != null && !key.StartsWith("@TileIndex@", StringComparison.Ordinal))
             {
