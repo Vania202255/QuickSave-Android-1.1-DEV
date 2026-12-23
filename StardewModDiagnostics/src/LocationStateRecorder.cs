@@ -27,6 +27,8 @@ internal sealed class LocationStateRecorder
     private readonly IModHelper helper;
     private readonly object gate = new();
     private readonly List<string> snapshots = new();
+    private readonly Dictionary<string, HashSet<string>> previousSamples = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> previousCounts = new(StringComparer.OrdinalIgnoreCase);
     private long lastPeriodicTick = -1;
 
     public LocationStateRecorder(IModHelper helper) => this.helper = helper;
@@ -146,7 +148,8 @@ internal sealed class LocationStateRecorder
                 b.AppendLine().Append("  ").Append(collectionName).Append(" count=").Append(total?.ToString(CultureInfo.InvariantCulture) ?? "unknown")
                     .Append(" captured=").Append(entries.Count);
                 foreach (string entry in entries) b.AppendLine().Append("    ").Append(entry);
-                if (total.HasValue && total.Value > entries.Count) b.AppendLine().Append("    [truncated]");
+                if (total.HasValue && total.Value > entries.Count) b.AppendLine().Append("    [truncated; sampled diff below is not a complete inventory]");
+                this.RecordSampleDiff(name, collectionName, entries, total);
             }
 
             object? farmers = Get(location, "farmers");
@@ -159,6 +162,43 @@ internal sealed class LocationStateRecorder
         catch (Exception ex)
         {
             this.Add(DateTime.UtcNow.ToString("O") + " | LOCATION_SNAPSHOT_FAILED | reason=" + reason + " | " + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    private void RecordSampleDiff(string location, string collection, List<string> entries, int? total)
+    {
+        string key = location + "|" + collection;
+        HashSet<string> current = new(entries, StringComparer.Ordinal);
+        lock (this.gate)
+        {
+            if (this.previousSamples.TryGetValue(key, out HashSet<string>? previous))
+            {
+                List<string> added = current.Except(previous, StringComparer.Ordinal).Take(12).ToList();
+                List<string> removed = previous.Except(current, StringComparer.Ordinal).Take(12).ToList();
+                int oldCount = this.previousCounts.TryGetValue(key, out int value) ? value : -1;
+                int newCount = total ?? entries.Count;
+                if (added.Count > 0 || removed.Count > 0 || (oldCount >= 0 && oldCount != newCount))
+                {
+                    StringBuilder diff = new();
+                    diff.Append(DateTime.UtcNow.ToString("O")).Append(" | SAMPLED_WORLD_DIFF | location=").Append(Clean(location))
+                        .Append(" | collection=").Append(collection)
+                        .Append(" | totalCount=").Append(oldCount).Append("->").Append(newCount)
+                        .Append(" | sampleAdded=").Append(added.Count)
+                        .Append(" | sampleRemoved=").Append(removed.Count)
+                        .Append(" | coverage=").Append(total.HasValue && total.Value > entries.Count ? "PARTIAL" : "OBSERVED_SET");
+                    foreach (string item in added) diff.AppendLine().Append("  + ").Append(item);
+                    foreach (string item in removed) diff.AppendLine().Append("  - ").Append(item);
+                    this.Add(diff.ToString());
+                }
+            }
+            this.previousSamples[key] = current;
+            this.previousCounts[key] = total ?? entries.Count;
+            while (this.previousSamples.Count > MaxLoadedLocations * 8)
+            {
+                string oldest = this.previousSamples.Keys.First();
+                this.previousSamples.Remove(oldest);
+                this.previousCounts.Remove(oldest);
+            }
         }
     }
 
