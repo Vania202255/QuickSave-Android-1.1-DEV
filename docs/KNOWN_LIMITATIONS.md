@@ -1,22 +1,36 @@
-# Known Limitations (QuickSave Android 1.4.1-test.1)
+# Known Limitations — QuickSave Android 1.5.1 development
 
-Status: source/build work in branch `quicksave-1.4.1-runtime-state-fix`; Android runtime validation still pending. PROJECT_COMPLETE: NO.
+Status: active development branch `quicksave-1.5.1-dungeon-state-dto`. PROJECT_COMPLETE: NO. Do not publish an install candidate yet.
 
-## Runtime-unproven (blocking full completion)
-- No real Android in-game save/load test performed (manual save/load, slot isolation, corruption/interruption recovery on device).
-- Name-based staged load (`QuickSaveAndroidLoadTemp`), early original-save-name restore at `LoadStageChanged:Preloaded`, and SMAPI `Constants.CurrentSavePath` recovery before SVE `SaveLoaded` are source/build-verified but not runtime-tested on device.
-- Saves-root identity is logged at startup (`Game1.savesPath` vs `Program.GetSavesFolder()`). Code now prefers `Program.GetSavesFolder()` for load-staging compatibility (session 15), but this is still not runtime-confirmed on device; verify the "same=" log line and that staged load is found by `SaveGame.Load`.
-- FTM 1.26.1 sidecar capture/restore runtime lifecycle (A/B generations, interrupted B then load A) not tested on device.
-- SMAPI Android QuickSave button reflection entrypoint (`QuickSave.Lib.Main.TrySave/TryLoad`) not runtime-tested on device.
-- SVE `ItemMigrator` null-path cause is explained by the temporary save name and SMAPI `CurrentSavePath` lookup; the 1.4.1 early-restore mitigation is not yet proven on device.
-- Dynamic mine / Skull Cavern / volcano level serialization and reattachment are implemented and compile against the exact 1.6.15.3 Android references, but the actual map/object/monster state round-trip is not yet runtime-proven.
+## Blocking correctness gaps
 
-## Intentional safety tradeoffs
-- SaveGraph type audit is fail-closed for unknown external/runtime types in polymorphic slots; it is defensive but not proven complete for every 1.6.15/modded graph.
-- SnapshotBuilder skips `GameLocation.cleanupBeforeSave()` and trinket unapply to avoid mutating the live world during manual save; runtime side effects are unproven.
-- FTM sidecar discovery/capture is limited to manifests declaring `UniqueID == FarmTypeManager` and the exact current-farm + unique-ID filename `<saveName>_<uniqueID>_QuickSave_SaveData.save` under the owner's `data/` folder. Temporary staging-name sidecars and unexpected layouts are not captured. On restore, legacy temporary entries are verified but ignored; only the exact saved-farm sidecar is restored, and other live sidecars are quarantined.
-- Load staging cleans only exact namespaced temp folders (`QuickSaveAndroidLoadTemp`, legacy `__QuickSaveAndroid_LoadTemp__`) under the saves root.
+- **Generated dungeon capture is observational only.** `DungeonStateCapture` records a DTO, but `DynamicLocationSnapshot.SerializeSidecar` intentionally throws whenever generated mine/volcano floors are present. This is fail-closed: it prevents committing a snapshot which QuickLoad cannot faithfully restore.
+- **Dungeon DTO apply/rollback is not implemented.** `RestoreFromSidecar` validates schema, save ID, game version and floor identity, then refuses to apply. No generated-floor map/entity restoration is currently available.
+- **Full dungeon payload coverage is incomplete.** Item serialization, inventory graphs, monster/NPC net state and AI, all mod-specific payload contracts, tile transform semantics, and a base-map fingerprint are not fully implemented or runtime-verified.
+- **No Android runtime validation of this branch.** CI/offline tests do not prove a live Stardew 1.6.15.3 / SMAPI Android 4.3.2.5 save/load round trip.
+- **Exact target reference assemblies are required.** The GitHub workflow currently builds against the checked-in reference set and runs offline logic tests; device-side behavior remains unproven.
 
-## Environment limits
-- No Android SMAPI/game runtime available in this Termux build environment for in-game validation.
-- Offline tests cover storage/transaction/FTM sidecar filtering and generation metadata; they do not run Stardew Valley or prove Android runtime behavior.
+## Implemented source-level safeguards
+
+- Generated-floor DTOs use a versioned JSON sidecar contract, separate from the historical XML sidecar format. Generation build/verification checks DTO schema, save unique ID, game version, floor names and mine/volcano counts.
+- Historical XML sidecars retain a separate legacy validation path; new JSON DTO sidecars are never parsed as XML.
+- Dungeon DTO application is deferred from SMAPI `SaveAddedLocations` to `SaveLoadedLocations`. SMAPI documents the earlier stage as location instances added but saved location data not yet restored; applying at that earlier point would be overwritten by vanilla deserialization.
+- Active/previous generation transaction, integrity checks, staging ownership, rollback, FTM sidecar manifest and quarantine logic remain in the current source branch.
+- Unknown or incomplete restore data must remain fail-closed; do not convert a partial snapshot into a claimed full restore.
+
+## Compatibility and environment limits
+
+- FTM 1.26.1 sidecar lifecycle still requires real device tests with the user's FTM/SVE/Grandpa's Farm setup.
+- Content Patcher map edits and third-party mod data can change the runtime map and object graph. Compatibility must be checked against the exact active content/mod set.
+- Android 16 scoped-storage behavior and export to Downloads must be tested on the target phone; Termux visibility of `Android/data` is not proof that SMAPI's app-specific files are missing.
+- Do not replace or reorganize the user's Mods folder. Each mod stays in its own subfolder.
+
+## Release gates
+
+1. Implement and test DTO restore for a single mine floor with a factory-created target map.
+2. Add rollback DTO capture and prove rollback after an injected failure at each apply phase.
+3. Verify exact tile map state, doors/ladders/switches, objects, terrain, debris, monsters, player location/position and relevant modData.
+4. Extend to multiple mine floors, Skull Cavern and Volcano Dungeon.
+5. Verify FTM/SVE/Grandpa's Farm and Content Patcher interactions on Android.
+6. Verify vanilla save remains untouched and ordinary saving after QuickLoad still targets the original save.
+7. Run the complete Android R1–R12 acceptance suite; publish only if all required cases pass or are explicitly documented as unsupported.
