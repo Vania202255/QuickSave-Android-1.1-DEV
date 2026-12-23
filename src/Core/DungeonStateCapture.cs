@@ -530,26 +530,34 @@ internal static class DungeonStateCapture
     private static int ReadInt(object? target, string name)
     {
         object? value = ReadMember(target, name);
-        return int.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : 0;
+        if (value == null) return 0;
+        if (int.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out int result)) return result;
+        throw new InvalidOperationException("Invalid integer dungeon state member " + name + " on " + target?.GetType().FullName);
     }
 
     private static long ReadLong(object? target, string name)
     {
         object? value = ReadMember(target, name);
-        return long.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out long result) ? result : 0L;
+        if (value == null) return 0L;
+        if (long.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out long result)) return result;
+        throw new InvalidOperationException("Invalid long dungeon state member " + name + " on " + target?.GetType().FullName);
     }
 
     private static bool ReadBool(object? target, string name, bool fallback)
     {
         object? value = ReadMember(target, name);
-        return bool.TryParse(ToInvariantString(value), out bool result) ? result : fallback;
+        if (value == null) return fallback;
+        if (bool.TryParse(ToInvariantString(value), out bool result)) return result;
+        throw new InvalidOperationException("Invalid boolean dungeon state member " + name + " on " + target?.GetType().FullName);
     }
 
     private static float ReadFloat(object? target, string name)
     {
         object? value = ReadMember(target, name);
-        return float.TryParse(ToInvariantString(value), NumberStyles.Float, CultureInfo.InvariantCulture, out float result)
-            && !float.IsNaN(result) && !float.IsInfinity(result) ? result : 0f;
+        if (value == null) return 0f;
+        if (float.TryParse(ToInvariantString(value), NumberStyles.Float, CultureInfo.InvariantCulture, out float result)
+            && !float.IsNaN(result) && !float.IsInfinity(result)) return result;
+        throw new InvalidOperationException("Invalid finite float dungeon state member " + name + " on " + target?.GetType().FullName);
     }
 
     private static string? ToInvariantString(object? value)
