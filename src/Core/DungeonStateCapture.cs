@@ -137,7 +137,7 @@ internal static class DungeonStateCapture
                     TileHeight = ReadInt(tileSize, "Height")
                 };
                 CaptureProperties(ReadMember(sheet, "Properties"), sheetDto.Properties);
-                CaptureTileIndexProperties(ReadMember(sheet, "TileIndexProperties"), sheetDto.TileIndexProperties);
+                CaptureTileIndexProperties(ReadMember(sheet, "Properties"), sheetDto.TileIndexProperties);
                 floor.Tilesheets.Add(sheetDto);
             }
         }
@@ -284,20 +284,21 @@ internal static class DungeonStateCapture
     private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string>> output)
     {
         if (source is not IEnumerable entries) return;
-        int ordinal = 0;
         foreach (object? entry in entries)
         {
-            if (entry == null) { ordinal++; continue; }
-            object? key = ReadMember(entry, "Key");
-            object? value = ReadMember(entry, "Value");
-            int index = int.TryParse(ToInvariantString(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
-                ? parsed : ordinal;
-            var properties = new Dictionary<string, string>(StringComparer.Ordinal);
-            CaptureProperties(value ?? entry, properties);
-            // Preserve empty entries too: an empty property set is meaningful when
-            // restoring a tile sheet over a map whose generated defaults differ.
-            output[index] = properties;
-            ordinal++;
+            if (entry == null) continue;
+            string? encodedKey = ToInvariantString(ReadMember(entry, "Key"));
+            if (!DungeonTileIndexPropertyKey.TryParse(encodedKey, out int tileIndex, out string propertyName))
+                continue;
+
+            string? propertyValue = ToInvariantString(ReadMember(entry, "Value"));
+            if (propertyValue == null) continue;
+            if (!output.TryGetValue(tileIndex, out Dictionary<string, string>? properties))
+            {
+                properties = new Dictionary<string, string>(StringComparer.Ordinal);
+                output.Add(tileIndex, properties);
+            }
+            properties[propertyName] = propertyValue;
         }
     }
 
@@ -410,7 +411,8 @@ internal static class DungeonStateCapture
             if (entry == null) continue;
             string? key = ToInvariantString(ReadMember(entry, "Key"));
             string? value = ToInvariantString(ReadMember(entry, "Value"));
-            if (key != null && value != null)
+            if (key != null && value != null
+                && !key.StartsWith("@TileIndex@", StringComparison.Ordinal))
                 output[key] = value;
         }
     }
