@@ -94,7 +94,7 @@ internal sealed class LocationStateRecorder
     {
         if (e.Ticks - this.lastPeriodicTick < 1800) return; // balanced background sample: every 30 seconds
         this.lastPeriodicTick = e.Ticks;
-        if (Context.IsWorldReady) this.CaptureLocation(Game1.currentLocation, "PERIODIC_10S tick=" + e.Ticks);
+        if (Context.IsWorldReady) this.CaptureLocation(Game1.currentLocation, "PERIODIC_30S tick=" + e.Ticks);
     }
 
     private void CaptureAll(string reason)
