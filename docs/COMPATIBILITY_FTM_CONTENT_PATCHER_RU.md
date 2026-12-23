@@ -29,6 +29,7 @@ Official source reviewed:
 - Restore the sidecar bytes before starting the vanilla load and keep `IsLoading` true through SMAPI's load stages and `DayStarted`.
 - Do not claim FTM completeness when FTM owners exist but the expected sidecars are absent, incomplete, or fail hash verification.
 - FTM sidecars describe FTM-managed protected spawns and related trackers. They are not a complete serialization of every monster's live AI, health, or every world object.
+- FTM-assembly entities are excluded from the independent dungeon DTO/fingerprint because FTM removes and restores them through its own `_QuickSave` sidecar. The dungeon audit is repeated after FTM's low-priority `DayStarted` handler; FTM completeness is still assessed separately from the dungeon DTO.
 
 The current QuickSave implementation scans FTM and FTM content-pack manifests, captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. The Android test must still confirm all three detected owners in the user's setup: FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM].
 
