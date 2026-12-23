@@ -45,7 +45,7 @@ The common floor adapter must inventory the actual location collections separate
 ## Map capture/apply contract
 
 - A map is content plus mutable runtime tile state. Do not serialize a whole xTile Map or TileSheet.
-- Capture map identity (asset path), per-layer dimensions and properties, tile-sheet IDs/dimensions/margins/spacing/properties/index-properties, and map properties. Margin and spacing are required to reconstruct exact tile-image bounds; zero is valid, negative values are rejected.
+- Capture map identity (asset path), per-layer dimensions, tile dimensions, visibility and properties, tile-sheet IDs/dimensions/margins/spacing/properties/index-properties, and map properties. Layer tile dimensions and visibility are preserved; margin and spacing are required to reconstruct exact tile-image bounds. Zero margin/spacing is valid, negative values are rejected.
 - Capture every layer cell with layer + tile coordinate + tilesheet ID + tile index + blend mode + tile properties, including explicit empty-cell removals.
 - Animated tiles have a separate frame/timing DTO; capture records each frame's sheet/index/blend mode and the frame interval. xTile's runtime tile model does not expose TMX flip flags as a simple StaticTile field.
 - Apply only after the vanilla factory has created and loaded the map. Resolve tilesheets by ID, not by list index.
