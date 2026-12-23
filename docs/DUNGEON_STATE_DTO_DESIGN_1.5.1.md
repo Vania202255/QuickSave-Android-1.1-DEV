@@ -35,16 +35,17 @@ The durable format is a versioned, location-independent DTO document. It contain
 - Do not restore by re-running random dungeon generation after saved state is applied.
 - Do not report full success when any required record was skipped.
 - Keep active/previous generations, integrity checks, staging, rollback, FTM sidecars and the user's existing Mods tree unchanged.
+- The current capture adapter is observational only; it does not mutate or restore maps/entities. Its data is rejected before snapshot commit until a transactional restore path exists.
 - Exact map restoration requires a tested xTile tile-delta adapter. Until implemented and runtime-tested, the result must be explicitly partial.
 
 ## Implementation gates
 
-A. Pure DTO schema + versioning + validation tests (no Stardew assemblies); payload tamper detection and tilesheet/entity-coordinate validation are now included.
-B. Game-thread capture adapters for mine/volcano scalar fields and collections.
-C. xTile map delta capture/apply adapter, including tile properties and animated tiles.
-D. Entity/item payload registry with round-trip tests for vanilla and modded types.
-E. Transactional apply + rollback + detailed comparison report.
-F. Android runtime tests on Stardew 1.6.15.3 / SMAPI 4.3.2.5, first one mine floor, then two floors, then Skull Cavern and Volcano.
+A. Pure DTO schema + versioning + validation tests (no Stardew assemblies): schema CI has passed; payload hashes and per-floor hashes now cover entity records and map/tile data.
+B. First-pass read-only game-thread capture adapter is implemented on the development branch. It records floor identity, allow-listed scalar fields, map/layer dimensions, tilesheet identity/dimensions, tile-index properties, every tile cell (including empty-cell removals), map/tile properties, collection entries, item/entity allow-listed fields, nested inventory-like collections, and modData dictionaries. It uses reflection to avoid serializing live Stardew/xTile/Netcode objects.
+C. Capture is not yet considered complete: animated tile frames, flip/rotation metadata, full typed item serialization, all monster/NPC net state, mod-specific payload contracts, and exact map delta-vs-base comparison remain unsupported or unverified.
+D. No DTO apply adapter is implemented. The save path deliberately rejects generated-floor snapshots after capture/validation; this avoids creating a generation that QuickLoad cannot faithfully restore.
+E. Next: implement a type registry and a tested xTile apply adapter, then capture rollback DTOs and add transactional apply/rollback + detailed comparison.
+F. Android runtime tests on Stardew 1.6.15.3 / SMAPI 4.3.2.5 are still required, first one mine floor, then two floors, then Skull Cavern and Volcano.
 G. Only after all gates pass, publish an install candidate. CI build/offline tests alone do not prove Android runtime restoration.
 
 ## Source evidence reviewed
