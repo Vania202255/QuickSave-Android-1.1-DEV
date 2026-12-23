@@ -155,8 +155,8 @@ internal sealed class DungeonStateDocument
                 tilesheetsById.Add(sheet.Id, sheet);
                 foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
                 {
-                    if (indexProperties.Key < 0 || indexProperties.Value == null
-                        || indexProperties.Value.Keys.Any(string.IsNullOrWhiteSpace))
+                    if (indexProperties.Key < 0 || indexProperties.Key >= sheet.SheetWidth * sheet.SheetHeight
+                        || indexProperties.Value == null || indexProperties.Value.Keys.Any(string.IsNullOrWhiteSpace))
                         throw new InvalidDataException("invalid tile-index properties at " + floor.Name + "/" + sheet.Id);
                 }
             }
