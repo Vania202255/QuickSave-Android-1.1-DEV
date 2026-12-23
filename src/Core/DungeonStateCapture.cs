@@ -27,7 +27,7 @@ internal static class DungeonStateCapture
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
         "generationSeed", "layoutIndex", "cooledLavaTiles", "dirtTiles", "shortcutOutUnlocked",
         "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
-        "mapWidth", "mapHeight"
+        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "mapWidth", "mapHeight"
     };
 
     private static readonly string[] EntityMembers =
@@ -360,6 +360,19 @@ internal static class DungeonStateCapture
             return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
         if (r != null && g != null && b != null && a != null)
             return string.Join(",", new[] { r, g, b, a }.Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
+
+        if (value is Array array)
+        {
+            var values = new List<object?>();
+            foreach (object? item in array)
+                values.Add(CaptureStructuredValue(item, depth + 1));
+            return new Dictionary<string, object?>
+            {
+                ["rank"] = array.Rank,
+                ["lengths"] = Enumerable.Range(0, array.Rank).Select(array.GetLength).ToArray(),
+                ["values"] = values
+            };
+        }
 
         if (value is IEnumerable enumerable && value is not string)
         {
