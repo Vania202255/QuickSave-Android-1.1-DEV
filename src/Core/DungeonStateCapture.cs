@@ -27,7 +27,7 @@ internal static class DungeonStateCapture
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
         "generationSeed", "layoutIndex", "cooledLavaTiles", "dirtTiles", "shortcutOutUnlocked",
         "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
-        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "mapWidth", "mapHeight"
+        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "mapWidth", "mapHeight", "modData"
     };
 
     private static readonly string[] EntityMembers =
