@@ -407,6 +407,8 @@ public sealed class ModEntry : Mod
             b.AppendLine("Log path: " + logPath);
             if (File.Exists(logPath))
             {
+                try
+                {
                 int count = 0;
                 foreach (string line in File.ReadLines(logPath))
                 {
@@ -422,6 +424,8 @@ public sealed class ModEntry : Mod
                         if (++count >= MaxLogLines) { b.AppendLine("[truncated at " + MaxLogLines + " matching lines]"); break; }
                     }
                 }
+                }
+                catch (Exception ex) { b.AppendLine("SMAPI log read failed; report generation continued: " + ex.GetType().Name + ": " + ex.Message); }
             }
             else b.AppendLine("SMAPI-latest.txt unavailable to this mod.");
 
