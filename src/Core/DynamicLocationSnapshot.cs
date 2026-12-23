@@ -81,7 +81,7 @@ internal static class DynamicLocationSnapshot
         if (Game1.gameMode != 6)
             throw new InvalidOperationException("generated dungeon DTO validation must run inside Stardew's loading mode");
         if (SaveGame.loaded == null)
-            throw new InvalidOperationException("SaveGame.loaded is unavailable at SaveAddedLocations");
+            throw new InvalidOperationException("SaveGame.loaded is unavailable at SaveLoadedLocations");
         if (string.IsNullOrWhiteSpace(sidecarPath) || !File.Exists(sidecarPath))
             throw new FileNotFoundException("generated dungeon DTO sidecar is missing", sidecarPath);
 
