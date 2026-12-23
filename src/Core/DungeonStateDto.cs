@@ -122,12 +122,15 @@ internal sealed class DungeonStateDocument
             if (floor.FloorSha256 == null || floor.FloorSha256.Length != 64
                 || !string.Equals(floor.FloorSha256, ComputeFloorSha256(floor), StringComparison.Ordinal))
                 throw new InvalidDataException("dungeon floor hash mismatch at " + floor.Name);
-            if (floor.Level < 0 || floor.MapWidth < 0 || floor.MapHeight < 0)
-                throw new InvalidDataException("negative floor level or map dimensions at " + floor.Name);
+            if (floor.Level < 0 || floor.MapWidth <= 0 || floor.MapHeight <= 0
+                || string.IsNullOrWhiteSpace(floor.MapPath))
+                throw new InvalidDataException("invalid floor level, map dimensions, or map asset path at " + floor.Name);
             if (floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
                 || floor.TileDeltas == null || floor.MapProperties == null)
                 throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
 
+            if (floor.Tilesheets.Count == 0)
+                throw new InvalidDataException("dungeon DTO contains no tilesheets at " + floor.Name);
             var tilesheetIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (DungeonTilesheetDto sheet in floor.Tilesheets)
             {
