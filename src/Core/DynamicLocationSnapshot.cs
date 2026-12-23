@@ -21,7 +21,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DynamicLocationSnapshot
 {
-    public const string SerializationMode = "generated-location-sidecar-main-thread";
+    public const string SerializationMode = "generated-location-dto-pending";
 
     public static List<GameLocation> BuildLiveLocations()
     {
@@ -54,41 +54,22 @@ internal static class DynamicLocationSnapshot
     }
 
     /// <summary>
-    /// Serialize generated floors while still on the game thread. Deserialization is deferred
-    /// until SaveAddedLocations, when Stardew has initialized the world and its content manager.
+    /// DTO migration safety gate. Full MineShaft/VolcanoDungeon XML serialization is
+    /// intentionally disabled: MineShaft deserialization invokes map callbacks before
+    /// a factory-created map exists. A generated-floor snapshot is rejected until the
+    /// DTO capture adapter is implemented; it is never silently omitted.
     /// </summary>
     public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations)
     {
-        List<GameLocation> generated = liveLocations
-            .Where(IsGeneratedLocation)
-            .OrderBy(GetGeneratedLevel)
-            .ThenBy(location => location.NameOrUniqueName, StringComparer.Ordinal)
-            .ToList();
-
+        List<GameLocation> generated = liveLocations.Where(IsGeneratedLocation).ToList();
         if (generated.Count == 0)
             return Array.Empty<byte>();
 
-        foreach (GameLocation location in generated)
-        {
-            if (location.GetType() != typeof(MineShaft) && location.GetType() != typeof(VolcanoDungeon))
-                throw new InvalidOperationException("unsupported generated location runtime type: " + location.GetType().FullName);
-        }
-
-        var snapshot = new SaveGame { locations = generated };
-        using var stream = new MemoryStream(65536);
-        using (XmlWriter writer = XmlWriter.Create(stream, new XmlWriterSettings { CloseOutput = false }))
-        {
-            writer.WriteStartDocument();
-            SaveSerializer.Serialize(writer, snapshot);
-            writer.WriteEndDocument();
-            writer.Flush();
-        }
-
-        byte[] bytes = stream.ToArray();
-        XmlProbeResult probe = XmlRootProbe.Probe(bytes);
-        if (!probe.Ok || probe.RootName != GenerationFiles.DataRootName || probe.ElementCount <= 1)
-            throw new InvalidOperationException("generated-location sidecar XML failed structural validation: " + (probe.Ok ? "unexpected root/empty graph" : probe.Error));
-        return bytes;
+        string[] names = generated.Select(location => location.NameOrUniqueName)
+            .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        throw new NotSupportedException(
+            "Generated dungeon snapshot was not created. The unsafe full-location XML path is disabled; " +
+            "the location-independent DTO capture/apply adapter is not ready. Floors: " + string.Join(", ", names));
     }
 
     /// <summary>
@@ -189,6 +170,18 @@ internal static class DynamicLocationSnapshot
 
         ModLog.Info("Generated-location sidecar restored through vanilla factories and NetFields transfer: " + restored.Describe() + ".");
         return restored;
+    }
+
+    /// <summary>
+    /// DTO migration safety gate. Do not deserialize full generated-location objects.
+    /// This method remains as a compatibility seam for the load pipeline, but refuses
+    /// all legacy XML sidecars before constructing any MineShaft/VolcanoDungeon object.
+    /// </summary>
+    public static DynamicLocationRestoreResult RestoreFromSidecar(string sidecarPath)
+    {
+        throw new NotSupportedException(
+            "Generated dungeon XML sidecars are disabled because deserialization can fail before a map exists. " +
+            "A validated location-independent DTO restore adapter is not yet available.");
     }
 
     private static void CopySerializableDerivedFields(GameLocation source, GameLocation target)
