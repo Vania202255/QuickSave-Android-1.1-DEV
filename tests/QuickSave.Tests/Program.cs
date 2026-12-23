@@ -27,6 +27,7 @@ internal static class Program
         ModLog.Configure(null, (message, level) => { });
 
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
@@ -1396,6 +1397,68 @@ internal static class Program
         restored.Floors[0].Tilesheets[0].SpacingWidth = 1;
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
+    }
+
+    private static void TestDungeonMapCompatibility()
+    {
+        DungeonFloorDto saved = new DungeonFloorDto
+        {
+            Name = "UndergroundMine90",
+            Kind = "mine",
+            Level = 90,
+            MapPath = "Maps\\Mines\\10",
+            MapWidth = 64,
+            MapHeight = 64,
+            Layers = new List<DungeonLayerDto>
+            {
+                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" } },
+                new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 }
+            },
+            Tilesheets = new List<DungeonTilesheetDto>
+            {
+                new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, MarginWidth = 2, MarginHeight = 3, SpacingWidth = 1, SpacingHeight = 2, Properties = new Dictionary<string, string>(), TileIndexProperties = new Dictionary<int, Dictionary<string, string>>() }
+            }
+        };
+
+        DungeonFloorDto current = new DungeonFloorDto
+        {
+            Name = saved.Name,
+            Kind = saved.Kind,
+            Level = saved.Level,
+            MapPath = saved.MapPath,
+            MapWidth = saved.MapWidth,
+            MapHeight = saved.MapHeight,
+            Layers = new List<DungeonLayerDto>
+            {
+                new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 },
+                new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Properties = new Dictionary<string, string> { ["Type"] = "Back" } }
+            },
+            Tilesheets = new List<DungeonTilesheetDto>
+            {
+                new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, MarginWidth = 2, MarginHeight = 3, SpacingWidth = 1, SpacingHeight = 2, Properties = new Dictionary<string, string>(), TileIndexProperties = new Dictionary<int, Dictionary<string, string>>() }
+            }
+        };
+
+        DungeonMapCompatibilityResult matching = DungeonMapCompatibility.Compare(saved, current);
+        Assert(matching.IsCompatible, "same structure is compatible regardless of layer order");
+        AssertEqual(0, matching.Mismatches.Count, "matching map has no diagnostics");
+
+        current.Tilesheets[0].ImageSource = "Mods/OtherPack/Maps/mine";
+        DungeonMapCompatibilityResult wrongSheet = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongSheet.IsCompatible, "changed tilesheet image source is rejected");
+        Assert(wrongSheet.Mismatches.Any(x => x.Contains("imageSource", StringComparison.Ordinal)), "tilesheet mismatch has a precise path");
+
+        current.Tilesheets[0].ImageSource = "Maps\\Mines\\mine";
+        current.Layers[0].TileWidth = 32;
+        DungeonMapCompatibilityResult wrongLayer = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongLayer.IsCompatible, "changed layer tile geometry is rejected");
+
+        current.Layers[0].TileWidth = 64;
+        current.Tilesheets.Clear();
+        DungeonMapCompatibilityResult missingSheet = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!missingSheet.IsCompatible, "missing tilesheet is rejected");
+
+        AssertEqual("Maps\\Mines\\mine", saved.Tilesheets[0].ImageSource, "preflight does not mutate the saved DTO");
     }
 
     private static void TestDungeonStateDtoRejectsInvalidData()
