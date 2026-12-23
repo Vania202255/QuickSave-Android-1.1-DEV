@@ -65,6 +65,8 @@ internal static class DungeonMapCompatibility
         CompareValue("map.path", saved.MapPath, current.MapPath, mismatches);
         CompareValue("map.width", saved.MapWidth, current.MapWidth, mismatches);
         CompareValue("map.height", saved.MapHeight, current.MapHeight, mismatches);
+        CompareDictionary("map.properties", saved.MapProperties, current.MapProperties, mismatches);
+        CompareDictionary("map.propertyTypes", saved.MapPropertyTypes, current.MapPropertyTypes, mismatches);
 
         CompareById("layer", saved.Layers, current.Layers, x => x.Id, mismatches,
             (a, b, path) =>
