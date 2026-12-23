@@ -136,6 +136,7 @@ internal static class DungeonStateCapture
                     TileWidth = ReadInt(tileSize, "Width"),
                     TileHeight = ReadInt(tileSize, "Height")
                 };
+                CaptureProperties(ReadMember(sheet, "Properties"), sheetDto.Properties);
                 CaptureTileIndexProperties(ReadMember(sheet, "TileIndexProperties"), sheetDto.TileIndexProperties);
                 floor.Tilesheets.Add(sheetDto);
             }
@@ -158,7 +159,9 @@ internal static class DungeonStateCapture
                 throw new InvalidOperationException("Invalid xTile layer metadata at " + floor.Name);
             floor.MapWidth = Math.Max(floor.MapWidth, width);
             floor.MapHeight = Math.Max(floor.MapHeight, height);
-            floor.Layers.Add(new DungeonLayerDto { Id = id, Width = width, Height = height });
+            var layerDto = new DungeonLayerDto { Id = id, Width = width, Height = height };
+            CaptureProperties(ReadMember(layer, "Properties"), layerDto.Properties);
+            floor.Layers.Add(layerDto);
             layerRecords.Add((layer, id, width, height));
         }
 
