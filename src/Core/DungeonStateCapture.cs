@@ -1,0 +1,321 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using StardewValley;
+using StardewValley.Locations;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Read-only first-pass capture adapter for generated dungeon floors.
+/// It records map topology/tiles and an allow-listed entity manifest without
+/// serializing any Stardew location, NetField, xTile object, or mod object.
+/// Restore is intentionally a separate gate until a transactional apply adapter exists.
+/// </summary>
+internal static class DungeonStateCapture
+{
+    private static readonly string[] ScalarNames =
+    {
+        "mineLevel", "netStonesLeftOnThisLevel", "netTileBeneathLadder", "netTileBeneathElevator",
+        "netTileBeneathMushroomTree", "netIsSlimeArea", "netIsMonsterArea", "netIsTreasureRoom",
+        "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
+        "rainbowLights", "isLightingDark", "isFogUp", "elevatorShouldDing", "level",
+        "generationSeed", "layoutIndex", "cooledLavaTiles", "dwarfGates", "shortcutOutUnlocked",
+        "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition"
+    };
+
+    private static readonly string[] EntityMembers =
+    {
+        "QualifiedItemId", "ItemId", "Name", "name", "Stack", "Quality", "Category",
+        "ParentSheetIndex", "bigCraftable", "IsRecipe", "Price", "Health", "MaxHealth",
+        "StunTime", "FacingDirection", "facingDirection", "isSpawnedObject",
+        "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature",
+        "flipped", "showNextIndex", "whichFloor", "netName", "modData"
+    };
+
+    private static readonly string[] CollectionNames =
+    {
+        "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures",
+        "characters", "furniture", "debris", "doors", "interiorDoors", "warps"
+    };
+
+    public static DungeonStateDocument Capture(IEnumerable<GameLocation> locations)
+    {
+        var document = new DungeonStateDocument
+        {
+            GameVersion = Game1.version ?? "unknown",
+            SaveUniqueId = (long)Game1.uniqueIDForThisGame,
+            CapturedUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+        };
+
+        foreach (GameLocation location in locations.Where(IsGenerated).OrderBy(p => p.NameOrUniqueName, StringComparer.Ordinal))
+            document.Floors.Add(CaptureFloor(location));
+
+        if (document.Floors.Count == 0)
+            throw new InvalidOperationException("No generated dungeon floors were available for DTO capture.");
+
+        document.Validate();
+        return document;
+    }
+
+    private static bool IsGenerated(GameLocation location)
+    {
+        return location is MineShaft && MineShaft.IsGeneratedLevel(location.NameOrUniqueName)
+            || location is VolcanoDungeon && VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName);
+    }
+
+    private static DungeonFloorDto CaptureFloor(GameLocation location)
+    {
+        object? map = ReadMember(location, "Map") ?? ReadMember(location, "map");
+        if (map == null)
+            throw new InvalidOperationException("Generated floor has no initialized xTile map: " + location.NameOrUniqueName);
+
+        var floor = new DungeonFloorDto
+        {
+            Name = location.NameOrUniqueName,
+            Kind = location is MineShaft ? "mine" : "volcano",
+            Level = ReadInt(location, location is MineShaft ? "mineLevel" : "level"),
+            MapPath = ReadString(location, "mapPath") ?? string.Empty
+        };
+
+        CaptureScalars(location, floor);
+        CaptureMap(map, floor);
+        CaptureCollections(location, floor);
+        return floor;
+    }
+
+    private static void CaptureScalars(object location, DungeonFloorDto floor)
+    {
+        foreach (string name in ScalarNames)
+        {
+            object? value = ReadMember(location, name);
+            string? text = ToInvariantString(value);
+            if (text != null)
+                floor.Scalars[name] = text;
+        }
+    }
+
+    private static void CaptureMap(object map, DungeonFloorDto floor)
+    {
+        object? sheets = ReadMember(map, "TileSheets") ?? ReadMember(map, "Tilesheets");
+        if (sheets is IEnumerable sheetList)
+        {
+            foreach (object? sheet in sheetList)
+            {
+                if (sheet == null) continue;
+                object? sheetSize = ReadMember(sheet, "SheetSize");
+                object? tileSize = ReadMember(sheet, "TileSize");
+                floor.Tilesheets.Add(new DungeonTilesheetDto
+                {
+                    Id = ReadString(sheet, "Id") ?? string.Empty,
+                    ImageSource = ReadString(sheet, "ImageSource") ?? string.Empty,
+                    SheetWidth = ReadInt(sheetSize, "Width"),
+                    SheetHeight = ReadInt(sheetSize, "Height"),
+                    TileWidth = ReadInt(tileSize, "Width"),
+                    TileHeight = ReadInt(tileSize, "Height")
+                });
+            }
+        }
+
+        CaptureProperties(ReadMember(map, "Properties"), floor.MapProperties);
+
+        object? layers = ReadMember(map, "Layers");
+        if (layers is not IEnumerable layerList)
+            throw new InvalidOperationException("xTile map has no enumerable layers.");
+
+        var layerRecords = new List<(object Layer, string Id, int Width, int Height)>();
+        foreach (object? layer in layerList)
+        {
+            if (layer == null) continue;
+            string id = ReadString(layer, "Id") ?? string.Empty;
+            int width = ReadInt(layer, "LayerWidth");
+            int height = ReadInt(layer, "LayerHeight");
+            if (string.IsNullOrWhiteSpace(id) || width <= 0 || height <= 0)
+                throw new InvalidOperationException("Invalid xTile layer metadata at " + floor.Name);
+            floor.MapWidth = Math.Max(floor.MapWidth, width);
+            floor.MapHeight = Math.Max(floor.MapHeight, height);
+            layerRecords.Add((layer, id, width, height));
+        }
+
+        foreach (var record in layerRecords)
+        {
+            object? tiles = ReadMember(record.Layer, "Tiles");
+            if (tiles == null)
+                throw new InvalidOperationException("xTile layer has no tile array: " + record.Id);
+
+            for (int x = 0; x < record.Width; x++)
+            for (int y = 0; y < record.Height; y++)
+            {
+                object? tile = ReadTile(tiles, x, y);
+                var delta = new DungeonTileDeltaDto { Layer = record.Id, X = x, Y = y };
+                if (tile == null)
+                {
+                    delta.Removed = true;
+                }
+                else
+                {
+                    object? sheet = ReadMember(tile, "TileSheet");
+                    delta.TileSheetId = ReadString(sheet, "Id") ?? string.Empty;
+                    delta.TileIndex = ReadInt(tile, "TileIndex");
+                    CaptureProperties(ReadMember(tile, "Properties"), delta.Properties);
+                    floor.TileDeltas.Add(delta);
+                    continue;
+                }
+                floor.TileDeltas.Add(delta);
+            }
+        }
+    }
+
+    private static object? ReadTile(object tiles, int x, int y)
+    {
+        if (tiles is Array array && array.Rank == 2)
+            return array.GetValue(x, y);
+
+        PropertyInfo? indexer = tiles.GetType().GetProperty("Item", BindingFlags.Instance | BindingFlags.Public, null,
+            null, new[] { typeof(int), typeof(int) }, null);
+        return indexer?.GetValue(tiles, new object[] { x, y });
+    }
+
+    private static void CaptureCollections(object location, DungeonFloorDto floor)
+    {
+        foreach (string collectionName in CollectionNames)
+        {
+            object? collection = ReadMember(location, collectionName);
+            if (collection is not IEnumerable entries)
+                throw new InvalidOperationException("Dungeon collection is unavailable: " + floor.Name + "." + collectionName);
+
+            int ordinal = 0;
+            foreach (object? entry in entries)
+            {
+                if (entry == null)
+                    throw new InvalidOperationException("Null entry in " + floor.Name + "." + collectionName);
+
+                object? key = ReadMember(entry, "Key");
+                object? value = ReadMember(entry, "Value");
+                object target = value ?? entry;
+                string keyText = ToInvariantString(key) ?? ordinal.ToString(CultureInfo.InvariantCulture);
+                var payload = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (string member in EntityMembers)
+                {
+                    object? memberValue = ReadMember(target, member);
+                    string? text = ToInvariantString(memberValue);
+                    if (text != null) payload[member] = text;
+                }
+
+                object? position = ReadMember(target, "Position") ?? ReadMember(target, "position")
+                    ?? ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile");
+                float px = ReadFloat(position, "X");
+                float py = ReadFloat(position, "Y");
+                if (position == null && key != null)
+                {
+                    px = ReadFloat(key, "X");
+                    py = ReadFloat(key, "Y");
+                }
+
+                floor.Collections.Add(new DungeonEntityDto
+                {
+                    Collection = collectionName,
+                    Key = keyText + "#" + ordinal.ToString(CultureInfo.InvariantCulture),
+                    TypeId = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name,
+                    PositionX = px,
+                    PositionY = py,
+                    TileX = (int)Math.Floor(px / 64f),
+                    TileY = (int)Math.Floor(py / 64f),
+                    PayloadFormat = "json",
+                    Payload = JsonSerializer.Serialize(payload)
+                });
+                ordinal++;
+            }
+        }
+    }
+
+    private static void CaptureProperties(object? properties, Dictionary<string, string> output)
+    {
+        if (properties is not IEnumerable entries) return;
+        foreach (object? entry in entries)
+        {
+            if (entry == null) continue;
+            string? key = ToInvariantString(ReadMember(entry, "Key"));
+            string? value = ToInvariantString(ReadMember(entry, "Value"));
+            if (key != null && value != null)
+                output[key] = value;
+        }
+    }
+
+    private static object? ReadMember(object? target, string name)
+    {
+        if (target == null) return null;
+        Type type = target.GetType();
+        object? value = null;
+        try
+        {
+            PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (property != null && property.GetIndexParameters().Length == 0)
+                value = property.GetValue(target);
+            else
+            {
+                FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (field != null) value = field.GetValue(target);
+            }
+        }
+        catch { return null; }
+
+        if (value == null || value is string) return value;
+        try
+        {
+            PropertyInfo? wrapped = value.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
+            if (wrapped != null && wrapped.GetIndexParameters().Length == 0)
+            {
+                object? inner = wrapped.GetValue(value);
+                if (inner != null) return inner;
+            }
+        }
+        catch { }
+        return value;
+    }
+
+    private static string? ReadString(object? target, string name) => ToInvariantString(ReadMember(target, name));
+
+    private static int ReadInt(object? target, string name)
+    {
+        object? value = ReadMember(target, name);
+        return int.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out int result) ? result : 0;
+    }
+
+    private static float ReadFloat(object? target, string name)
+    {
+        object? value = ReadMember(target, name);
+        return float.TryParse(ToInvariantString(value), NumberStyles.Float, CultureInfo.InvariantCulture, out float result)
+            && !float.IsNaN(result) && !float.IsInfinity(result) ? result : 0f;
+    }
+
+    private static string? ToInvariantString(object? value)
+    {
+        if (value == null) return null;
+        if (value is string text) return text;
+        Type type = value.GetType();
+        if (type.IsPrimitive || value is decimal || value is Enum)
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
+        if (value is System.Numerics.Vector2 numerics)
+            return numerics.X.ToString("R", CultureInfo.InvariantCulture) + "," + numerics.Y.ToString("R", CultureInfo.InvariantCulture);
+        object? x = ReadRawMember(value, "X");
+        object? y = ReadRawMember(value, "Y");
+        if (x != null && y != null)
+            return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
+        return value.ToString();
+    }
+
+    private static object? ReadRawMember(object target, string name)
+    {
+        try
+        {
+            PropertyInfo? property = target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+            return property?.GetValue(target);
+        }
+        catch { return null; }
+    }
+}
