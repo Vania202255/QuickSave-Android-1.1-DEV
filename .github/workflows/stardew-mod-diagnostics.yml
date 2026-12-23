@@ -43,6 +43,21 @@ jobs:
           cp StardewModDiagnostics/README_RU.md out/StardewModDiagnostics/
           (cd out && zip -qr StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip StardewModDiagnostics)
           sha256sum out/StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip > out/StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip.sha256
+      - name: Verify installable ZIP
+        run: |
+          set -euo pipefail
+          unzip -t out/StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip
+          python3 - <<'PY'
+          import json, zipfile
+          path = "out/StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip"
+          with zipfile.ZipFile(path) as archive:
+              manifest = json.loads(archive.read("StardewModDiagnostics/manifest.json"))
+              assert manifest["Version"] == "1.3.1-alpha.1", manifest
+              assert manifest["UniqueID"] == "DLX.StardewModDiagnostics", manifest
+              assert "StardewModDiagnostics/StardewModDiagnostics.dll" in archive.namelist()
+              assert len(archive.read("StardewModDiagnostics/StardewModDiagnostics.dll")) > 10000
+          PY
+          sha256sum -c out/StardewModDiagnostics_1.3.1-alpha.1_INSTALL.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: StardewModDiagnostics_1.3.1-alpha.1_INSTALL
