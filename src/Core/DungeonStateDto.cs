@@ -56,14 +56,34 @@ internal sealed class DungeonStateDocument
 
                 entity.PayloadSha256 = ComputePayloadSha256(entity.Payload);
             }
+            floor.FloorSha256 = ComputeFloorSha256(floor);
         }
     }
 
     private static string ComputePayloadSha256(string payload)
     {
+        return ComputeBytesSha256(Encoding.UTF8.GetBytes(payload));
+    }
+
+    private static string ComputeFloorSha256(DungeonFloorDto floor)
+    {
+        string previous = floor.FloorSha256;
+        try
+        {
+            floor.FloorSha256 = string.Empty;
+            return ComputeBytesSha256(JsonSerializer.SerializeToUtf8Bytes(floor, JsonOptions));
+        }
+        finally
+        {
+            floor.FloorSha256 = previous;
+        }
+    }
+
+    private static string ComputeBytesSha256(byte[] bytes)
+    {
         using (SHA256 sha = SHA256.Create())
         {
-            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(payload));
+            byte[] digest = sha.ComputeHash(bytes);
             return BitConverter.ToString(digest).Replace("-", string.Empty).ToLowerInvariant();
         }
     }
@@ -99,6 +119,9 @@ internal sealed class DungeonStateDocument
                 throw new InvalidDataException("dungeon DTO has an empty or duplicate floor name");
             if (floor.Kind != "mine" && floor.Kind != "volcano")
                 throw new InvalidDataException("unsupported dungeon floor kind at " + floor.Name);
+            if (floor.FloorSha256 == null || floor.FloorSha256.Length != 64
+                || !string.Equals(floor.FloorSha256, ComputeFloorSha256(floor), StringComparison.Ordinal))
+                throw new InvalidDataException("dungeon floor hash mismatch at " + floor.Name);
             if (floor.Level < 0 || floor.MapWidth < 0 || floor.MapHeight < 0)
                 throw new InvalidDataException("negative floor level or map dimensions at " + floor.Name);
             if (floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
@@ -163,6 +186,7 @@ internal sealed class DungeonFloorDto
     public string Kind { get; set; } = string.Empty;
     public int Level { get; set; }
     public string MapPath { get; set; } = string.Empty;
+    public string FloorSha256 { get; set; } = string.Empty;
     public int MapWidth { get; set; }
     public int MapHeight { get; set; }
     public List<DungeonTilesheetDto> Tilesheets { get; set; } = new List<DungeonTilesheetDto>();
