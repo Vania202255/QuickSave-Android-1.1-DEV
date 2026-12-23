@@ -1353,7 +1353,7 @@ internal static class Program
                     Layers = new List<DungeonLayerDto>
                     {
                         new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" } },
-                        new DungeonLayerDto { Id = "Back", Width = 64, Height = 64 }
+                        new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 }
                     },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
@@ -1428,7 +1428,7 @@ internal static class Program
                     MapPath = "Maps\\Mines\\11",
                     MapWidth = 20,
                     MapHeight = 20,
-                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 20, Height = 20 } },
+                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 20, Height = 20, TileWidth = 64, TileHeight = 64 } },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
                         new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
@@ -1461,7 +1461,7 @@ internal static class Program
                     MapPath = "Maps\\Mines\\10",
                     MapWidth = 64,
                     MapHeight = 64,
-                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64 } },
+                    Layers = new List<DungeonLayerDto> { new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 } },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
                         new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16 }
