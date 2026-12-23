@@ -173,6 +173,19 @@ internal sealed class DungeonStateDocument
                 if (entity.PayloadSha256 == null || entity.PayloadSha256.Length != 64
                     || !string.Equals(entity.PayloadSha256, ComputePayloadSha256(entity.Payload), StringComparison.Ordinal))
                     throw new InvalidDataException("entity payload hash mismatch at " + floor.Name + "/" + entity.Key);
+                if (entity.PayloadFormat == "json")
+                {
+                    try
+                    {
+                        using (JsonDocument.Parse(entity.Payload))
+                        {
+                        }
+                    }
+                    catch (JsonException ex)
+                    {
+                        throw new InvalidDataException("entity JSON payload is malformed at " + floor.Name + "/" + entity.Key, ex);
+                    }
+                }
                 if (float.IsNaN(entity.PositionX) || float.IsInfinity(entity.PositionX)
                     || float.IsNaN(entity.PositionY) || float.IsInfinity(entity.PositionY))
                     throw new InvalidDataException("non-finite entity position at " + floor.Name + "/" + entity.Key);
