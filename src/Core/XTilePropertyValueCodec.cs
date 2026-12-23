@@ -17,7 +17,12 @@ internal static class XTilePropertyValueCodec
         // not the wrapper type xTile.ObjectModel.PropertyValue.
         FieldInfo? field = value.GetType().GetField("m_value", BindingFlags.Instance | BindingFlags.NonPublic);
         if (field != null)
-            return field.GetValue(value);
+        {
+            object? nativeValue = field.GetValue(value);
+            if (nativeValue == null || nativeValue is string || nativeValue is bool || nativeValue is int || nativeValue is float)
+                return nativeValue;
+            throw new InvalidOperationException("Unsupported xTile PropertyValue native type: " + nativeValue.GetType().FullName);
+        }
 
         PropertyInfo? typeProperty = value.GetType().GetProperty("Type", BindingFlags.Instance | BindingFlags.Public);
         Type? nativeType = typeProperty?.GetValue(value) as Type;
