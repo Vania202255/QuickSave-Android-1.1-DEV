@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Reflection;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,7 +22,7 @@ public sealed class ModEntry : Mod
     private readonly List<string> timeline = new();
     private readonly Dictionary<string, long> assetRequests = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, long> assetReady = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, long> assetPending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Queue<long>> assetPending = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> assetDetails = new();
     private readonly List<string> locationDetails = new();
     private readonly List<string> worldChangeDetails = new();
@@ -115,7 +117,14 @@ public sealed class ModEntry : Mod
         lock (this.gate)
         {
             this.assetRequests[name] = this.assetRequests.TryGetValue(name, out long count) ? count + 1 : 1;
-            this.assetPending[name] = Stopwatch.GetTimestamp();
+            if (!this.assetPending.TryGetValue(name, out Queue<long>? starts))
+            {
+                starts = new Queue<long>();
+                this.assetPending[name] = starts;
+            }
+            starts.Enqueue(Stopwatch.GetTimestamp());
+            // Bound repeated requests for the same asset; oldest unmatched entries are discarded.
+            while (starts.Count > 8) starts.Dequeue();
             this.Increment("AssetRequested");
             if (this.assetDetails.Count < MaxAssetDetails)
                 this.assetDetails.Add(DateTime.UtcNow.ToString("O") + " | REQUEST | " + name);
@@ -131,12 +140,18 @@ public sealed class ModEntry : Mod
         {
             this.assetReady[name] = this.assetReady.TryGetValue(name, out long count) ? count + 1 : 1;
             this.Increment("AssetReady");
-            if (this.assetPending.TryGetValue(name, out long started))
+            if (this.assetPending.TryGetValue(name, out Queue<long>? starts) && starts.Count > 0)
             {
+                long started = starts.Dequeue();
                 double ms = (now - started) * 1000d / Stopwatch.Frequency;
                 duration = ms.ToString("F2") + "ms";
-                this.assetPending.Remove(name);
+                if (starts.Count == 0) this.assetPending.Remove(name);
                 if (ms >= 100) this.Increment("AssetReadyOver100ms");
+            }
+            else
+            {
+                this.Increment("AssetReadyWithoutObservedRequest");
+                duration = "no-matching-request-observed";
             }
             if (this.assetDetails.Count < MaxAssetDetails)
                 this.assetDetails.Add(DateTime.UtcNow.ToString("O") + " | READY | " + name + " | request-to-ready=" + duration);
@@ -165,24 +180,28 @@ public sealed class ModEntry : Mod
     }
 
     private void OnNpcListChanged(object? s, NpcListChangedEventArgs e)
-        => this.RecordWorldChange("NPC", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("NPC", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnObjectListChanged(object? s, ObjectListChangedEventArgs e)
-        => this.RecordWorldChange("OBJECT", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("OBJECT", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnBuildingListChanged(object? s, BuildingListChangedEventArgs e)
-        => this.RecordWorldChange("BUILDING", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("BUILDING", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnTerrainFeatureListChanged(object? s, TerrainFeatureListChangedEventArgs e)
-        => this.RecordWorldChange("TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnDebrisListChanged(object? s, DebrisListChangedEventArgs e)
-        => this.RecordWorldChange("DEBRIS", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("DEBRIS", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnFurnitureListChanged(object? s, FurnitureListChangedEventArgs e)
-        => this.RecordWorldChange("FURNITURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("FURNITURE", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnLargeTerrainFeatureListChanged(object? s, LargeTerrainFeatureListChangedEventArgs e)
-        => this.RecordWorldChange("LARGE_TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
+        => this.RecordWorldChange("LARGE_TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
 
     private void OnInventoryChanged(object? s, InventoryChangedEventArgs e)
     {
         int added = e.Added.Count(), removed = e.Removed.Count(), changed = e.QuantityChanged.Count();
         this.Record("InventoryChanged: added=" + added + "; removed=" + removed + "; quantityChanged=" + changed);
+        lock (this.gate)
+        {
+            this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | INVENTORY_DELTA | added=" + DescribeItems(e.Added, 12) + " | removed=" + DescribeItems(e.Removed, 12) + " | quantityChanged=" + DescribeItems(e.QuantityChanged, 12));
+        }
         if (removed >= 8)
             this.MarkAdaptiveSuspicion("large inventory removal count=" + removed);
     }
@@ -190,12 +209,16 @@ public sealed class ModEntry : Mod
     private void OnModMessageReceived(object? s, ModMessageReceivedEventArgs e)
         => this.Record("ModMessageReceived: from=" + e.FromModID + "; type=" + e.Type);
 
-    private void RecordWorldChange(string kind, string? location, int added, int removed, bool current)
+    private void RecordWorldChange(string kind, string? location, IEnumerable addedItems, IEnumerable removedItems, bool current)
     {
+        List<string> addedDetails = DescribeItems(addedItems, 20);
+        List<string> removedDetails = DescribeItems(removedItems, 20);
+        int added = addedDetails.Count, removed = removedDetails.Count;
         int total = added + removed;
         string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
         this.Record(message);
-        lock (this.gate) this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | " + message);
+        lock (this.gate)
+            this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | " + message + " | ADDED [" + string.Join("; ", addedDetails) + "] | REMOVED [" + string.Join("; ", removedDetails) + "]");
 
         // Conservative thresholds flag unusual bursts for a richer report.
         // They are indicators only; large mod-driven spawns can be legitimate.
@@ -209,6 +232,61 @@ public sealed class ModEntry : Mod
         if (suspicious)
             this.MarkAdaptiveSuspicion(kind + " burst in " + (location ?? "unknown") + " added=" + added + " removed=" + removed);
     }
+
+    private static List<string> DescribeItems(IEnumerable items, int limit)
+    {
+        List<string> result = new();
+        try
+        {
+            foreach (object? item in items)
+            {
+                if (result.Count >= limit) break;
+                if (item == null) { result.Add("null"); continue; }
+                object? value = item;
+                object? key = GetMember(item, "Key");
+                object? candidate = GetMember(item, "Value");
+                if (key != null && candidate != null) value = candidate;
+                string type = value?.GetType().Name ?? "null";
+                string name = ReadMember(value, "Name") ?? ReadMember(value, "DisplayName") ?? ReadMember(value, "NameOrUniqueName") ?? "";
+                string id = ReadMember(value, "QualifiedItemId") ?? ReadMember(value, "ParentSheetIndex") ?? ReadMember(value, "Id") ?? "";
+                string tile = ReadMember(value, "TileLocation") ?? ReadMember(key, "ToString") ?? "";
+                string stack = ReadMember(value, "Stack") ?? "";
+                string quality = ReadMember(value, "Quality") ?? "";
+                result.Add(type + (name.Length > 0 ? " name=" + CleanValue(name) : "")
+                    + (id.Length > 0 ? " id=" + CleanValue(id) : "")
+                    + (tile.Length > 0 ? " tile/key=" + CleanValue(tile) : "")
+                    + (stack.Length > 0 ? " stack=" + stack : "")
+                    + (quality.Length > 0 ? " quality=" + quality : ""));
+            }
+        }
+        catch (Exception ex) { result.Add("[detail-read-failed " + ex.GetType().Name + "]"); }
+        return result;
+    }
+
+    private static object? GetMember(object? target, string name)
+    {
+        if (target == null) return null;
+        try
+        {
+            Type type = target.GetType();
+            PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+            if (property != null && property.GetIndexParameters().Length == 0) return property.GetValue(target);
+            FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public);
+            return field?.GetValue(target);
+        }
+        catch { return null; }
+    }
+
+    private static string? ReadMember(object? target, string name)
+    {
+        object? value = GetMember(target, name);
+        if (value == null) return null;
+        try { return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture); }
+        catch { return null; }
+    }
+
+    private static string CleanValue(string value)
+        => value.Replace("\r", " ").Replace("\n", " ").Replace("|", "/");
 
     private void MarkAdaptiveSuspicion(string detail)
     {
@@ -306,6 +384,7 @@ public sealed class ModEntry : Mod
 
             b.AppendLine();
             b.AppendLine("=== ASSET PIPELINE DETAILS (bounded) ===");
+            b.AppendLine("Unmatched outstanding request queues: " + assetPending.Sum(p => p.Value.Count));
             foreach (string line in assetSnapshot) b.AppendLine(line);
             b.AppendLine();
             b.AppendLine("=== LOCATION LOAD / TRANSITION DETAILS ===");
@@ -355,7 +434,7 @@ public sealed class ModEntry : Mod
             b.AppendLine("No Harmony patches, game-state edits, save writes, or changes to other mods are performed by this diagnostic mod.");
             b.AppendLine("Timing and event capture are bounded to reduce overhead; detailed lists may be capped.");
 
-            string name = "StardewModDiagnostics_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+            string name = "StardewModDiagnostics_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".txt";
             string[] dirs = { "/storage/emulated/0/Download", "/sdcard/Download", Path.Combine(this.Helper.DirectoryPath, "Reports") };
             string? saved = null;
             foreach (string dir in dirs)
