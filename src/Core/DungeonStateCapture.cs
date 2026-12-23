@@ -362,22 +362,11 @@ internal static class DungeonStateCapture
         Type type = value.GetType();
         if (type.IsPrimitive || value is decimal || value is Enum)
             return Convert.ToString(value, CultureInfo.InvariantCulture);
-        if (value is System.Numerics.Vector2 numerics)
-            return numerics.X.ToString("R", CultureInfo.InvariantCulture) + "," + numerics.Y.ToString("R", CultureInfo.InvariantCulture);
-        object? x = ReadRawMember(value, "X");
-        object? y = ReadRawMember(value, "Y");
+        object? x = ReadMember(value, "X");
+        object? y = ReadMember(value, "Y");
         if (x != null && y != null)
             return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
         return value.ToString();
     }
 
-    private static object? ReadRawMember(object target, string name)
-    {
-        try
-        {
-            PropertyInfo? property = target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
-            return property?.GetValue(target);
-        }
-        catch { return null; }
-    }
 }
