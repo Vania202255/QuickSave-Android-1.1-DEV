@@ -15,9 +15,10 @@ namespace StardewModDiagnostics;
 /// </summary>
 internal sealed class FailureTraceRecorder
 {
-    private const int MaxTrace = 5000;
-    private const int ErrorContextRadius = 45;
-    private const int MaxTailLines = 3500;
+    private const int MaxTrace = 1500;
+    private const int ErrorContextRadius = 30;
+    private const int MaxTailLines = 2000;
+    private const int MaxSourceLines = 8000;
 
     private readonly IModHelper helper;
     private readonly IMonitor monitor;
@@ -53,13 +54,15 @@ internal sealed class FailureTraceRecorder
     private void OnSaved(object? sender, SavedEventArgs e)
     {
         this.Add("SAVED_COMPLETE");
-        this.Write("saved-event");
+        // A save checkpoint is not terminal: keep recording so a later failure
+        // in the same session can produce its own forensic report.
+        this.Write("saved-checkpoint", terminal: false);
     }
 
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
         this.Add("RETURNED_TO_TITLE");
-        this.Write("returned-to-title");
+        this.Write("returned-to-title", terminal: true);
     }
 
     private void OnLoadStageChanged(object? sender, LoadStageChangedEventArgs e)
@@ -79,15 +82,16 @@ internal sealed class FailureTraceRecorder
             this.Add("TICK_SAMPLE tick=" + e.Ticks);
     }
 
-    private void OnProcessExit(object? sender, EventArgs e) => this.Write("process-exit");
+    private void OnProcessExit(object? sender, EventArgs e) => this.Write("process-exit", terminal: true);
 
     private void Add(string message)
     {
         string line = DateTime.UtcNow.ToString("O") + " | " + message + " | " + this.GetGameState();
         lock (this.gate)
         {
-            if (this.trace.Count < MaxTrace)
-                this.trace.Add(line);
+            if (this.trace.Count >= MaxTrace)
+                this.trace.RemoveAt(0);
+            this.trace.Add(line);
         }
     }
 
@@ -114,13 +118,14 @@ internal sealed class FailureTraceRecorder
         }
     }
 
-    private void Write(string reason)
+    private void Write(string reason, bool terminal)
     {
         lock (this.gate)
         {
             if (this.written)
                 return;
-            this.written = true;
+            if (terminal)
+                this.written = true;
         }
 
         try
@@ -129,7 +134,7 @@ internal sealed class FailureTraceRecorder
             lock (this.gate) snapshot = new List<string>(this.trace);
 
             StringBuilder output = new();
-            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.2 — FAILURE TRACE");
+            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.3 — ADAPTIVE FAILURE TRACE");
             output.AppendLine("Trigger: " + reason);
             output.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
             output.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
@@ -147,8 +152,17 @@ internal sealed class FailureTraceRecorder
             output.AppendLine("Source: " + logPath);
             if (File.Exists(logPath))
             {
-                string[] lines = File.ReadAllLines(logPath);
-                output.AppendLine("Total source lines: " + lines.Length);
+                Queue<string> recentLines = new();
+                int totalSourceLines = 0;
+                foreach (string sourceLine in File.ReadLines(logPath))
+                {
+                    totalSourceLines++;
+                    recentLines.Enqueue(sourceLine);
+                    if (recentLines.Count > MaxSourceLines) recentLines.Dequeue();
+                }
+                string[] lines = recentLines.ToArray();
+                output.AppendLine("Total source lines: " + totalSourceLines);
+                output.AppendLine("Recent lines retained for analysis: " + lines.Length);
                 HashSet<int> selected = new();
                 for (int i = 0; i < lines.Length; i++)
                 {
