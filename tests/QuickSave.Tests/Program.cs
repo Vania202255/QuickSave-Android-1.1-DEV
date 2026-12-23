@@ -1347,6 +1347,7 @@ internal static class Program
         DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
         AssertEqual(1, restored.Floors.Count, "one floor round-trips");
         AssertEqual("UndergroundMine90", restored.Floors[0].Name, "floor identity round-trips");
+        AssertEqual(64, restored.Floors[0].FloorSha256.Length, "floor hash is populated");
         AssertEqual("mine", restored.Floors[0].TileDeltas[0].TileSheetId, "tile sheet identity round-trips");
         AssertEqual("xTile.Tiles.StaticTile", restored.Floors[0].TileDeltas[0].TileType, "tile runtime type round-trips");
         AssertEqual("Stone", restored.Floors[0].Tilesheets[0].TileIndexProperties[124]["Type"], "tile-index properties round-trip");
@@ -1433,6 +1434,12 @@ internal static class Program
         AssertThrows<InvalidDataException>(
             () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(tampered)),
             "payload tampering must be rejected");
+
+        string mapTampered = json.Replace("Buildings", "Back", StringComparison.Ordinal);
+        Assert(mapTampered != json, "map tamper fixture changed tile layer");
+        AssertThrows<InvalidDataException>(
+            () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(mapTampered)),
+            "map/tile tampering must be rejected by the floor hash");
     }
 
 }
