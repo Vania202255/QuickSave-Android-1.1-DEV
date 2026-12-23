@@ -1,23 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Xml;
-using System.Xml.Serialization;
-using Netcode;
 using StardewValley;
 using StardewValley.Locations;
-using StardewValley.SaveSerialization;
 
 namespace QuickSave.Core;
 
 /// <summary>
-/// Captures generated dungeon floors in a separate sidecar. The vanilla SaveGame XML is
-/// deliberately limited to Game1.locations: Stardew deserializes that graph on a worker
-/// thread, while MineShaft/VolcanoDungeon constructors require the live xTile content
-/// manager. The sidecar is deserialized on the game thread at SaveAddedLocations, then
-/// restored through the game's own GetMine/GetLevel + loadDataToLocations pipeline.
+/// Tracks generated dungeon floors and enforces the DTO migration safety boundary.
+/// Complete MineShaft/VolcanoDungeon XML serialization is disabled because the XML
+/// reader can invoke map-dependent callbacks before a factory-created map exists.
+—
 /// </summary>
 internal static class DynamicLocationSnapshot
 {
@@ -84,43 +77,6 @@ internal static class DynamicLocationSnapshot
             "A validated location-independent DTO restore adapter is not yet available.");
     }
 
-    private static void CopySerializableDerivedFields(GameLocation source, GameLocation target)
-    {
-        for (Type? type = source.GetType(); type != null && type != typeof(GameLocation); type = type.BaseType)
-        {
-            foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
-            {
-                if (field.IsStatic || field.IsInitOnly || field.GetCustomAttribute<XmlIgnoreAttribute>() != null
-                    || typeof(INetSerializable).IsAssignableFrom(field.FieldType))
-                    continue;
-                field.SetValue(target, field.GetValue(source));
-            }
-        }
-    }
-
-    private static void DisposeDetachedMapContext(GameLocation source)
-    {
-        try
-        {
-            FieldInfo? field = source.GetType().GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field?.GetValue(source) is IDisposable disposable)
-                disposable.Dispose();
-        }
-        catch (Exception ex)
-        {
-            ModLog.Warn("Could not dispose detached generated-location map context for '" + source.NameOrUniqueName + "': " + ex.GetType().Name + ": " + ex.Message);
-        }
-    }
-
-    private static int GetGeneratedLevel(GameLocation location)
-    {
-        if (location is MineShaft mine)
-            return mine.mineLevel;
-        if (location is VolcanoDungeon volcano)
-            return volcano.level.Value;
-        return int.MaxValue;
-    }
-
     public static bool IsGeneratedLocationName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -136,7 +92,7 @@ internal static class DynamicLocationSnapshot
         // Game1.getLocationFromName caches dynamic locations; flush disposed instances so
         // the vanilla factories create fresh instances for this load.
         Game1.flushLocationLookup();
-        ModLog.Info("Generated dungeon caches cleared before vanilla QuickLoad; the sidecar will be restored at SaveAddedLocations on the game thread.");
+        ModLog.Info("Generated dungeon caches cleared before QuickLoad; generated-floor restoration is unavailable until the DTO runtime adapter is implemented.");
     }
 
     public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations()
