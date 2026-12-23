@@ -13,8 +13,8 @@ The durable format is a versioned, location-independent DTO document. It contain
 - Header: schema version, game version, save unique ID, capture time, expected floor names and per-floor hashes.
 - Floor identity: exact generated location name, kind (mine / volcano), numeric level, map asset path, map dimensions, layer names and tilesheet identities.
 - Floor runtime fields: explicit allow-listed primitive/value fields for the subclass (mine level, ladder/elevator positions and flags, mine-area flags, fog/lighting flags, map image source as inert text, volcano state).
-- Collections: one record per object, terrain feature, resource clump, large terrain feature, monster/NPC, furniture, door/interior door and debris entry. Each record carries stable collection key, runtime type ID, world/tile position, and a type-specific payload. Item payloads must preserve qualified ID, stack, quality, modData and item-specific fields.
-- Map delta: tile/layer coordinates, tile-sheet ID, tile index, flip/rotation, tile properties, map properties, and explicit removals. Tilesheets are referenced by identity; textures/maps are never serialized.
+- Collections: one record per object, terrain feature, resource clump, large terrain feature, monster/NPC, furniture, door/interior door and debris entry. Each record carries stable collection key, runtime type ID, finite world/tile position, and a type-specific payload. Every payload is SHA-256 checked on DTO serialization/deserialization; changed bytes are rejected before restore. Item payloads must preserve qualified ID, stack, quality, modData and item-specific fields.
+- Map delta: tile/layer coordinates, tile-sheet ID, tile index, flip/rotation, tile properties, map properties, and explicit removals. DTO validation rejects duplicate tilesheet IDs, invalid dimensions, duplicate tile coordinates, out-of-bounds deltas, and invalid tile indices. Tilesheets are referenced by identity; textures/maps are never serialized.
 - Compatibility: mod ID/version and content asset identity for custom types/assets. Unknown types/assets are preserved as opaque records where possible and reported as unsupported rather than silently discarded.
 
 ## Restore sequence
@@ -39,7 +39,7 @@ The durable format is a versioned, location-independent DTO document. It contain
 
 ## Implementation gates
 
-A. Pure DTO schema + versioning + validation tests (no Stardew assemblies).
+A. Pure DTO schema + versioning + validation tests (no Stardew assemblies); payload tamper detection and tilesheet/entity-coordinate validation are now included.
 B. Game-thread capture adapters for mine/volcano scalar fields and collections.
 C. xTile map delta capture/apply adapter, including tile properties and animated tiles.
 D. Entity/item payload registry with round-trip tests for vanilla and modded types.
