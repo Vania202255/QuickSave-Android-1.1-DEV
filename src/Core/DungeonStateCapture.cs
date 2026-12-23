@@ -489,40 +489,11 @@ internal static class DungeonStateCapture
 
     private static object? ReadMember(object? target, string name)
     {
-        if (target == null) return null;
-        Type type = target.GetType();
-        object? value = null;
-        try
-        {
-            PropertyInfo? property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (property != null && property.GetIndexParameters().Length == 0)
-                value = property.GetValue(target);
-            else
-            {
-                FieldInfo? field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (field != null) value = field.GetValue(target);
-            }
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException("Unable to read dungeon state member " + type.FullName + "." + name, ex);
-        }
-
+        object? value = DungeonReflection.ReadMember(target, name);
         if (value == null || value is string) return value;
-        PropertyInfo? wrapped = value.GetType().GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
-        if (wrapped != null && wrapped.GetIndexParameters().Length == 0)
-        {
-            try
-            {
-                object? inner = wrapped.GetValue(value);
-                if (inner != null) return inner;
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException("Unable to unwrap dungeon state member " + type.FullName + "." + name, ex);
-            }
-        }
-        return value;
+
+        object? inner = DungeonReflection.ReadMember(value, "Value");
+        return inner ?? value;
     }
 
     private static string? ReadString(object? target, string name) => ToInvariantString(ReadMember(target, name));
