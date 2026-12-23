@@ -1393,6 +1393,9 @@ internal static class Program
         AssertEqual(true, boolean, "xTile bool value");
         AssertEqual(42, integer, "xTile int value");
         AssertEqual(1.25f, single, "xTile float value");
+        AssertEqual("ordinary", XTilePropertyValueCodec.Unwrap("ordinary"), "non-wrapper values pass through");
+        AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
+        AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
     private static void TestDungeonTileIndexPropertyKey()
     {
