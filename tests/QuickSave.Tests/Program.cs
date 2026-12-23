@@ -41,6 +41,7 @@ internal static class Program
         Run("XML root probe", TestXmlProbe);
         Run("load staging deletion requires exact ownership marker", TestLoadStagingOwnership);
         Run("generation build and verify includes runtime and dynamic location sidecar", TestGenerationVerify);
+        Run("generation dynamic sidecar path is allow-listed", TestDynamicSidecarPathAllowList);
         Run("tampered generated-location sidecar is rejected", TestDynamicLocationSidecarTamper);
         Run("re-signed dungeon DTO with wrong save identity is rejected", TestDynamicLocationDtoIdentityTamper);
         Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
@@ -521,6 +522,19 @@ internal static class Program
         Assert(!XmlRootProbe.Probe(Encoding.UTF8.GetBytes("plain text")).Ok, "text only");
     }
 
+    private static void TestDynamicSidecarPathAllowList()
+    {
+        var result = new GenerationVerifyResult
+        {
+            Dir = "generation-root",
+            Meta = new Dictionary<string, string> { ["dynamicLocationsFile"] = GenerationFiles.DynamicLocationsFileName }
+        };
+        AssertEqual(Path.Combine("generation-root", GenerationFiles.DynamicLocationsFileName), result.DynamicLocationsPath, "JSON DTO sidecar path");
+        result.Meta["dynamicLocationsFile"] = GenerationFiles.LegacyDynamicLocationsFileName;
+        AssertEqual(Path.Combine("generation-root", GenerationFiles.LegacyDynamicLocationsFileName), result.DynamicLocationsPath, "legacy XML sidecar path");
+        result.Meta["dynamicLocationsFile"] = "../outside.json";
+        AssertEqual(string.Empty, result.DynamicLocationsPath, "path traversal is rejected");
+    }
     private static void TestGenerationVerify()
     {
         string dir = NewDir("verify");
