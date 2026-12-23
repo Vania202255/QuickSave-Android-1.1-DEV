@@ -7,7 +7,7 @@
 ## 1. Краткие выводы
 
 1. Отсутствие `/storage/emulated/0/Android/data/abc.smapi.gameloader` в Termux не доказывает удаление данных. Начиная с Android 11 scoped storage запрещает обычным сторонним приложениям читать/писать чужие app-specific каталоги `Android/data`; даже `MANAGE_EXTERNAL_STORAGE` не открывает каталоги других приложений в `Android/data`. Документация Termux отдельно предупреждает, что с Android 11 shell не может свободно предоставлять доступ к общему хранилищу. Диагностика должна различать `missing`, `permission denied`, `not mounted`, `wrong package/root` и `path unavailable`.
-2. Мод QuickSave исполняется внутри процесса SMAPI и должен работать с путями, которые предоставляет сама игра/SMAPI, а не угадывать путь через Termux. В изученном Android SMAPI source fork app data path получен через `Application.Context.GetExternalFilesDir(null)`, а `SavesPath` строится как `DataPath/Saves`. Это подтверждает модель app-specific storage, но данный source fork не является побайтно подтверждённой копией релиза пользователя 4.3.2.5. Для установленной среды приоритет имеют runtime-пути из SMAPI и фактический лог пользователя.
+2. Мод QuickSave исполняется внутри процесса SMAPI и должен работать с путями, которые предоставляет сама игра/SMAPI, а не угадывать путь через Termux. Проверен исходный код именно SMAPI Android 4.3.2.5 на commit `6a34bbe`: `ExternalFilesDir = Application.Context.GetExternalFilesDir(null).AbsolutePath`, `DataPath = ExternalFilesDir`, `SavesPath = DataPath/Saves`. Это прямое подтверждение, что SMAPI использует app-specific external files текущего package, а не общий каталог vanilla-пакета.
 3. На Android 16 не следует отправлять критические операции сохранения в фоновые `JobScheduler/WorkManager` задачи. Android 16 изменяет квоты фоновых jobs; транзакция QuickSave должна завершаться в активном игровом процессе, синхронно с save lifecycle, с durable staging/journal и восстановлением после аварийного завершения.
 4. Stardew сохраняет XML-граф SaveGame и SaveGameInfo, но карта локации — отдельный ресурс: локация хранит сущности/состояние, а map asset загружается из Content/SMAPI pipeline. Content Patcher может изменять карты и данные при загрузке/обновлении ассетов. Поэтому «сохранить объект GameLocation целиком» не равно безопасно сохранить/восстановить карту.
 5. MineShaft и VolcanoDungeon — генерируемые runtime-локации. У MineShaft callback изменения `mapImageSource` обращается к `base.Map.TileSheets[0]`; до инициализации карты это опасно. Это соответствует ранее полученному Android runtime stack trace. Их нельзя round-trip сериализовать как обычный XML-граф.
@@ -39,13 +39,15 @@
 - Snapshot storage держать рядом с данными текущего SMAPI-профиля, но отдельно от vanilla save slot и отдельно от `Mods`. Не перезаписывать папку Mods.
 - App-specific external files удаляются при удалении приложения. Поэтому рабочие поколения в app sandbox не заменяют независимый экспорт/backup на пользовательское хранилище.
 
-В изученном Android SMAPI fork:
-- `DataPath = Application.Context.GetExternalFilesDir(null).AbsolutePath`
-- `SavesPath = Path.Combine(DataPath, "Saves")`
-- `SaveGameFacade.ensureFolderStructureExists()` создаёт каталог через game save-folder API.
-Источник: https://github.com/qninhdt/sdv-very-expanded-android/blob/f997a951376798eb77a075fcce919e2a32016fd3/smapi/src/SMAPI/Constants.Android.cs и https://github.com/qninhdt/sdv-very-expanded-android/blob/f997a951376798eb77a075fcce919e2a32016fd3/smapi/src/SMAPI/Constants.cs
+В точном исходнике SMAPI Android 4.3.2.5:
+- `ExternalFilesDir = Application.Context.GetExternalFilesDir(null).AbsolutePath`
+- `DataPath = EarlyConstants.ExternalFilesDir`
+- `SavesPath = Path.Combine(Constants.DataPath, "Saves")`
+- `RawApiVersion = 4.3.2`, `AndroidFixBugVersionCode = 5`.
 
-Ограничение источника: это downstream Android SMAPI fork, а не проверенный checkout точного бинарного релиза 4.3.2.5. Поэтому код используется как архитектурное подтверждение, а не как доказательство точного внутреннего пути каждого build.
+Источник точного релизного commit: https://github.com/NRTnarathip/SMAPI-Android/blob/6a34bbe/src/SMAPI/Constants.cs
+
+Следствие: для пользователя с package `abc.smapi.gameloader` путь `.../Android/data/abc.smapi.gameloader/files/Saves` соответствует архитектуре SMAPI 4.3.2.5. Путь vanilla `com.chucklefish.stardewvalley` из обычной инструкции Stardew нельзя подставлять вместо SMAPI package.
 
 ### 2.3 Вывод диагностического отчёта в Downloads
 
