@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.1-dev.1",
-  "Description": "Development safety build. Full generated-dungeon XML serialization is disabled until the location-independent DTO capture and restore adapters are implemented. Not an install candidate; generated-floor snapshots are explicitly rejected.",
+  "Version": "1.5.1-dev.2",
+  "Description": "Development checkpoint: generated dungeon floors are captured into a location-independent DTO and integrity-checked, but restore is not implemented. Not an install candidate; saves involving generated floors are deliberately rejected.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
