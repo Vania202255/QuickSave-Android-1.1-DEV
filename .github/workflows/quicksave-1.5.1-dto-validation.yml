@@ -15,6 +15,10 @@ on:
       - 'tools/build_and_test.sh'
       - '.github/workflows/quicksave-1.5.1-dto-validation.yml'
 
+concurrency:
+  group: quicksave-dto-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
