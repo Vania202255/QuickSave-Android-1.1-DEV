@@ -34,7 +34,12 @@ internal static class DungeonStateCapture
         "ParentSheetIndex", "bigCraftable", "IsRecipe", "Price", "Health", "MaxHealth",
         "StunTime", "FacingDirection", "facingDirection", "isSpawnedObject",
         "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature",
-        "flipped", "showNextIndex", "whichFloor", "netName", "modData"
+        "flipped", "showNextIndex", "whichFloor", "netName"
+    };
+
+    private static readonly string[] NestedEntityMembers =
+    {
+        "Items", "items", "heldObject", "heldItems", "inventory", "attachments", "boots", "rings"
     };
 
     private static readonly string[] CollectionNames =
@@ -201,13 +206,7 @@ internal static class DungeonStateCapture
                 object? value = ReadMember(entry, "Value");
                 object target = value ?? entry;
                 string keyText = ToInvariantString(key) ?? ordinal.ToString(CultureInfo.InvariantCulture);
-                var payload = new Dictionary<string, string>(StringComparer.Ordinal);
-                foreach (string member in EntityMembers)
-                {
-                    object? memberValue = ReadMember(target, member);
-                    string? text = ToInvariantString(memberValue);
-                    if (text != null) payload[member] = text;
-                }
+                Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
 
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position")
                     ?? ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile");
@@ -253,6 +252,48 @@ internal static class DungeonStateCapture
                 output[index] = properties;
             ordinal++;
         }
+    }
+
+    private static Dictionary<string, object?> CaptureEntityPayload(object target, int depth)
+    {
+        var payload = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (string member in EntityMembers)
+        {
+            object? value = ReadMember(target, member);
+            if (value == null) continue;
+            string? text = ToInvariantString(value);
+            if (text != null) payload[member] = text;
+        }
+
+        object? modData = ReadMember(target, "modData");
+        if (modData is IEnumerable)
+        {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            CaptureProperties(modData, values);
+            payload["modData"] = values;
+        }
+
+        if (depth >= 4) return payload;
+        foreach (string member in NestedEntityMembers)
+        {
+            object? nested = ReadMember(target, member);
+            if (nested == null || nested is string) continue;
+            if (nested is IEnumerable list)
+            {
+                var captured = new List<object?>();
+                foreach (object? item in list)
+                {
+                    if (item == null) { captured.Add(null); continue; }
+                    captured.Add(CaptureEntityPayload(item, depth + 1));
+                }
+                if (captured.Count > 0) payload[member] = captured;
+            }
+            else
+            {
+                payload[member] = CaptureEntityPayload(nested, depth + 1);
+            }
+        }
+        return payload;
     }
 
     private static void CaptureProperties(object? properties, Dictionary<string, string> output)
