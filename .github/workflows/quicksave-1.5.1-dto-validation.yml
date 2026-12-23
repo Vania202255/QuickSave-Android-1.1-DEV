@@ -1,0 +1,36 @@
+name: QuickSave 1.5.1 DTO migration validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [quicksave-1.5.1-dungeon-state-dto]
+    paths:
+      - 'QuickSave.csproj'
+      - 'global.json'
+      - 'manifest.json'
+      - 'src/**'
+      - 'tests/**'
+      - 'lib/**'
+      - 'i18n/**'
+      - 'tools/build_and_test.sh'
+      - '.github/workflows/quicksave-1.5.1-dto-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout build inputs
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Compile mod and run offline tests
+        shell: bash
+        run: bash tools/build_and_test.sh
