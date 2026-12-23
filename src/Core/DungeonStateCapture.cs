@@ -223,6 +223,8 @@ internal static class DungeonStateCapture
         foreach (string collectionName in CollectionNames)
         {
             object? collection = ReadMember(location, collectionName);
+            if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
+                continue;
             if (collection is not IEnumerable entries)
                 throw new InvalidOperationException("Dungeon collection is unavailable: " + floor.Name + "." + collectionName);
 
