@@ -1,0 +1,25 @@
+name: QuickSave dungeon DTO schema tests
+
+on:
+  push:
+    branches: [quicksave-1.5.1-dungeon-state-dto]
+    paths:
+      - 'src/Core/DungeonStateDto.cs'
+      - 'tests/QuickSave.Tests/**'
+      - '.github/workflows/dungeon-dto-schema-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dto-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Run pure DTO schema tests
+        run: dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj --configuration Release
