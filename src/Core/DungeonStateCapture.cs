@@ -275,6 +275,9 @@ internal static class DungeonStateCapture
                 object? key = ReadMember(entry, "Key");
                 object? value = ReadMember(entry, "Value");
                 object target = value ?? entry;
+                // FTM entities are captured/restored by their own versioned sidecars.
+                if (TypeAudit.IsFtmType(target))
+                    continue;
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
                 bool positionIsTile = false;
                 if (position == null)
