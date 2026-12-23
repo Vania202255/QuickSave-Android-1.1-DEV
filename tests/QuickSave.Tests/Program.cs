@@ -28,6 +28,7 @@ internal static class Program
 
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
+        Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
         Run("file path safety", TestPathSafety);
         Run("QuickSave storage selects private primary and safe fallback", TestStorageResolver);
@@ -1388,6 +1389,48 @@ internal static class Program
             }
         };
         AssertThrows<InvalidDataException>(() => invalidTile.Validate(), "out-of-bounds tile deltas must be rejected");
+    }
+
+
+    private static void TestDungeonStateDtoPayloadTamper()
+    {
+        var document = new DungeonStateDocument
+        {
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 434910128,
+            CapturedUtc = "2026-12-23T07:04:30Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto
+                {
+                    Name = "UndergroundMine90",
+                    Kind = "mine",
+                    Level = 90,
+                    Collections = new List<DungeonEntityDto>
+                    {
+                        new DungeonEntityDto
+                        {
+                            Collection = "objects",
+                            Key = "12,18",
+                            TypeId = "StardewValley.Object",
+                            PayloadFormat = "json",
+                            Payload = "{\\"qualifiedItemId\\":\\"(O)751\\",\\"stack\\":3}"
+                        }
+                    }
+                }
+            }
+        };
+
+        byte[] bytes = document.Serialize();
+        DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
+        AssertEqual(64, restored.Floors[0].Collections[0].PayloadSha256.Length, "payload hash is populated");
+
+        string json = Encoding.UTF8.GetString(bytes);
+        string tampered = json.Replace("(O)751", "(O)766", StringComparison.Ordinal);
+        Assert(tampered != json, "tamper fixture changed payload");
+        AssertThrows<InvalidDataException>(
+            () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(tampered)),
+            "payload tampering must be rejected");
     }
 
 }
