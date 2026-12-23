@@ -116,8 +116,27 @@ internal sealed class DungeonStateDocument
             if (typeName != "System.Boolean" && typeName != "System.Int32"
                 && typeName != "System.Single" && typeName != "System.String")
                 throw new InvalidDataException("unsupported xTile property value type at " + path + "/" + key + ": " + typeName);
-            if (values[key] == null && typeName != "System.String")
-                throw new InvalidDataException("only System.String xTile properties may have a null value at " + path + "/" + key);
+            string? value = values[key];
+            if (value == null)
+            {
+                if (typeName != "System.String")
+                    throw new InvalidDataException("only System.String xTile properties may have a null value at " + path + "/" + key);
+                continue;
+            }
+
+            // The DTO stores xTile values as invariant text plus their original CLR type.
+            // Validate the text against that type before accepting or hashing the document.
+            bool validValue = typeName switch
+            {
+                "System.String" => true,
+                "System.Boolean" => bool.TryParse(value, out _),
+                "System.Int32" => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _),
+                "System.Single" => float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                    && !float.IsNaN(number) && !float.IsInfinity(number),
+                _ => false
+            };
+            if (!validValue)
+                throw new InvalidDataException("xTile property value does not match its declared type at " + path + "/" + key + " (" + typeName + ")");
         }
 
         foreach (string key in types.Keys)
