@@ -566,11 +566,15 @@ internal static class GenerationVerifier
         {
             return Fail(result, "dynamic-location-invalid", "dynamic location counts are invalid");
         }
-        if (dynamicMode == GenerationFiles.DynamicSerializationMode && dynamicMineCount + dynamicVolcanoCount > 0)
+        if (dynamicMineCount + dynamicVolcanoCount > 0)
         {
-            if (KeyValueFile.Get(meta, "dynamicLocationsFile") != GenerationFiles.DynamicLocationsFileName)
-                return Fail(result, "dynamic-location-invalid", "generated-location sidecar filename is missing or unexpected");
-            string dynamicPath = Path.Combine(dir, GenerationFiles.DynamicLocationsFileName);
+            string expectedFile = dynamicMode == GenerationFiles.DynamicSerializationMode
+                ? GenerationFiles.DynamicLocationsFileName
+                : dynamicMode == GenerationFiles.LegacyDynamicSerializationMode
+                    ? GenerationFiles.LegacyDynamicLocationsFileName : string.Empty;
+            if (expectedFile.Length == 0 || KeyValueFile.Get(meta, "dynamicLocationsFile") != expectedFile)
+                return Fail(result, "dynamic-location-invalid", "generated-location sidecar mode or filename is unsupported");
+            string dynamicPath = Path.Combine(dir, expectedFile);
             if (!File.Exists(dynamicPath))
                 return Fail(result, "incomplete", "generated-location sidecar is missing");
             try
@@ -578,14 +582,46 @@ internal static class GenerationVerifier
                 FileStamp dynamicStamp = Hashing.StampFile(dynamicPath);
                 if (!StampMatches(meta, "dynamicLocations", dynamicStamp) || !StampMatches(ready, "dynamicLocations", dynamicStamp))
                     return Fail(result, "hash-mismatch", "generated-location sidecar size/SHA-256 does not match metadata");
-                XmlProbeResult dynamicProbe = XmlRootProbe.ProbeFile(dynamicPath);
-                if (!dynamicProbe.Ok || dynamicProbe.RootName != GenerationFiles.DataRootName || dynamicProbe.ElementCount <= 1)
-                    return Fail(result, "xml-invalid", "generated-location sidecar XML is invalid: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+                if (dynamicMode == GenerationFiles.DynamicSerializationMode)
+                {
+                    DungeonStateDocument document = DungeonStateDocument.Deserialize(File.ReadAllBytes(dynamicPath));
+                    if (document.SaveUniqueId != KeyValueFile.GetLong(meta, "uniqueId", 0)
+                        || !string.Equals(document.GameVersion, KeyValueFile.Get(meta, "gameVersion"), StringComparison.Ordinal))
+                        return Fail(result, "dto-identity-mismatch", "generated dungeon DTO save identity or game version does not match generation metadata");
+                    var expectedNames = new List<string>();
+                    for (int i = 0; i < dynamicMineCount; i++)
+                    {
+                        string name = KeyValueFile.Get(meta, "dynamicMine." + i.ToString(CultureInfo.InvariantCulture));
+                        if (string.IsNullOrWhiteSpace(name)) return Fail(result, "dynamic-location-invalid", "generated mine name metadata is incomplete");
+                        expectedNames.Add(name);
+                    }
+                    for (int i = 0; i < dynamicVolcanoCount; i++)
+                    {
+                        string name = KeyValueFile.Get(meta, "dynamicVolcano." + i.ToString(CultureInfo.InvariantCulture));
+                        if (string.IsNullOrWhiteSpace(name)) return Fail(result, "dynamic-location-invalid", "generated volcano name metadata is incomplete");
+                        expectedNames.Add(name);
+                    }
+                    string[] actualNames = document.Floors.Select(floor => floor.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+                    if (!expectedNames.OrderBy(name => name, StringComparer.Ordinal).SequenceEqual(actualNames, StringComparer.Ordinal)
+                        || document.Floors.Count(floor => floor.Kind == "mine") != dynamicMineCount
+                        || document.Floors.Count(floor => floor.Kind == "volcano") != dynamicVolcanoCount)
+                        return Fail(result, "dto-floor-mismatch", "generated dungeon DTO floors do not match the generation floor manifest");
+                }
+                else
+                {
+                    XmlProbeResult dynamicProbe = XmlRootProbe.ProbeFile(dynamicPath);
+                    if (!dynamicProbe.Ok || dynamicProbe.RootName != GenerationFiles.DataRootName || dynamicProbe.ElementCount <= 1)
+                        return Fail(result, "xml-invalid", "legacy generated-location sidecar XML is invalid: " + (dynamicProbe.Ok ? dynamicProbe.RootName : dynamicProbe.Error));
+                }
             }
             catch (Exception ex)
             {
-                return Fail(result, "io-error", "cannot read generated-location sidecar: " + ex.Message);
+                return Fail(result, "dynamic-sidecar-invalid", "cannot validate generated-location sidecar: " + ex.Message);
             }
+        }
+        else if (KeyValueFile.Get(meta, "dynamicLocationsFile").Length > 0 || KeyValueFile.Get(meta, "dynamicLocationsSize") != "0")
+        {
+            return Fail(result, "dynamic-location-invalid", "generation has a dungeon sidecar but no generated floors are recorded");
         }
 
         string ftmPath = FileOps.ResolveUnder(dir, FtmSidecarStore.ManifestRelPath);
