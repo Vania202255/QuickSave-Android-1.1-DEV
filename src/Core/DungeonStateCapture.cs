@@ -23,9 +23,11 @@ internal static class DungeonStateCapture
         "mineLevel", "netStonesLeftOnThisLevel", "netTileBeneathLadder", "netTileBeneathElevator",
         "netTileBeneathMushroomTree", "netIsSlimeArea", "netIsMonsterArea", "netIsTreasureRoom",
         "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
-        "rainbowLights", "isLightingDark", "isFogUp", "elevatorShouldDing", "level",
-        "generationSeed", "layoutIndex", "cooledLavaTiles", "dwarfGates", "shortcutOutUnlocked",
-        "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition"
+        "netElevatorLightSpot", "mapImageSource", "rainbowLights", "isLightingDark", "isFogUp",
+        "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
+        "generationSeed", "layoutIndex", "cooledLavaTiles", "dirtTiles", "shortcutOutUnlocked",
+        "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
+        "mapWidth", "mapHeight"
     };
 
     private static readonly string[] EntityMembers =
@@ -34,7 +36,8 @@ internal static class DungeonStateCapture
         "ParentSheetIndex", "bigCraftable", "IsRecipe", "Price", "Health", "MaxHealth",
         "StunTime", "FacingDirection", "facingDirection", "isSpawnedObject",
         "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature",
-        "flipped", "showNextIndex", "whichFloor", "netName"
+        "flipped", "showNextIndex", "whichFloor", "netName", "triggeredOpen",
+        "opened", "pressedSwitches", "gateIndex", "tilePosition", "localOpened", "localPressedSwitches"
     };
 
     private static readonly string[] NestedEntityMembers =
@@ -45,7 +48,7 @@ internal static class DungeonStateCapture
     private static readonly string[] CollectionNames =
     {
         "objects", "terrainFeatures", "resourceClumps", "largeTerrainFeatures",
-        "characters", "furniture", "debris", "doors", "interiorDoors", "warps"
+        "characters", "furniture", "debris", "doors", "interiorDoors", "warps", "dwarfGates"
     };
 
     public static DungeonStateDocument Capture(IEnumerable<GameLocation> locations)
@@ -97,7 +100,9 @@ internal static class DungeonStateCapture
         foreach (string name in ScalarNames)
         {
             object? value = ReadMember(location, name);
-            string? text = ToInvariantString(value);
+            string? text = value is IEnumerable && value is not string
+                ? JsonSerializer.Serialize(CaptureStructuredValue(value, 0))
+                : ToInvariantString(value);
             if (text != null)
                 floor.Scalars[name] = text;
         }
@@ -264,12 +269,11 @@ internal static class DungeonStateCapture
             if (text != null) payload[member] = text;
         }
 
-        object? modData = ReadMember(target, "modData");
-        if (modData is IEnumerable)
+        foreach (string dictionaryMember in new[] { "modData", "switches", "localSwitches" })
         {
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            CaptureProperties(modData, values);
-            payload["modData"] = values;
+            object? dictionary = ReadMember(target, dictionaryMember);
+            if (dictionary is IEnumerable && dictionary is not string)
+                payload[dictionaryMember] = CaptureStructuredValue(dictionary, depth + 1);
         }
 
         if (depth >= 4) return payload;
@@ -293,6 +297,53 @@ internal static class DungeonStateCapture
             }
         }
         return payload;
+    }
+
+    private static object? CaptureStructuredValue(object? value, int depth)
+    {
+        if (value == null) return null;
+        if (depth > 5) return "<depth-limit>";
+        string? scalar = value is string || value.GetType().IsPrimitive || value is decimal || value is Enum
+            ? Convert.ToString(value, CultureInfo.InvariantCulture)
+            : null;
+        if (scalar != null) return scalar;
+
+        object? x = ReadMember(value, "X");
+        object? y = ReadMember(value, "Y");
+        object? r = ReadMember(value, "R");
+        object? g = ReadMember(value, "G");
+        object? b = ReadMember(value, "B");
+        object? a = ReadMember(value, "A");
+        if (x != null && y != null)
+            return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
+        if (r != null && g != null && b != null && a != null)
+            return string.Join(",", new[] { r, g, b, a }.Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
+
+        if (value is IEnumerable enumerable && value is not string)
+        {
+            var dictionary = new SortedDictionary<string, object?>(StringComparer.Ordinal);
+            var list = new List<object?>();
+            bool sawPair = false;
+            foreach (object? entry in enumerable)
+            {
+                if (entry == null) { list.Add(null); continue; }
+                object? key = ReadMember(entry, "Key");
+                object? itemValue = ReadMember(entry, "Value");
+                if (key != null && itemValue != null)
+                {
+                    sawPair = true;
+                    dictionary[ToInvariantString(key) ?? dictionary.Count.ToString(CultureInfo.InvariantCulture)]
+                        = CaptureStructuredValue(itemValue, depth + 1);
+                }
+                else
+                {
+                    list.Add(CaptureStructuredValue(entry, depth + 1));
+                }
+            }
+            return sawPair ? dictionary : list;
+        }
+
+        return ToInvariantString(value);
     }
 
     private static void CaptureProperties(object? properties, Dictionary<string, string> output)
