@@ -7,12 +7,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.5.1-dev.1</Version>
-    <AssemblyVersion>1.5.0.0</AssemblyVersion>
-    <FileVersion>1.5.0.0</FileVersion>
-    <InformationalVersion>1.5.1-dev.1</InformationalVersion>
-    <Product>QuickSave Android 1.5.1 DTO migration safety build</Product>
-    <Description>Development safety build: unsafe generated-location XML is disabled pending DTO runtime adapters.</Description>
+    <Version>1.5.1-dev.2</Version>
+    <AssemblyVersion>1.5.1.0</AssemblyVersion>
+    <FileVersion>1.5.1.0</FileVersion>
+    <InformationalVersion>1.5.1-dev.2</InformationalVersion>
+    <Product>QuickSave Android 1.5.1 DTO capture development build</Product>
+    <Description>Development checkpoint: generated dungeon DTO capture is implemented, but transactional restore is not yet implemented.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
