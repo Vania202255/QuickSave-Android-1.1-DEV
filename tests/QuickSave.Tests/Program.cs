@@ -1603,6 +1603,25 @@ internal static class Program
         Assert(!wrongLayer.IsCompatible, "changed layer tile geometry is rejected");
 
         current.Layers[0].TileWidth = 64;
+
+        current.Layers[0].Visible = !saved.Layers[0].Visible;
+        DungeonMapCompatibilityResult wrongLayerVisibility = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongLayerVisibility.IsCompatible, "changed layer visibility is rejected");
+        Assert(wrongLayerVisibility.Mismatches.Any(x => x.Contains("visible", StringComparison.OrdinalIgnoreCase)), "layer visibility mismatch has a precise path");
+        current.Layers[0].Visible = saved.Layers[0].Visible;
+
+        current.Tilesheets[0].MarginWidth = saved.Tilesheets[0].MarginWidth + 1;
+        DungeonMapCompatibilityResult wrongSheetMargin = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongSheetMargin.IsCompatible, "changed tilesheet margin is rejected");
+        Assert(wrongSheetMargin.Mismatches.Any(x => x.Contains("marginWidth", StringComparison.Ordinal)), "tilesheet margin mismatch has a precise path");
+        current.Tilesheets[0].MarginWidth = saved.Tilesheets[0].MarginWidth;
+
+        current.Tilesheets[0].SpacingHeight = saved.Tilesheets[0].SpacingHeight + 1;
+        DungeonMapCompatibilityResult wrongSheetSpacing = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!wrongSheetSpacing.IsCompatible, "changed tilesheet spacing is rejected");
+        Assert(wrongSheetSpacing.Mismatches.Any(x => x.Contains("spacingHeight", StringComparison.Ordinal)), "tilesheet spacing mismatch has a precise path");
+        current.Tilesheets[0].SpacingHeight = saved.Tilesheets[0].SpacingHeight;
+
         current.Tilesheets.Clear();
         DungeonMapCompatibilityResult missingSheet = DungeonMapCompatibility.Compare(saved, current);
         Assert(!missingSheet.IsCompatible, "missing tilesheet is rejected");
