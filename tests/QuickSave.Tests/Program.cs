@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("xTile PropertyValue wrappers retain native CLR types", TestUnwrapXTilePropertyValue);
+        Run("xTile property bags capture native types instead of wrapper types", TestCaptureXTilePropertyTypes);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
@@ -1393,6 +1394,25 @@ internal static class Program
         AssertEqual(true, boolean, "xTile bool value");
         AssertEqual(42, integer, "xTile int value");
         AssertEqual(1.25f, single, "xTile float value");
+    }
+    private static void TestCaptureXTilePropertyTypes()
+    {
+        var properties = new PropertyCollection();
+        properties["Name"] = new PropertyValue("Stone");
+        properties["Solid"] = new PropertyValue(true);
+        properties["Index"] = new PropertyValue(42);
+        properties["Speed"] = new PropertyValue(1.25f);
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        DungeonStateCapture.CaptureProperties(properties, values, types);
+        AssertEqual("Stone", values["Name"], "captured string property");
+        AssertEqual("true", values["Solid"], "captured bool property");
+        AssertEqual("42", values["Index"], "captured int property");
+        AssertEqual("1.25", values["Speed"], "captured float property");
+        AssertEqual(typeof(string).FullName, types["Name"], "string property type");
+        AssertEqual(typeof(bool).FullName, types["Solid"], "bool property type");
+        AssertEqual(typeof(int).FullName, types["Index"], "int property type");
+        AssertEqual(typeof(float).FullName, types["Speed"], "float property type");
     }
     private static void TestDungeonTileIndexPropertyKey()
     {
