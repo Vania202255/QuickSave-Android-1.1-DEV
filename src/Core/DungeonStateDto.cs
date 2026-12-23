@@ -227,6 +227,34 @@ internal sealed class DungeonStateDocument
     }
 }
 
+
+/// <summary>Decodes xTile's reserved tile-index property keys stored in TileSheet.Properties.</summary>
+internal static class DungeonTileIndexPropertyKey
+{
+    private const string Prefix = "@TileIndex@";
+
+    public static bool TryParse(string? key, out int tileIndex, out string propertyName)
+    {
+        tileIndex = -1;
+        propertyName = string.Empty;
+        if (string.IsNullOrEmpty(key) || !key.StartsWith(Prefix, StringComparison.Ordinal))
+            return false;
+
+        string remainder = key.Substring(Prefix.Length);
+        int separator = remainder.IndexOf('@');
+        if (separator <= 0 || separator == remainder.Length - 1
+            || remainder.IndexOf('@', separator + 1) >= 0)
+            return false;
+
+        if (!int.TryParse(remainder.Substring(0, separator), NumberStyles.None,
+                CultureInfo.InvariantCulture, out tileIndex) || tileIndex < 0)
+            return false;
+
+        propertyName = remainder.Substring(separator + 1);
+        return propertyName.Length > 0;
+    }
+}
+
 internal sealed class DungeonFloorDto
 {
     public string Name { get; set; } = string.Empty;
