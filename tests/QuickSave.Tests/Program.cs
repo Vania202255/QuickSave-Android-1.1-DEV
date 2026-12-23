@@ -42,6 +42,7 @@ internal static class Program
         Run("load staging deletion requires exact ownership marker", TestLoadStagingOwnership);
         Run("generation build and verify includes runtime and dynamic location sidecar", TestGenerationVerify);
         Run("tampered generated-location sidecar is rejected", TestDynamicLocationSidecarTamper);
+        Run("re-signed dungeon DTO with wrong save identity is rejected", TestDynamicLocationDtoIdentityTamper);
         Run("legacy generation without runtime metadata remains loadable", TestLegacyGenerationVerify);
         Run("invalid runtime metadata is rejected", TestInvalidRuntimeMetadataRejected);
         Run("format 2 without runtime state is rejected", TestFormat2MissingRuntimeStateRejected);
@@ -575,6 +576,28 @@ internal static class Program
         AssertEqual("hash-mismatch", result.Code, "dynamic sidecar hash mismatch code");
     }
 
+    private static void TestDynamicLocationDtoIdentityTamper()
+    {
+        string dir = NewDir("dynamic-dto-identity");
+        GenerationBuild build = Build(Slot, "n-dto-identity", "t-dto-identity");
+        string genDir = Path.Combine(dir, "gen");
+        WriteStaging(genDir, build);
+        string sidecar = Path.Combine(genDir, GenerationFiles.DynamicLocationsFileName);
+        byte[] wrongIdentity = CreateTestDungeonDocument(saveId: 987654321).Serialize();
+        File.WriteAllBytes(sidecar, wrongIdentity);
+        Dictionary<string, string> meta = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.MetaFileName));
+        meta["dynamicLocationsSha256"] = Hashing.Sha256Hex(wrongIdentity);
+        meta["dynamicLocationsSize"] = wrongIdentity.LongLength.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.MetaFileName), KeyValueFile.SerializeToBytes(meta));
+        Dictionary<string, string> ready = KeyValueFile.ReadFile(Path.Combine(genDir, GenerationFiles.ReadyFileName));
+        ready["dynamicLocationsSha256"] = meta["dynamicLocationsSha256"];
+        ready["dynamicLocationsSize"] = meta["dynamicLocationsSize"];
+        ready["metaSha256"] = Hashing.Sha256Hex(File.ReadAllBytes(Path.Combine(genDir, GenerationFiles.MetaFileName)));
+        FileOps.WriteAllBytesDurable(Path.Combine(genDir, GenerationFiles.ReadyFileName), KeyValueFile.SerializeToBytes(ready));
+        GenerationVerifyResult result = GenerationVerifier.Verify(genDir, Slot);
+        Assert(!result.Ok, "DTO for a different save identity must be rejected");
+        AssertEqual("dto-identity-mismatch", result.Code, "wrong DTO save identity code");
+    }
     private static void TestLegacyGenerationVerify()
     {
         string dir = NewDir("legacy-runtime");
