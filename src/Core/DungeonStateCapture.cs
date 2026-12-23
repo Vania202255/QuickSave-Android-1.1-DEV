@@ -33,16 +33,24 @@ internal static class DungeonStateCapture
     private static readonly string[] EntityMembers =
     {
         "QualifiedItemId", "ItemId", "Name", "name", "Stack", "Quality", "Category",
-        "ParentSheetIndex", "bigCraftable", "IsRecipe", "Price", "Health", "MaxHealth",
-        "StunTime", "FacingDirection", "facingDirection", "isSpawnedObject",
-        "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature",
-        "flipped", "showNextIndex", "whichFloor", "netName", "triggeredOpen",
-        "opened", "pressedSwitches", "gateIndex", "tilePosition", "localOpened", "localPressedSwitches"
+        "ParentSheetIndex", "parentSheetIndex", "bigCraftable", "IsRecipe", "Price",
+        "Health", "MaxHealth", "health", "StunTime", "FacingDirection", "facingDirection",
+        "isSpawnedObject", "MinutesUntilReady", "minutesUntilReady", "readyForHarvest",
+        "growthStage", "daysUntilMature", "daysOfGrowth", "flipped", "showNextIndex",
+        "whichFloor", "netName", "triggeredOpen", "opened", "pressedSwitches", "gateIndex",
+        "tilePosition", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
+        "isHardModeMonster", "isPrismatic", "wasKilled", "isInvincible", "resilience",
+        "slipperiness", "treeType", "stump", "tapped", "fertilized", "hasSeed", "state",
+        "fertilizer", "wateringCan", "isFertilized", "soilType", "preserve", "preservedType",
+        "preservedParentSheetIndex", "preservedItemId", "preservedStack", "furniture_type",
+        "rotation", "currentRotation", "x", "y", "X", "Y", "TargetName", "TargetX",
+        "TargetY", "npcOnly", "flipFarmer", "locked", "open", "width", "height"
     };
 
     private static readonly string[] NestedEntityMembers =
     {
-        "Items", "items", "heldObject", "heldItems", "inventory", "attachments", "boots", "rings"
+        "Items", "items", "heldObject", "heldItems", "inventory", "attachments", "boots", "rings",
+        "item", "Item", "chunks", "Chunks"
     };
 
     private static readonly string[] CollectionNames =
