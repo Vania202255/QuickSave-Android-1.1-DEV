@@ -145,7 +145,7 @@ internal static class DungeonMapCompatibility
         return result;
     }
 
-    private static void CompareDictionary(string path, IDictionary<string, string?> saved, IDictionary<string, string?> current, List<string> mismatches)
+    private static void CompareDictionary<T>(string path, IDictionary<string, T> saved, IDictionary<string, T> current, List<string> mismatches)
     {
         if (saved == null || current == null)
         {
@@ -157,14 +157,14 @@ internal static class DungeonMapCompatibility
         {
             bool hasSaved = saved.TryGetValue(key, out string? a);
             bool hasCurrent = current.TryGetValue(key, out string? b);
-            if (!hasSaved || !hasCurrent || !string.Equals(a, b, StringComparison.Ordinal))
+            if (!hasSaved || !hasCurrent || !EqualityComparer<T>.Default.Equals(a!, b!))
                 mismatches.Add(path + "[" + key + "] differs");
         }
     }
 
-    private static void CompareNestedDictionary(
-        string path, IDictionary<int, Dictionary<string, string?>> saved,
-        IDictionary<int, Dictionary<string, string?>> current, List<string> mismatches)
+    private static void CompareNestedDictionary<T>(
+        string path, IDictionary<int, Dictionary<string, T>> saved,
+        IDictionary<int, Dictionary<string, T>> current, List<string> mismatches)
     {
         if (saved == null || current == null)
         {
