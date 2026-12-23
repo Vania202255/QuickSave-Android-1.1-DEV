@@ -132,7 +132,7 @@ internal sealed class DungeonStateDocument
             foreach (DungeonLayerDto layer in floor.Layers)
             {
                 if (layer == null || string.IsNullOrWhiteSpace(layer.Id) || layer.Width <= 0 || layer.Height <= 0
-                    || layer.Properties == null || layerSizes.ContainsKey(layer.Id))
+                    || layer.TileWidth <= 0 || layer.TileHeight <= 0 || layer.Properties == null || layerSizes.ContainsKey(layer.Id))
                     throw new InvalidDataException("invalid or duplicate layer metadata at " + floor.Name);
                 layerSizes.Add(layer.Id, layer);
             }
@@ -278,6 +278,9 @@ internal sealed class DungeonLayerDto
     public string Id { get; set; } = string.Empty;
     public int Width { get; set; }
     public int Height { get; set; }
+    public int TileWidth { get; set; }
+    public int TileHeight { get; set; }
+    public bool Visible { get; set; } = true;
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
