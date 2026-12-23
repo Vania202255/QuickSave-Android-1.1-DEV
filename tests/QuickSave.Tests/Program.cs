@@ -1458,6 +1458,16 @@ internal static class Program
         DungeonMapCompatibilityResult missingSheet = DungeonMapCompatibility.Compare(saved, current);
         Assert(!missingSheet.IsCompatible, "missing tilesheet is rejected");
 
+        current.Tilesheets.Add(new DungeonTilesheetDto { Id = "unexpected", ImageSource = "Mods/Extra/map", SheetWidth = 1, SheetHeight = 1, TileWidth = 16, TileHeight = 16 });
+        DungeonMapCompatibilityResult extraSheet = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!extraSheet.IsCompatible, "unexpected tilesheet is rejected");
+
+        current.Tilesheets.Clear();
+        current.Tilesheets.Add(new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, MarginWidth = 2, MarginHeight = 3, SpacingWidth = 1, SpacingHeight = 2, Properties = new Dictionary<string, string>(), TileIndexProperties = new Dictionary<int, Dictionary<string, string>>() });
+        current.Layers.Add(new DungeonLayerDto { Id = "Back", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64 });
+        DungeonMapCompatibilityResult duplicateLayer = DungeonMapCompatibility.Compare(saved, current);
+        Assert(!duplicateLayer.IsCompatible, "duplicate layer identity is rejected");
+
         AssertEqual("Maps\\Mines\\mine", saved.Tilesheets[0].ImageSource, "preflight does not mutate the saved DTO");
     }
 
