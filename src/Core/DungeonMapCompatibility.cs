@@ -73,8 +73,8 @@ internal static class DungeonMapCompatibility
             return;
         }
 
-        var savedById = saved.Where(x => x != null).ToDictionary(getId, StringComparer.Ordinal);
-        var currentById = current.Where(x => x != null).ToDictionary(getId, StringComparer.Ordinal);
+        var savedById = BuildIndex(saved, getId, label + ".saved", mismatches);
+        var currentById = BuildIndex(current, getId, label + ".runtime", mismatches);
 
         foreach (string id in savedById.Keys.Except(currentById.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
             mismatches.Add(label + "[" + id + "] missing from runtime map");
@@ -82,6 +82,29 @@ internal static class DungeonMapCompatibility
             mismatches.Add(label + "[" + id + "] is unexpected in runtime map");
         foreach (string id in savedById.Keys.Intersect(currentById.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
             compare(savedById[id], currentById[id], label + "[" + id + "]");
+    }
+
+    private static Dictionary<string, T> BuildIndex<T>(IList<T> items, Func<T, string> getId, string path, List<string> mismatches)
+    {
+        var result = new Dictionary<string, T>(StringComparer.Ordinal);
+        foreach (T item in items)
+        {
+            if (item == null)
+            {
+                mismatches.Add(path + " contains a null entry");
+                continue;
+            }
+
+            string id = getId(item);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                mismatches.Add(path + " contains an empty identity");
+                continue;
+            }
+            if (!result.TryAdd(id, item))
+                mismatches.Add(path + " contains duplicate identity '" + id + "'");
+        }
+        return result;
     }
 
     private static void CompareDictionary(string path, IDictionary<string, string> saved, IDictionary<string, string> current, List<string> mismatches)
