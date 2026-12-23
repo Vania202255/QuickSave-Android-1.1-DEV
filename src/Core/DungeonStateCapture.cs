@@ -63,7 +63,6 @@ internal static class DungeonStateCapture
         if (document.Floors.Count == 0)
             throw new InvalidOperationException("No generated dungeon floors were available for DTO capture.");
 
-        document.Validate();
         return document;
     }
 
