@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -32,8 +34,38 @@ internal sealed class DungeonStateDocument
 
     public byte[] Serialize()
     {
+        PopulatePayloadHashes();
         Validate();
         return JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
+    }
+
+    private void PopulatePayloadHashes()
+    {
+        if (Floors == null)
+            return;
+
+        foreach (DungeonFloorDto floor in Floors)
+        {
+            if (floor?.Collections == null)
+                continue;
+
+            foreach (DungeonEntityDto entity in floor.Collections)
+            {
+                if (entity == null || entity.Payload == null)
+                    continue;
+
+                entity.PayloadSha256 = ComputePayloadSha256(entity.Payload);
+            }
+        }
+    }
+
+    private static string ComputePayloadSha256(string payload)
+    {
+        using (SHA256 sha = SHA256.Create())
+        {
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(payload));
+            return BitConverter.ToString(digest).Replace("-", string.Empty).ToLowerInvariant();
+        }
     }
 
     public static DungeonStateDocument Deserialize(byte[] bytes)
@@ -82,6 +114,9 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid or duplicate entity record at " + floor.Name);
                 if (entity.Payload == null || entity.PayloadFormat != "xml-fragment" && entity.PayloadFormat != "json")
                     throw new InvalidDataException("invalid entity payload at " + floor.Name + "/" + entity.Key);
+                if (entity.PayloadSha256 == null || entity.PayloadSha256.Length != 64
+                    || !string.Equals(entity.PayloadSha256, ComputePayloadSha256(entity.Payload), StringComparison.Ordinal))
+                    throw new InvalidDataException("entity payload hash mismatch at " + floor.Name + "/" + entity.Key);
             }
 
             var tileKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -95,6 +130,8 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("duplicate map tile delta at " + floor.Name + ": " + key);
                 if (!tile.Removed && string.IsNullOrWhiteSpace(tile.TileSheetId))
                     throw new InvalidDataException("tile delta has no tilesheet identity at " + floor.Name + ": " + key);
+                if (tile.Properties == null)
+                    throw new InvalidDataException("tile delta properties are null at " + floor.Name + ": " + key);
             }
         }
     }
