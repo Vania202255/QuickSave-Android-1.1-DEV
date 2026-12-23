@@ -1,0 +1,54 @@
+# Generated dungeon state snapshot design (1.5.1)
+
+## Why the 1.5.0-test.2 sidecar failed
+
+The sidecar still serializes complete `MineShaft` / `VolcanoDungeon` instances as a `SaveGame` XML graph. During XML deserialization, the default `MineShaft` constructor creates its temporary xTile content manager but does not generate/load its map. The generated XML reader restores the `mapImageSource` NetString; its field-change callback immediately dereferences `base.Map.TileSheets[0]`. The current log proves the resulting `NullReferenceException` originates in `MineShaft.initNetFields` before any state-transfer code runs.
+
+Moving this XML read to SMAPI's `SaveAddedLocations` stage did not fix that constructor invariant. No more complete dungeon-location objects may be deserialized from XML.
+
+## Target architecture
+
+The durable format is a versioned, location-independent DTO document. It contains data, not live game objects:
+
+- Header: schema version, game version, save unique ID, capture time, expected floor names and per-floor hashes.
+- Floor identity: exact generated location name, kind (mine / volcano), numeric level, map asset path, map dimensions, layer names and tilesheet identities.
+- Floor runtime fields: explicit allow-listed primitive/value fields for the subclass (mine level, ladder/elevator positions and flags, mine-area flags, fog/lighting flags, map image source as inert text, volcano state).
+- Collections: one record per object, terrain feature, resource clump, large terrain feature, monster/NPC, furniture, door/interior door and debris entry. Each record carries stable collection key, runtime type ID, world/tile position, and a type-specific payload. Item payloads must preserve qualified ID, stack, quality, modData and item-specific fields.
+- Map delta: tile/layer coordinates, tile-sheet ID, tile index, flip/rotation, tile properties, map properties, and explicit removals. Tilesheets are referenced by identity; textures/maps are never serialized.
+- Compatibility: mod ID/version and content asset identity for custom types/assets. Unknown types/assets are preserved as opaque records where possible and reported as unsupported rather than silently discarded.
+
+## Restore sequence
+
+1. Verify generation hashes and DTO schema before touching the live world.
+2. Let vanilla/SMAPI load the save and create each generated floor with its own factory on the game thread (`MineShaft.GetMine`, `VolcanoDungeon.GetLevel`).
+3. Capture a rollback DTO of the newly generated target floor.
+4. Apply allow-listed scalar state only after the target map and tilesheets exist.
+5. Restore collections in dependency order: map/tile deltas; terrain/resource features; objects and furniture; characters/monsters; doors/warps; debris last. Never call generation/population routines after applying saved collections.
+6. Resolve item/entity payloads through a type registry and game content context. Reject a record if its runtime type or required asset cannot be resolved; keep the previous snapshot and rollback the target floor.
+7. Verify floor names, collection counts, stable keys, positions, item identities/properties, monster health/state, door/ladder state, and map delta digest. Report exact partial failures.
+
+## Important boundaries
+
+- The vanilla save graph remains unchanged and does not contain generated floors.
+- Do not serialize or deserialize a complete `MineShaft` or `VolcanoDungeon` instance.
+- Do not blindly copy an entire `NetFields` graph between unrelated location instances.
+- Do not restore by re-running random dungeon generation after saved state is applied.
+- Do not report full success when any required record was skipped.
+- Keep active/previous generations, integrity checks, staging, rollback, FTM sidecars and the user's existing Mods tree unchanged.
+- Exact map restoration requires a tested xTile tile-delta adapter. Until implemented and runtime-tested, the result must be explicitly partial.
+
+## Implementation gates
+
+A. Pure DTO schema + versioning + validation tests (no Stardew assemblies).
+B. Game-thread capture adapters for mine/volcano scalar fields and collections.
+C. xTile map delta capture/apply adapter, including tile properties and animated tiles.
+D. Entity/item payload registry with round-trip tests for vanilla and modded types.
+E. Transactional apply + rollback + detailed comparison report.
+F. Android runtime tests on Stardew 1.6.15.3 / SMAPI 4.3.2.5, first one mine floor, then two floors, then Skull Cavern and Volcano.
+G. Only after all gates pass, publish an install candidate. CI build/offline tests alone do not prove Android runtime restoration.
+
+## Source evidence reviewed
+
+- Decompiled Stardew 1.6 source: `MineShaft.initNetFields` attaches a `mapImageSource` change callback which accesses `base.Map.TileSheets[0]`; `GetMine(name)` constructs a fresh floor and calls `generateContents()`.
+- Stardew location/map documentation: a location is saved state; its map is a content asset reloaded when the save is loaded or the map changes.
+- SMAPI event docs: `SaveAddedLocations` means instances have been created but location save data has not yet been restored; `SaveLoadedLocations` is after that restore.
