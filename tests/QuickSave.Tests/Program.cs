@@ -1459,7 +1459,7 @@ internal static class Program
             () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(tampered)),
             "payload tampering must be rejected");
 
-        string mapTampered = json.Replace("LayerValue", "ChangedLayerValue", StringComparison.Ordinal);
+        string mapTampered = json.Replace("\\"mapWidth\\":64", "\\"mapWidth\\":65", StringComparison.Ordinal);
         Assert(mapTampered != json, "map tamper fixture changed layer property");
         AssertThrows<InvalidDataException>(
             () => DungeonStateDocument.Deserialize(Encoding.UTF8.GetBytes(mapTampered)),
