@@ -214,7 +214,7 @@ public sealed class ModEntry : Mod
         List<string> addedDetails = DescribeItems(addedItems, 20);
         List<string> removedDetails = DescribeItems(removedItems, 20);
         int added = SafeCount(addedItems), removed = SafeCount(removedItems);
-        int total = added + removed;
+        int total = added < 0 || removed < 0 ? -1 : added + removed;
         string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
         this.Record(message);
         lock (this.gate)
