@@ -114,6 +114,12 @@ internal sealed class DungeonStateDocument
                     throw new InvalidDataException("invalid tilesheet dimensions at " + floor.Name + "/" + sheet.Id);
                 if (sheet.TileIndexProperties == null)
                     throw new InvalidDataException("tilesheet tile-index properties are null at " + floor.Name + "/" + sheet.Id);
+                foreach (KeyValuePair<int, Dictionary<string, string>> indexProperties in sheet.TileIndexProperties)
+                {
+                    if (indexProperties.Key < 0 || indexProperties.Value == null
+                        || indexProperties.Value.Keys.Any(string.IsNullOrWhiteSpace))
+                        throw new InvalidDataException("invalid tile-index properties at " + floor.Name + "/" + sheet.Id);
+                }
             }
 
             var entityKeys = new HashSet<string>(StringComparer.Ordinal);
