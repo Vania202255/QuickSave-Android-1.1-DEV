@@ -106,6 +106,12 @@ internal sealed class DungeonLocationState
                     {
                         if (entry == null)
                             throw new InvalidOperationException("Null entry in " + location.NameOrUniqueName + "." + collectionName);
+                        object? entryValue = ReadMember(entry, "Value");
+                        object target = entryValue ?? entry;
+                        // FTM-managed entities are persisted by FTM's own _QuickSave sidecar.
+                        // Exclude them from this independent dungeon fingerprint on both save and post-DayStarted audit.
+                        if (TypeAudit.IsFtmType(target))
+                            continue;
                         count++;
                         tokens.Add(collectionName + "|" + DescribeEntry(entry));
                     }
