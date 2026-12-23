@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using QuickSave.Core;
+using xTile.ObjectModel;
 
 namespace QuickSave.Tests;
 
@@ -30,6 +31,7 @@ internal static class Program
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
+        Run("xTile PropertyValue wrappers retain native CLR types", TestUnwrapXTilePropertyValue);
         Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
@@ -1377,6 +1379,21 @@ internal static class Program
         AssertEqual("b1", GenerationVerifier.Verify(store.ActiveDir(SlotB), SlotB).Nonce, "slot B active untouched");
     }
 
+    private static void TestUnwrapXTilePropertyValue()
+    {
+        object? text = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue("Stone"));
+        object? boolean = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(true));
+        object? integer = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(42));
+        object? single = DungeonStateCapture.UnwrapXTilePropertyValue(new PropertyValue(1.25f));
+        AssertEqual(typeof(string), text?.GetType(), "xTile string native type");
+        AssertEqual(typeof(bool), boolean?.GetType(), "xTile bool native type");
+        AssertEqual(typeof(int), integer?.GetType(), "xTile int native type");
+        AssertEqual(typeof(float), single?.GetType(), "xTile float native type");
+        AssertEqual("Stone", text, "xTile string value");
+        AssertEqual(true, boolean, "xTile bool value");
+        AssertEqual(42, integer, "xTile int value");
+        AssertEqual(1.25f, single, "xTile float value");
+    }
     private static void TestDungeonTileIndexPropertyKey()
     {
         Assert(
