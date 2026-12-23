@@ -109,7 +109,7 @@ internal static class DungeonStateCapture
                 if (sheet == null) continue;
                 object? sheetSize = ReadMember(sheet, "SheetSize");
                 object? tileSize = ReadMember(sheet, "TileSize");
-                floor.Tilesheets.Add(new DungeonTilesheetDto
+                var sheetDto = new DungeonTilesheetDto
                 {
                     Id = ReadString(sheet, "Id") ?? string.Empty,
                     ImageSource = ReadString(sheet, "ImageSource") ?? string.Empty,
@@ -117,7 +117,9 @@ internal static class DungeonStateCapture
                     SheetHeight = ReadInt(sheetSize, "Height"),
                     TileWidth = ReadInt(tileSize, "Width"),
                     TileHeight = ReadInt(tileSize, "Height")
-                });
+                };
+                CaptureTileIndexProperties(ReadMember(sheet, "TileIndexProperties"), sheetDto.TileIndexProperties);
+                floor.Tilesheets.Add(sheetDto);
             }
         }
 
@@ -160,6 +162,7 @@ internal static class DungeonStateCapture
                 {
                     object? sheet = ReadMember(tile, "TileSheet");
                     delta.TileSheetId = ReadString(sheet, "Id") ?? string.Empty;
+                    delta.TileType = tile.GetType().FullName ?? tile.GetType().Name;
                     delta.TileIndex = ReadInt(tile, "TileIndex");
                     CaptureProperties(ReadMember(tile, "Properties"), delta.Properties);
                     floor.TileDeltas.Add(delta);
@@ -230,6 +233,25 @@ internal static class DungeonStateCapture
                 });
                 ordinal++;
             }
+        }
+    }
+
+    private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string>> output)
+    {
+        if (source is not IEnumerable entries) return;
+        int ordinal = 0;
+        foreach (object? entry in entries)
+        {
+            if (entry == null) { ordinal++; continue; }
+            object? key = ReadMember(entry, "Key");
+            object? value = ReadMember(entry, "Value");
+            int index = int.TryParse(ToInvariantString(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                ? parsed : ordinal;
+            var properties = new Dictionary<string, string>(StringComparer.Ordinal);
+            CaptureProperties(value ?? entry, properties);
+            if (properties.Count > 0)
+                output[index] = properties;
+            ordinal++;
         }
     }
 
