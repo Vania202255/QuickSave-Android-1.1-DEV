@@ -159,11 +159,14 @@ internal static class DungeonStateCapture
             string id = ReadString(layer, "Id") ?? string.Empty;
             int width = ReadInt(layer, "LayerWidth");
             int height = ReadInt(layer, "LayerHeight");
-            if (string.IsNullOrWhiteSpace(id) || width <= 0 || height <= 0)
+            int tileWidth = ReadInt(layer, "TileWidth");
+            int tileHeight = ReadInt(layer, "TileHeight");
+            bool visible = ReadBool(layer, "Visible", true);
+            if (string.IsNullOrWhiteSpace(id) || width <= 0 || height <= 0 || tileWidth <= 0 || tileHeight <= 0)
                 throw new InvalidOperationException("Invalid xTile layer metadata at " + floor.Name);
             floor.MapWidth = Math.Max(floor.MapWidth, width);
             floor.MapHeight = Math.Max(floor.MapHeight, height);
-            var layerDto = new DungeonLayerDto { Id = id, Width = width, Height = height };
+            var layerDto = new DungeonLayerDto { Id = id, Width = width, Height = height, TileWidth = tileWidth, TileHeight = tileHeight, Visible = visible };
             CaptureProperties(ReadMember(layer, "Properties"), layerDto.Properties);
             floor.Layers.Add(layerDto);
             layerRecords.Add((layer, id, width, height));
@@ -465,6 +468,12 @@ internal static class DungeonStateCapture
     {
         object? value = ReadMember(target, name);
         return long.TryParse(ToInvariantString(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out long result) ? result : 0L;
+    }
+
+    private static bool ReadBool(object? target, string name, bool fallback)
+    {
+        object? value = ReadMember(target, name);
+        return bool.TryParse(ToInvariantString(value), out bool result) ? result : fallback;
     }
 
     private static float ReadFloat(object? target, string name)
