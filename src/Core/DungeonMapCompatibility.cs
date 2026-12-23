@@ -21,6 +21,38 @@ internal sealed class DungeonMapCompatibilityResult
 
 internal static class DungeonMapCompatibility
 {
+    public static DungeonMapCompatibilityResult CompareDocuments(DungeonStateDocument saved, DungeonStateDocument current)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (current == null) throw new ArgumentNullException(nameof(current));
+
+        var mismatches = new List<string>();
+        CompareValue("document.schemaVersion", saved.SchemaVersion, current.SchemaVersion, mismatches);
+        CompareValue("document.gameVersion", saved.GameVersion, current.GameVersion, mismatches);
+        CompareValue("document.saveUniqueId", saved.SaveUniqueId, current.SaveUniqueId, mismatches);
+
+        if (saved.Floors == null || current.Floors == null)
+        {
+            mismatches.Add("document.floor collection missing");
+            return new DungeonMapCompatibilityResult(mismatches);
+        }
+
+        var savedFloors = BuildIndex(saved.Floors, x => x.Name, "saved floors", mismatches);
+        var currentFloors = BuildIndex(current.Floors, x => x.Name, "runtime floors", mismatches);
+        foreach (string name in savedFloors.Keys.Except(currentFloors.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
+            mismatches.Add("floor[" + name + "] missing from runtime document");
+        foreach (string name in currentFloors.Keys.Except(savedFloors.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
+            mismatches.Add("floor[" + name + "] is unexpected in runtime document");
+        foreach (string name in savedFloors.Keys.Intersect(currentFloors.Keys, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal))
+        {
+            DungeonMapCompatibilityResult floorResult = Compare(savedFloors[name], currentFloors[name]);
+            foreach (string mismatch in floorResult.Mismatches)
+                mismatches.Add("floor[" + name + "]." + mismatch);
+        }
+
+        return new DungeonMapCompatibilityResult(mismatches);
+    }
+
     public static DungeonMapCompatibilityResult Compare(DungeonFloorDto saved, DungeonFloorDto current)
     {
         if (saved == null) throw new ArgumentNullException(nameof(saved));
