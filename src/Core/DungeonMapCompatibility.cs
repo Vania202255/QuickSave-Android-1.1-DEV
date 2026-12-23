@@ -145,7 +145,7 @@ internal static class DungeonMapCompatibility
         return result;
     }
 
-    private static void CompareDictionary(string path, IDictionary<string, string> saved, IDictionary<string, string> current, List<string> mismatches)
+    private static void CompareDictionary(string path, IDictionary<string, string?> saved, IDictionary<string, string?> current, List<string> mismatches)
     {
         if (saved == null || current == null)
         {
@@ -163,8 +163,8 @@ internal static class DungeonMapCompatibility
     }
 
     private static void CompareNestedDictionary(
-        string path, IDictionary<int, Dictionary<string, string>> saved,
-        IDictionary<int, Dictionary<string, string>> current, List<string> mismatches)
+        string path, IDictionary<int, Dictionary<string, string?>> saved,
+        IDictionary<int, Dictionary<string, string?>> current, List<string> mismatches)
     {
         if (saved == null || current == null)
         {
