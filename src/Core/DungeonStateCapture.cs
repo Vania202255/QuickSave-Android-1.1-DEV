@@ -227,12 +227,14 @@ internal static class DungeonStateCapture
                         {
                             if (frame == null) continue;
                             object? frameSheet = ReadMember(frame, "TileSheet");
-                            delta.Frames.Add(new DungeonTileFrameDto
+                            var frameDto = new DungeonTileFrameDto
                             {
                                 TileSheetId = ReadString(frameSheet, "Id") ?? string.Empty,
                                 TileIndex = ReadInt(frame, "TileIndex"),
                                 BlendMode = ReadString(frame, "BlendMode") ?? string.Empty
-                            });
+                            };
+                            CaptureProperties(ReadMember(frame, "Properties"), frameDto.Properties, frameDto.PropertyTypes);
+                            delta.Frames.Add(frameDto);
                         }
                     }
                     CaptureProperties(ReadMember(tile, "Properties"), delta.Properties, delta.PropertyTypes);
@@ -313,7 +315,7 @@ internal static class DungeonStateCapture
         }
     }
 
-    private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string>> output, Dictionary<int, Dictionary<string, string>> typeOutput)
+    private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string?>> output, Dictionary<int, Dictionary<string, string>> typeOutput)
     {
         if (source is not IEnumerable entries) return;
         foreach (object? entry in entries)
@@ -323,17 +325,16 @@ internal static class DungeonStateCapture
             if (!DungeonTileIndexPropertyKey.TryParse(encodedKey, out int tileIndex, out string propertyName))
                 continue;
 
-            string? propertyValue = ToInvariantString(ReadMember(entry, "Value"));
-            if (propertyValue == null) continue;
-            if (!output.TryGetValue(tileIndex, out Dictionary<string, string>? properties))
+            object? rawValue = ReadMember(entry, "Value");
+            string? propertyValue = ToInvariantString(rawValue);
+            if (!output.TryGetValue(tileIndex, out Dictionary<string, string?>? properties))
             {
-                properties = new Dictionary<string, string>(StringComparer.Ordinal);
+                properties = new Dictionary<string, string?>(StringComparer.Ordinal);
                 output.Add(tileIndex, properties);
             }
             properties[propertyName] = propertyValue;
-            object? rawValue = ReadMember(entry, "Value");
-            string? typeName = rawValue?.GetType().FullName;
-            if (string.IsNullOrWhiteSpace(typeName))
+            string? typeName = rawValue?.GetType().FullName ?? "System.String";
+            if (rawValue != null && string.IsNullOrWhiteSpace(typeName))
                 throw new InvalidOperationException("Unable to determine xTile property type at tile index " + tileIndex.ToString(CultureInfo.InvariantCulture));
             if (!typeOutput.TryGetValue(tileIndex, out Dictionary<string, string>? propertyTypes))
             {
@@ -428,7 +429,7 @@ internal static class DungeonStateCapture
                 if (entry == null) { list.Add(null); continue; }
                 object? key = ReadMember(entry, "Key");
                 object? itemValue = ReadMember(entry, "Value");
-                if (key != null && itemValue != null)
+                if (key != null)
                 {
                     sawPair = true;
                     dictionary[ToInvariantString(key) ?? dictionary.Count.ToString(CultureInfo.InvariantCulture)]
@@ -445,20 +446,20 @@ internal static class DungeonStateCapture
         return ToInvariantString(value);
     }
 
-    private static void CaptureProperties(object? properties, Dictionary<string, string> output, Dictionary<string, string> typeOutput)
+    private static void CaptureProperties(object? properties, Dictionary<string, string?> output, Dictionary<string, string> typeOutput)
     {
         if (properties is not IEnumerable entries) return;
         foreach (object? entry in entries)
         {
             if (entry == null) continue;
             string? key = ToInvariantString(ReadMember(entry, "Key"));
-            string? value = ToInvariantString(ReadMember(entry, "Value"));
-            if (key != null && value != null
-                && !key.StartsWith("@TileIndex@", StringComparison.Ordinal))
+            object? rawValue = ReadMember(entry, "Value");
+            string? value = ToInvariantString(rawValue);
+            if (key != null && !key.StartsWith("@TileIndex@", StringComparison.Ordinal))
             {
-                object? rawValue = ReadMember(entry, "Value");
-                string? typeName = rawValue?.GetType().FullName;
-                if (string.IsNullOrWhiteSpace(typeName))
+                // xTile PropertyValue permits a null string. Preserve a present-null key.
+                string? typeName = rawValue?.GetType().FullName ?? "System.String";
+                if (rawValue != null && string.IsNullOrWhiteSpace(typeName))
                     throw new InvalidOperationException("Unable to determine xTile property type for " + key);
                 output[key] = value;
                 typeOutput[key] = typeName;
