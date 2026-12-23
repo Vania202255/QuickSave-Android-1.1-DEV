@@ -26,6 +26,8 @@ public sealed class ModEntry : Mod
     private readonly List<string> worldChangeDetails = new();
     private readonly DateTime startedUtc = DateTime.UtcNow;
     private LocationStateRecorder? locationRecorder;
+    private bool pendingAdaptiveReport;
+    private DateTime lastAdaptiveReportUtc = DateTime.MinValue;
 
     public override void Entry(IModHelper helper)
     {
@@ -58,7 +60,7 @@ public sealed class ModEntry : Mod
         helper.Events.Multiplayer.ModMessageReceived += this.OnModMessageReceived;
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
-        this.Monitor.Log("Passive diagnostics 1.1 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
+        this.Monitor.Log("Adaptive balanced diagnostics 1.3 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
     }
 
     private void OnGameLaunched(object? s, GameLaunchedEventArgs e) => this.Record("GameLaunched");
@@ -87,6 +89,18 @@ public sealed class ModEntry : Mod
         string location = Context.IsWorldReady ? (Game1.currentLocation?.NameOrUniqueName ?? "unknown") : "title-screen";
         string clock = Context.IsWorldReady ? Game1.timeOfDay.ToString() : "n/a";
         this.Record("Runtime heartbeat: location=" + location + "; time=" + clock + "; tick=" + e.Ticks);
+        bool writeAdaptive = false;
+        lock (this.gate)
+        {
+            if (this.pendingAdaptiveReport && DateTime.UtcNow - this.lastAdaptiveReportUtc >= TimeSpan.FromSeconds(60))
+            {
+                this.pendingAdaptiveReport = false;
+                this.lastAdaptiveReportUtc = DateTime.UtcNow;
+                writeAdaptive = true;
+            }
+        }
+        if (writeAdaptive)
+            this.WriteReport("adaptive-suspicious-change");
     }
 
     private void OnUpdateTicked(object? s, UpdateTickedEventArgs e)
@@ -166,16 +180,41 @@ public sealed class ModEntry : Mod
         => this.RecordWorldChange("LARGE_TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added.Count(), e.Removed.Count(), e.IsCurrentLocation);
 
     private void OnInventoryChanged(object? s, InventoryChangedEventArgs e)
-        => this.Record("InventoryChanged: added=" + e.Added.Count() + "; removed=" + e.Removed.Count() + "; quantityChanged=" + e.QuantityChanged.Count());
+    {
+        int added = e.Added.Count(), removed = e.Removed.Count(), changed = e.QuantityChanged.Count();
+        this.Record("InventoryChanged: added=" + added + "; removed=" + removed + "; quantityChanged=" + changed);
+        if (removed >= 8)
+            this.MarkAdaptiveSuspicion("large inventory removal count=" + removed);
+    }
 
     private void OnModMessageReceived(object? s, ModMessageReceivedEventArgs e)
         => this.Record("ModMessageReceived: from=" + e.FromModID + "; type=" + e.Type);
 
     private void RecordWorldChange(string kind, string? location, int added, int removed, bool current)
     {
+        int total = added + removed;
         string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
         this.Record(message);
         lock (this.gate) this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | " + message);
+
+        // Conservative thresholds flag unusual bursts for a richer report.
+        // They are indicators only; large mod-driven spawns can be legitimate.
+        bool suspicious = (kind == "OBJECT" && total >= 8)
+            || (kind == "NPC" && total >= 6)
+            || (kind == "BUILDING" && total >= 3)
+            || (kind == "TERRAIN_FEATURE" && total >= 12)
+            || (kind == "DEBRIS" && total >= 20)
+            || (kind == "FURNITURE" && total >= 8)
+            || (kind == "LARGE_TERRAIN_FEATURE" && total >= 8);
+        if (suspicious)
+            this.MarkAdaptiveSuspicion(kind + " burst in " + (location ?? "unknown") + " added=" + added + " removed=" + removed);
+    }
+
+    private void MarkAdaptiveSuspicion(string detail)
+    {
+        this.Record("ADAPTIVE_SUSPICION: " + detail);
+        lock (this.gate)
+            this.pendingAdaptiveReport = true;
     }
 
     private void Increment(string key)
@@ -185,15 +224,22 @@ public sealed class ModEntry : Mod
     {
         lock (this.gate)
         {
-            this.Increment(item);
-            if (this.timeline.Count < MaxTimelineEntries)
-                this.timeline.Add(DateTime.UtcNow.ToString("O") + " | " + item);
+            string counterKey = item;
+            int separator = item.IndexOf(':');
+            if (separator <= 0) separator = item.IndexOf(' ');
+            if (separator > 0) counterKey = item.Substring(0, separator);
+            this.Increment(counterKey);
+            if (this.timeline.Count >= MaxTimelineEntries)
+                this.timeline.RemoveAt(0);
+            this.timeline.Add(DateTime.UtcNow.ToString("O") + " | " + item);
         }
     }
 
     private void AddBounded(List<string> list, string item)
     {
-        if (list.Count < MaxTimelineEntries) list.Add(item);
+        if (list.Count >= MaxTimelineEntries)
+            list.RemoveAt(0);
+        list.Add(item);
     }
 
     private void OnProcessExit(object? s, EventArgs e) => this.WriteReport("process-exit");
@@ -217,7 +263,9 @@ public sealed class ModEntry : Mod
 
         try
         {
-            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.1");
+            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.3 — BALANCED ADAPTIVE");
+            b.AppendLine("Collection mode: balanced background sampling + adaptive evidence capture on suspicious bursts.");
+            b.AppendLine("Adaptive thresholds are heuristics, not proof of a mod fault; legitimate mass spawns may trigger them.");
             b.AppendLine("Report trigger: " + reason);
             b.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
             b.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
@@ -267,7 +315,7 @@ public sealed class ModEntry : Mod
             foreach (string line in worldSnapshot) b.AppendLine(line);
             b.AppendLine();
             b.AppendLine("=== LOCATION STATE SNAPSHOTS (bounded, read-only) ===");
-            b.AppendLine("Captures loaded/current location state at load, warp, world-list changes, and every 10 seconds.");
+            b.AppendLine("Captures loaded/current location state at load and warp; background sample every 30 seconds; larger world-change bursts trigger an extra snapshot. Snapshot storage is bounded by count and character budget.");
             if (this.locationRecorder != null)
                 foreach (string line in this.locationRecorder.GetSnapshot()) b.AppendLine(line);
             b.AppendLine();
