@@ -1388,6 +1388,9 @@ internal static class Program
         AssertEqual(2, restored.Floors[0].Tilesheets[0].SpacingHeight, "tilesheet vertical spacing round-trips");
         AssertEqual("LayerValue", restored.Floors[0].Layers[0].Properties["LayerProp"], "layer properties round-trip");
         AssertEqual("SheetValue", restored.Floors[0].Tilesheets[0].Properties["SheetProp"], "tilesheet properties round-trip");
+        restored.Floors[0].Tilesheets[0].SpacingWidth = -1;
+        AssertThrows<InvalidDataException>(() => restored.Validate(), "negative tilesheet spacing must be rejected");
+        restored.Floors[0].Tilesheets[0].SpacingWidth = 1;
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
     }
