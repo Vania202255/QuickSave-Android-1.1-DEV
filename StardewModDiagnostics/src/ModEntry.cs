@@ -196,7 +196,7 @@ public sealed class ModEntry : Mod
 
     private void OnInventoryChanged(object? s, InventoryChangedEventArgs e)
     {
-        int added = e.Added.Count(), removed = e.Removed.Count(), changed = e.QuantityChanged.Count();
+        int added = SafeCount(e.Added), removed = SafeCount(e.Removed), changed = SafeCount(e.QuantityChanged);
         this.Record("InventoryChanged: added=" + added + "; removed=" + removed + "; quantityChanged=" + changed);
         lock (this.gate)
         {
@@ -213,7 +213,7 @@ public sealed class ModEntry : Mod
     {
         List<string> addedDetails = DescribeItems(addedItems, 20);
         List<string> removedDetails = DescribeItems(removedItems, 20);
-        int added = addedItems.Cast<object?>().Count(), removed = removedItems.Cast<object?>().Count();
+        int added = SafeCount(addedItems), removed = SafeCount(removedItems);
         int total = added + removed;
         string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
         this.Record(message);
@@ -231,6 +231,18 @@ public sealed class ModEntry : Mod
             || (kind == "LARGE_TERRAIN_FEATURE" && total >= 8);
         if (suspicious)
             this.MarkAdaptiveSuspicion(kind + " burst in " + (location ?? "unknown") + " added=" + added + " removed=" + removed);
+    }
+
+    private static int SafeCount(IEnumerable items)
+    {
+        try
+        {
+            if (items is ICollection collection) return collection.Count;
+            int count = 0;
+            foreach (object? ignored in items) count++;
+            return count;
+        }
+        catch { return -1; }
     }
 
     private static List<string> DescribeItems(IEnumerable items, int limit)
