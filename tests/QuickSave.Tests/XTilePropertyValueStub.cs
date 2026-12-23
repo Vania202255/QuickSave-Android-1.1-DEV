@@ -14,6 +14,7 @@ public sealed class PropertyValue
     public PropertyValue(bool value) => this.m_value = value;
     public PropertyValue(int value) => this.m_value = value;
     public PropertyValue(float value) => this.m_value = value;
+    public PropertyValue(object value) => this.m_value = value;
 
     public override string ToString() => Convert.ToString(this.m_value, CultureInfo.InvariantCulture) ?? string.Empty;
 }
