@@ -134,7 +134,11 @@ internal static class DungeonStateCapture
                     SheetWidth = ReadInt(sheetSize, "Width"),
                     SheetHeight = ReadInt(sheetSize, "Height"),
                     TileWidth = ReadInt(tileSize, "Width"),
-                    TileHeight = ReadInt(tileSize, "Height")
+                    TileHeight = ReadInt(tileSize, "Height"),
+                    MarginWidth = ReadInt(sheet, "MarginWidth"),
+                    MarginHeight = ReadInt(sheet, "MarginHeight"),
+                    SpacingWidth = ReadInt(sheet, "SpacingWidth"),
+                    SpacingHeight = ReadInt(sheet, "SpacingHeight")
                 };
                 CaptureProperties(ReadMember(sheet, "Properties"), sheetDto.Properties);
                 CaptureTileIndexProperties(ReadMember(sheet, "Properties"), sheetDto.TileIndexProperties);
