@@ -1329,12 +1329,12 @@ internal static class Program
                     MapHeight = 64,
                     Layers = new List<DungeonLayerDto>
                     {
-                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64 },
+                        new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, Properties = new Dictionary<string, string> { ["LayerProp"] = "LayerValue" } },
                         new DungeonLayerDto { Id = "Back", Width = 64, Height = 64 }
                     },
                     Tilesheets = new List<DungeonTilesheetDto>
                     {
-                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, TileIndexProperties = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "Stone" } } }
+                        new DungeonTilesheetDto { Id = "mine", ImageSource = "Maps\\Mines\\mine", SheetWidth = 16, SheetHeight = 16, TileWidth = 16, TileHeight = 16, Properties = new Dictionary<string, string> { ["SheetProp"] = "SheetValue" }, TileIndexProperties = new Dictionary<int, Dictionary<string, string>> { [124] = new Dictionary<string, string> { ["Type"] = "Stone" } } }
                     },
                     Scalars = new Dictionary<string, string>(StringComparer.Ordinal) { ["mapImageSource"] = "Maps\\Mines\\mine" },
                     Collections = new List<DungeonEntityDto>
@@ -1359,6 +1359,8 @@ internal static class Program
         AssertEqual(2, restored.Floors[0].TileDeltas[1].Frames.Count, "animated tile frames round-trip");
         AssertEqual(120L, restored.Floors[0].TileDeltas[1].FrameInterval, "animated tile frame interval round-trips");
         AssertEqual("Stone", restored.Floors[0].Tilesheets[0].TileIndexProperties[124]["Type"], "tile-index properties round-trip");
+        AssertEqual("LayerValue", restored.Floors[0].Layers[0].Properties["LayerProp"], "layer properties round-trip");
+        AssertEqual("SheetValue", restored.Floors[0].Tilesheets[0].Properties["SheetProp"], "tilesheet properties round-trip");
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
     }
