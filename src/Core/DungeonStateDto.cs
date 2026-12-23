@@ -148,8 +148,9 @@ internal sealed class DungeonStateDocument
             {
                 if (sheet == null || string.IsNullOrWhiteSpace(sheet.Id) || !tilesheetIds.Add(sheet.Id))
                     throw new InvalidDataException("invalid or duplicate tilesheet identity at " + floor.Name);
-                if (sheet.SheetWidth <= 0 || sheet.SheetHeight <= 0 || sheet.TileWidth <= 0 || sheet.TileHeight <= 0)
-                    throw new InvalidDataException("invalid tilesheet dimensions at " + floor.Name + "/" + sheet.Id);
+                if (sheet.SheetWidth <= 0 || sheet.SheetHeight <= 0 || sheet.TileWidth <= 0 || sheet.TileHeight <= 0
+                    || sheet.MarginWidth < 0 || sheet.MarginHeight < 0 || sheet.SpacingWidth < 0 || sheet.SpacingHeight < 0)
+                    throw new InvalidDataException("invalid tilesheet dimensions, margin, or spacing at " + floor.Name + "/" + sheet.Id);
                 if (sheet.TileIndexProperties == null || sheet.Properties == null)
                     throw new InvalidDataException("tilesheet properties are null at " + floor.Name + "/" + sheet.Id);
                 tilesheetsById.Add(sheet.Id, sheet);
@@ -288,6 +289,10 @@ internal sealed class DungeonTilesheetDto
     public int SheetHeight { get; set; }
     public int TileWidth { get; set; }
     public int TileHeight { get; set; }
+    public int MarginWidth { get; set; }
+    public int MarginHeight { get; set; }
+    public int SpacingWidth { get; set; }
+    public int SpacingHeight { get; set; }
     public Dictionary<string, string> Properties { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public Dictionary<int, Dictionary<string, string>> TileIndexProperties { get; set; }
         = new Dictionary<int, Dictionary<string, string>>();
