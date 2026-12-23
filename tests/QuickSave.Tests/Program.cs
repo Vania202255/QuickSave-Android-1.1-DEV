@@ -1374,6 +1374,20 @@ internal static class Program
                 }
             }
         };
+        document.Floors[0].MapProperties["NullMapProp"] = null;
+        document.Floors[0].MapPropertyTypes["NullMapProp"] = "System.String";
+        document.Floors[0].Layers[0].Properties["NullLayerProp"] = null;
+        document.Floors[0].Layers[0].PropertyTypes["NullLayerProp"] = "System.String";
+        document.Floors[0].Tilesheets[0].Properties["NullSheetProp"] = null;
+        document.Floors[0].Tilesheets[0].PropertyTypes["NullSheetProp"] = "System.String";
+        document.Floors[0].Tilesheets[0].TileIndexProperties[124]["NullType"] = null;
+        document.Floors[0].Tilesheets[0].TileIndexPropertyTypes[124]["NullType"] = "System.String";
+        document.Floors[0].TileDeltas[0].Properties["NullAction"] = null;
+        document.Floors[0].TileDeltas[0].PropertyTypes["NullAction"] = "System.String";
+        document.Floors[0].TileDeltas[1].Frames[0].Properties["@Flip"] = "1";
+        document.Floors[0].TileDeltas[1].Frames[0].PropertyTypes["@Flip"] = "System.String";
+        document.Floors[0].TileDeltas[1].Frames[0].Properties["NullFrameProp"] = null;
+        document.Floors[0].TileDeltas[1].Frames[0].PropertyTypes["NullFrameProp"] = "System.String";
         byte[] bytes = document.Serialize();
         DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
         AssertEqual(1, restored.Floors.Count, "one floor round-trips");
@@ -1383,6 +1397,13 @@ internal static class Program
         AssertEqual("xTile.Tiles.StaticTile", restored.Floors[0].TileDeltas[0].TileType, "tile runtime type round-trips");
         AssertEqual(2, restored.Floors[0].TileDeltas[1].Frames.Count, "animated tile frames round-trip");
         AssertEqual(120L, restored.Floors[0].TileDeltas[1].FrameInterval, "animated tile frame interval round-trips");
+        Assert(restored.Floors[0].MapProperties.ContainsKey("NullMapProp") && restored.Floors[0].MapProperties["NullMapProp"] == null, "null map property remains present");
+        Assert(restored.Floors[0].Layers[0].Properties.ContainsKey("NullLayerProp") && restored.Floors[0].Layers[0].Properties["NullLayerProp"] == null, "null layer property remains present");
+        Assert(restored.Floors[0].Tilesheets[0].Properties.ContainsKey("NullSheetProp") && restored.Floors[0].Tilesheets[0].Properties["NullSheetProp"] == null, "null tilesheet property remains present");
+        Assert(restored.Floors[0].Tilesheets[0].TileIndexProperties[124].ContainsKey("NullType") && restored.Floors[0].Tilesheets[0].TileIndexProperties[124]["NullType"] == null, "null tile-index property remains present");
+        Assert(restored.Floors[0].TileDeltas[0].Properties.ContainsKey("NullAction") && restored.Floors[0].TileDeltas[0].Properties["NullAction"] == null, "null tile property remains present");
+        AssertEqual("1", restored.Floors[0].TileDeltas[1].Frames[0].Properties["@Flip"], "animated frame transform property round-trips");
+        Assert(restored.Floors[0].TileDeltas[1].Frames[0].Properties.ContainsKey("NullFrameProp") && restored.Floors[0].TileDeltas[1].Frames[0].Properties["NullFrameProp"] == null, "null animated frame property remains present");
         AssertEqual("Stone", restored.Floors[0].Tilesheets[0].TileIndexProperties[124]["Type"], "tile-index properties round-trip");
         AssertEqual(2, restored.Floors[0].Tilesheets[0].MarginWidth, "tilesheet horizontal margin round-trips");
         AssertEqual(3, restored.Floors[0].Tilesheets[0].MarginHeight, "tilesheet vertical margin round-trips");
@@ -1399,6 +1420,9 @@ internal static class Program
         restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.Int32";
         AssertThrows<InvalidDataException>(() => restored.Validate(), "property type metadata with a changed type must be rejected");
         restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.String";
+        restored.Floors[0].Layers[0].PropertyTypes["NullLayerProp"] = "System.Int32";
+        AssertThrows<InvalidDataException>(() => restored.Validate(), "null values must be rejected for non-string xTile types");
+        restored.Floors[0].Layers[0].PropertyTypes["NullLayerProp"] = "System.String";
         restored.Floors[0].Layers[0].PropertyTypes.Remove("LayerProp");
         AssertThrows<InvalidDataException>(() => restored.Validate(), "missing property type metadata must be rejected");
         restored.Floors[0].Layers[0].PropertyTypes["LayerProp"] = "System.String";
