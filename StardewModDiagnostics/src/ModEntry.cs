@@ -213,7 +213,7 @@ public sealed class ModEntry : Mod
     {
         List<string> addedDetails = DescribeItems(addedItems, 20);
         List<string> removedDetails = DescribeItems(removedItems, 20);
-        int added = addedDetails.Count, removed = removedDetails.Count;
+        int added = addedItems.Cast<object?>().Count(), removed = removedItems.Cast<object?>().Count();
         int total = added + removed;
         string message = kind + " changed in " + (location ?? "unknown") + ": added=" + added + "; removed=" + removed + "; current=" + current;
         this.Record(message);
@@ -249,7 +249,7 @@ public sealed class ModEntry : Mod
                 string type = value?.GetType().Name ?? "null";
                 string name = ReadMember(value, "Name") ?? ReadMember(value, "DisplayName") ?? ReadMember(value, "NameOrUniqueName") ?? "";
                 string id = ReadMember(value, "QualifiedItemId") ?? ReadMember(value, "ParentSheetIndex") ?? ReadMember(value, "Id") ?? "";
-                string tile = ReadMember(value, "TileLocation") ?? ReadMember(key, "ToString") ?? "";
+                string tile = ReadMember(value, "TileLocation") ?? (key == null ? "" : Convert.ToString(key, System.Globalization.CultureInfo.InvariantCulture) ?? "");
                 string stack = ReadMember(value, "Stack") ?? "";
                 string quality = ReadMember(value, "Quality") ?? "";
                 result.Add(type + (name.Length > 0 ? " name=" + CleanValue(name) : "")
