@@ -29,6 +29,24 @@ internal static class DungeonFactoryTransaction
         DungeonCollectionSnapshot<Microsoft.Xna.Framework.Rectangle> originalVolcanoSetPieces =
             DungeonCollectionSnapshot<Microsoft.Xna.Framework.Rectangle>.Capture(VolcanoDungeon.setPieceAreas);
 
+        // MineShaft.loadLevel can advance the Desert Festival's deepest-level tracker
+        // and the team's Calico Egg rating while merely reconstructing a floor.
+        FieldInfo festivalDepthField = typeof(MineShaft).GetField(
+            "deepestLevelOnCurrentDesertFestivalRun", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(MineShaft).FullName, "deepestLevelOnCurrentDesertFestivalRun");
+        int originalFestivalDepth = Convert.ToInt32(festivalDepthField.GetValue(null),
+            System.Globalization.CultureInfo.InvariantCulture);
+        object team = Game1.player?.team
+            ?? throw new InvalidOperationException("The active farmer team is unavailable during dungeon factory restore.");
+        object ratingField = DungeonReflection.ReadMember(team, "calicoEggSkullCavernRating")
+            ?? throw new MissingMemberException(team.GetType().FullName, "calicoEggSkullCavernRating");
+        PropertyInfo ratingValueProperty = ratingField.GetType().GetProperty("Value",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new MissingMemberException(ratingField.GetType().FullName, "Value");
+        if (!ratingValueProperty.CanRead || !ratingValueProperty.CanWrite)
+            throw new InvalidOperationException("The Calico Egg rating field cannot be safely snapshotted.");
+        object? originalCalicoRating = ratingValueProperty.GetValue(ratingField);
+
         try
         {
             // Factory calls may consume Game1.random. Give them a deterministic private
@@ -81,6 +99,11 @@ internal static class DungeonFactoryTransaction
             // last reconstructed floor's rectangles globally active leaks one floor's
             // layout into later generation work.
             originalVolcanoSetPieces.Restore(VolcanoDungeon.setPieceAreas);
+
+            // Floor reconstruction is not player progression: undo any festival reward
+            // bookkeeping performed by MineShaft.loadLevel.
+            festivalDepthField.SetValue(null, originalFestivalDepth);
+            ratingValueProperty.SetValue(ratingField, originalCalicoRating);
         }
     }
 
