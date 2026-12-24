@@ -78,9 +78,14 @@ internal static class DungeonEntityRestorePlanner
             bool positionChanged = expected.PositionX != current.PositionX || expected.PositionY != current.PositionY
                 || expected.TileX != current.TileX || expected.TileY != current.TileY;
             bool payloadChanged = !string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal);
-            bool networkStateChanged = !string.Equals(expected.NetworkStateFormat, current.NetworkStateFormat, StringComparison.Ordinal)
-                || !string.Equals(expected.NetworkStateSchema, current.NetworkStateSchema, StringComparison.Ordinal)
-                || !string.Equals(expected.NetworkStateSha256, current.NetworkStateSha256, StringComparison.Ordinal);
+            bool savedHasNetworkState = !string.IsNullOrEmpty(expected.NetworkStateFormat);
+            bool currentHasNetworkState = !string.IsNullOrEmpty(current.NetworkStateFormat);
+            if (savedHasNetworkState != currentHasNetworkState)
+                throw new NotSupportedException("NetFields capture availability changed between snapshot and factory output at " + key);
+            bool networkStateChanged = savedHasNetworkState
+                && (!string.Equals(expected.NetworkStateFormat, current.NetworkStateFormat, StringComparison.Ordinal)
+                    || !string.Equals(expected.NetworkStateSchema, current.NetworkStateSchema, StringComparison.Ordinal)
+                    || !string.Equals(expected.NetworkStateSha256, current.NetworkStateSha256, StringComparison.Ordinal));
             if (positionChanged && !adapter.AllowsPositionDelta)
                 throw new InvalidOperationException("Dungeon entity position changed at " + key);
             if (DungeonEntityStableIdentity.IsListIndex(expected.Key)
