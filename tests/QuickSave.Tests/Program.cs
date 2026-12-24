@@ -33,6 +33,7 @@ internal static class Program
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
+        Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
@@ -1566,8 +1567,9 @@ internal static class Program
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
     {
         public string Collection => "objects";
-        public string RuntimeTypeId => "StardewValley.Object, Stardew Valley";
-        public void Preflight(object existing, DungeonEntityDto saved) { }
+        public string RuntimeTypeId => "StardewValley.Object";
+        public int PreflightCalls { get; private set; }
+        public void Preflight(object existing, DungeonEntityDto saved) => PreflightCalls++;
         public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
         public void Apply(object existing, DungeonEntityDto saved) { }
         public bool Verify(object existing, DungeonEntityDto saved) => true;
@@ -1597,6 +1599,73 @@ internal static class Program
             "duplicate adapter registrations must be rejected");
         AssertThrows<NotSupportedException>(() => registry.ValidateAll(new[] { supported, unsupported }),
             "bulk entity preflight must reject a document containing any unsupported type");
+    }
+
+    private static void TestDungeonEntityRestorePlanner()
+    {
+        var adapter = new FakeDungeonEntityAdapter();
+        var registry = new DungeonEntityAdapterRegistry(new[] { adapter });
+        var saved = new DungeonEntityDto
+        {
+            Collection = "objects", Key = "10,12#0", TypeId = adapter.RuntimeTypeId,
+            PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+            PayloadFormat = "json", Payload = "{\"Stack\":\"4\",\"Quality\":\"2\"}"
+        };
+        var same = new DungeonEntityDto
+        {
+            Collection = saved.Collection, Key = saved.Key, TypeId = saved.TypeId,
+            PositionX = saved.PositionX, PositionY = saved.PositionY, TileX = saved.TileX, TileY = saved.TileY,
+            PayloadFormat = saved.PayloadFormat, Payload = saved.Payload
+        };
+        var runtime = new DungeonEntityRuntimeRecord(same, new object());
+        AssertEqual(0, DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime }, registry).Count,
+            "identical factory entities need no mutation operation");
+        AssertEqual(0, adapter.PreflightCalls, "unchanged entities must not invoke adapter preflight");
+
+        var changed = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = same.TypeId,
+            PositionX = same.PositionX, PositionY = same.PositionY, TileX = same.TileX, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = "{\"Stack\":\"2\",\"Quality\":\"0\"}"
+        };
+        IReadOnlyList<DungeonEntityRestoreOperation> plan = DungeonEntityRestorePlanner.CreatePlan(
+            new[] { saved }, new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) }, registry);
+        AssertEqual(1, plan.Count, "registered adapter must authorize one supported payload delta");
+        AssertEqual(1, adapter.PreflightCalls, "payload delta must be preflighted before a plan is returned");
+        Assert(ReferenceEquals(runtime.Target, plan[0].Target), "plan must retain the exact runtime entity reference");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, Array.Empty<DungeonEntityRuntimeRecord>(), registry),
+            "missing factory entities must fail closed");
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(Array.Empty<DungeonEntityDto>(), new[] { runtime }, registry),
+            "unexpected factory entities must fail closed");
+
+        var wrongType = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = "Other.Object",
+            PositionX = same.PositionX, PositionY = same.PositionY, TileX = same.TileX, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = same.Payload
+        };
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { new DungeonEntityRuntimeRecord(wrongType, runtime.Target) }, registry),
+            "runtime type changes must fail closed");
+
+        var wrongPosition = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = same.TypeId,
+            PositionX = same.PositionX + 64f, PositionY = same.PositionY, TileX = same.TileX + 1, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = same.Payload
+        };
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { new DungeonEntityRuntimeRecord(wrongPosition, runtime.Target) }, registry),
+            "runtime position changes must fail closed");
+
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved },
+                new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) },
+                new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
+            "payload deltas without an exact registered adapter must fail closed");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
