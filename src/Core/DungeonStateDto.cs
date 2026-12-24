@@ -272,23 +272,43 @@ internal sealed class DungeonStateDocument
                 if (tile.Frames == null || tile.Properties == null || tile.PropertyTypes == null)
                     throw new InvalidDataException("tile delta frame/property collection is null at " + floor.Name + ": " + key);
                 ValidateTypedProperties(tile.Properties, tile.PropertyTypes, floor.Name + "/tile/" + key);
-                if (!tile.Removed && (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
-                    || string.IsNullOrWhiteSpace(tile.TileType) || string.IsNullOrWhiteSpace(tile.BlendMode)
-                    || tile.TileIndex < 0 || tile.TileIndex >= tilesheetsById[tile.TileSheetId].SheetWidth * tilesheetsById[tile.TileSheetId].SheetHeight))
-                    throw new InvalidDataException("tile delta has invalid tilesheet identity, runtime type, blend mode, or index at " + floor.Name + ": " + key);
-                if (!tile.Removed && tile.TileType.IndexOf("AnimatedTile", StringComparison.Ordinal) >= 0)
+                if (tile.Removed)
                 {
-                    if (tile.Frames.Count == 0 || tile.FrameInterval <= 0)
-                        throw new InvalidDataException("animated tile has no valid frames or interval at " + floor.Name + ": " + key);
-                    foreach (DungeonTileFrameDto frame in tile.Frames)
+                    // Empty-cell deltas are explicit removals, not partially populated tiles.
+                    if (!string.IsNullOrEmpty(tile.TileSheetId) || !string.IsNullOrEmpty(tile.TileType)
+                        || !string.IsNullOrEmpty(tile.BlendMode) || tile.TileIndex != 0
+                        || tile.FrameInterval != 0 || tile.Frames.Count != 0
+                        || tile.Properties.Count != 0 || tile.PropertyTypes.Count != 0
+                        || tile.FlipHorizontal || tile.FlipVertical || tile.FlipDiagonal)
+                        throw new InvalidDataException("removed tile delta contains tile payload at " + floor.Name + ": " + key);
+                }
+                else
+                {
+                    const string staticTileType = "xTile.Tiles.StaticTile";
+                    const string animatedTileType = "xTile.Tiles.AnimatedTile";
+                    if (string.IsNullOrWhiteSpace(tile.TileSheetId) || !tilesheetIds.Contains(tile.TileSheetId)
+                        || (tile.TileType != staticTileType && tile.TileType != animatedTileType)
+                        || string.IsNullOrWhiteSpace(tile.BlendMode)
+                        || tile.TileIndex < 0 || tile.TileIndex >= tilesheetsById[tile.TileSheetId].SheetWidth * tilesheetsById[tile.TileSheetId].SheetHeight)
+                        throw new InvalidDataException("tile delta has unsupported runtime type, tilesheet identity, blend mode, or index at " + floor.Name + ": " + key);
+
+                    if (tile.TileType == staticTileType && (tile.Frames.Count != 0 || tile.FrameInterval != 0))
+                        throw new InvalidDataException("static tile contains animated frame data at " + floor.Name + ": " + key);
+                    if (tile.TileType == animatedTileType)
                     {
-                        if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
-                            || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0
-                            || frame.TileIndex >= tilesheetsById[frame.TileSheetId].SheetWidth * tilesheetsById[frame.TileSheetId].SheetHeight
-                            || string.IsNullOrWhiteSpace(frame.BlendMode) || frame.Properties == null || frame.PropertyTypes == null)
-                            throw new InvalidDataException("animated tile frame has invalid tilesheet identity, index, or properties at " + floor.Name + ": " + key);
-                        ValidateTypedProperties(frame.Properties, frame.PropertyTypes, floor.Name + "/tile-frame/" + key);
+                        if (tile.Frames.Count == 0 || tile.FrameInterval <= 0)
+                            throw new InvalidDataException("animated tile has no valid frames or interval at " + floor.Name + ": " + key);
+                        foreach (DungeonTileFrameDto frame in tile.Frames)
+                        {
+                            if (frame == null || string.IsNullOrWhiteSpace(frame.TileSheetId)
+                                || !tilesheetIds.Contains(frame.TileSheetId) || frame.TileIndex < 0
+                                || frame.TileIndex >= tilesheetsById[frame.TileSheetId].SheetWidth * tilesheetsById[frame.TileSheetId].SheetHeight
+                                || string.IsNullOrWhiteSpace(frame.BlendMode) || frame.Properties == null || frame.PropertyTypes == null)
+                                throw new InvalidDataException("animated tile frame has invalid tilesheet identity, index, or properties at " + floor.Name + ": " + key);
+                            ValidateTypedProperties(frame.Properties, frame.PropertyTypes, floor.Name + "/tile-frame/" + key);
+                        }
                     }
+                    ValidateTypedProperties(tile.Properties, tile.PropertyTypes, floor.Name + "/tile/" + key);
                 }
             }
             if (floor.FloorSha256 == null || floor.FloorSha256.Length != 64
