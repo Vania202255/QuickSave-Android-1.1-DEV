@@ -2317,20 +2317,24 @@ internal static class Program
             TileX = 4,
             TileY = 5
         };
-        var conflicting = new DungeonTileDeltaDto { Layer = "Buildings", X = 4, Y = 5 };
-        var unrelated = new DungeonTileDeltaDto { Layer = "Buildings", X = 6, Y = 5 };
+        var conflicting = new DungeonTileCellReplacement("Buildings", 4, 5, replacesExistingCell: true);
+        var unchanged = new DungeonTileCellReplacement("Buildings", 4, 5, replacesExistingCell: false);
+        var unrelated = new DungeonTileCellReplacement("Buildings", 6, 5, replacesExistingCell: true);
 
         IReadOnlyList<string> conflicts = DungeonInteriorDoorTileReferenceGuard.FindConflicts(
             new[] { door }, new[] { conflicting, unrelated });
-        AssertEqual(1, conflicts.Count, "a replaced map cell at the retained door tile is rejected");
+        AssertEqual(1, conflicts.Count, "an actual cell replacement at the retained door tile is rejected");
         Assert(conflicts[0].Contains("interiorDoors/4,5#0", StringComparison.Ordinal),
             "the conflict identifies the exact interior door");
         AssertEqual(0, DungeonInteriorDoorTileReferenceGuard.FindConflicts(
+            new[] { door }, new[] { unchanged }).Count,
+            "a cell which already matches and retains its object reference does not block door restoration");
+        AssertEqual(0, DungeonInteriorDoorTileReferenceGuard.FindConflicts(
             new[] { door }, new[] { unrelated }).Count,
-            "unrelated tile deltas do not block door restoration");
+            "unrelated tile replacements do not block door restoration");
         AssertEqual(0, DungeonInteriorDoorTileReferenceGuard.FindConflicts(
             Array.Empty<DungeonEntityDto>(), new[] { conflicting }).Count,
-            "tile deltas are unrestricted when no interior door retains their cells");
+            "tile replacements are unrestricted when no interior door retains their cells");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
