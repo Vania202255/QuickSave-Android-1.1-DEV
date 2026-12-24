@@ -443,7 +443,10 @@ internal static class DynamicLocationSnapshot
             foreach (MineShaft mine in MineShaft.activeMines)
                 if (string.Equals(mine.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
                     matches.Add(mine);
-            if (Game1.currentLocation is MineShaft currentMine
+            // During SaveLoadedLocations Game1.currentLocation can still point at the
+            // previous-world instance that was just evicted. Use it only as a last resort
+            // when the restored world collections contain no target instance.
+            if (matches.Count == 0 && Game1.currentLocation is MineShaft currentMine
                 && string.Equals(currentMine.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
                 matches.Add(currentMine);
             if (matches.Count != 1)
@@ -459,7 +462,7 @@ internal static class DynamicLocationSnapshot
         foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels)
             if (string.Equals(level.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
                 volcanoMatches.Add(level);
-        if (Game1.currentLocation is VolcanoDungeon currentVolcano
+        if (volcanoMatches.Count == 0 && Game1.currentLocation is VolcanoDungeon currentVolcano
             && string.Equals(currentVolcano.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
             volcanoMatches.Add(currentVolcano);
         if (volcanoMatches.Count != 1)
