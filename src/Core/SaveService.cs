@@ -31,6 +31,7 @@ internal sealed class SaveService
     private readonly QuickSaveApi api;
     private readonly Func<string> savesRootProvider;
     private readonly Func<string?> modsRootProvider;
+    private readonly Func<bool> ftmLoadedProvider;
     private readonly Func<string> modDirectoryProvider;
     private readonly Func<string, object?, string> translate;
     private readonly Action<string, bool> hud;
@@ -59,6 +60,7 @@ internal sealed class SaveService
         QuickSaveApi api,
         Func<string> savesRootProvider,
         Func<string?> modsRootProvider,
+        Func<bool> ftmLoadedProvider,
         Func<string> modDirectoryProvider,
         Func<string, object?, string> translate,
         Action<string, bool> hud)
@@ -67,6 +69,7 @@ internal sealed class SaveService
         this.api = api;
         this.savesRootProvider = savesRootProvider;
         this.modsRootProvider = modsRootProvider;
+        this.ftmLoadedProvider = ftmLoadedProvider;
         this.modDirectoryProvider = modDirectoryProvider;
         this.translate = translate;
         this.hud = hud;
@@ -75,6 +78,19 @@ internal sealed class SaveService
     public bool IsBusy => this.busy.IsBusy || this.loadPending || this.activeLoad != null;
 
     public bool IsLoadActive => this.loadPending || this.activeLoad != null;
+
+    private bool IsFtmRuntimeLoaded()
+    {
+        try
+        {
+            return this.ftmLoadedProvider();
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Could not verify whether Farm Type Manager is loaded: " + ex.GetType().Name + ": " + ex.Message);
+            return false;
+        }
+    }
 
     private bool Diagnostics => this.config.EnableDiagnostics;
 
@@ -135,6 +151,9 @@ internal sealed class SaveService
             List<string> ftmOwners = !string.IsNullOrWhiteSpace(modsRoot)
                 ? FtmSidecarStore.FindFtmOwners(modsRoot, this.Diagnostics)
                 : new List<string>();
+            bool ftmRuntimeLoaded = this.IsFtmRuntimeLoaded();
+            if (this.config.EnableFtmSidecarSnapshots && ftmOwners.Count > 0 && !ftmRuntimeLoaded)
+                throw new SaveAbortedException("FTM manifests were found, but Farm Type Manager is not loaded; refusing to create a generation without its QuickSave lifecycle.");
             if (this.config.EnableFtmSidecarSnapshots)
             {
                 ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "]");
@@ -160,9 +179,9 @@ internal sealed class SaveService
             {
                 throw new SaveAbortedException("SavingEvent handler failed: " + savingRaise.FailureSummary);
             }
-            if (ftmOwners.Count > 0 && savingRaise.HandlerCount == 0)
+            if (this.config.EnableFtmSidecarSnapshots && ftmOwners.Count > 0 && savingRaise.HandlerCount == 0)
             {
-                ModLog.Warn("[" + attempt + "] FTM owners were discovered (" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + ") but SavingEvent has 0 handlers; FTM may not have received the QuickSave lifecycle event.");
+                throw new SaveAbortedException("FTM owners are installed, but no QuickSave SavingEvent subscriber was registered; refusing to save an FTM-incomplete generation.");
             }
 
             // 2. Temporarily pull Farm Type Manager objects out of location.objects so the
@@ -508,7 +527,8 @@ internal sealed class SaveService
                 expectedSidecarCount: expectedCurrentFtmSidecarCount,
                 currentOwnerPaths: currentFtmOwnerPaths,
                 restoredSidecarCount: ftm?.RestoredCount ?? 0,
-                skippedSidecarCount: ftm?.Skipped.Count ?? 0
+                skippedSidecarCount: ftm?.Skipped.Count ?? 0,
+                ftmRuntimeLoaded: this.IsFtmRuntimeLoaded()
             );
             load.FtmStateComplete = ftmAssessment.IsComplete;
             load.FtmStateError = ftmAssessment.Reason;
