@@ -132,7 +132,7 @@ internal static class DynamicLocationSnapshot
                 new DungeonObjectRestoreAdapter(),
                 new DungeonHoeDirtRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
-                new DungeonExactPassThroughEntityAdapter("interiorDoors", typeof(bool)),
+                new DungeonInteriorDoorRestoreAdapter(),
                 new DungeonWarpRestoreAdapter(),
                 new DungeonResourceClumpRestoreAdapter(),
                 new DungeonGrassRestoreAdapter(),
