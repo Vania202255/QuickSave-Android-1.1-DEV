@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -41,6 +42,7 @@ internal static class Program
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity inventory reports exact collection and runtime types", TestDungeonEntityInventory);
+        Run("dungeon dictionary collections enumerate Pairs rather than wrapper dictionaries", TestDungeonCollectionEntryEnumerator);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
@@ -1794,6 +1796,30 @@ internal static class Program
         AssertEqual("after", world["second"], "second frozen step is applied");
     }
 
+    private sealed class PairsTestCollection : IEnumerable
+    {
+        public PairsTestCollection(IEnumerable<KeyValuePair<string, int>> pairs)
+        {
+            Pairs = pairs.ToArray();
+        }
+
+        public IEnumerable<KeyValuePair<string, int>> Pairs { get; }
+
+        public IEnumerator GetEnumerator()
+        {
+            yield return new Dictionary<string, int> { ["wrapper"] = 0 };
+        }
+    }
+
+    private sealed class InvalidPairsTestCollection : IEnumerable
+    {
+        public object Pairs => new object();
+        public IEnumerator GetEnumerator()
+        {
+            yield return "fallback-must-not-run";
+        }
+    }
+
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
     {
         public string Collection => "objects";
@@ -2170,6 +2196,31 @@ internal static class Program
                 new FakeDungeonEntityCollectionMutationAdapter("objects", new List<string>())
             }),
             "duplicate collection mutation adapters are rejected");
+    }
+
+    private static void TestDungeonCollectionEntryEnumerator()
+    {
+        var expected = new[]
+        {
+            new KeyValuePair<string, int>("first", 1),
+            new KeyValuePair<string, int>("second", 2)
+        };
+        var collection = new PairsTestCollection(expected);
+        object[] actual = DungeonCollectionEntryEnumerator.GetEntries(collection, "test.Pairs").Cast<object>().ToArray();
+        AssertEqual(2, actual.Length, "dictionary wrapper must enumerate individual pairs");
+        AssertEqual("first", ((KeyValuePair<string, int>)actual[0]).Key, "first dictionary key is retained");
+        AssertEqual(2, ((KeyValuePair<string, int>)actual[1]).Value, "second dictionary value is retained");
+
+        int[] listValues = DungeonCollectionEntryEnumerator.GetEntries(new[] { 4, 5, 6 }, "test.List")
+            .Cast<int>().ToArray();
+        Assert(listValues.SequenceEqual(new[] { 4, 5, 6 }), "ordinary list collections keep their native enumeration");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonCollectionEntryEnumerator.GetEntries(new InvalidPairsTestCollection(), "test.InvalidPairs"),
+            "a non-enumerable Pairs property is rejected instead of silently enumerating the wrapper");
+        AssertThrows<ArgumentNullException>(() =>
+            DungeonCollectionEntryEnumerator.GetEntries(null!, "test.Null"),
+            "null collections are rejected");
     }
 
     private static void TestDungeonWarpStableIdentity()
