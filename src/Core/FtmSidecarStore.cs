@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
+using System.Text.Json;
 
 namespace QuickSave.Core;
 
@@ -62,8 +62,6 @@ internal static class FtmSidecarStore
     public const string FtmUniqueId = "Esca.FarmTypeManager";
     private const int MaxScanDepth = 3;
     private const int MaxManifestEntries = 512;
-
-    private static readonly Regex UniqueIdRegex = new Regex("\"UniqueID\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// Finds Farm Type Manager's own folder and its content pack folders below
@@ -134,61 +132,48 @@ internal static class FtmSidecarStore
 
     private static string? ClassifyModDirectory(string modsRoot, string directory, string manifestPath)
     {
-        string text;
         try
         {
-            text = File.ReadAllText(manifestPath, Encoding.UTF8);
+            using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath, Encoding.UTF8));
+            JsonElement root = manifest.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return null;
+
+            // Only the manifest's own UniqueID and its direct ContentPackFor target
+            // identify an FTM owner. A dependency or arbitrary nested JSON property
+            // mentioning Esca.FarmTypeManager must never make an unrelated mod an owner.
+            bool isFtmItself =
+                root.TryGetProperty("UniqueID", out JsonElement uniqueId)
+                && uniqueId.ValueKind == JsonValueKind.String
+                && string.Equals(uniqueId.GetString(), FtmUniqueId, StringComparison.OrdinalIgnoreCase);
+
+            bool isFtmContentPack = false;
+            if (root.TryGetProperty("ContentPackFor", out JsonElement contentPackFor)
+                && contentPackFor.ValueKind == JsonValueKind.Object
+                && contentPackFor.TryGetProperty("UniqueID", out JsonElement parentUniqueId)
+                && parentUniqueId.ValueKind == JsonValueKind.String)
+            {
+                isFtmContentPack = string.Equals(parentUniqueId.GetString(), FtmUniqueId, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (!isFtmItself && !isFtmContentPack)
+                return null;
+
+            string relative = Path.GetRelativePath(modsRoot, directory);
+            if (relative == ".")
+                return OwnerRoot;
+
+            string manifestRelative = relative.Replace('\\', '/');
+            if (!FileOps.IsSafeRelativePath(manifestRelative, allowSeparators: true))
+                return null;
+
+            return manifestRelative;
         }
         catch
         {
+            // A malformed or unreadable manifest cannot establish ownership.
             return null;
         }
-
-        MatchCollection matches = UniqueIdRegex.Matches(text);
-        if (matches.Count == 0)
-        {
-            return null;
-        }
-
-        bool isFtmItself = false;
-        bool isFtmContentPack = false;
-        int contentPackForIndex = text.IndexOf("\"ContentPackFor\"", StringComparison.OrdinalIgnoreCase);
-        foreach (Match match in matches)
-        {
-            string value = match.Groups[1].Value;
-            if (!string.Equals(value, FtmUniqueId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (contentPackForIndex >= 0 && match.Index > contentPackForIndex)
-            {
-                isFtmContentPack = true;
-            }
-            else
-            {
-                isFtmItself = true;
-            }
-        }
-
-        if (!isFtmItself && !isFtmContentPack)
-        {
-            return null;
-        }
-
-        string relative = Path.GetRelativePath(modsRoot, directory);
-        if (relative == ".")
-        {
-            return OwnerRoot;
-        }
-
-        string manifestRelative = relative.Replace('\\', '/');
-        if (!FileOps.IsSafeRelativePath(manifestRelative, allowSeparators: true))
-        {
-            return null;
-        }
-
-        return manifestRelative;
     }
 
     public static string StoredPathFor(int index)
