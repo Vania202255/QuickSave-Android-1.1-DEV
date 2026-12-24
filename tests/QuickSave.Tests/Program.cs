@@ -31,6 +31,7 @@ internal static class Program
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore verification compares complete floor hashes", TestDungeonFloorRestoreVerification);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
@@ -3279,6 +3280,36 @@ internal static class Program
                 new[] { Floor("UndergroundMine90", hashA), Floor("UndergroundMine90", hashA) },
                 new[] { Floor("UndergroundMine90", hashA) }),
             "duplicate saved floor identities must be rejected");
+    }
+
+    private static void TestDungeonDtoPersistsUnsupportedRestoreTypes()
+    {
+        DungeonStateDocument document = CreateTestDungeonDocument(gameVersion: "1.6.15.3");
+        DungeonFloorDto floor = document.Floors[0];
+        floor.Collections.Add(new DungeonEntityDto
+        {
+            Collection = "characters",
+            Key = "list-index:0",
+            TypeId = "StardewValley.Monsters.Monster, Stardew Valley",
+            TileX = 12,
+            TileY = 18,
+            PositionX = 800f,
+            PositionY = 1200f,
+            PayloadFormat = "json",
+            Payload = "{\"$type\":\"StardewValley.Monsters.Monster\",\"Health\":12}"
+        });
+
+        byte[] bytes = document.Serialize();
+        DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
+        DungeonEntityDto monster = restored.Floors[0].Collections.Single(
+            entity => entity.Collection == "characters");
+
+        AssertEqual("characters", monster.Collection,
+            "unsupported restore collection is retained in the sidecar DTO");
+        AssertEqual("list-index:0", monster.Key,
+            "captured entity identity is retained without claiming it can be recreated");
+        AssertEqual("{\"$type\":\"StardewValley.Monsters.Monster\",\"Health\":12}", monster.Payload,
+            "captured entity payload is retained byte-for-byte through JSON round-trip");
     }
 
     private static void TestDungeonStateDtoRejectsInvalidData()
