@@ -542,6 +542,7 @@ internal static class DungeonStateCapture
             if (doorValue is not bool isOpen)
                 throw new InvalidOperationException("InteriorDoor Value is unavailable or has an unexpected type.");
             payload["$value"] = isOpen.ToString(CultureInfo.InvariantCulture);
+            payload["$doorTile"] = CaptureInteriorDoorTileSignature(target);
         }
 
         if (string.Equals(target.GetType().FullName, "StardewValley.Locations.DwarfGate", StringComparison.Ordinal))
@@ -608,6 +609,25 @@ internal static class DungeonStateCapture
             }
         }
         return payload;
+    }
+
+    private static string CaptureInteriorDoorTileSignature(object door)
+    {
+        object? tile = ReadMember(door, "Tile");
+        if (tile == null)
+            return "null";
+
+        object? tileSheet = ReadMember(tile, "TileSheet");
+        string? sheetId = ToInvariantString(ReadMember(tileSheet, "Id"));
+        string? imageSource = ToInvariantString(ReadMember(tileSheet, "ImageSource"));
+        string? tileIndex = ToInvariantString(ReadMember(tile, "TileIndex"));
+        if (string.IsNullOrWhiteSpace(sheetId) || string.IsNullOrWhiteSpace(imageSource)
+            || !int.TryParse(tileIndex, NumberStyles.Integer, CultureInfo.InvariantCulture, out int index)
+            || index < 0)
+            throw new NotSupportedException("InteriorDoor retains a tile reference with an unsupported runtime shape.");
+
+        return (tile.GetType().AssemblyQualifiedName ?? tile.GetType().FullName ?? tile.GetType().Name)
+            + "|" + sheetId + "|" + imageSource + "|" + index.ToString(CultureInfo.InvariantCulture);
     }
 
     private static object? CaptureStructuredValue(object? value, int depth)
