@@ -55,44 +55,50 @@ internal static class DungeonReflection
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("A member name is required.", nameof(name));
 
-        Type type = target.GetType();
-        PropertyInfo? property = type.GetProperty(name, Members);
-        if (property != null && property.GetIndexParameters().Length == 0)
+        Type runtimeType = target.GetType();
+        for (Type? current = runtimeType; current != null; current = current.BaseType)
         {
-            MethodInfo? getter = property.GetGetMethod(nonPublic: true);
-            if (getter != null)
+            PropertyInfo? property = current.GetProperty(name, Members | BindingFlags.DeclaredOnly);
+            if (property != null && property.GetIndexParameters().Length == 0)
+            {
+                MethodInfo? getter = property.GetGetMethod(nonPublic: true);
+                if (getter != null)
+                {
+                    try
+                    {
+                        return property.GetValue(target);
+                    }
+                    catch (Exception ex)
+                    {
+                        FieldInfo? fallback = current.GetField(name, Members | BindingFlags.DeclaredOnly);
+                        if (fallback != null)
+                        {
+                            try { return fallback.GetValue(target); }
+                            catch (Exception fieldError)
+                            {
+                                throw new InvalidOperationException("Unable to read dungeon member " + current.FullName + "." + name, fieldError);
+                            }
+                        }
+                        Exception cause = ex is TargetInvocationException invocation && invocation.InnerException != null
+                            ? invocation.InnerException : ex;
+                        throw new InvalidOperationException("Unable to read dungeon member " + runtimeType.FullName + "." + name, cause);
+                    }
+                }
+            }
+
+            FieldInfo? field = current.GetField(name, Members | BindingFlags.DeclaredOnly);
+            if (field != null)
             {
                 try
                 {
-                    return property.GetValue(target);
+                    return field.GetValue(target);
                 }
                 catch (Exception ex)
                 {
-                    FieldInfo? fallback = type.GetField(name, Members);
-                    if (fallback != null)
-                    {
-                        try { return fallback.GetValue(target); }
-                        catch (Exception fieldError)
-                        {
-                            throw new InvalidOperationException("Unable to read dungeon member " + type.FullName + "." + name, fieldError);
-                        }
-                    }
-                    Exception cause = ex is TargetInvocationException invocation && invocation.InnerException != null
-                        ? invocation.InnerException : ex;
-                    throw new InvalidOperationException("Unable to read dungeon member " + type.FullName + "." + name, cause);
+                    throw new InvalidOperationException("Unable to read dungeon member " + current.FullName + "." + name, ex);
                 }
             }
         }
-
-        FieldInfo? field = type.GetField(name, Members);
-        if (field == null) return null;
-        try
-        {
-            return field.GetValue(target);
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException("Unable to read dungeon member " + type.FullName + "." + name, ex);
-        }
+        return null;
     }
 }
