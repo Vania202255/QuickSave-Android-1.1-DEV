@@ -1621,7 +1621,7 @@ internal static class Program
         var runtime = new DungeonEntityRuntimeRecord(same, new object());
         AssertEqual(0, DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime }, registry).Count,
             "identical factory entities need no mutation operation");
-        AssertEqual(0, adapter.PreflightCalls, "unchanged entities must not invoke adapter preflight");
+        AssertEqual(1, adapter.PreflightCalls, "registered entities must be preflighted even for exact pass-through");
 
         var changed = new DungeonEntityDto
         {
@@ -1632,7 +1632,7 @@ internal static class Program
         IReadOnlyList<DungeonEntityRestoreOperation> plan = DungeonEntityRestorePlanner.CreatePlan(
             new[] { saved }, new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) }, registry);
         AssertEqual(1, plan.Count, "registered adapter must authorize one supported payload delta");
-        AssertEqual(1, adapter.PreflightCalls, "payload delta must be preflighted before a plan is returned");
+        AssertEqual(2, adapter.PreflightCalls, "payload delta must be preflighted before a plan is returned");
         Assert(ReferenceEquals(runtime.Target, plan[0].Target), "plan must retain the exact runtime entity reference");
 
         AssertThrows<InvalidOperationException>(() =>
@@ -1667,6 +1667,11 @@ internal static class Program
                 new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) },
                 new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
             "payload deltas without an exact registered adapter must fail closed");
+
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime },
+                new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
+            "unknown entity types must fail closed even when their payloads match");
     }
 
     private static void TestDungeonObjectPayloadDelta()
