@@ -42,6 +42,7 @@ internal static class Program
         Run("ResourceClump payload gate permits only health changes", TestDungeonResourceClumpPayloadDelta);
         Run("Grass payload gate permits only weed-count changes", TestDungeonGrassPayloadDelta);
         Run("BreakableContainer payload gate permits only health changes", TestDungeonBreakableContainerPayloadDelta);
+        Run("Tree payload gate permits only remaining health changes", TestDungeonTreePayloadDelta);
         Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
@@ -1934,6 +1935,40 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonBreakableContainerPayloadDelta.Preflight(zeroHealth, current, "zero-barrel-health"),
             "destroyed barrel health must be rejected");
+    }
+
+    private static void TestDungeonTreePayloadDelta()
+    {
+        const string current = """{"$type":"StardewValley.TerrainFeatures.Tree","growthStage":"5","treeType":"1","health":"10","flipped":"False","stump":"False","tapped":"False","hasSeed":"False","hasMoss":"True","isTemporaryGreenRainTree":"False","fertilized":"False","stopGrowingMoss":"False","modData":{}}""";
+        const string saved = """{"$type":"StardewValley.TerrainFeatures.Tree","growthStage":"5","treeType":"1","health":"4.5","flipped":"False","stump":"False","tapped":"False","hasSeed":"False","hasMoss":"True","isTemporaryGreenRainTree":"False","fertilized":"False","stopGrowingMoss":"False","modData":{}}""";
+
+        DungeonTreeMutableValues values = DungeonTreePayloadDelta.Preflight(saved, current, "terrainFeatures/2,3");
+        AssertEqual(4.5f, values.Health, "saved tree health is restored");
+
+        string changedType = current.Replace("\"treeType\":\"1\"", "\"treeType\":\"2\"", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonTreePayloadDelta.Preflight(saved, changedType, "tree-type"),
+            "tree type changes must be rejected");
+
+        string changedMoss = current.Replace("\"hasMoss\":\"True\"", "\"hasMoss\":\"False\"", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonTreePayloadDelta.Preflight(saved, changedMoss, "tree-moss"),
+            "moss state changes must be rejected");
+
+        string invalidHealth = saved.Replace("\"4.5\"", "\"NaN\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonTreePayloadDelta.Preflight(invalidHealth, current, "tree-health-nan"),
+            "non-finite tree health must be rejected");
+
+        string outOfRange = saved.Replace("\"4.5\"", "\"10.5\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonTreePayloadDelta.Preflight(outOfRange, current, "tree-health-range"),
+            "tree health above its vanilla maximum must be rejected");
+
+        string missingField = saved.Replace(",\"stopGrowingMoss\":\"False\"", string.Empty, StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonTreePayloadDelta.Preflight(missingField, current, "tree-missing-state"),
+            "missing persistent tree state must be rejected");
     }
 
     private static void TestDungeonDwarfGateEventSafety()
