@@ -1493,6 +1493,7 @@ internal static class Program
     private class ReflectionReaderBaseFixture
     {
         private readonly string baseHidden = "base-private-value";
+        public string ReadBaseHidden() => this.baseHidden;
     }
     private sealed class ReflectionReaderDerivedFixture : ReflectionReaderBaseFixture { }
 
