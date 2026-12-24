@@ -174,8 +174,7 @@ internal sealed class DungeonLocationState
         object? key = ReadMember(entry, "Key");
         object? value = ReadMember(entry, "Value");
         object target = value ?? entry;
-        object? wrapped = ReadMember(target, "Value");
-        if (wrapped != null) target = wrapped;
+        target = DungeonReflection.UnwrapNetFieldValue(target) ?? target;
         string keyToken = key == null ? string.Empty : DescribeScalar(key);
         string[] members = { "QualifiedItemId", "Name", "name", "tileLocation", "Tile", "Position", "position", "Health", "health", "MaxHealth", "StunTime", "FacingDirection", "facingDirection", "Stack", "ParentSheetIndex", "ItemId", "ItemId", "isSpawnedObject", "MinutesUntilReady", "readyForHarvest", "growthStage", "daysUntilMature", "flipped", "showNextIndex" };
         var values = new List<string>();
@@ -229,9 +228,7 @@ internal sealed class DungeonLocationState
 
     private static string DescribeScalar(object value)
     {
-        object? unwrapped = ReadMember(value, "Value");
-        if (unwrapped != null && !ReferenceEquals(unwrapped, value))
-            value = unwrapped;
+        value = DungeonReflection.UnwrapNetFieldValue(value) ?? value;
         Type type = value.GetType();
         if (type == typeof(string) || type.IsPrimitive || type.IsEnum || type == typeof(decimal))
             return Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
