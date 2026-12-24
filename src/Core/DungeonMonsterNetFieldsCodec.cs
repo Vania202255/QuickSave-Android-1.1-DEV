@@ -133,6 +133,10 @@ internal static class DungeonMonsterNetFieldsCodec
             throw new NotSupportedException("Monster NetFields graph contains a shared or cyclic node.");
 
         Type nodeType = node.GetType();
+        if (nodeType.Assembly != typeof(Monster).Assembly
+            && nodeType.Assembly != typeof(NetFields).Assembly)
+            throw new NotSupportedException("Monster NetFields graph contains a non-vanilla runtime node: "
+                + (nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name));
         builder.Append(depth.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Append(':').Append(nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name)
             .Append(';');
