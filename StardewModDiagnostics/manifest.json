@@ -1,8 +1,8 @@
 {
   "Name": "Stardew Mod Diagnostics",
   "Author": "Stardew Mod Diagnostics Project",
-  "Version": "1.4.0-alpha.1",
-  "Description": "QuickSave-focused forensic diagnostics: public API lifecycle tracing, internal QuickSave logs, generation metadata and FTM/dungeon evidence, plus bounded world snapshots.",
+  "Version": "1.4.1-alpha.1",
+  "Description": "QuickSave-focused forensic diagnostics: public API lifecycle tracing with operation-correlated terminal markers, internal QuickSave logs, generation metadata and FTM/dungeon evidence, plus bounded world snapshots.",
   "UniqueID": "DLX.StardewModDiagnostics",
   "EntryDll": "StardewModDiagnostics.dll",
   "MinimumApiVersion": "4.3.0",
