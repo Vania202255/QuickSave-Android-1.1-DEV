@@ -39,7 +39,7 @@ internal static class DungeonWarpPayloadDelta
 
     private static readonly HashSet<string> RequiredFields = new(StringComparer.Ordinal)
     {
-        "$type", "X", "Y", "TargetName", "TargetX", "TargetY", "flipFarmer", "npcOnly"
+        "$type", "x", "y", "X", "Y", "TargetName", "TargetX", "TargetY", "flipFarmer", "npcOnly"
     };
 
     public static DungeonWarpMutableValues Preflight(string savedPayload, string currentPayload, string entityKey)
@@ -53,6 +53,18 @@ internal static class DungeonWarpPayloadDelta
         if (!saved.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(RequiredFields)
             || !current.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(RequiredFields))
             throw new InvalidDataException("Warp payload has missing or unsupported fields at " + entityKey);
+
+        int savedX = ReadNonNegativeInt(saved, "X", entityKey);
+        int savedY = ReadNonNegativeInt(saved, "Y", entityKey);
+        int savedFieldX = ReadNonNegativeInt(saved, "x", entityKey);
+        int savedFieldY = ReadNonNegativeInt(saved, "y", entityKey);
+        int currentX = ReadNonNegativeInt(current, "X", entityKey);
+        int currentY = ReadNonNegativeInt(current, "Y", entityKey);
+        int currentFieldX = ReadNonNegativeInt(current, "x", entityKey);
+        int currentFieldY = ReadNonNegativeInt(current, "y", entityKey);
+        if (savedX != savedFieldX || savedY != savedFieldY
+            || currentX != currentFieldX || currentY != currentFieldY)
+            throw new InvalidDataException("Warp source fields disagree at " + entityKey);
 
         foreach (string name in saved.Keys.Union(current.Keys, StringComparer.Ordinal))
         {
