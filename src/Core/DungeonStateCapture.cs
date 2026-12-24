@@ -372,8 +372,8 @@ internal static class DungeonStateCapture
             object? collection = ReadMember(location, collectionName);
             if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
                 continue;
-            if (collection is not IEnumerable entries)
-                throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
+            IEnumerable entries = DungeonCollectionEntryEnumerator.GetEntries(
+                collection, locationName + "." + collectionName);
 
             var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
             int collectionIndex = 0;
