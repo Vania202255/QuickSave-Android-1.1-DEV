@@ -1,14 +1,15 @@
 # Known Limitations — QuickSave Android 1.5.1 development
 
-Status: active development branch `quicksave-1.5.1-dungeon-state-dto`. PROJECT_COMPLETE: NO. Do not publish an install candidate yet.
+Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT_COMPLETE: NO. Do not publish an install candidate yet.
 
 ## Blocking correctness gaps
 
-- **Generated dungeon capture is observational only.** `DungeonStateCapture` records a DTO, but `DynamicLocationSnapshot.SerializeSidecar` intentionally throws whenever generated mine/volcano floors are present. This is fail-closed: it prevents committing a snapshot which QuickLoad cannot faithfully restore.
-- **Dungeon DTO apply/rollback is not implemented.** `RestoreFromSidecar` validates schema, save ID, game version and floor identity, then refuses to apply. No generated-floor map/entity restoration is currently available.
-- **Full dungeon payload coverage is incomplete.** Item serialization, inventory graphs, monster/NPC net state and AI, all mod-specific payload contracts, tile transform semantics, and a base-map fingerprint are not fully implemented or runtime-verified.
+- **Generated dungeon save remains deliberately fail-closed.** `DungeonStateCapture` can produce and validate a DTO, but `DynamicLocationSnapshot.SerializeSidecar` still throws whenever generated mine/volcano floors are present. This prevents committing a snapshot which has not passed the full restore-coverage gate.
+- **Dungeon DTO restore is only partially implemented.** `RestoreFromSidecar` uses vanilla factories, preflights map/scalar/entity state, and transactionally applies supported map deltas, mine/volcano mutable state, mine RNG state, and narrow allow-listed entity payload deltas. Unknown types, unsupported payload changes, collection-count differences, or scalar differences are rejected before mutation. General entity creation/removal is not enabled in the live restore path; collection membership planning/transaction primitives are tested separately.
+- **Full dungeon payload coverage is incomplete.** Chests and nested item/inventory graphs, characters/monsters and their network/AI state, furniture, debris, FruitTree/GiantCrop, SVE/FTM-specific entities, some pending events, tile transform semantics, and a base-map fingerprint are not fully implemented or runtime-verified.
 - **No Android runtime validation of this branch.** CI/offline tests do not prove a live Stardew 1.6.15.3 / SMAPI Android 4.3.2.5 save/load round trip.
-- **Exact target reference assemblies are required.** The GitHub workflow currently builds against the checked-in reference set and runs offline logic tests; device-side behavior remains unproven.
+- **Factory rollback is bounded.** The factory transaction restores known game caches and RNG references, but cannot guarantee rollback of every arbitrary mod/world side effect triggered by factory generation.
+- **Exact target reference assemblies are required.** The GitHub workflow builds against the checked-in reference set and runs offline logic tests; device-side behavior remains unproven.
 
 ## Implemented source-level safeguards
 
