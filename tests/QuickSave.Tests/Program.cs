@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
+        Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
@@ -1604,6 +1605,33 @@ internal static class Program
             "rollback snapshots must be captured before any mutation");
         AssertEqual(1, captureCount, "all rollback captures run before apply begins");
         AssertEqual("before-1", world["mine1"], "capture failure leaves world untouched");
+    }
+
+    private static void TestDungeonRestoreTransactionRejectsNullSnapshot()
+    {
+        var world = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["mine"] = "before"
+        };
+        int applyCalls = 0;
+        var steps = new List<DungeonRestoreStep<Dictionary<string, string>, object>>
+        {
+            new DungeonRestoreStep<Dictionary<string, string>, object>(
+                "mine-valid", world, _ => new object(),
+                (target, _) => { applyCalls++; target["mine"] = "after"; },
+                target => target["mine"] == "after",
+                (target, _) => target["mine"] = "before"),
+            new DungeonRestoreStep<Dictionary<string, string>, object>(
+                "mine-null-snapshot", world, _ => null!,
+                (target, _) => { applyCalls++; target["mine"] = "must-not-apply"; },
+                _ => true,
+                (_, _) => { })
+        };
+
+        AssertThrows<InvalidOperationException>(() => DungeonRestoreTransaction.Execute(steps),
+            "a null rollback snapshot must reject the transaction during capture");
+        AssertEqual(0, applyCalls, "null rollback snapshot prevents every apply callback");
+        AssertEqual("before", world["mine"], "null rollback snapshot leaves all targets untouched");
     }
 
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
