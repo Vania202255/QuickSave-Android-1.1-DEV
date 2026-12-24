@@ -2195,6 +2195,8 @@ internal static class Program
         AssertEqual(9, values.TargetY, "saved warp target Y is captured");
         Assert(values.FlipFarmer, "saved flipFarmer flag is captured");
         Assert(!values.NpcOnly, "saved npcOnly flag is captured");
+        AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(saved, current, "warp:13,34#0"),
+            "payload coordinates must match the stable source-tile identity");
 
         const string wrongType = "{\"$type\":\"StardewValley.Objects.Warp\",\"x\":\"12\",\"y\":\"34\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(wrongType, current, "warp:12,34#0"),
