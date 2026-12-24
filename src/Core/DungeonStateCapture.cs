@@ -154,7 +154,8 @@ internal static class DungeonStateCapture
         {
             // These two volcano values have explicit, type-safe restore logic. The derived
             // localCooledLavaTiles cache is deliberately absent from the DTO.
-            if (DungeonVolcanoMutableStateRestoreAdapter.HandlesScalar(key))
+            if (DungeonVolcanoMutableStateRestoreAdapter.HandlesScalar(key)
+                || DungeonMineMutableStateRestoreAdapter.HandlesScalar(key))
                 continue;
             bool hasSaved = saved.Scalars.TryGetValue(key, out string? before);
             bool hasCurrent = current.Scalars.TryGetValue(key, out string? after);
