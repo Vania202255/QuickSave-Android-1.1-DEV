@@ -136,12 +136,14 @@ internal static class DynamicLocationSnapshot
                 DungeonLocationState generated = factoryByName[target.Saved.Name];
                 var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-                foreach (KeyValuePair<string, int> count in generated.Counts)
+                foreach (string collectionName in generated.Counts.Keys
+                    .Union(savedCounts.Keys, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal))
                 {
-                    savedCounts.TryGetValue(count.Key, out int savedCount);
-                    if (count.Value != savedCount)
+                    generated.Counts.TryGetValue(collectionName, out int factoryCount);
+                    savedCounts.TryGetValue(collectionName, out int savedCount);
+                    if (factoryCount != savedCount)
                         throw new InvalidOperationException("Factory-generated entity count differs from saved DTO at "
-                            + target.Saved.Name + "/" + count.Key + ": saved=" + savedCount + ", factory=" + count.Value
+                            + target.Saved.Name + "/" + collectionName + ": saved=" + savedCount + ", factory=" + factoryCount
                             + "; entity adapter coverage is required before restore.");
                 }
                 IReadOnlyList<string> scalarMismatches = DungeonStateCapture.CompareScalarsWithRuntime(target.Saved, target.Location);
@@ -161,6 +163,14 @@ internal static class DynamicLocationSnapshot
             {
                 foreach (var target in targets)
                     DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+
+                // Keep post-apply validation and result capture inside the rollback scope.
+                // A failure after the final tile write must still restore every floor.
+                DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
+                ModLog.Info("Generated dungeon map DTO restored transactionally for "
+                    + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " floors. Entity restore remains fail-closed until concrete adapters are registered.");
+                return restored;
             }
             catch (Exception applyError)
             {
@@ -175,11 +185,6 @@ internal static class DynamicLocationSnapshot
                         new[] { applyError }.Concat(rollbackErrors));
                 throw;
             }
-
-            ModLog.Info("Generated dungeon map DTO restored transactionally for "
-                + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + " floors. Entity restore remains fail-closed until concrete adapters are registered.");
-            return CaptureCurrentGeneratedLocations();
         });
     }
 
