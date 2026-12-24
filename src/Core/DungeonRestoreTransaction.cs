@@ -60,11 +60,19 @@ internal static class DungeonRestoreTransaction
         if (steps == null) throw new ArgumentNullException(nameof(steps));
         if (steps.Count == 0) throw new ArgumentException("A dungeon restore transaction requires at least one step.", nameof(steps));
 
-        var snapshots = new List<TRollback>(steps.Count);
-        for (int i = 0; i < steps.Count; i++)
+        // Freeze the caller-owned list before invoking callbacks. A capture/apply callback
+        // must not be able to change which targets participate in the current transaction.
+        var preparedSteps = new DungeonRestoreStep<TTarget, TRollback>[steps.Count];
+        for (int i = 0; i < preparedSteps.Length; i++)
         {
-            DungeonRestoreStep<TTarget, TRollback> step = steps[i]
+            preparedSteps[i] = steps[i]
                 ?? throw new ArgumentException("A dungeon restore transaction contains a null step.", nameof(steps));
+        }
+
+        var snapshots = new List<TRollback>(preparedSteps.Length);
+        for (int i = 0; i < preparedSteps.Length; i++)
+        {
+            DungeonRestoreStep<TTarget, TRollback> step = preparedSteps[i];
             TRollback snapshot = step.CaptureRollback(step.Target);
             if (snapshot is null)
                 throw new InvalidOperationException(
@@ -72,13 +80,13 @@ internal static class DungeonRestoreTransaction
             snapshots.Add(snapshot);
         }
 
-        var touched = new List<int>(steps.Count);
+        var touched = new List<int>(preparedSteps.Length);
         string failedStep = "<preflight>";
         try
         {
-            for (int i = 0; i < steps.Count; i++)
+            for (int i = 0; i < preparedSteps.Length; i++)
             {
-                DungeonRestoreStep<TTarget, TRollback> step = steps[i];
+                DungeonRestoreStep<TTarget, TRollback> step = preparedSteps[i];
                 failedStep = step.Name;
                 touched.Add(i);
                 step.Apply(step.Target, snapshots[i]);
@@ -92,7 +100,7 @@ internal static class DungeonRestoreTransaction
             for (int j = touched.Count - 1; j >= 0; j--)
             {
                 int index = touched[j];
-                DungeonRestoreStep<TTarget, TRollback> step = steps[index];
+                DungeonRestoreStep<TTarget, TRollback> step = preparedSteps[index];
                 try
                 {
                     step.RestoreRollback(step.Target, snapshots[index]);
