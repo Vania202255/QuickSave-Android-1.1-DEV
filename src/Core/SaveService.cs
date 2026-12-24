@@ -540,7 +540,6 @@ internal sealed class SaveService
             }
 
             SaveGame.CancelToTitle = false;
-            DynamicLocationSnapshot.ClearGeneratedCachesForLoad();
 
             // Android 1.6.15 SaveGame.Load expects a save NAME (folder name under Saves root),
             // not a full path. It resolves to Saves/<name>/<name> and Saves/<name>/SaveGameInfo.
@@ -583,6 +582,11 @@ internal sealed class SaveService
             this.PrepareLoadStaging(tempLoadDir, tempLoadName, selection.Generation, attempt);
             load.TempLoadDir = tempLoadDir;
             load.TempLoadName = tempLoadName;
+
+            // Do not mutate the live world until the selected generation has been staged and
+            // verified successfully. A filesystem/staging failure above must leave the current
+            // generated mine/volcano instances intact.
+            DynamicLocationSnapshot.ClearGeneratedCachesForLoad();
 
             ModLog.Info("[" + attempt + "] calling SaveGame.Load('" + tempLoadName + "', emergency=false, backup=false) via staged folder '" + tempLoadDir + "' (originalSaveName='" + (load.OriginalSaveName ?? string.Empty) + "').");
             SaveGame.Load(tempLoadName, false, false);
