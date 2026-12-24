@@ -1522,9 +1522,17 @@ internal static class Program
                 (target, state) => target["volcano1"] = state)
         };
 
-        DungeonRestoreTransactionException failure = AssertThrows<DungeonRestoreTransactionException>(
-            () => DungeonRestoreTransaction.Execute(steps),
-            "failed floor apply must abort the entire restore transaction");
+        DungeonRestoreTransactionException? failure = null;
+        try
+        {
+            DungeonRestoreTransaction.Execute(steps);
+        }
+        catch (DungeonRestoreTransactionException ex)
+        {
+            failure = ex;
+        }
+        if (failure == null)
+            throw new Exception("failed floor apply must abort the entire restore transaction");
         AssertEqual("volcano1", failure.FailedStep, "transaction reports the failing floor");
         AssertEqual("before-1", world["mine1"], "first floor is rolled back");
         AssertEqual("before-2", world["mine2"], "second floor is rolled back");
