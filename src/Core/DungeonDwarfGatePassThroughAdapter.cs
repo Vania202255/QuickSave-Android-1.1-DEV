@@ -1,7 +1,5 @@
 using System;
 using System.Collections;
-using System.Globalization;
-using System.Reflection;
 
 namespace QuickSave.Core;
 
@@ -77,43 +75,32 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
 
     private static void EnsureNoPendingEvents(object gate)
     {
-        int? openCounter = null;
-        int? openCurrentCount = null;
-        object? openEvent = ReadMember(gate, "openEvent");
-        if (openEvent != null)
-        {
-            object? counterValue = ReadMember(openEvent, "Counter");
-            object? currentCount = ReadMember(openEvent, "currentCount");
-            if (counterValue == null || currentCount == null)
-                throw new NotSupportedException("DwarfGate open event counters are unavailable.");
-            openCounter = Convert.ToInt32(counterValue, CultureInfo.InvariantCulture);
-            openCurrentCount = Convert.ToInt32(currentCount, CultureInfo.InvariantCulture);
-        }
+        object? openEvent = ReadMember(gate, "openEvent")
+            ?? throw new NotSupportedException("DwarfGate open event state is unavailable.");
+        object? counterValue = ReadMember(openEvent, "Counter");
+        object? currentCount = ReadMember(openEvent, "currentCount");
+        if (counterValue is not int openCounter || currentCount is not int openCurrentCount)
+            throw new NotSupportedException("DwarfGate open event counters are unavailable or have unexpected types.");
 
-        object? pressEvent = ReadMember(gate, "pressEvent");
-        int incomingCount = 0;
-        int outgoingCount = 0;
-        if (pressEvent != null)
-        {
-            object? incoming = ReadMember(pressEvent, "incomingEvents");
-            object? outgoing = ReadMember(pressEvent, "outgoingEvents");
-            object? interpolationWait = ReadMember(pressEvent, "InterpolationWait");
-            if (incoming == null || outgoing == null || interpolationWait == null)
-                throw new NotSupportedException("DwarfGate press event state is unavailable.");
-            if (Convert.ToBoolean(interpolationWait, CultureInfo.InvariantCulture))
-                throw new NotSupportedException("DwarfGate press event is waiting for interpolation.");
-            incomingCount = Count(incoming);
-            outgoingCount = Count(outgoing);
-        }
-        DungeonDwarfGateEventSafety.Validate(openCounter, openCurrentCount, incomingCount, outgoingCount);
+        object pressEvent = ReadMember(gate, "pressEvent")
+            ?? throw new NotSupportedException("DwarfGate press event state is unavailable.");
+        object? incoming = ReadMember(pressEvent, "incomingEvents");
+        object? outgoing = ReadMember(pressEvent, "outgoingEvents");
+        object? interpolationWait = ReadMember(pressEvent, "InterpolationWait");
+        if (incoming == null || outgoing == null || interpolationWait is not bool waiting)
+            throw new NotSupportedException("DwarfGate press event state is unavailable or has unexpected types.");
+        if (waiting)
+            throw new NotSupportedException("DwarfGate press event is waiting for interpolation.");
+
+        DungeonDwarfGateEventSafety.Validate(openCounter, openCurrentCount, Count(incoming), Count(outgoing));
     }
 
     private static void EnsureLocationReference(object gate)
     {
         object? locationRef = ReadMember(gate, "locationRef");
-        if (locationRef == null || ReadMember(locationRef, "LocationName") == null
-            || ReadMember(locationRef, "IsStructure") == null)
-            throw new NotSupportedException("DwarfGate location reference is incomplete.");
+        if (locationRef == null || ReadMember(locationRef, "LocationName") is not string
+            || ReadMember(locationRef, "IsStructure") is not bool)
+            throw new NotSupportedException("DwarfGate location reference is incomplete or has unexpected field types.");
     }
 
     private static int Count(object? value)
