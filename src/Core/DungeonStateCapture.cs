@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
@@ -502,11 +503,11 @@ internal static class DungeonStateCapture
                         state.NetworkStatePayload = network.Payload;
                         state.NetworkStateSha256 = network.Sha256;
                     }
-                    catch (NotSupportedException ex)
+                    catch (Exception ex) when (ex is NotSupportedException || ex is InvalidDataException)
                     {
                         // Keep the snapshot usable, but do not register a Monster restore adapter;
                         // this exact type remains fail-closed until full state is capturable.
-                        ModLog.Warn("Monster NetFields full-state capture unavailable for "
+                        ModLog.Warn("Monster NetFields full-state capture unavailable or invalid for "
                             + state.TypeId + " at " + locationName + "/" + stableIdentity
                             + "; full Monster restore remains unsupported for this generation. " + ex.Message);
                     }
