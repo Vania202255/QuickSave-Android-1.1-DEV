@@ -35,6 +35,7 @@ internal static class Program
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
+        Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
@@ -1706,6 +1707,27 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonObjectPayloadDelta.Preflight(missingStack, current, "10,12#0"),
             "missing mutable fields must be rejected");
+    }
+
+    private static void TestDungeonEntityRootValue()
+    {
+        AssertEqual("True", DungeonEntityRootValue.TryCapture(true),
+            "boolean root values must be captured");
+        AssertEqual("42", DungeonEntityRootValue.TryCapture(42),
+            "integer root values must be captured");
+        AssertEqual("hello", DungeonEntityRootValue.TryCapture("hello"),
+            "string root values must be captured");
+        AssertEqual("1.5", DungeonEntityRootValue.TryCapture(1.5m),
+            "decimal root values must use invariant formatting");
+        AssertEqual("Sample", DungeonEntityRootValue.TryCapture(RootValueTestEnum.Sample),
+            "enum root values must be captured by name");
+        AssertEqual(null, DungeonEntityRootValue.TryCapture(new object()),
+            "complex root objects must not be flattened into a scalar");
+    }
+
+    private enum RootValueTestEnum
+    {
+        Sample
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
