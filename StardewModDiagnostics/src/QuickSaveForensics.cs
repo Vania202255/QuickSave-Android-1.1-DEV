@@ -189,6 +189,7 @@ internal sealed class QuickSaveForensics
 
             this.apiSubscriptionStatus = attached + "/4 attached" + (failures.Count > 0 ? "; " + string.Join(" | ", failures) : "");
             this.record("QUICKSAVE_API_ATTACH: " + this.apiSubscriptionStatus);
+            this.monitor.Log("QuickSave forensic API subscription: " + this.apiSubscriptionStatus, LogLevel.Trace);
         }
         catch (Exception ex)
         {
@@ -479,6 +480,42 @@ internal sealed class QuickSaveForensics
                     ? "<save-name-redacted>_QuickSave_SaveData.save"
                     : item.Value;
                 b.AppendLine("FTM_META | " + item.Key + "=" + Clean(value));
+            }
+
+            int ftmCount = 0;
+            if (ftm.TryGetValue("count", out string? countText))
+                int.TryParse(countText, out ftmCount);
+            for (int i = 0; i < Math.Min(Math.Max(ftmCount, 0), 512); i++)
+            {
+                string prefix = "m" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
+                if (!ftm.TryGetValue(prefix + "stored", out string? stored) || string.IsNullOrWhiteSpace(stored))
+                    continue;
+                if (stored.StartsWith("/", StringComparison.Ordinal) || stored.Contains("..", StringComparison.Ordinal)
+                    || stored.IndexOf('\\') >= 0)
+                {
+                    b.AppendLine("FTM_PAYLOAD | index=" + i + " | unsafe stored path rejected");
+                    continue;
+                }
+
+                try
+                {
+                    string payloadPath = Path.GetFullPath(Path.Combine(slotDirectory, stored.Replace('/', Path.DirectorySeparatorChar)));
+                    string basePath = Path.GetFullPath(slotDirectory) + Path.DirectorySeparatorChar;
+                    if (!payloadPath.StartsWith(basePath, StringComparison.Ordinal))
+                    {
+                        b.AppendLine("FTM_PAYLOAD | index=" + i + " | path escaped generation and was rejected");
+                        continue;
+                    }
+                    var payload = new FileInfo(payloadPath);
+                    string expected = ftm.TryGetValue(prefix + "size", out string? expectedText) ? expectedText : "unknown";
+                    b.AppendLine("FTM_PAYLOAD | index=" + i + " | exists=" + payload.Exists + " | expectedBytes=" + expected
+                        + " | actualBytes=" + (payload.Exists ? payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "missing")
+                        + " | sizeMatches=" + (payload.Exists && expected == payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                }
+                catch (Exception ex)
+                {
+                    b.AppendLine("FTM_PAYLOAD | index=" + i + " | check failed: " + ex.GetType().Name + ": " + Clean(ex.Message));
+                }
             }
         }
     }
