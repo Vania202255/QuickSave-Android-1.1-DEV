@@ -1894,10 +1894,10 @@ internal static class Program
         DungeonRandomStateDto runtimeState = DungeonRandomStateAdapter.Capture(runtimeRandom);
         int expectedNext = runtimeRandom.Next();
         DungeonRandomStateAdapter.Restore(runtimeRandom, runtimeState);
+        Assert(DungeonRandomStateAdapter.Verify(runtimeRandom, runtimeState),
+            "actual .NET runtime Random state must verify immediately after restoration");
         AssertEqual(expectedNext, runtimeRandom.Next(),
             "actual .NET runtime Random must resume at the exact next value");
-        Assert(DungeonRandomStateAdapter.Verify(runtimeRandom, runtimeState),
-            "actual .NET runtime Random state must verify after restoration");
 
         DungeonRandomStateDto invalid = new DungeonRandomStateDto
         {
