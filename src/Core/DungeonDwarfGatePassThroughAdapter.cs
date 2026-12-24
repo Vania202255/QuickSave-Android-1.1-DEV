@@ -73,23 +73,24 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
 
     private static void EnsureNoPendingEvents(object gate)
     {
+        int? openCounter = null;
+        int? openCurrentCount = null;
         object? openEvent = ReadMember(gate, "openEvent");
         if (openEvent != null)
         {
             object? counter = ReadMember(openEvent, "Counter");
             object? counterValue = counter == null ? null : ReadMember(counter, "Value");
             object? currentCount = ReadMember(openEvent, "currentCount");
-            if (counterValue == null || currentCount == null
-                || Convert.ToInt32(counterValue, CultureInfo.InvariantCulture)
-                    != Convert.ToInt32(currentCount, CultureInfo.InvariantCulture))
-                throw new NotSupportedException("DwarfGate open event has pending or unverifiable state.");
+            if (counterValue == null || currentCount == null)
+                throw new NotSupportedException("DwarfGate open event counters are unavailable.");
+            openCounter = Convert.ToInt32(counterValue, CultureInfo.InvariantCulture);
+            openCurrentCount = Convert.ToInt32(currentCount, CultureInfo.InvariantCulture);
         }
 
         object? pressEvent = ReadMember(gate, "pressEvent");
-        if (pressEvent != null
-            && (Count(ReadMember(pressEvent, "incomingEvents")) > 0
-                || Count(ReadMember(pressEvent, "outgoingEvents")) > 0))
-            throw new NotSupportedException("DwarfGate press event has pending work.");
+        DungeonDwarfGateEventSafety.Validate(openCounter, openCurrentCount,
+            Count(pressEvent == null ? null : ReadMember(pressEvent, "incomingEvents")),
+            Count(pressEvent == null ? null : ReadMember(pressEvent, "outgoingEvents")));
     }
 
     private static int Count(object? value)
