@@ -61,13 +61,14 @@ internal static class DungeonStateCapture
         "_machineAnimationLoop", "_machineAnimationIndex", "_machineAnimationFrame",
         "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
         "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering",
-        "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker"
+        "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker",
+        "nearWaterForPaddy", "c"
     };
 
     private static readonly string[] NestedEntityMembers =
     {
         "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
-        "lightSource", "customBuff", "internalSound", "_machineAnimation",
+        "lightSource", "customBuff", "internalSound", "_machineAnimation", "crop", "queuedActions",
         "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
     };
 
@@ -496,6 +497,11 @@ internal static class DungeonStateCapture
         {
             object? value = ReadMember(target, member);
             if (value == null) continue;
+            if (member == "c" || member == "color" || member == "glowingColor")
+            {
+                payload[member] = CaptureStructuredValue(value, depth + 1);
+                continue;
+            }
             string? text = ToInvariantString(value);
             if (text != null) payload[member] = text;
         }
