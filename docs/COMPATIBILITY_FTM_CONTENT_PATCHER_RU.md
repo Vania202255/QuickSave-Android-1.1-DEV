@@ -24,7 +24,7 @@ Official FTM v1.26.1 source reviewed (release targets Stardew Valley 1.6.15):
 ### QuickSave requirements
 
 - Raise the FTM save event before extracting/serializing the vanilla world.
-- Capture each exact current-save `*_QuickSave_SaveData.save` file after FTM's pre-save callback has written it.
+- Capture each exact current-save `*_QuickSave_SaveData.save` file after FTM's pre-save callback has written it, and verify that the number of captured sidecars matches the discovered FTM owner count. A missing sidecar for even one owner makes the FTM assessment partial.
 - Do not mix stale files from previous staging names or another save slot.
 - Restore the sidecar bytes before starting the vanilla load and keep `IsLoading` true through SMAPI's load stages and `DayStarted`.
 - When FTM is loaded and sidecar snapshots are enabled, abort the save if the Mods root or FTM owner manifests cannot be discovered, if FTM is not actually loaded despite FTM manifests being present, or if no `SavingEvent` subscriber is registered.
