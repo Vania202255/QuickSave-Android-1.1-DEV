@@ -39,6 +39,7 @@ internal static class Program
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
+        Run("warp destination deltas preserve membership identity", TestDungeonWarpMembershipDelta);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
         Run("interior door payload delta restores only open state", TestDungeonInteriorDoorPayloadDelta);
         Run("interior door tile references are not detached by map deltas", TestDungeonInteriorDoorTileReferenceGuard);
@@ -2283,6 +2284,40 @@ internal static class Program
         const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
             "incomplete warp payloads are rejected");
+    }
+
+    private static void TestDungeonWarpMembershipDelta()
+    {
+        string identity = DungeonEntityStableIdentity.CreateWarp(12, 34, 0);
+        var saved = new DungeonEntityDto
+        {
+            Collection = "warps", Key = identity, TypeId = "StardewValley.Warp, Stardew Valley",
+            PositionX = 768f, PositionY = 2176f, TileX = 12, TileY = 34,
+            PayloadFormat = "json", Payload = "{\"TargetName\":\"VolcanoDungeon1\"}"
+        };
+        var generated = new DungeonEntityDto
+        {
+            Collection = "warps", Key = identity, TypeId = saved.TypeId,
+            PositionX = saved.PositionX, PositionY = saved.PositionY, TileX = saved.TileX, TileY = saved.TileY,
+            PayloadFormat = "json", Payload = "{\"TargetName\":\"VolcanoDungeon0\"}"
+        };
+
+        DungeonEntityCollectionDeltaPlan matched = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { saved }, new[] { new DungeonEntityRuntimeRecord(generated, new object()) });
+        AssertEqual(1, matched.Matched.Count(), "destination changes keep the same source-tile membership identity");
+        AssertEqual(0, matched.Additions.Count(), "destination changes are not misclassified as additions");
+        AssertEqual(0, matched.Removals.Count(), "destination changes are not misclassified as removals");
+
+        var moved = new DungeonEntityDto
+        {
+            Collection = "warps", Key = DungeonEntityStableIdentity.CreateWarp(13, 34, 0),
+            TypeId = saved.TypeId, PositionX = 832f, PositionY = 2176f, TileX = 13, TileY = 34,
+            PayloadFormat = "json", Payload = generated.Payload
+        };
+        DungeonEntityCollectionDeltaPlan changedSource = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { saved }, new[] { new DungeonEntityRuntimeRecord(moved, new object()) });
+        AssertEqual(1, changedSource.Additions.Count(), "a new source tile is reported as an addition candidate");
+        AssertEqual(1, changedSource.Removals.Count(), "a changed source tile is reported as a removal candidate");
     }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
