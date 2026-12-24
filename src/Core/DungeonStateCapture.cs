@@ -504,11 +504,11 @@ internal static class DungeonStateCapture
                     }
                     catch (NotSupportedException ex)
                     {
-                        // Keep the snapshot usable for the narrow health-only fallback;
-                        // restore will reject any other Monster delta for this exact type.
+                        // Keep the snapshot usable, but do not register a Monster restore adapter;
+                        // this exact type remains fail-closed until full state is capturable.
                         ModLog.Warn("Monster NetFields full-state capture unavailable for "
                             + state.TypeId + " at " + locationName + "/" + stableIdentity
-                            + "; health-only restore is the only fallback. " + ex.Message);
+                            + "; full Monster restore remains unsupported for this generation. " + ex.Message);
                     }
                 }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
