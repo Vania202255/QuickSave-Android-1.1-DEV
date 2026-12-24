@@ -23,7 +23,7 @@ internal sealed class DungeonCollectionSnapshot<T>
         return new DungeonCollectionSnapshot<T>(source);
     }
 
-    public void Restore(IList<T> target)
+    public void Restore(ICollection<T> target)
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
         target.Clear();
