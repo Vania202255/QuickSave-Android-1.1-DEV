@@ -38,6 +38,7 @@ internal static class DungeonFactoryTransaction
                 TryRestore(() => Replace(Game1.locations, originalLocations), rollbackErrors);
                 TryRestore(() => Replace(MineShaft.activeMines, originalMines), rollbackErrors);
                 TryRestore(() => Replace(VolcanoDungeon.activeLevels, originalVolcanoLevels), rollbackErrors);
+                TryRestore(Game1.flushLocationLookup, rollbackErrors);
                 if (rollbackErrors.Count > 0)
                     throw new AggregateException("Dungeon factory failed and global cache rollback was incomplete.",
                         new[] { factoryError }.Concat(rollbackErrors));
