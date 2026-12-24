@@ -178,7 +178,9 @@ internal static class DungeonXTileRestoreAdapter
                 "System.String" => typeof(string),
                 _ => throw new InvalidDataException("Unsupported xTile property type: " + typeName)
             };
-            object? native = pair.Value == null ? null : typeName switch
+            if (pair.Value == null)
+                throw new NotSupportedException("Null xTile property values are not safe to materialize until the runtime PropertyValue implementation is verified: " + pair.Key);
+            object? native = typeName switch
             {
                 "System.Boolean" => bool.Parse(pair.Value),
                 "System.Int32" => int.Parse(pair.Value, CultureInfo.InvariantCulture),
