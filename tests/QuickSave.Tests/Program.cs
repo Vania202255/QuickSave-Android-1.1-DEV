@@ -241,7 +241,8 @@ internal static class Program
         string txId,
         string dataXml = "<SaveGame><day>1</day></SaveGame>",
         string infoXml = "<Farmer><name>Bob</name></Farmer>",
-        FtmSidecarSet? ftm = null)
+        FtmSidecarSet? ftm = null,
+        byte[]? dynamicLocationsOverride = null)
     {
         byte[] data = Encoding.UTF8.GetBytes(dataXml);
         byte[] info = Encoding.UTF8.GetBytes(infoXml);
@@ -271,7 +272,7 @@ internal static class Program
             DataProbe = XmlRootProbe.Probe(data),
             InfoProbe = XmlRootProbe.Probe(info),
         };
-        byte[] dynamicLocations = CreateTestDungeonDocument().Serialize();
+        byte[] dynamicLocations = dynamicLocationsOverride ?? CreateTestDungeonDocument().Serialize();
         summary.DynamicSerializationMode = GenerationFiles.DynamicSerializationMode;
         return GenerationFiles.Build(slot, nonce, txId, data, info, dynamicLocations, ftm ?? new FtmSidecarSet(), summary);
     }
@@ -3319,7 +3320,7 @@ internal static class Program
 
     private static void TestDungeonDtoPersistsUnsupportedRestoreTypes()
     {
-        DungeonStateDocument document = CreateTestDungeonDocument(gameVersion: "1.6.15.3");
+        DungeonStateDocument document = CreateTestDungeonDocument(gameVersion: "1.6.15.2");
         DungeonFloorDto floor = document.Floors[0];
         floor.Collections.Add(new DungeonEntityDto
         {
@@ -3345,6 +3346,25 @@ internal static class Program
             "captured entity identity is retained without claiming it can be recreated");
         AssertEqual("{\"$type\":\"StardewValley.Monsters.Monster\",\"Health\":12}", monster.Payload,
             "captured entity payload is retained byte-for-byte through JSON round-trip");
+
+        // Exercise the same persistence path used by QuickSave: GenerationFiles.Build writes
+        // the DTO as DynamicLocations.json, and GenerationVerifier validates its hash,
+        // schema, save identity, game version, and generated-floor manifest.
+        string dir = NewDir("dungeon-dto-generation");
+        GenerationBuild generation = Build(Slot, "n-dungeon-dto", "t-dungeon-dto",
+            dynamicLocationsOverride: bytes);
+        string generationDir = Path.Combine(dir, "generation");
+        WriteStaging(generationDir, generation);
+        GenerationVerifyResult verified = GenerationVerifier.Verify(generationDir, Slot);
+        Assert(verified.Ok, "generation containing unsupported-but-captured entities verifies: "
+            + verified.Code + " " + verified.Error);
+        AssertEqual(GenerationFiles.DynamicLocationsFileName, Path.GetFileName(verified.DynamicLocationsPath),
+            "DTO sidecar is persisted under the versioned JSON filename");
+        DungeonStateDocument persisted = DungeonStateDocument.Deserialize(File.ReadAllBytes(verified.DynamicLocationsPath));
+        DungeonEntityDto persistedMonster = persisted.Floors[0].Collections.Single(
+            entity => entity.Collection == "characters");
+        AssertEqual(monster.Payload, persistedMonster.Payload,
+            "unsupported entity payload survives generation write and verifier readback");
     }
 
     private static void TestDungeonStateDtoRejectsInvalidData()
