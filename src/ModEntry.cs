@@ -74,11 +74,36 @@ public sealed class ModEntry : Mod
         try
         {
             this.ConfigureFileLogging();
+            this.LogCompatibilityDependencies();
             this.service?.RecoverOnStartup();
         }
         catch (Exception ex)
         {
             ModLog.Error("GameLaunched handling failed: " + ex);
+        }
+    }
+
+    /// <summary>
+    /// Logs the two external lifecycle/content dependencies used by the supported setup.
+    /// This is observational only: QuickSave never invalidates Content Patcher assets or reloads packs.
+    /// </summary>
+    private void LogCompatibilityDependencies()
+    {
+        try
+        {
+            bool ftmLoaded = this.Helper.ModRegistry.IsLoaded("Esca.FarmTypeManager");
+            bool contentPatcherLoaded = this.Helper.ModRegistry.IsLoaded("Pathoschild.ContentPatcher");
+            ModLog.Info("Compatibility dependencies: FarmTypeManager loaded=" + ftmLoaded.ToString()
+                + ", Content Patcher loaded=" + contentPatcherLoaded.ToString()
+                + ". FTM sidecars are handled through the QuickSave API; Content Patcher map/token assets remain under SMAPI/Content Patcher control.");
+            if (!ftmLoaded)
+                ModLog.Warn("Farm Type Manager is not loaded; no FTM QuickSave lifecycle subscriber is expected.");
+            if (!contentPatcherLoaded)
+                ModLog.Warn("Content Patcher is not loaded; SVE/Grandpa's Farm Content Patcher assets cannot be confirmed for this session.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Compatibility dependency detection was unavailable: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 
