@@ -368,8 +368,10 @@ internal static class DungeonStateCapture
                 throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
 
             var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
+            int collectionIndex = 0;
             foreach (object? entry in entries)
             {
+                int currentIndex = collectionIndex++;
                 if (entry == null)
                     throw new InvalidOperationException("Null entry in " + locationName + "." + collectionName);
 
@@ -405,19 +407,17 @@ internal static class DungeonStateCapture
                 float py = positionIsTile ? rawY * 64f : rawY;
                 int tileX = (int)Math.Floor(positionIsTile ? rawX : rawX / 64f);
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
-                string keyText = ToInvariantString(key)
-                    ?? (target.GetType().Name + "@" + tileX.ToString(CultureInfo.InvariantCulture) + "," + tileY.ToString(CultureInfo.InvariantCulture));
+                string? keyText = ToInvariantString(key);
                 string payloadJson = CaptureEntityPayloadJson(target);
-                string stableIdentity = key != null
-                    ? keyText
-                    : keyText + ":" + Hashing.Sha256Hex(System.Text.Encoding.UTF8.GetBytes(payloadJson));
-                duplicateOrdinals.TryGetValue(stableIdentity, out int duplicateOrdinal);
-                duplicateOrdinals[stableIdentity] = duplicateOrdinal + 1;
+                string identityBase = keyText ?? "list";
+                duplicateOrdinals.TryGetValue(identityBase, out int duplicateOrdinal);
+                duplicateOrdinals[identityBase] = duplicateOrdinal + 1;
+                string stableIdentity = DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
                 {
                     Collection = collectionName,
-                    Key = stableIdentity + "#" + duplicateOrdinal.ToString(CultureInfo.InvariantCulture),
+                    Key = stableIdentity,
                     TypeId = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name,
                     PositionX = px,
                     PositionY = py,
