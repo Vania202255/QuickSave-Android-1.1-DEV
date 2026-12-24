@@ -189,6 +189,13 @@ internal static class DungeonMonsterNetFieldsCodec
         }
         if (type.IsGenericType)
         {
+            Type definition = type.GetGenericTypeDefinition();
+            string? definitionName = definition.FullName;
+            if (!string.IsNullOrEmpty(definitionName))
+            {
+                allowedTypeNames.Add(definitionName);
+                builder.Append("generic-definition:").Append(definitionName).Append(';');
+            }
             foreach (Type argument in type.GetGenericArguments())
                 AddAllowedType(argument, builder, allowedTypeNames);
         }
