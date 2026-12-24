@@ -1692,12 +1692,12 @@ internal static class Program
             DungeonObjectPayloadDelta.Preflight(tempData, tempData, "10,12#0"),
             "non-empty tempData must remain unsupported");
 
-        const string invalidQuality = "{\"Stack\":\"4\",\"Quality\":\"5\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\"}";
+        const string invalidQuality = "{\"Stack\":\"4\",\"Quality\":\"5\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
         AssertThrows<InvalidDataException>(() =>
             DungeonObjectPayloadDelta.Preflight(invalidQuality, current, "10,12#0"),
             "quality values above the supported range must be rejected");
 
-        const string missingStack = "{\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\"}";
+        const string missingStack = "{\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
         AssertThrows<InvalidDataException>(() =>
             DungeonObjectPayloadDelta.Preflight(missingStack, current, "10,12#0"),
             "missing mutable fields must be rejected");
