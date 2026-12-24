@@ -8,8 +8,9 @@ namespace QuickSave.Core;
 
 /// <summary>
 /// Runs generated-floor factories with an isolated shared game RNG. On failure it restores
-/// location registration and both generated-floor caches; on every exit it restores the
-/// original RNG object and current-location reference.
+/// location registration and generated-floor caches; on every exit it restores the original
+/// RNG, current-location reference, and the daily mine-generation bookkeeping touched by
+/// vanilla MineShaft.chooseLevelType.
 /// </summary>
 internal static class DungeonFactoryTransaction
 {
@@ -22,6 +23,7 @@ internal static class DungeonFactoryTransaction
         GameLocation[] originalLocations = Game1.locations.ToArray();
         MineShaft[] originalMines = MineShaft.activeMines.ToArray();
         VolcanoDungeon[] originalVolcanoLevels = VolcanoDungeon.activeLevels.ToArray();
+        int[] originalMushroomLevels = MineShaft.mushroomLevelsGeneratedToday.ToArray();
 
         try
         {
@@ -49,6 +51,13 @@ internal static class DungeonFactoryTransaction
         {
             Game1.random = originalRandom;
             Game1.currentLocation = originalCurrentLocation;
+
+            // MineShaft.chooseLevelType may add a floor to this daily set while rebuilding
+            // its deterministic map. Reconstructing a floor must not consume that gameplay
+            // allowance, even when the restore transaction itself succeeds.
+            MineShaft.mushroomLevelsGeneratedToday.Clear();
+            foreach (int level in originalMushroomLevels)
+                MineShaft.mushroomLevelsGeneratedToday.Add(level);
         }
     }
 
