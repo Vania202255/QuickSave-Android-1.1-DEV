@@ -1912,6 +1912,16 @@ internal static class Program
                 new[] { movedSaved },
                 new[] { new DungeonEntityRuntimeRecord(movedGenerated, new object()) }),
             "same list index and runtime type at a different position is not treated as the same entity");
+
+        DungeonEntityDto listSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        DungeonEntityDto listGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        listSaved.Payload = "{\\"health\\":10}";
+        listGenerated.Payload = "{\\"health\\":5}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { listSaved },
+                new[] { new DungeonEntityRuntimeRecord(listGenerated, new object()) }),
+            "changed list-backed payload is rejected until a stable semantic identity exists");
     }
 
 
