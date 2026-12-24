@@ -32,8 +32,10 @@ internal sealed class DungeonEntityRestoreOperation
 }
 
 /// <summary>
-/// Builds a read-only restore plan. Entity identity, type, position and collection membership
-/// must already match the factory output; only a registered adapter may authorize payload deltas.
+/// Builds a read-only restore plan. Matched entity identity, type and position must agree with
+/// factory output. By default collection membership must also match; explicit opt-in defers
+/// unmatched entries to a collection-specific transaction adapter. Registered entity adapters
+/// alone may authorize payload deltas.
 /// </summary>
 internal static class DungeonEntityRestorePlanner
 {
