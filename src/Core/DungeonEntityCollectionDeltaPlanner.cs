@@ -80,16 +80,6 @@ internal static class DungeonEntityCollectionDeltaPlanner
                     throw new InvalidOperationException("Dungeon entity runtime type changed at " + identity);
                 if (!string.Equals(savedEntity.PayloadFormat, runtime.State.PayloadFormat, StringComparison.Ordinal))
                     throw new InvalidOperationException("Dungeon entity payload format changed at " + identity);
-                if (savedEntity.PositionX != runtime.State.PositionX
-                    || savedEntity.PositionY != runtime.State.PositionY
-                    || savedEntity.TileX != runtime.State.TileX
-                    || savedEntity.TileY != runtime.State.TileY)
-                    throw new InvalidOperationException("Dungeon entity position changed at " + identity);
-                if (DungeonEntityStableIdentity.IsListIndex(savedEntity.Key)
-                    && !string.Equals(savedEntity.Collection, "characters", StringComparison.Ordinal)
-                    && !string.Equals(savedEntity.Payload, runtime.State.Payload, StringComparison.Ordinal))
-                    throw new NotSupportedException("List-backed dungeon entity payload changed without a stable identity: " + identity);
-
                 entries.Add(new DungeonEntityMembershipEntry(
                     DungeonEntityMembershipChange.Matched, identity, savedEntity, runtime));
             }
