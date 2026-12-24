@@ -51,7 +51,7 @@ internal static class DungeonMonsterNetFieldsCodec
             writer.Flush();
         }
         byte[] bytes = stream.ToArray();
-        ValidatePayloadTypeNames(bytes, allowedTypes);
+        DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(bytes, allowedTypes);
         if (bytes.Length == 0 || bytes.Length > DungeonNetFieldsPayloadContract.MaximumPayloadBytes)
             throw new NotSupportedException("Monster NetFields payload size is outside the supported bounds.");
 
@@ -207,52 +207,6 @@ internal static class DungeonMonsterNetFieldsCodec
             if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(NetRefBase<,>))
                 return true;
         return false;
-    }
-
-    private static void ValidatePayloadTypeNames(byte[] bytes, HashSet<string> allowedTypeNames)
-    {
-        // Netcode writes Type.FullName strings with BinaryWriter.Write(string). Scan every
-        // possible 7-bit string boundary and reject type-shaped strings not present in the
-        // factory-created NetFields graph before ReadFull can resolve/instantiate them.
-        for (int index = 0; index < bytes.Length; index++)
-        {
-            if (!TryRead7BitLength(bytes, index, out int length, out int prefixLength)
-                || length <= 0 || length > 512 || index + prefixLength + length > bytes.Length)
-                continue;
-            string candidate;
-            try { candidate = Encoding.UTF8.GetString(bytes, index + prefixLength, length); }
-            catch { continue; }
-            if (!LooksLikeTypeName(candidate))
-                continue;
-            if (!allowedTypeNames.Contains(candidate))
-                throw new NotSupportedException("Monster NetFields payload contains a type outside the factory allow-list: " + candidate);
-        }
-    }
-
-    private static bool TryRead7BitLength(byte[] bytes, int offset, out int value, out int bytesRead)
-    {
-        value = 0;
-        bytesRead = 0;
-        int shift = 0;
-        while (shift < 35 && offset + bytesRead < bytes.Length)
-        {
-            byte current = bytes[offset + bytesRead++];
-            value |= (current & 0x7F) << shift;
-            if ((current & 0x80) == 0)
-                return true;
-            shift += 7;
-        }
-        return false;
-    }
-
-    private static bool LooksLikeTypeName(string value)
-    {
-        if (value.Length < 4 || value.Length > 512 || value.IndexOf('.') < 0)
-            return false;
-        foreach (char c in value)
-            if (!(char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '+' || c == '`' || c == '[' || c == ']'))
-                return false;
-        return true;
     }
 
     private static MethodInfo? FindForEachChild(Type nodeType)
