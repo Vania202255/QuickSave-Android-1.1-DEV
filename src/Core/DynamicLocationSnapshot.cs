@@ -59,9 +59,10 @@ internal static class DynamicLocationSnapshot
             throw new InvalidOperationException("QuickSave dungeon sidecar must contain exactly the player's current generated floor.");
 
         DungeonStateDocument document = DungeonStateCapture.Capture(generated);
-        if (document.Floors.Count != 1
-            || !string.Equals(document.Floors[0].Name, Game1.currentLocation.NameOrUniqueName, StringComparison.Ordinal))
-            throw new InvalidDataException("QuickSave dungeon DTO did not capture exactly the player's current floor.");
+        DungeonCurrentFloorContract.ValidateSingleFloor(
+            document.Floors.Select(floor => floor.Name).ToArray(),
+            Game1.currentLocation.NameOrUniqueName,
+            "captured dungeon DTO");
         byte[] dtoBytes = document.Serialize();
         int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
         int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
@@ -98,13 +99,11 @@ internal static class DynamicLocationSnapshot
             throw new InvalidDataException("generated dungeon DTO game version mismatch: saved="
                 + document.GameVersion + ", current=" + Game1.version);
 
-        if (document.Floors.Count != 1)
-            throw new InvalidDataException("QuickSave supports exactly one generated dungeon floor per snapshot; found "
-                + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
         string currentFloorName = Game1.currentLocation?.NameOrUniqueName ?? string.Empty;
-        if (!string.Equals(document.Floors[0].Name, currentFloorName, StringComparison.Ordinal))
-            throw new InvalidDataException("generated dungeon DTO floor does not match the loaded player's current floor: saved="
-                + document.Floors[0].Name + ", current=" + currentFloorName + ".");
+        DungeonCurrentFloorContract.ValidateSingleFloor(
+            document.Floors.Select(floor => floor.Name).ToArray(),
+            currentFloorName,
+            "loaded dungeon DTO");
 
         foreach (DungeonFloorDto floor in document.Floors)
         {
@@ -353,6 +352,29 @@ internal static class DynamicLocationSnapshot
         return MineShaft.IsGeneratedLevel(name) || VolcanoDungeon.IsGeneratedLevel(name);
     }
 
+    private static void DisposeOnlyTargetContent(object location, FieldInfo? contentField, string targetFloorName)
+    {
+        try
+        {
+            object? content = contentField?.GetValue(location);
+            if (content is IDisposable disposable)
+                disposable.Dispose();
+            else if (content != null)
+            {
+                MethodInfo? dispose = content.GetType().GetMethod(
+                    "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                    binder: null, types: Type.EmptyTypes, modifiers: null);
+                dispose?.Invoke(content, null);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("Unable to dispose only target generated floor cache '" + targetFloorName
+                + "' without gameplay cleanup: " + ex.GetType().Name + ": " + ex.Message);
+            throw;
+        }
+    }
+
     /// <summary>
     /// Remove only the generated floor being quick-loaded. Other cached floors and their
     /// content managers remain live and untouched.
@@ -369,41 +391,25 @@ internal static class DynamicLocationSnapshot
         foreach (GameLocation location in matches)
             Game1.locations.Remove(location);
 
-        MineShaft.activeMines.RemoveAll(level =>
-            string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal));
+        MineShaft[] removedMineLevels = MineShaft.activeMines
+            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
+            .ToArray();
+        FieldInfo? mineContentField = typeof(MineShaft).GetField(
+            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (MineShaft level in removedMineLevels)
+            DisposeOnlyTargetContent(level, mineContentField, targetFloorName);
+        foreach (MineShaft level in removedMineLevels)
+            MineShaft.activeMines.Remove(level);
 
         VolcanoDungeon[] removedVolcanoLevels = VolcanoDungeon.activeLevels
             .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
             .ToArray();
-        if (removedVolcanoLevels.Length > 0)
-        {
-            FieldInfo? contentField = typeof(VolcanoDungeon).GetField(
-                "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-            foreach (VolcanoDungeon level in removedVolcanoLevels)
-            {
-                try
-                {
-                    object? content = contentField?.GetValue(level);
-                    if (content is IDisposable disposable)
-                        disposable.Dispose();
-                    else if (content != null)
-                    {
-                        MethodInfo? dispose = content.GetType().GetMethod(
-                            "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                            binder: null, types: Type.EmptyTypes, modifiers: null);
-                        dispose?.Invoke(content, null);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Warn("Unable to dispose only target VolcanoDungeon cache '" + targetFloorName
-                        + "' without gameplay cleanup: " + ex.GetType().Name + ": " + ex.Message);
-                    throw;
-                }
-            }
-            foreach (VolcanoDungeon level in removedVolcanoLevels)
-                VolcanoDungeon.activeLevels.Remove(level);
-        }
+        FieldInfo? volcanoContentField = typeof(VolcanoDungeon).GetField(
+            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (VolcanoDungeon level in removedVolcanoLevels)
+            DisposeOnlyTargetContent(level, volcanoContentField, targetFloorName);
+        foreach (VolcanoDungeon level in removedVolcanoLevels)
+            VolcanoDungeon.activeLevels.Remove(level);
 
         // Flush only the name lookup index; do not clear the other active floor lists.
         Game1.flushLocationLookup();
