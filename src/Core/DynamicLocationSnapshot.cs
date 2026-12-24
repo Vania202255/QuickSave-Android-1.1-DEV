@@ -162,11 +162,19 @@ internal static class DynamicLocationSnapshot
                 throw new NotSupportedException("Generated dungeon entity adapter coverage is incomplete: "
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
 
-            foreach (var target in targets)
+            // Prepare map replacements before the InteriorDoor guard. A saved delta whose
+            // live cell already matches is a no-op and must not block safe door restoration.
+            var preparedMaps = targets
+                .Select(target => DungeonXTileRestoreAdapter.Prepare(target.Location, target.Saved))
+                .ToArray();
+            for (int targetIndex = 0; targetIndex < targets.Count; targetIndex++)
             {
+                var target = targets[targetIndex];
+                IReadOnlyList<DungeonTileCellReplacement> cellReplacements =
+                    DungeonXTileRestoreAdapter.DescribeCellReplacements(preparedMaps[targetIndex]);
                 IReadOnlyList<string> doorTileConflicts =
                     DungeonInteriorDoorTileReferenceGuard.FindConflicts(
-                        target.Saved.Collections, target.Saved.TileDeltas);
+                        target.Saved.Collections, cellReplacements);
                 if (doorTileConflicts.Count > 0)
                     throw new NotSupportedException("Generated dungeon restore would detach a retained InteriorDoor tile reference: "
                         + string.Join("; ", doorTileConflicts.Take(12)));
@@ -213,9 +221,6 @@ internal static class DynamicLocationSnapshot
 
             // Construct every replacement tile exactly once, then capture every rollback
             // cell before the first map write. This avoids a second full tile allocation pass.
-            var preparedMaps = targets
-                .Select(target => DungeonXTileRestoreAdapter.Prepare(target.Location, target.Saved))
-                .ToArray();
             var rollback = targets.Select(target =>
                 DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
             var entityRollback = targets
