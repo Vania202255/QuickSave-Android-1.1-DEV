@@ -99,7 +99,11 @@ internal static class DungeonStateCapture
             Name = location.NameOrUniqueName,
             Kind = location is MineShaft ? "mine" : "volcano",
             Level = ReadInt(location, location is MineShaft ? "mineLevel" : "level"),
-            MapPath = ReadString(location, "mapPath") ?? string.Empty
+            MapPath = ReadString(location, "mapPath") ?? string.Empty,
+            MineRandomState = location is MineShaft
+                ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "mineRandom")
+                    ?? throw new InvalidOperationException("Generated mine has no accessible mineRandom state.")))
+                : null
         };
 
         CaptureScalars(location, floor);
