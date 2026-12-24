@@ -36,6 +36,8 @@ internal static class Program
         Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
+        Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
+        Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity inventory reports exact collection and runtime types", TestDungeonEntityInventory);
@@ -2168,6 +2170,47 @@ internal static class Program
                 new FakeDungeonEntityCollectionMutationAdapter("objects", new List<string>())
             }),
             "duplicate collection mutation adapters are rejected");
+    }
+
+    private static void TestDungeonWarpStableIdentity()
+    {
+        string first = DungeonEntityStableIdentity.CreateWarp(12, 34, 0);
+        string duplicate = DungeonEntityStableIdentity.CreateWarp(12, 34, 1);
+        string other = DungeonEntityStableIdentity.CreateWarp(13, 34, 0);
+        AssertEqual("warp:12,34#0", first, "warp identity is based on source tile");
+        AssertEqual("warp:12,34#1", duplicate, "duplicate source tiles receive deterministic ordinals");
+        Assert(first != other, "different source tiles have different identities");
+        Assert(!DungeonEntityStableIdentity.IsListIndex(first), "warp semantic identity is not treated as a list index");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.CreateWarp(-1, 0, 0),
+            "negative warp source coordinates are rejected");
+    }
+
+    private static void TestDungeonWarpPayloadDelta()
+    {
+        const string saved = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        const string current = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon0\",\"TargetX\":\"4\",\"TargetY\":\"5\",\"flipFarmer\":\"False\",\"npcOnly\":\"True\"}";
+        DungeonWarpMutableValues values = DungeonWarpPayloadDelta.Preflight(saved, current, "warp:12,34#0");
+        AssertEqual("VolcanoDungeon1", values.TargetName, "saved warp destination name is captured");
+        AssertEqual(8, values.TargetX, "saved warp target X is captured");
+        AssertEqual(9, values.TargetY, "saved warp target Y is captured");
+        Assert(values.FlipFarmer, "saved flipFarmer flag is captured");
+        Assert(!values.NpcOnly, "saved npcOnly flag is captured");
+
+        const string changedSource = "{\"$type\":\"StardewValley.Warp\",\"X\":\"13\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(saved, changedSource, "warp:12,34#0"),
+            "warp source tile cannot be restored as a mutable destination delta");
+
+        const string changedExtra = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\",\"customState\":\"changed\"}";
+        AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(saved, changedExtra, "warp:12,34#0"),
+            "unknown or mod-owned warp fields cannot be silently discarded");
+
+        const string invalidCoordinate = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"-1\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(invalidCoordinate, current, "warp:12,34#0"),
+            "negative warp destination coordinates are rejected");
+
+        const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
+        AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
+            "incomplete warp payloads are rejected");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
