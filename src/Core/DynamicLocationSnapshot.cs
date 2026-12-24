@@ -67,6 +67,20 @@ internal static class DynamicLocationSnapshot
             document.Floors.Select(floor => floor.Name).ToArray(),
             Game1.currentLocation.NameOrUniqueName,
             "captured dungeon DTO");
+
+        // Do not commit a generation whose current-floor sidecar contains entity types
+        // that the exact restore allow-list cannot safely apply. Without this save-time
+        // gate, the save could succeed and only discover the missing adapter on QuickLoad,
+        // after the generated floor has already been excluded from vanilla XML.
+        DungeonEntityAdapterRegistry captureRegistry = CreateCaptureEntityAdapterRegistry(document);
+        IReadOnlyList<DungeonEntityDto> capturedEntities = document.Floors
+            .SelectMany(floor => floor.Collections).ToArray();
+        IReadOnlyList<string> unsupportedCaptureTypes =
+            DungeonEntityCoverageReport.FindUnsupported(capturedEntities, captureRegistry);
+        if (unsupportedCaptureTypes.Count > 0)
+            throw new NotSupportedException("QuickSave refused to snapshot the current generated floor because restore coverage is incomplete: "
+                + DungeonEntityCoverageReport.Format(unsupportedCaptureTypes));
+
         byte[] dtoBytes = document.Serialize();
         int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
         int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
@@ -80,6 +94,56 @@ internal static class DynamicLocationSnapshot
             + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", restore=TRANSACTIONAL_PREFLIGHT_ON_LOAD.");
         return dtoBytes;
+    }
+
+    /// <summary>
+    /// Builds the same exact allow-list used by the restore path for save-time coverage
+    /// validation. This intentionally rejects uncaptured vanilla Monster NetFields and
+    /// all modded entity types instead of producing a generation which cannot restore.
+    /// </summary>
+    private static DungeonEntityAdapterRegistry CreateCaptureEntityAdapterRegistry(DungeonStateDocument document)
+    {
+        var adapters = new List<IDungeonEntityRestoreAdapter>
+        {
+            new DungeonObjectRestoreAdapter(),
+            new DungeonHoeDirtRestoreAdapter(),
+            new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
+            new DungeonInteriorDoorRestoreAdapter(),
+            new DungeonWarpRestoreAdapter(),
+            new DungeonResourceClumpRestoreAdapter(),
+            new DungeonGrassRestoreAdapter(),
+            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
+            new DungeonTreeRestoreAdapter(),
+            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.CosmeticPlant)),
+            new DungeonBushRestoreAdapter(),
+            new DungeonBreakableContainerRestoreAdapter(),
+            new DungeonDwarfGatePassThroughAdapter()
+        };
+
+        var registered = new HashSet<string>(StringComparer.Ordinal);
+        foreach (DungeonFloorDto floor in document.Floors)
+        {
+            foreach (DungeonEntityDto entity in floor.Collections)
+            {
+                if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal)
+                    || !string.Equals(entity.NetworkStateFormat, DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal))
+                    continue;
+
+                Type? runtimeType = Type.GetType(entity.TypeId, throwOnError: false, ignoreCase: false);
+                if (runtimeType == null
+                    || !typeof(StardewValley.Monsters.Monster).IsAssignableFrom(runtimeType)
+                    || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
+                    continue;
+
+                string typeId = runtimeType.AssemblyQualifiedName
+                    ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
+                string registrationKey = floor.Name + "|" + typeId;
+                if (registered.Add(registrationKey))
+                    adapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType, floor.Name));
+            }
+        }
+
+        return new DungeonEntityAdapterRegistry(adapters);
     }
 
     /// <summary>
