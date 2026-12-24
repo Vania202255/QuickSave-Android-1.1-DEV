@@ -51,12 +51,15 @@ The common floor adapter must inventory the actual location collections separate
 - Apply only after the vanilla factory has created and loaded the map. Resolve tilesheets by ID, not by list index.
 - Restore non-map collections and map changes transactionally, then compare stable keys/counts and a deterministic map digest.
 
-## Implementation status (updated 2026-12-23)
+## Implementation status (updated 2026-12-25)
 
 - DTO schema includes per-floor SHA-256, per-entity payload SHA-256, per-layer dimensions/properties, tilesheet dimensions/properties/index-properties, static and animated tile records, map properties, and entity payload records. Pure schema tests cover round-trip, tampering, bounds, animated frames and property preservation.
 - A read-only capture adapter is wired into the snapshot path. It captures MineShaft scalar/ladder state, VolcanoDungeon seed/layout/lava/gates/arrays, map cells and properties, plus allow-listed entities and nested inventory/modData data.
 - The 2026-12-23 GitHub Actions run for commit `8e01105281e9d490a0a0e0b4e412b19a55a0c26f` compiled the mod with 0 warnings / 0 errors and passed all 48 offline logic tests. This validates the DTO schema and existing pure logic only; it does not execute Stardew Valley or SMAPI.
 - Source review found that xTile exposes tile-index properties through a non-enumerable accessor, while the actual entries are encoded in `TileSheet.Properties` as `@TileIndex@{index}@{name}`. The capture adapter now parses those entries explicitly and excludes them from ordinary sheet properties. A dedicated parser test covers valid, zero, negative, empty-name and ordinary-property cases. The fix is awaiting its own CI run.
+- Dictionary-backed capture now enumerates Stardew Pairs views rather than the NetDictionary serialization-wrapper enumerator; InteriorDoor capture uses FieldDict to preserve the exact NetField target reference.
+- Exact vanilla restore adapters now cover Warp destination/flags (stable source-tile identity) and InteriorDoor open state (unchanged retained-tile signature). Both are payload-gated and transactionally rolled back with the floor map.
+- Latest confirmed CI at 44b2d31925bc111c46623bb5a9170a3fc35ddfe5: 93 offline tests passed, 0 warnings, 0 errors.
 - Android runtime capture and map/entity restoration remain unverified; this branch is deliberately not treated as release-ready.
 - The old full-location XML writer/reader are removed. Snapshot creation with generated floors remains fail-closed after DTO capture; the DTO restore/apply transaction is not implemented. DTO sidecars are validated by schema, floor hash, save ID and game version before restore is blocked.
 - The current branch is a migration development checkpoint, not an installable mod. Do not install it as a QuickSave replacement. The approved 1.1 baseline remains separate and unchanged.
