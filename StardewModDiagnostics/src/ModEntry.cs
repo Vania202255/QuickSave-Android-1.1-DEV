@@ -63,7 +63,7 @@ public sealed class ModEntry : Mod
         helper.Events.Multiplayer.ModMessageReceived += this.OnModMessageReceived;
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
-        this.Monitor.Log("Adaptive balanced diagnostics 1.3 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
+        this.Monitor.Log("Adaptive balanced diagnostics 1.3.2 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
     }
 
     private void OnGameLaunched(object? s, GameLaunchedEventArgs e) => this.Record("GameLaunched");
@@ -278,7 +278,16 @@ public sealed class ModEntry : Mod
                 object? value = item;
                 object? key = GetMember(item, "Key");
                 object? candidate = GetMember(item, "Value");
-                if (key != null && candidate != null) value = candidate;
+                string quantityChange = "";
+                object? changedItem = GetMember(item, "Item");
+                string? oldSize = ReadMember(item, "OldSize");
+                string? newSize = ReadMember(item, "NewSize");
+                if (changedItem != null && oldSize != null && newSize != null)
+                {
+                    value = changedItem;
+                    quantityChange = " quantity=" + oldSize + "->" + newSize;
+                }
+                else if (key != null && candidate != null) value = candidate;
                 string type = value?.GetType().Name ?? "null";
                 string name = ReadMember(value, "Name") ?? ReadMember(value, "DisplayName") ?? ReadMember(value, "NameOrUniqueName") ?? "";
                 string id = ReadMember(value, "QualifiedItemId") ?? ReadMember(value, "ParentSheetIndex") ?? ReadMember(value, "Id") ?? "";
@@ -289,7 +298,8 @@ public sealed class ModEntry : Mod
                     + (id.Length > 0 ? " id=" + CleanValue(id) : "")
                     + (tile.Length > 0 ? " tile/key=" + CleanValue(tile) : "")
                     + (stack.Length > 0 ? " stack=" + stack : "")
-                    + (quality.Length > 0 ? " quality=" + quality : ""));
+                    + (quality.Length > 0 ? " quality=" + quality : "")
+                    + quantityChange);
             }
         }
         catch (Exception ex) { result.Add("[detail-read-failed " + ex.GetType().Name + "]"); }
@@ -376,7 +386,7 @@ public sealed class ModEntry : Mod
 
         try
         {
-            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.3 — BALANCED ADAPTIVE");
+            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.3.2 — BALANCED ADAPTIVE");
             b.AppendLine("Collection mode: balanced background sampling + adaptive evidence capture on suspicious bursts.");
             b.AppendLine("Adaptive thresholds are heuristics, not proof of a mod fault; legitimate mass spawns may trigger them.");
             b.AppendLine("Report trigger: " + reason);
