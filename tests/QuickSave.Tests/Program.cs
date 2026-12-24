@@ -28,6 +28,7 @@ internal static class Program
         ModLog.Configure(null, (message, level) => { });
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
+        Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
@@ -1399,6 +1400,23 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonFloorOrdering()
+    {
+        var floors = new List<DungeonFloorDto>
+        {
+            new DungeonFloorDto { Kind = "volcano", Name = "VolcanoDungeon10", Level = 10 },
+            new DungeonFloorDto { Kind = "mine", Name = "UndergroundMine10", Level = 10 },
+            new DungeonFloorDto { Kind = "mine", Name = "UndergroundMine2", Level = 2 },
+            new DungeonFloorDto { Kind = "volcano", Name = "VolcanoDungeon2", Level = 2 }
+        };
+
+        List<DungeonFloorDto> ordered = DungeonFloorOrdering.InFactoryOrder(floors);
+        AssertEqual("UndergroundMine2", ordered[0].Name, "mine levels are ordered numerically");
+        AssertEqual("UndergroundMine10", ordered[1].Name, "mine floors precede volcano floors");
+        AssertEqual("VolcanoDungeon2", ordered[2].Name, "volcano levels are ordered numerically");
+        AssertEqual("VolcanoDungeon10", ordered[3].Name, "higher volcano floor follows lower floor");
+    }
+
     private static void TestDungeonCacheDisposal()
     {
         var first = new CacheDisposalFixture(throwOnDispose: true);
