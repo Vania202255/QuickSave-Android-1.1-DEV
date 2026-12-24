@@ -58,6 +58,16 @@ jobs:
               assert len(archive.read("StardewModDiagnostics/StardewModDiagnostics.dll")) > 10000
           PY
           sha256sum -c out/StardewModDiagnostics_1.3.2-alpha.1_INSTALL.zip.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          entry = Path("StardewModDiagnostics/src/ModEntry.cs").read_text()
+          snapshots = Path("StardewModDiagnostics/src/LocationStateRecorder.cs").read_text()
+          assert "ChestInventoryChanged += this.OnChestInventoryChanged" in entry
+          assert "ChestInventoryChanged += this.OnChestInventoryChanged" in snapshots
+          assert "OldSize" in entry and "NewSize" in entry and "quantity=" in entry
+          assert "SafeCount(e.Added)" in snapshots
+          print("Diagnostics event coverage checks passed")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: StardewModDiagnostics_1.3.2-alpha.1_INSTALL
