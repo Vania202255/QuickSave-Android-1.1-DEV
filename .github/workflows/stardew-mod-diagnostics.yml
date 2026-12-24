@@ -70,7 +70,7 @@ jobs:
           quicksave = Path("StardewModDiagnostics/src/QuickSaveForensics.cs").read_text()
           entry = Path("StardewModDiagnostics/src/ModEntry.cs").read_text()
           trace = Path("StardewModDiagnostics/src/FailureTraceRecorder.cs").read_text()
-          for marker in ["DLX.QuickSave", "SavingEvent", "SavedEvent", "LoadingEvent", "LoadedEvent", "QuickSave.log", "QuickSave.meta", "QuickSaveAndroidData", "DynamicLocations"]:
+          for marker in ["DLX.QuickSave", "SavingEvent", "SavedEvent", "LoadingEvent", "LoadedEvent", "QuickSave.log", "QuickSave.meta", "QuickSaveAndroidData", "dynamicLocations"]:
               assert marker in quicksave, marker
           assert "CaptureSection" in entry and "OnOneSecondUpdateTicked" in entry
           assert "quickSaveEvidence" in trace
