@@ -102,11 +102,159 @@ internal static class DynamicLocationSnapshot
                 throw new InvalidDataException("generated dungeon DTO floor identity does not match its kind: " + floor.Name);
             if (string.IsNullOrWhiteSpace(floor.MapPath) || floor.MapWidth <= 0 || floor.MapHeight <= 0)
                 throw new InvalidDataException("generated dungeon DTO has incomplete map identity: " + floor.Name);
+            if (floor.Kind == "mine" && floor.MineRandomState == null)
+                throw new InvalidDataException("generated mine DTO is missing its consumed Random state: " + floor.Name);
         }
 
-        ModLog.Warn("Generated dungeon DTO sidecar passed schema, payload, floor-hash, save-ID and game-version checks, but no transactional DTO apply adapter is available. No saved floor data was applied.");
-        throw new NotSupportedException(
-            "Generated dungeon DTO was validated, but restore is blocked until the xTile/entity apply adapter and rollback transaction are implemented.");
+        List<DungeonFloorDto> orderedFloors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
+        int factorySeed = unchecked((int)(document.SaveUniqueId ^ (long)orderedFloors[0].Level));
+        return DungeonFactoryTransaction.Execute(factorySeed, () =>
+        {
+            var targets = new List<(GameLocation Location, DungeonFloorDto Saved)>();
+            foreach (DungeonFloorDto floor in orderedFloors)
+            {
+                // The game's own router dispatches generated names to MineShaft.GetMine
+                // and VolcanoDungeon.GetLevel and registers the resulting instances.
+                GameLocation? location = Game1.getLocationFromNameInLocationsList(floor.Name);
+                if (location == null
+                    || (floor.Kind == "mine" && location is not MineShaft)
+                    || (floor.Kind == "volcano" && location is not VolcanoDungeon))
+                    throw new InvalidOperationException("Vanilla factory did not create the expected generated floor: " + floor.Name);
+                targets.Add((location, floor));
+            }
+
+            // Build every entity plan before any map or entity mutation. Only exact runtime
+            // types with a registered, narrow adapter may differ from factory output.
+            var entityRegistry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+            {
+                new DungeonObjectRestoreAdapter(),
+                new DungeonHoeDirtRestoreAdapter(),
+                new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
+                new DungeonExactPassThroughEntityAdapter("interiorDoors", typeof(bool)),
+                new DungeonExactPassThroughEntityAdapter("warps", typeof(StardewValley.Warp)),
+                new DungeonExactPassThroughEntityAdapter("resourceClumps", typeof(StardewValley.TerrainFeatures.ResourceClump)),
+                new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Grass)),
+                new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
+                new DungeonDwarfGatePassThroughAdapter()
+            });
+            var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
+            foreach (var target in targets)
+            {
+                IReadOnlyList<DungeonEntityRuntimeRecord> records =
+                    DungeonStateCapture.CaptureEntityRecords(target.Location);
+                entityPlans.Add(target.Saved.Name,
+                    DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections, records, entityRegistry));
+            }
+
+            // Factory output may contain incidental generated entities even when the DTO
+            // has none. Compare persisted collection counts and scalars before map writes.
+            List<DungeonLocationState> factoryStates = DungeonLocationState.Capture(targets.Select(target => target.Location));
+            var factoryByName = factoryStates.ToDictionary(state => state.LocationName, StringComparer.Ordinal);
+            foreach (var target in targets)
+            {
+                DungeonLocationState generated = factoryByName[target.Saved.Name];
+
+                var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
+                    .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+                IReadOnlyList<string> countMismatches =
+                    DungeonEntityCountCompatibility.FindMismatches(savedCounts, generated.Counts);
+                if (countMismatches.Count > 0)
+                    throw new InvalidOperationException("Factory-generated entity counts differ from saved DTO at "
+                        + target.Saved.Name + ": " + string.Join("; ", countMismatches.Take(12))
+                        + "; entity adapter coverage is required before restore.");
+                IReadOnlyList<string> scalarMismatches = DungeonStateCapture.CompareScalarsWithRuntime(target.Saved, target.Location);
+                if (scalarMismatches.Count > 0)
+                    throw new InvalidOperationException("Factory-generated floor scalars differ from saved DTO at "
+                        + target.Saved.Name + ": " + string.Join(",", scalarMismatches.Take(12))
+                        + "; scalar restore adapters are required before restore.");
+            }
+
+            // Preflight every floor and capture every rollback cell before the first map write.
+            foreach (var target in targets)
+                DungeonXTileRestoreAdapter.Preflight(target.Location, target.Saved);
+            var rollback = targets.Select(target =>
+                DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
+            var entityRollback = targets
+                .SelectMany(target => entityPlans[target.Saved.Name])
+                .Select(operation => (Operation: operation, Snapshot: operation.Adapter.CaptureRollback(operation.Target)))
+                .ToArray();
+            var mineRandomRollback = targets
+                .Where(target => target.Location is MineShaft)
+                .Select(target =>
+                {
+                    object? randomValue = DungeonReflection.ReadMember(target.Location, "mineRandom");
+                    if (randomValue is not Random random)
+                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
+                    return (Random: random, State: DungeonRandomStateAdapter.Capture(random));
+                }).ToArray();
+
+            try
+            {
+                foreach (var target in targets)
+                    DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+
+                foreach (var entry in entityRollback)
+                {
+                    entry.Operation.Adapter.Apply(entry.Operation.Target, entry.Operation.Saved);
+                    if (!entry.Operation.Adapter.Verify(entry.Operation.Target, entry.Operation.Saved))
+                        throw new InvalidOperationException("Dungeon entity restore verification failed at "
+                            + entry.Operation.Saved.Collection + "/" + entry.Operation.Saved.Key);
+                }
+
+                // Restore the saved per-floor mine RNG stream after the vanilla factory
+                // has consumed its own generation draws. Future mining/spawn decisions
+                // must continue from the exact snapshot state, not the factory's new stream.
+                foreach (var target in targets)
+                {
+                    if (target.Location is not MineShaft mine)
+                        continue;
+                    DungeonRandomStateDto savedRandom = target.Saved.MineRandomState
+                        ?? throw new InvalidDataException("Saved mine Random state is missing: " + target.Saved.Name);
+                    object? randomValue = DungeonReflection.ReadMember(mine, "mineRandom");
+                    if (randomValue is not Random random)
+                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
+                    DungeonRandomStateAdapter.Restore(random, savedRandom);
+                    if (!DungeonRandomStateAdapter.Verify(random, savedRandom))
+                        throw new InvalidOperationException("Mine Random state verification failed: " + target.Saved.Name);
+                }
+
+                // Keep post-apply validation and result capture inside the rollback scope.
+                // A failure after the final tile write must still restore every floor.
+                DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
+                ModLog.Info("Generated dungeon map and supported entity DTOs restored transactionally for "
+                    + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " floors. Unsupported entity types and deltas remain fail-closed.");
+                return restored;
+            }
+            catch (Exception applyError)
+            {
+                var rollbackErrors = new List<Exception>();
+                // Reverse the mutation order: mine RNG, entities, then map cells.
+                for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
+                    catch (Exception randomRollbackError) { rollbackErrors.Add(randomRollbackError); }
+                }
+                for (int i = entityRollback.Length - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        entityRollback[i].Operation.Adapter.Rollback(
+                            entityRollback[i].Operation.Target, entityRollback[i].Snapshot);
+                    }
+                    catch (Exception entityRollbackError) { rollbackErrors.Add(entityRollbackError); }
+                }
+                for (int i = rollback.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonXTileRestoreAdapter.RestoreRollback(rollback[i]); }
+                    catch (Exception rollbackError) { rollbackErrors.Add(rollbackError); }
+                }
+                if (rollbackErrors.Count > 0)
+                    throw new AggregateException("Dungeon map restore failed and global map rollback was incomplete.",
+                        new[] { applyError }.Concat(rollbackErrors));
+                throw;
+            }
+        });
     }
 
     public static bool IsGeneratedLocationName(string? name)

@@ -18,7 +18,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 11;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -175,6 +175,17 @@ internal sealed class DungeonStateDocument
             if (floor.Level < 0 || floor.MapWidth <= 0 || floor.MapHeight <= 0
                 || string.IsNullOrWhiteSpace(floor.MapPath))
                 throw new InvalidDataException("invalid floor level, map dimensions, or map asset path at " + floor.Name);
+
+            if (floor.MineRandomState != null)
+            {
+                if (floor.Kind != "mine")
+                    throw new InvalidDataException("non-mine floor contains a mine Random state at " + floor.Name);
+                try { DungeonRandomStateAdapter.Validate(floor.MineRandomState); }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+                {
+                    throw new InvalidDataException("invalid mine Random state at " + floor.Name, ex);
+                }
+            }
             if (floor.Layers == null || floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
                 || floor.TileDeltas == null || floor.MapProperties == null || floor.MapPropertyTypes == null)
                 throw new InvalidDataException("dungeon DTO contains a null collection at " + floor.Name);
@@ -362,6 +373,7 @@ internal sealed class DungeonFloorDto
     public List<DungeonTileDeltaDto> TileDeltas { get; set; } = new List<DungeonTileDeltaDto>();
     public Dictionary<string, string?> MapProperties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> MapPropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+    public DungeonRandomStateDto? MineRandomState { get; set; }
 }
 
 internal sealed class DungeonLayerDto
