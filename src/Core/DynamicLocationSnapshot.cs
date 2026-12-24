@@ -219,10 +219,11 @@ internal static class DynamicLocationSnapshot
                     (VolcanoDungeon)target.Location, target.Saved))
                 .ToArray();
 
-            // Construct every replacement tile exactly once, then capture every rollback
-            // cell before the first map write. This avoids a second full tile allocation pass.
-            var rollback = targets.Select(target =>
-                DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
+            // Capture the exact original references for prepared replacement cells only.
+            // PreparedRestore already excludes no-op cells, so rollback never reassigns them.
+            var rollback = preparedMaps
+                .Select(DungeonXTileRestoreAdapter.CaptureRollback)
+                .ToArray();
             var entityRollback = targets
                 .SelectMany(target => entityPlans[target.Saved.Name])
                 .Select(operation => (Operation: operation, Snapshot: operation.Adapter.CaptureRollback(operation.Target)))
