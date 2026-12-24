@@ -1905,6 +1905,8 @@ internal static class Program
         }
         public string Collection => collection;
         public string RuntimeTypeId => runtimeTypeId;
+        public bool AllowsPositionDelta { get; set; }
+        public bool AllowsListIndexPayloadDelta { get; set; }
         public int PreflightCalls { get; private set; }
         public void Preflight(object existing, DungeonEntityDto saved) => PreflightCalls++;
         public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
@@ -2646,7 +2648,10 @@ internal static class Program
                 registry),
             "runtime restore planner must reject changed payloads for non-character list-index identities");
 
-        var characterAdapter = new FakeDungeonEntityAdapter("characters", "StardewValley.Monsters.GreenSlime");
+        var characterAdapter = new FakeDungeonEntityAdapter("characters", "StardewValley.Monsters.GreenSlime")
+        {
+            AllowsListIndexPayloadDelta = true
+        };
         var characterRegistry = new DungeonEntityAdapterRegistry(new[] { characterAdapter });
         var characterSaved = new DungeonEntityDto
         {
