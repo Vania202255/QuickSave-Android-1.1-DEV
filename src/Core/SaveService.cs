@@ -160,7 +160,7 @@ internal sealed class SaveService
                 throw new SaveAbortedException("FTM manifests were found, but Farm Type Manager is not loaded; refusing to create a generation without its QuickSave lifecycle.");
             if (this.config.EnableFtmSidecarSnapshots)
             {
-                ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "], ftmLoaded=" + ftmRuntimeLoaded.ToString(CultureInfo.InvariantCulture) + ");
+                ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "], ftmLoaded=" + ftmRuntimeLoaded.ToString(CultureInfo.InvariantCulture) + ".");
                 if (string.IsNullOrWhiteSpace(modsRoot))
                 {
                     ModLog.Warn("[" + attempt + "] FTM sidecar snapshots are enabled but the Mods folder is unavailable; FTM QuickSave sidecar files cannot be captured/restored for this save. Configure ModsRootPath or verify mod folder layout.");
