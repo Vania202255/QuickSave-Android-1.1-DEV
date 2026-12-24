@@ -494,11 +494,22 @@ internal static class DungeonStateCapture
                 if (target is StardewValley.Monsters.Monster monster
                     && target.GetType().Assembly == typeof(StardewValley.Monsters.Monster).Assembly)
                 {
-                    DungeonNetFieldsSnapshot network = DungeonMonsterNetFieldsCodec.Capture(monster);
-                    state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
-                    state.NetworkStateSchema = network.Schema;
-                    state.NetworkStatePayload = network.Payload;
-                    state.NetworkStateSha256 = network.Sha256;
+                    try
+                    {
+                        DungeonNetFieldsSnapshot network = DungeonMonsterNetFieldsCodec.Capture(monster);
+                        state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+                        state.NetworkStateSchema = network.Schema;
+                        state.NetworkStatePayload = network.Payload;
+                        state.NetworkStateSha256 = network.Sha256;
+                    }
+                    catch (NotSupportedException ex)
+                    {
+                        // Keep the snapshot usable for the narrow health-only fallback;
+                        // restore will reject any other Monster delta for this exact type.
+                        ModLog.Warn("Monster NetFields full-state capture unavailable for "
+                            + state.TypeId + " at " + locationName + "/" + stableIdentity
+                            + "; health-only restore is the only fallback. " + ex.Message);
+                    }
                 }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
             }
