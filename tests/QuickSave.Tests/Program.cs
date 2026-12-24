@@ -107,6 +107,7 @@ internal static class Program
         Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
         Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
+        Run("FTM owner manifests without loaded runtime yield partial assessment", TestFtmNotLoadedAssessment);
         Run("root Mods manifest does not hide nested FTM folders", TestFtmRootManifestDoesNotHideNestedOwners);
         Run("FTM capture, store and restore with quarantine and rollback", TestFtmRestore);
         Run("FTM tampered payload is rejected before touching live files", TestFtmTamper);
@@ -1256,6 +1257,22 @@ internal static class Program
             skippedSidecarCount: 0);
         Assert(!result.IsComplete, "changed FTM owner paths must be partial");
         Assert(result.Reason.Contains("owner paths changed", StringComparison.Ordinal), "owner path mismatch is reported");
+    }
+
+    private static void TestFtmNotLoadedAssessment()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "FarmTypeManager", "SVE/[FTM] SVE", "SVE/[FTM] Grandpa's Farm" },
+            savedOwnerCount: 3,
+            expectedSidecarCount: 3,
+            currentOwnerPaths: new[] { "FarmTypeManager", "SVE/[FTM] SVE", "SVE/[FTM] Grandpa's Farm" },
+            restoredSidecarCount: 3,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: false);
+        Assert(!result.IsComplete, "sidecars alone must not imply a complete FTM restore when the FTM mod is not loaded");
+        Assert(result.Reason.Contains("Farm Type Manager is not loaded", StringComparison.Ordinal), "missing runtime reason is reported");
     }
 
     private static void TestFtmRootManifestDoesNotHideNestedOwners()
