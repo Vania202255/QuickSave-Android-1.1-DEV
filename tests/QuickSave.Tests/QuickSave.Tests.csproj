@@ -45,6 +45,7 @@
     <Compile Include="../../src/Core/DungeonGrassPayloadDelta.cs" Link="Core/DungeonGrassPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonBreakableContainerPayloadDelta.cs" Link="Core/DungeonBreakableContainerPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonTreePayloadDelta.cs" Link="Core/DungeonTreePayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonWarpPayloadDelta.cs" Link="Core/DungeonWarpPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonDwarfGateEventSafety.cs" Link="Core/DungeonDwarfGateEventSafety.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
