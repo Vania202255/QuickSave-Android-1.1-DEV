@@ -1896,6 +1896,22 @@ internal static class Program
                     new DungeonEntityDto { Collection = "objects", Key = "same", TypeId = "StardewValley.Object", PayloadFormat = "xml-fragment", Payload = "<x/>" },
                     new object()) }),
             "same identity with a changed payload format is rejected");
+
+        DungeonEntityDto movedSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        DungeonEntityDto movedGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        movedSaved.PositionX = 64f;
+        movedSaved.PositionY = 128f;
+        movedSaved.TileX = 1;
+        movedSaved.TileY = 2;
+        movedGenerated.PositionX = 128f;
+        movedGenerated.PositionY = 128f;
+        movedGenerated.TileX = 2;
+        movedGenerated.TileY = 2;
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { movedSaved },
+                new[] { new DungeonEntityRuntimeRecord(movedGenerated, new object()) }),
+            "same list index and runtime type at a different position is not treated as the same entity");
     }
 
 
