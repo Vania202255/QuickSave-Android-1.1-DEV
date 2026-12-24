@@ -4,19 +4,35 @@ using System.IO;
 
 namespace QuickSave.Core;
 
+internal readonly struct DungeonTileCellReplacement
+{
+    public DungeonTileCellReplacement(string layer, int x, int y, bool replacesExistingCell)
+    {
+        Layer = layer;
+        X = x;
+        Y = y;
+        ReplacesExistingCell = replacesExistingCell;
+    }
+
+    public string Layer { get; }
+    public int X { get; }
+    public int Y { get; }
+    public bool ReplacesExistingCell { get; }
+}
+
 /// <summary>
-/// xTile restoration replaces changed cell objects. InteriorDoor retains a reference to
-/// its source tile, so replacing that cell would leave the door pointing at a detached tile.
-/// Reject those floors before any map or entity mutation.
+/// xTile restoration replaces changed cell objects. InteriorDoor retains its source tile
+/// reference, so only an actual replacement beneath that source coordinate is forbidden.
+/// Cells which already match the DTO retain their original object and are safe.
 /// </summary>
 internal static class DungeonInteriorDoorTileReferenceGuard
 {
     public static IReadOnlyList<string> FindConflicts(
         IReadOnlyList<DungeonEntityDto> entities,
-        IReadOnlyList<DungeonTileDeltaDto> tileDeltas)
+        IReadOnlyList<DungeonTileCellReplacement> replacements)
     {
         if (entities == null) throw new ArgumentNullException(nameof(entities));
-        if (tileDeltas == null) throw new ArgumentNullException(nameof(tileDeltas));
+        if (replacements == null) throw new ArgumentNullException(nameof(replacements));
 
         var doors = new List<DungeonEntityDto>();
         foreach (DungeonEntityDto entity in entities)
@@ -31,22 +47,24 @@ internal static class DungeonInteriorDoorTileReferenceGuard
             }
         }
 
-        if (doors.Count == 0 || tileDeltas.Count == 0)
+        if (doors.Count == 0 || replacements.Count == 0)
             return Array.Empty<string>();
 
         var conflicts = new List<string>();
-        foreach (DungeonTileDeltaDto delta in tileDeltas)
+        foreach (DungeonTileCellReplacement replacement in replacements)
         {
-            if (delta == null || string.IsNullOrWhiteSpace(delta.Layer) || delta.X < 0 || delta.Y < 0)
-                throw new InvalidDataException("Dungeon tile delta has an incomplete or invalid cell identity.");
+            if (string.IsNullOrWhiteSpace(replacement.Layer) || replacement.X < 0 || replacement.Y < 0)
+                throw new InvalidDataException("Dungeon tile replacement has an incomplete or invalid cell identity.");
+            if (!replacement.ReplacesExistingCell)
+                continue;
 
             foreach (DungeonEntityDto door in doors)
             {
-                if (door.TileX == delta.X && door.TileY == delta.Y)
+                if (door.TileX == replacement.X && door.TileY == replacement.Y)
                 {
                     conflicts.Add("interiorDoors/" + door.Key + " retains the tile at "
-                        + delta.Layer + ":" + delta.X.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                        + "," + delta.Y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        + replacement.Layer + ":" + replacement.X.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + "," + replacement.Y.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
             }
         }
