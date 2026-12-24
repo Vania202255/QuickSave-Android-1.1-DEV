@@ -40,6 +40,7 @@ internal static class Program
         Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
         Run("interior door payload delta restores only open state", TestDungeonInteriorDoorPayloadDelta);
+        Run("interior door tile references are not detached by map deltas", TestDungeonInteriorDoorTileReferenceGuard);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity inventory reports exact collection and runtime types", TestDungeonEntityInventory);
@@ -2292,6 +2293,32 @@ internal static class Program
         const string changedTile = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|121\",\"Position\":\"4,5\"}";
         AssertThrows<NotSupportedException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, changedTile, "4,5#0"),
             "interior door retained tile reference must match before restoring open state");
+    }
+
+    private static void TestDungeonInteriorDoorTileReferenceGuard()
+    {
+        var door = new DungeonEntityDto
+        {
+            Collection = "interiorDoors",
+            Key = "4,5#0",
+            TypeId = "StardewValley.InteriorDoor, Stardew Valley",
+            TileX = 4,
+            TileY = 5
+        };
+        var conflicting = new DungeonTileDeltaDto { Layer = "Buildings", X = 4, Y = 5 };
+        var unrelated = new DungeonTileDeltaDto { Layer = "Buildings", X = 6, Y = 5 };
+
+        IReadOnlyList<string> conflicts = DungeonInteriorDoorTileReferenceGuard.FindConflicts(
+            new[] { door }, new[] { conflicting, unrelated });
+        AssertEqual(1, conflicts.Count, "a replaced map cell at the retained door tile is rejected");
+        Assert(conflicts[0].Contains("interiorDoors/4,5#0", StringComparison.Ordinal),
+            "the conflict identifies the exact interior door");
+        AssertEqual(0, DungeonInteriorDoorTileReferenceGuard.FindConflicts(
+            new[] { door }, new[] { unrelated }).Count,
+            "unrelated tile deltas do not block door restoration");
+        AssertEqual(0, DungeonInteriorDoorTileReferenceGuard.FindConflicts(
+            Array.Empty<DungeonEntityDto>(), new[] { conflicting }).Count,
+            "tile deltas are unrestricted when no interior door retains their cells");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
