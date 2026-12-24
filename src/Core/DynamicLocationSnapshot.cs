@@ -135,7 +135,7 @@ internal static class DynamicLocationSnapshot
                 new DungeonResourceClumpRestoreAdapter(),
                 new DungeonGrassRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
-                new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Tree)),
+                new DungeonTreeRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.CosmeticPlant)),
                 new DungeonBreakableContainerRestoreAdapter(),
                 new DungeonDwarfGatePassThroughAdapter()
