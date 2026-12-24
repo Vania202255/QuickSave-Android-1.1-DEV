@@ -42,13 +42,25 @@ internal sealed class DungeonEntityAdapterRegistry
         }
     }
 
-    public IDungeonEntityRestoreAdapter GetRequired(DungeonEntityDto entity)
+    public bool TryGet(DungeonEntityDto entity, out IDungeonEntityRestoreAdapter adapter)
     {
         if (entity == null) throw new ArgumentNullException(nameof(entity));
         string key = MakeKey(entity.Collection, entity.TypeId);
-        if (!adapters.TryGetValue(key, out IDungeonEntityRestoreAdapter? adapter))
-            throw new NotSupportedException("No safe dungeon entity restore adapter is registered for " + key);
-        return adapter;
+        if (adapters.TryGetValue(key, out IDungeonEntityRestoreAdapter? found))
+        {
+            adapter = found;
+            return true;
+        }
+        adapter = null!;
+        return false;
+    }
+
+    public IDungeonEntityRestoreAdapter GetRequired(DungeonEntityDto entity)
+    {
+        if (TryGet(entity, out IDungeonEntityRestoreAdapter adapter))
+            return adapter;
+        string key = MakeKey(entity.Collection, entity.TypeId);
+        throw new NotSupportedException("No safe dungeon entity restore adapter is registered for " + key);
     }
 
     public void ValidateAll(IEnumerable<DungeonEntityDto> entities)
