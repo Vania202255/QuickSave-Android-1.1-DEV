@@ -1622,7 +1622,7 @@ internal static class Program
     private sealed class FakeDungeonEntityCollectionMutationAdapter : IDungeonEntityCollectionMutationAdapter
     {
         private readonly List<string> members;
-        private IReadOnlyList<DungeonEntityMembershipEntry> changes = Array.Empty<DungeonEntityMembershipEntry>();
+        private HashSet<string> expectedMembers = new HashSet<string>(StringComparer.Ordinal);
         public string Collection { get; }
         public bool FailPreflight { get; set; }
         public bool FailAfterFirstMutation { get; set; }
@@ -1648,7 +1648,14 @@ internal static class Program
                 if (!string.Equals(actualCollection, Collection, StringComparison.Ordinal))
                     throw new InvalidOperationException("collection adapter received a foreign entity");
             }
-            changes = plannedChanges;
+            expectedMembers = new HashSet<string>(members, StringComparer.Ordinal);
+            foreach (DungeonEntityMembershipEntry entry in plannedChanges)
+            {
+                if (entry.Change == DungeonEntityMembershipChange.AddedFromSnapshot)
+                    expectedMembers.Add(entry.Saved!.Key);
+                else if (entry.Change == DungeonEntityMembershipChange.RemovedFromSnapshot)
+                    expectedMembers.Remove(entry.Generated!.State.Key);
+            }
         }
 
         public object CaptureRollback(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
@@ -1677,18 +1684,10 @@ internal static class Program
         {
             if (FailVerification)
                 return false;
-            var expected = new HashSet<string>(StringComparer.Ordinal);
-            foreach (DungeonEntityMembershipEntry entry in plannedChanges)
-            {
-                if (entry.Change == DungeonEntityMembershipChange.AddedFromSnapshot)
-                    expected.Add(entry.Saved!.Key);
-                else if (entry.Change == DungeonEntityMembershipChange.RemovedFromSnapshot)
-                    expected.Remove(entry.Generated!.State.Key);
-            }
-            // The fake starts with the same known baseline used by the test and checks
-            // membership, not list order; concrete adapters must verify their true collection semantics.
-            return members.Distinct(StringComparer.Ordinal).Count() == members.Count
-                && expected.All(members.Contains);
+            // The fake checks exact membership; concrete adapters must also verify
+            // collection-specific ordering and object state where those semantics apply.
+            return members.Count == expectedMembers.Count
+                && expectedMembers.SetEquals(members);
         }
 
         public void RestoreRollback(object snapshot)
