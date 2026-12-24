@@ -2387,6 +2387,9 @@ internal static class Program
             DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", 64, 64),
             "malformed ladder pointer must be rejected");
         AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("0", "0,0", "0,0", int.MaxValue, int.MaxValue),
+            "overflowing mine map capacity must be rejected");
+        AssertThrows<InvalidDataException>(() =>
             DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", 64, 64),
             "negative elevator pointer must be rejected");
     }
