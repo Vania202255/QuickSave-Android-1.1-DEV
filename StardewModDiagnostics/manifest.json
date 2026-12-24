@@ -1,8 +1,8 @@
 {
   "Name": "Stardew Mod Diagnostics",
   "Author": "Stardew Mod Diagnostics Project",
-  "Version": "1.3.2-alpha.1",
-  "Description": "Balanced adaptive SMAPI diagnostics with bounded world snapshots, sampled state comparisons, detailed world and chest inventory deltas, and resilient forensic reports.",
+  "Version": "1.4.0-alpha.1",
+  "Description": "QuickSave-focused forensic diagnostics: public API lifecycle tracing, internal QuickSave logs, generation metadata and FTM/dungeon evidence, plus bounded world snapshots.",
   "UniqueID": "DLX.StardewModDiagnostics",
   "EntryDll": "StardewModDiagnostics.dll",
   "MinimumApiVersion": "4.3.0",
