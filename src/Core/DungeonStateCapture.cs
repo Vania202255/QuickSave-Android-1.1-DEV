@@ -409,9 +409,12 @@ internal static class DungeonStateCapture
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
                 string? keyText = ToInvariantString(key);
                 string payloadJson = CaptureEntityPayloadJson(target);
-                string identityBase = keyText ?? "list";
-                duplicateOrdinals.TryGetValue(identityBase, out int duplicateOrdinal);
-                duplicateOrdinals[identityBase] = duplicateOrdinal + 1;
+                int duplicateOrdinal = 0;
+                if (keyText != null)
+                {
+                    duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
+                    duplicateOrdinals[keyText] = duplicateOrdinal + 1;
+                }
                 string stableIdentity = DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
