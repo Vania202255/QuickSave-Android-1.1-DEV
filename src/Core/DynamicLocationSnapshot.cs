@@ -83,7 +83,7 @@ internal static class DynamicLocationSnapshot
     /// This method remains as a compatibility seam for the load pipeline, but refuses
     /// all legacy XML sidecars before constructing any MineShaft/VolcanoDungeon object.
     /// </summary>
-    public static DynamicLocationRestoreResult RestoreFromSidecar(string sidecarPath)
+    public static DynamicLocationRestoreResult RestoreFromSidecar(string sidecarPath, string expectedCurrentFloorName)
     {
         if (Game1.gameMode != 6)
             throw new InvalidOperationException("generated dungeon DTO validation must run inside Stardew's loading mode");
@@ -99,10 +99,9 @@ internal static class DynamicLocationSnapshot
             throw new InvalidDataException("generated dungeon DTO game version mismatch: saved="
                 + document.GameVersion + ", current=" + Game1.version);
 
-        string currentFloorName = Game1.currentLocation?.NameOrUniqueName ?? string.Empty;
         DungeonCurrentFloorContract.ValidateSingleFloor(
             document.Floors.Select(floor => floor.Name).ToArray(),
-            currentFloorName,
+            expectedCurrentFloorName,
             "loaded dungeon DTO");
 
         foreach (DungeonFloorDto floor in document.Floors)
@@ -297,7 +296,7 @@ internal static class DynamicLocationSnapshot
 
                 // Keep post-apply validation and result capture inside the rollback scope.
                 // A failure after the final tile, entity, or volcano-state write must restore every floor.
-                DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
+                DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations(expectedCurrentFloorName);
                 ModLog.Info("Generated dungeon map and supported entity DTOs restored transactionally for "
                     + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
                     + " floors. Unsupported entity types and deltas remain fail-closed.");
@@ -425,16 +424,48 @@ internal static class DynamicLocationSnapshot
             + "; other generated floors were retained.");
     }
 
-    public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations()
+    /// <summary>
+    /// Resolve only the saved floor by its persisted identity. During SaveLoadedLocations,
+    /// Stardew has restored location data but hasn't assigned the new currentLocation yet;
+    /// using Game1.currentLocation at that stage would inspect the previous world instead.
+    /// </summary>
+    public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations(string expectedFloorName)
     {
-        GameLocation? current = Game1.currentLocation;
-        List<MineShaft> mines = current is MineShaft mine && IsGeneratedMine(mine)
-            ? new List<MineShaft> { mine }
-            : new List<MineShaft>();
-        List<VolcanoDungeon> volcanoLevels = current is VolcanoDungeon volcano && IsGeneratedVolcano(volcano)
-            ? new List<VolcanoDungeon> { volcano }
-            : new List<VolcanoDungeon>();
-        return new DynamicLocationRestoreResult(mines, volcanoLevels);
+        if (string.IsNullOrWhiteSpace(expectedFloorName) || !IsGeneratedLocationName(expectedFloorName))
+            return new DynamicLocationRestoreResult(Array.Empty<MineShaft>(), Array.Empty<VolcanoDungeon>());
+
+        if (MineShaft.IsGeneratedLevel(expectedFloorName))
+        {
+            var matches = new HashSet<MineShaft>(ReferenceEqualityComparer.Instance);
+            foreach (MineShaft mine in Game1.locations.OfType<MineShaft>())
+                if (string.Equals(mine.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+                    matches.Add(mine);
+            foreach (MineShaft mine in MineShaft.activeMines)
+                if (string.Equals(mine.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+                    matches.Add(mine);
+            if (Game1.currentLocation is MineShaft currentMine
+                && string.Equals(currentMine.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+                matches.Add(currentMine);
+            if (matches.Count != 1)
+                throw new InvalidOperationException("Expected exactly one live instance of saved mine floor "
+                    + expectedFloorName + "; found " + matches.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+            return new DynamicLocationRestoreResult(matches.ToArray(), Array.Empty<VolcanoDungeon>());
+        }
+
+        var volcanoMatches = new HashSet<VolcanoDungeon>(ReferenceEqualityComparer.Instance);
+        foreach (VolcanoDungeon level in Game1.locations.OfType<VolcanoDungeon>())
+            if (string.Equals(level.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+                volcanoMatches.Add(level);
+        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels)
+            if (string.Equals(level.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+                volcanoMatches.Add(level);
+        if (Game1.currentLocation is VolcanoDungeon currentVolcano
+            && string.Equals(currentVolcano.NameOrUniqueName, expectedFloorName, StringComparison.Ordinal))
+            volcanoMatches.Add(currentVolcano);
+        if (volcanoMatches.Count != 1)
+            throw new InvalidOperationException("Expected exactly one live instance of saved volcano floor "
+                + expectedFloorName + "; found " + volcanoMatches.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+        return new DynamicLocationRestoreResult(Array.Empty<MineShaft>(), volcanoMatches.ToArray());
     }
 
     private static bool IsGeneratedLocation(GameLocation? location)
