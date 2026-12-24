@@ -33,6 +33,7 @@ internal static class Program
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
+        Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1729,6 +1730,37 @@ internal static class Program
         removedTile.Removed = true;
         AssertThrows<InvalidDataException>(() => removedWithPayload.Validate(),
             "removed tile records must not retain live tile payload");
+    }
+
+    private static void TestDungeonEntityCountCompatibility()
+    {
+        var saved = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["objects"] = 2,
+            ["characters"] = 0,
+            ["moddedCollection"] = 1
+        };
+        var generated = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["objects"] = 2,
+            ["characters"] = 0
+        };
+
+        IReadOnlyList<string> missing = DungeonEntityCountCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, missing.Count, "a saved-only collection must be reported");
+        Assert(missing[0].StartsWith("moddedCollection:", StringComparison.Ordinal),
+            "the saved-only collection name must be reported");
+
+        generated["extraFactoryCollection"] = 1;
+        IReadOnlyList<string> extra = DungeonEntityCountCompatibility.FindMismatches(saved, generated);
+        AssertEqual(2, extra.Count, "saved-only and factory-only collections must both be reported");
+        Assert(extra.Any(item => item.StartsWith("extraFactoryCollection:", StringComparison.Ordinal)),
+            "the factory-only collection name must be reported");
+
+        generated.Remove("extraFactoryCollection");
+        saved.Remove("moddedCollection");
+        AssertEqual(0, DungeonEntityCountCompatibility.FindMismatches(saved, generated).Count,
+            "matching counts including explicit zero counts must pass");
     }
 
     private static void TestDungeonMapCompatibility()
