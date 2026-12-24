@@ -65,7 +65,11 @@ internal static class DungeonRestoreTransaction
         {
             DungeonRestoreStep<TTarget, TRollback> step = steps[i]
                 ?? throw new ArgumentException("A dungeon restore transaction contains a null step.", nameof(steps));
-            snapshots.Add(step.CaptureRollback(step.Target));
+            TRollback snapshot = step.CaptureRollback(step.Target);
+            if (snapshot is null)
+                throw new InvalidOperationException(
+                    "Dungeon restore step '" + step.Name + "' returned a null rollback snapshot.");
+            snapshots.Add(snapshot);
         }
 
         var touched = new List<int>(steps.Count);
