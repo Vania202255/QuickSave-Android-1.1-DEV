@@ -491,6 +491,15 @@ internal static class DungeonStateCapture
                     PayloadFormat = "json",
                     Payload = payloadJson
                 };
+                if (target is StardewValley.Monsters.Monster monster
+                    && target.GetType().Assembly == typeof(StardewValley.Monsters.Monster).Assembly)
+                {
+                    DungeonNetFieldsSnapshot network = DungeonMonsterNetFieldsCodec.Capture(monster);
+                    state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+                    state.NetworkStateSchema = network.Schema;
+                    state.NetworkStatePayload = network.Payload;
+                    state.NetworkStateSha256 = network.Sha256;
+                }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
             }
         }
