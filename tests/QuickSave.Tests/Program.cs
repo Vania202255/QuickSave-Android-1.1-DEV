@@ -39,6 +39,7 @@ internal static class Program
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
+        Run("interior door payload delta restores only open state", TestDungeonInteriorDoorPayloadDelta);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity inventory reports exact collection and runtime types", TestDungeonEntityInventory);
@@ -2268,6 +2269,26 @@ internal static class Program
         const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
             "incomplete warp payloads are rejected");
+    }
+
+    private static void TestDungeonInteriorDoorPayloadDelta()
+    {
+        const string saved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"4,5\"}";
+        const string current = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"False\",\"Position\":\"4,5\"}";
+        Assert(DungeonInteriorDoorPayloadDelta.Preflight(saved, current, "4,5#0"),
+            "saved interior door open state is restored");
+
+        const string moved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"5,5\"}";
+        AssertThrows<NotSupportedException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, moved, "4,5#0"),
+            "interior door source position cannot be changed by the adapter");
+
+        const string unknown = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"4,5\",\"custom\":\"x\"}";
+        AssertThrows<InvalidDataException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, unknown, "4,5#0"),
+            "unknown interior door fields are rejected");
+
+        const string invalid = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"yes\",\"Position\":\"4,5\"}";
+        AssertThrows<InvalidDataException>(() => DungeonInteriorDoorPayloadDelta.Preflight(invalid, current, "4,5#0"),
+            "invalid interior door state is rejected");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
