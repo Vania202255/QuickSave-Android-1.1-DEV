@@ -2628,17 +2628,17 @@ internal static class Program
         const string saved = """{"$type":"StardewValley.TerrainFeatures.ResourceClump","width":"2","height":"2","parentSheetIndex":"622","health":"2.25","tile":"4,6","textureName":"Texture"}""";
 
         DungeonResourceClumpMutableValues values =
-            DungeonResourceClumpPayloadDelta.Preflight(saved, current, "resourceClumps/resourceClump:4,6:622:2x2#0");
+            DungeonResourceClumpPayloadDelta.Preflight(saved, current, "resourceClump:4,6:622:2x2#0");
         AssertEqual(2.25f, values.Health, "saved ResourceClump health is restored");
 
         string changedKind = current.Replace("\"622\"", "\"600\"", StringComparison.Ordinal);
         AssertThrows<NotSupportedException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(saved, changedKind, "resourceClump:4,6:600:2x2#0"),
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedKind, "resourceClump:4,6:622:2x2#0"),
             "different clump kind must be rejected");
 
         string changedTile = current.Replace("\"4,6\"", "\"5,6\"", StringComparison.Ordinal);
         AssertThrows<NotSupportedException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(saved, changedTile, "resourceClump:5,6:622:2x2#0"),
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedTile, "resourceClump:4,6:622:2x2#0"),
             "different clump tile must be rejected");
 
         string missingHealth = current.Replace(",\"health\":\"5.5\"", string.Empty, StringComparison.Ordinal);
