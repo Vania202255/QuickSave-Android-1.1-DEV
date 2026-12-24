@@ -9,8 +9,10 @@ namespace QuickSave.Core;
 
 internal readonly struct DungeonWarpMutableValues
 {
-    public DungeonWarpMutableValues(string targetName, int targetX, int targetY, bool flipFarmer, bool npcOnly)
+    public DungeonWarpMutableValues(int sourceX, int sourceY, string targetName, int targetX, int targetY, bool flipFarmer, bool npcOnly)
     {
+        SourceX = sourceX;
+        SourceY = sourceY;
         TargetName = targetName;
         TargetX = targetX;
         TargetY = targetY;
@@ -18,6 +20,8 @@ internal readonly struct DungeonWarpMutableValues
         NpcOnly = npcOnly;
     }
 
+    public int SourceX { get; }
+    public int SourceY { get; }
     public string TargetName { get; }
     public int TargetX { get; }
     public int TargetY { get; }
@@ -88,6 +92,8 @@ internal static class DungeonWarpPayloadDelta
             throw new InvalidDataException("Warp target name is empty at " + entityKey);
 
         return new DungeonWarpMutableValues(
+            savedX,
+            savedY,
             targetName,
             ReadNonNegativeInt(saved, "TargetX", entityKey),
             ReadNonNegativeInt(saved, "TargetY", entityKey),

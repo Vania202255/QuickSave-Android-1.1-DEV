@@ -2285,6 +2285,8 @@ internal static class Program
         const string saved = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         const string current = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon0\",\"TargetX\":\"4\",\"TargetY\":\"5\",\"flipFarmer\":\"False\",\"npcOnly\":\"True\"}";
         DungeonWarpMutableValues values = DungeonWarpPayloadDelta.Preflight(saved, current, "warp:12,34#0");
+        AssertEqual(12, values.SourceX, "saved warp source X is captured");
+        AssertEqual(34, values.SourceY, "saved warp source Y is captured");
         AssertEqual("VolcanoDungeon1", values.TargetName, "saved warp destination name is captured");
         AssertEqual(8, values.TargetX, "saved warp target X is captured");
         AssertEqual(9, values.TargetY, "saved warp target Y is captured");
@@ -2510,6 +2512,12 @@ internal static class Program
         AssertThrows<InvalidOperationException>(() =>
             DungeonEntityRestorePlanner.CreatePlan(Array.Empty<DungeonEntityDto>(), new[] { runtime }, registry),
             "unexpected factory entities must fail closed");
+        AssertEqual(0, DungeonEntityRestorePlanner.CreatePlan(new[] { saved },
+            Array.Empty<DungeonEntityRuntimeRecord>(), registry, allowMembershipChanges: true).Count,
+            "explicit membership mode defers saved-only entities to their collection adapter");
+        AssertEqual(0, DungeonEntityRestorePlanner.CreatePlan(Array.Empty<DungeonEntityDto>(),
+            new[] { runtime }, registry, allowMembershipChanges: true).Count,
+            "explicit membership mode defers factory-only entities to their collection adapter");
 
         var wrongType = new DungeonEntityDto
         {

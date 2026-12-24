@@ -158,12 +158,15 @@ internal static class DynamicLocationSnapshot
             });
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
             var runtimeEntitiesByFloor = new Dictionary<string, IReadOnlyList<DungeonEntityRuntimeRecord>>(StringComparer.Ordinal);
+            var membershipPlans = new Dictionary<string, DungeonEntityCollectionDeltaPlan>(StringComparer.Ordinal);
             var allSavedEntities = new List<DungeonEntityDto>();
             foreach (var target in targets)
             {
                 IReadOnlyList<DungeonEntityRuntimeRecord> records =
                     DungeonStateCapture.CaptureEntityRecords(target.Location);
                 runtimeEntitiesByFloor.Add(target.Saved.Name, records);
+                membershipPlans.Add(target.Saved.Name,
+                    DungeonEntityCollectionDeltaPlanner.CreatePlan(target.Saved.Collections, records));
                 allSavedEntities.AddRange(target.Saved.Collections);
             }
 
@@ -174,6 +177,20 @@ internal static class DynamicLocationSnapshot
             if (unsupportedEntityTypes.Count > 0)
                 throw new NotSupportedException("Generated dungeon entity adapter coverage is incomplete: "
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
+
+            // Only Warp membership has a collection-specific factory-safe mutation path.
+            // Other collection additions/removals remain fail-closed before any live mutation.
+            string[] unsupportedMembership = membershipPlans.Values
+                .SelectMany(plan => plan.Entries)
+                .Where(entry => entry.Change != DungeonEntityMembershipChange.Matched)
+                .Where(entry => !string.Equals(
+                    entry.Saved?.Collection ?? entry.Generated?.State.Collection,
+                    "warps", StringComparison.Ordinal))
+                .Select(entry => entry.Identity)
+                .ToArray();
+            if (unsupportedMembership.Length > 0)
+                throw new NotSupportedException("Generated dungeon collection membership changes are unsupported outside warps: "
+                    + string.Join("; ", unsupportedMembership.Take(12)));
 
             // Prepare map replacements before the InteriorDoor guard. A saved delta whose
             // live cell already matches is a no-op and must not block safe door restoration.
@@ -193,7 +210,28 @@ internal static class DynamicLocationSnapshot
                         + string.Join("; ", doorTileConflicts.Take(12)));
                 entityPlans.Add(target.Saved.Name,
                     DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections,
-                        runtimeEntitiesByFloor[target.Saved.Name], entityRegistry));
+                        runtimeEntitiesByFloor[target.Saved.Name], entityRegistry,
+                        allowMembershipChanges: true));
+            }
+
+            // Prepare Warp membership and ordering in the exact order persisted by the snapshot.
+            // The adapter reuses factory-created objects and creates only validated vanilla Warps.
+            var preparedWarpCollections = new List<DungeonWarpCollectionRestoreAdapter.PreparedRestore>();
+            foreach (var target in targets)
+            {
+                DungeonEntityDto[] savedWarps = target.Saved.Collections
+                    .Where(entity => string.Equals(entity.Collection, "warps", StringComparison.Ordinal))
+                    .ToArray();
+                DungeonWarpCollectionRestoreAdapter.PreparedRestore warpRestore =
+                    DungeonWarpCollectionRestoreAdapter.Prepare(target.Location,
+                        membershipPlans[target.Saved.Name], savedWarps,
+                        target.Saved.MapWidth, target.Saved.MapHeight);
+                if (warpRestore.HasChanges)
+                    preparedWarpCollections.Add(warpRestore);
+            }
+
+            // Factory output may contain incidental generated entities even when the DTO
+            // has none. Compare persisted collection counts and scalars before map writes.
             }
 
             // Factory output may contain incidental generated entities even when the DTO
@@ -208,10 +246,24 @@ internal static class DynamicLocationSnapshot
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
                 IReadOnlyList<string> countMismatches =
                     DungeonEntityCountCompatibility.FindMismatches(savedCounts, generated.Counts);
-                if (countMismatches.Count > 0)
+                string[] nonWarpCountMismatches = countMismatches
+                    .Where(mismatch => !mismatch.StartsWith("warps:", StringComparison.Ordinal))
+                    .ToArray();
+                if (nonWarpCountMismatches.Length > 0)
                     throw new InvalidOperationException("Factory-generated entity counts differ from saved DTO at "
-                        + target.Saved.Name + ": " + string.Join("; ", countMismatches.Take(12))
+                        + target.Saved.Name + ": " + string.Join("; ", nonWarpCountMismatches.Take(12))
                         + "; entity adapter coverage is required before restore.");
+
+                DungeonEntityCollectionDeltaPlan membership = membershipPlans[target.Saved.Name];
+                savedCounts.TryGetValue("warps", out int savedWarpCount);
+                generated.Counts.TryGetValue("warps", out int generatedWarpCount);
+                int plannedWarpCount = generatedWarpCount
+                    + membership.Additions.Count(entry => string.Equals(entry.Saved?.Collection, "warps", StringComparison.Ordinal))
+                    - membership.Removals.Count(entry => string.Equals(entry.Generated?.State.Collection, "warps", StringComparison.Ordinal));
+                if (savedWarpCount != plannedWarpCount)
+                    throw new InvalidOperationException("Planned Warp membership does not match the saved count at "
+                        + target.Saved.Name + ": saved=" + savedWarpCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", planned=" + plannedWarpCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
                 IReadOnlyList<string> scalarMismatches = DungeonStateCapture.CompareScalarsWithRuntime(target.Saved, target.Location);
                 if (scalarMismatches.Count > 0)
                     throw new InvalidOperationException("Factory-generated floor scalars differ from saved DTO at "
@@ -287,6 +339,13 @@ internal static class DynamicLocationSnapshot
                 foreach (DungeonVolcanoMutableStateRestoreAdapter.PreparedRestore volcanoState in volcanoStatePlans)
                     DungeonVolcanoMutableStateRestoreAdapter.Apply(volcanoState);
 
+                foreach (DungeonWarpCollectionRestoreAdapter.PreparedRestore warpCollection in preparedWarpCollections)
+                {
+                    DungeonWarpCollectionRestoreAdapter.Apply(warpCollection);
+                    if (!DungeonWarpCollectionRestoreAdapter.Verify(warpCollection))
+                        throw new InvalidOperationException("Dungeon Warp collection membership/order verification failed.");
+                }
+
                 // Re-capture the complete DTO while rollback is still available. This validates
                 // the final map, scalar, RNG and entity state together, not just adapter-local writes.
                 DungeonStateDocument actualDocument = DungeonStateCapture.Capture(
@@ -309,8 +368,13 @@ internal static class DynamicLocationSnapshot
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
-                // Reverse the mutation order: volcano grids, mine counters/pointers, mine RNG,
-                // entities, then map cells.
+                // Reverse the mutation order: Warp collection, volcano grids, mine counters/pointers,
+                // mine RNG, entity payloads, then map cells.
+                for (int i = preparedWarpCollections.Count - 1; i >= 0; i--)
+                {
+                    try { DungeonWarpCollectionRestoreAdapter.RestoreRollback(preparedWarpCollections[i]); }
+                    catch (Exception warpRollbackError) { rollbackErrors.Add(warpRollbackError); }
+                }
                 for (int i = volcanoStatePlans.Length - 1; i >= 0; i--)
                 {
                     try { DungeonVolcanoMutableStateRestoreAdapter.RestoreRollback(volcanoStatePlans[i]); }

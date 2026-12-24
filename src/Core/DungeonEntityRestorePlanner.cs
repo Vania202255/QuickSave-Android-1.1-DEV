@@ -40,7 +40,8 @@ internal static class DungeonEntityRestorePlanner
     public static IReadOnlyList<DungeonEntityRestoreOperation> CreatePlan(
         IReadOnlyList<DungeonEntityDto> saved,
         IReadOnlyList<DungeonEntityRuntimeRecord> generated,
-        DungeonEntityAdapterRegistry registry)
+        DungeonEntityAdapterRegistry registry,
+        bool allowMembershipChanges = false)
     {
         if (saved == null) throw new ArgumentNullException(nameof(saved));
         if (generated == null) throw new ArgumentNullException(nameof(generated));
@@ -57,8 +58,12 @@ internal static class DungeonEntityRestorePlanner
             bool hasSaved = savedByKey.TryGetValue(key, out DungeonEntityDto? savedEntity);
             bool hasGenerated = generatedByKey.TryGetValue(key, out DungeonEntityRuntimeRecord? generatedRecord);
             if (!hasSaved || !hasGenerated)
+            {
+                if (allowMembershipChanges)
+                    continue;
                 throw new InvalidOperationException((hasSaved ? "Saved entity is missing from factory output: "
                     : "Factory generated an unexpected entity: ") + key);
+            }
 
             DungeonEntityDto current = generatedRecord!.State;
             DungeonEntityDto expected = savedEntity!;
