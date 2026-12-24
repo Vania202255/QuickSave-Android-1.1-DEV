@@ -36,6 +36,7 @@ internal static class Program
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
+        Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1814,6 +1815,36 @@ internal static class Program
         var empty = new List<string>();
         DungeonCollectionSnapshot<string>.Capture(empty).Restore(source);
         AssertEqual(0, source.Count, "empty original collection must restore as empty");
+    }
+
+    private static void TestDungeonWaterTileSnapshot()
+    {
+        var water = new bool[2, 3]
+        {
+            { false, true, false },
+            { true, true, false }
+        };
+        var visible = new bool[2, 3]
+        {
+            { true, true, false },
+            { false, true, true }
+        };
+
+        Dictionary<string, object?> snapshot = DungeonWaterTileSnapshot.Capture(2, 3,
+            (x, y) => new DungeonWaterTileState(water[x, y], visible[x, y]));
+        AssertEqual(2, (int)snapshot["width"]!, "water grid width must be retained");
+        AssertEqual(3, (int)snapshot["height"]!, "water grid height must be retained");
+        var cells = (List<object?>)snapshot["cells"]!;
+        AssertEqual(6, cells.Count, "every cell must be captured");
+        var cell = (Dictionary<string, object?>)cells[1]!;
+        AssertEqual(true, (bool)cell["isWater"]!, "water state must be captured");
+        AssertEqual(true, (bool)cell["isVisible"]!, "visibility state must be captured");
+        var last = (Dictionary<string, object?>)cells[5]!;
+        AssertEqual(false, (bool)last["isWater"]!, "last cell must preserve false water state");
+        AssertEqual(true, (bool)last["isVisible"]!, "last cell must preserve visibility");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonWaterTileSnapshot.Capture(0, 1,
+            (_, _) => new DungeonWaterTileState(false, false)),
+            "empty dimensions must be rejected");
     }
 
     private static void TestDungeonMapCompatibility()
