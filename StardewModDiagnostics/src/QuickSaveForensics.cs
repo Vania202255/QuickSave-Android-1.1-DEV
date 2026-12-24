@@ -567,7 +567,7 @@ internal sealed class QuickSaveForensics
         try
         {
             Queue<string> lines = new();
-            foreach (string line in File.ReadLines(path))
+            foreach (string line in ReadTailLines(path, 1024 * 1024))
             {
                 if (line.IndexOf("QuickSave", StringComparison.OrdinalIgnoreCase) >= 0
                     || line.IndexOf("DLX.QuickSave", StringComparison.OrdinalIgnoreCase) >= 0)
