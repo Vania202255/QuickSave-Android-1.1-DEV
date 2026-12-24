@@ -157,5 +157,24 @@ internal static class DungeonVolcanoMutableStateRestoreAdapter
         prepared.Location.localCooledLavaTiles.Clear();
         foreach (KeyValuePair<Vector2, Point> pair in prepared.OriginalLocalCooled)
             prepared.Location.localCooledLavaTiles.Add(pair.Key, pair.Value);
+
+        for (int x = 0; x < prepared.OriginalWater.GetLength(0); x++)
+        for (int y = 0; y < prepared.OriginalWater.GetLength(1); y++)
+        {
+            WaterTiles.WaterTileData actual = grid[x, y];
+            WaterTiles.WaterTileData expected = prepared.OriginalWater[x, y];
+            if (actual.isWater != expected.isWater || actual.isVisible != expected.isVisible)
+                throw new InvalidOperationException("Volcano water grid rollback verification failed.");
+        }
+
+        var restoredCooled = prepared.Location.cooledLavaTiles.Pairs.ToDictionary(pair => pair.Key, pair => pair.Value);
+        if (restoredCooled.Count != prepared.OriginalCooled.Length
+            || prepared.OriginalCooled.Any(pair => !restoredCooled.TryGetValue(pair.Key, out bool value) || value != pair.Value))
+            throw new InvalidOperationException("Volcano cooled-lava rollback verification failed.");
+
+        if (prepared.Location.localCooledLavaTiles.Count != prepared.OriginalLocalCooled.Length
+            || prepared.OriginalLocalCooled.Any(pair =>
+                !prepared.Location.localCooledLavaTiles.TryGetValue(pair.Key, out Point value) || value != pair.Value))
+            throw new InvalidOperationException("Volcano local cooled-lava cache rollback verification failed.");
     }
 }
