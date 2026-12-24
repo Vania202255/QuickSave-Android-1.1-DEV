@@ -1919,8 +1919,8 @@ internal static class Program
 
         DungeonEntityDto listSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
         DungeonEntityDto listGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
-        listSaved.Payload = "{\\"health\\":10}";
-        listGenerated.Payload = "{\\"health\\":5}";
+        listSaved.Payload = "{\"health\":10}";
+        listGenerated.Payload = "{\"health\":5}";
         AssertThrows<NotSupportedException>(() =>
             DungeonEntityCollectionDeltaPlanner.CreatePlan(
                 new[] { listSaved },
@@ -2117,13 +2117,13 @@ internal static class Program
         {
             Collection = "characters", Key = "list-index:0", TypeId = adapter.RuntimeTypeId,
             PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
-            PayloadFormat = "json", Payload = "{\\"health\\":10}"
+            PayloadFormat = "json", Payload = "{\"health\":10}"
         };
         var listCurrent = new DungeonEntityDto
         {
             Collection = listSaved.Collection, Key = listSaved.Key, TypeId = listSaved.TypeId,
             PositionX = listSaved.PositionX, PositionY = listSaved.PositionY, TileX = listSaved.TileX, TileY = listSaved.TileY,
-            PayloadFormat = listSaved.PayloadFormat, Payload = "{\\"health\\":5}"
+            PayloadFormat = listSaved.PayloadFormat, Payload = "{\"health\":5}"
         };
         AssertThrows<NotSupportedException>(() =>
             DungeonEntityRestorePlanner.CreatePlan(
