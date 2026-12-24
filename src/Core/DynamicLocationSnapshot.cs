@@ -123,23 +123,26 @@ internal static class DynamicLocationSnapshot
                 targets.Add((location, floor));
             }
 
+            // Build every entity plan before any map or entity mutation. Only exact runtime
+            // types with a registered, narrow adapter may differ from factory output.
+            var entityRegistry = new DungeonEntityAdapterRegistry(
+                new IDungeonEntityRestoreAdapter[] { new DungeonObjectRestoreAdapter() });
+            var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
+            foreach (var target in targets)
+            {
+                IReadOnlyList<DungeonEntityRuntimeRecord> records =
+                    DungeonStateCapture.CaptureEntityRecords(target.Location);
+                entityPlans.Add(target.Saved.Name,
+                    DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections, records, entityRegistry));
+            }
+
             // Factory output may contain incidental generated entities even when the DTO
-            // has none. Compare each persisted collection count and scalar before map writes.
+            // has none. Compare persisted collection counts and scalars before map writes.
             List<DungeonLocationState> factoryStates = DungeonLocationState.Capture(targets.Select(target => target.Location));
             var factoryByName = factoryStates.ToDictionary(state => state.LocationName, StringComparer.Ordinal);
             foreach (var target in targets)
             {
                 DungeonLocationState generated = factoryByName[target.Saved.Name];
-
-                // No entity mutation adapter is active yet. Permit factory pass-through only
-                // when every entity (type, stable key, position and captured payload) is exact.
-                // Any changed, missing or extra entity blocks the restore before map writes.
-                IReadOnlyList<string> entityMismatches =
-                    DungeonStateCapture.CompareEntitiesWithRuntime(target.Saved, target.Location);
-                if (entityMismatches.Count > 0)
-                    throw new InvalidOperationException("Factory-generated entity state differs from saved DTO at "
-                        + target.Saved.Name + ": " + string.Join("; ", entityMismatches.Take(12))
-                        + "; a concrete entity restore adapter is required.");
 
                 var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
@@ -161,6 +164,10 @@ internal static class DynamicLocationSnapshot
                 DungeonXTileRestoreAdapter.Preflight(target.Location, target.Saved);
             var rollback = targets.Select(target =>
                 DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
+            var entityRollback = targets
+                .SelectMany(target => entityPlans[target.Saved.Name])
+                .Select(operation => (Operation: operation, Snapshot: operation.Adapter.CaptureRollback(operation.Target)))
+                .ToArray();
             var mineRandomRollback = targets
                 .Where(target => target.Location is MineShaft)
                 .Select(target =>
@@ -175,6 +182,14 @@ internal static class DynamicLocationSnapshot
             {
                 foreach (var target in targets)
                     DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+
+                foreach (var entry in entityRollback)
+                {
+                    entry.Operation.Adapter.Apply(entry.Operation.Target, entry.Operation.Saved);
+                    if (!entry.Operation.Adapter.Verify(entry.Operation.Target, entry.Operation.Saved))
+                        throw new InvalidOperationException("Dungeon entity restore verification failed at "
+                            + entry.Operation.Saved.Collection + "/" + entry.Operation.Saved.Key);
+                }
 
                 // Restore the saved per-floor mine RNG stream after the vanilla factory
                 // has consumed its own generation draws. Future mining/spawn decisions
@@ -196,14 +211,23 @@ internal static class DynamicLocationSnapshot
                 // Keep post-apply validation and result capture inside the rollback scope.
                 // A failure after the final tile write must still restore every floor.
                 DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
-                ModLog.Info("Generated dungeon map DTO restored transactionally for "
+                ModLog.Info("Generated dungeon map and supported entity DTOs restored transactionally for "
                     + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " floors. Entity restore remains fail-closed until concrete adapters are registered.");
+                    + " floors. Unsupported entity deltas remain fail-closed.");
                 return restored;
             }
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
+                for (int i = entityRollback.Length - 1; i >= 0; i--)
+                {
+                    try
+                    {
+                        entityRollback[i].Operation.Adapter.Rollback(
+                            entityRollback[i].Operation.Target, entityRollback[i].Snapshot);
+                    }
+                    catch (Exception entityRollbackError) { rollbackErrors.Add(entityRollbackError); }
+                }
                 for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
                 {
                     try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
