@@ -1627,6 +1627,7 @@ internal static class Program
         public bool FailPreflight { get; set; }
         public bool FailAfterFirstMutation { get; set; }
         public bool FailVerification { get; set; }
+        public bool ReturnNullSnapshot { get; set; }
         public int CaptureCalls { get; private set; }
         public int ApplyCalls { get; private set; }
 
@@ -1661,6 +1662,8 @@ internal static class Program
         public object CaptureRollback(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
         {
             CaptureCalls++;
+            if (ReturnNullSnapshot)
+                return null!;
             return members.ToArray();
         }
 
@@ -1784,6 +1787,10 @@ internal static class Program
             });
 
         AssertEqual(3, plan.Entries.Count, "membership diff emits one entry for every identity");
+        var mutableEntries = new List<DungeonEntityMembershipEntry>(plan.Entries);
+        var immutablePlan = new DungeonEntityCollectionDeltaPlan(mutableEntries);
+        mutableEntries.Clear();
+        AssertEqual(3, immutablePlan.Entries.Count, "delta plan takes an immutable defensive copy of its entries");
         AssertEqual(1, plan.Matched.Count(), "existing identity is matched");
         AssertEqual(1, plan.Additions.Count(), "snapshot-only identity is an addition candidate");
         AssertEqual(1, plan.Removals.Count(), "factory-only identity is a removal candidate");
@@ -1872,6 +1879,18 @@ internal static class Program
         AssertEqual(0, preflightAdapter.CaptureCalls, "rollback capture does not start after failed preflight");
         Assert(preflightMembers.SequenceEqual(new[] { "keep", "remove" }),
             "failed preflight leaves collection unchanged");
+
+        var nullSnapshotMembers = new List<string> { "keep", "remove" };
+        var nullSnapshotAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", nullSnapshotMembers)
+        {
+            ReturnNullSnapshot = true
+        };
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[] { nullSnapshotAdapter }),
+            "null rollback snapshots are rejected before any collection mutation");
+        AssertEqual(0, nullSnapshotAdapter.ApplyCalls, "null rollback snapshot prevents collection apply");
+        Assert(nullSnapshotMembers.SequenceEqual(new[] { "keep", "remove" }),
+            "null rollback snapshot leaves collection membership unchanged");
 
         var applyMembers = new List<string> { "keep", "remove" };
         var applyAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", applyMembers)
