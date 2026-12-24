@@ -117,6 +117,7 @@ internal sealed class DungeonObjectRestoreAdapter : IDungeonEntityRestoreAdapter
         string[] nestedNames =
         {
             "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
+            "lightSource", "customBuff", "internalSound", "_machineAnimation",
             "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
         };
         foreach (string name in nestedNames)
