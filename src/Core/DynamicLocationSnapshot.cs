@@ -136,16 +136,12 @@ internal static class DynamicLocationSnapshot
                 DungeonLocationState generated = factoryByName[target.Saved.Name];
                 var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-                foreach (string collectionName in generated.Counts.Keys
-                    .Union(savedCounts.Keys, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal))
-                {
-                    generated.Counts.TryGetValue(collectionName, out int factoryCount);
-                    savedCounts.TryGetValue(collectionName, out int savedCount);
-                    if (factoryCount != savedCount)
-                        throw new InvalidOperationException("Factory-generated entity count differs from saved DTO at "
-                            + target.Saved.Name + "/" + collectionName + ": saved=" + savedCount + ", factory=" + factoryCount
-                            + "; entity adapter coverage is required before restore.");
-                }
+                IReadOnlyList<string> countMismatches =
+                    DungeonEntityCountCompatibility.FindMismatches(savedCounts, generated.Counts);
+                if (countMismatches.Count > 0)
+                    throw new InvalidOperationException("Factory-generated entity counts differ from saved DTO at "
+                        + target.Saved.Name + ": " + string.Join("; ", countMismatches.Take(12))
+                        + "; entity adapter coverage is required before restore.");
                 IReadOnlyList<string> scalarMismatches = DungeonStateCapture.CompareScalarsWithRuntime(target.Saved, target.Location);
                 if (scalarMismatches.Count > 0)
                     throw new InvalidOperationException("Factory-generated floor scalars differ from saved DTO at "
