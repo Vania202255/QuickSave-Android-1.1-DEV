@@ -89,8 +89,9 @@ internal static class DungeonXTileRestoreAdapter
                 ?? throw new InvalidOperationException("xTile layer has no tile array: " + delta.Layer);
             PropertyInfo indexer = FindCellIndexer(tiles.GetType());
             object? before = indexer.GetValue(tiles, new object[] { delta.X, delta.Y });
-            object? after = delta.Removed ? null : BuildTile(
-                delta, layer, sheets, staticTileType, animatedTileType, propertyValueType);
+            object? after = delta.Removed ? null
+                : VerifyTile(before, delta) ? before
+                : BuildTile(delta, layer, sheets, staticTileType, animatedTileType, propertyValueType);
             changes.Add(new CellChange
             {
                 Tiles = tiles, Indexer = indexer,
@@ -99,6 +100,18 @@ internal static class DungeonXTileRestoreAdapter
         }
 
         return new PreparedRestore(saved.Name, changes);
+    }
+
+    /// <summary>
+    /// Describes which prepared cells will actually replace a live tile reference.
+    /// A cell already matching the saved DTO reuses its original instance.
+    /// </summary>
+    public static IReadOnlyList<DungeonTileCellReplacement> DescribeCellReplacements(PreparedRestore prepared)
+    {
+        if (prepared == null) throw new ArgumentNullException(nameof(prepared));
+        return prepared.changes.Select(change => new DungeonTileCellReplacement(
+            change.Expected.Layer, change.X, change.Y,
+            !ReferenceEquals(change.Before, change.After))).ToArray();
     }
 
     /// <summary>Apply a previously prepared map only after all floors have passed preflight.</summary>
