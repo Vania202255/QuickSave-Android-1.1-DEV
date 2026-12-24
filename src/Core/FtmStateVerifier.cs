@@ -26,7 +26,8 @@ internal static class FtmStateVerifier
         int expectedSidecarCount,
         IReadOnlyList<string> currentOwnerPaths,
         int restoredSidecarCount,
-        int skippedSidecarCount)
+        int skippedSidecarCount,
+        bool ftmRuntimeLoaded = true)
     {
         var reasons = new List<string>();
 
@@ -37,6 +38,11 @@ internal static class FtmStateVerifier
 
         bool hasFtmOwners = currentOwnerPaths.Count > 0 || savedOwnerCount > 0;
         bool hasFtmSidecars = expectedSidecarCount > 0;
+
+        if (hasFtmOwners && !ftmRuntimeLoaded)
+        {
+            reasons.Add("FTM owner manifests exist, but Farm Type Manager is not loaded in the current session.");
+        }
 
         if (!enabled && (hasFtmOwners || hasFtmSidecars))
         {
