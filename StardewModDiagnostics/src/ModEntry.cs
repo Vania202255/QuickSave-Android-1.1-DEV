@@ -59,6 +59,7 @@ public sealed class ModEntry : Mod
         helper.Events.World.DebrisListChanged += this.OnDebrisListChanged;
         helper.Events.World.FurnitureListChanged += this.OnFurnitureListChanged;
         helper.Events.World.LargeTerrainFeatureListChanged += this.OnLargeTerrainFeatureListChanged;
+        helper.Events.World.ChestInventoryChanged += this.OnChestInventoryChanged;
         helper.Events.Multiplayer.ModMessageReceived += this.OnModMessageReceived;
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
@@ -193,6 +194,26 @@ public sealed class ModEntry : Mod
         => this.RecordWorldChange("FURNITURE", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
     private void OnLargeTerrainFeatureListChanged(object? s, LargeTerrainFeatureListChangedEventArgs e)
         => this.RecordWorldChange("LARGE_TERRAIN_FEATURE", e.Location?.NameOrUniqueName, e.Added, e.Removed, e.IsCurrentLocation);
+
+    private void OnChestInventoryChanged(object? s, ChestInventoryChangedEventArgs e)
+    {
+        int added = SafeCount(e.Added), removed = SafeCount(e.Removed), changed = SafeCount(e.QuantityChanged);
+        string location = e.Location?.NameOrUniqueName ?? "unknown";
+        string tile = ReadMember(e.Chest, "TileLocation") ?? ReadMember(e.Chest, "Tile") ?? "unknown";
+        string message = "ChestInventoryChanged: location=" + location + "; tile=" + tile
+            + "; added=" + added + "; removed=" + removed + "; quantityChanged=" + changed;
+        this.Record(message);
+        lock (this.gate)
+        {
+            this.AddBounded(this.worldChangeDetails, DateTime.UtcNow.ToString("O") + " | CHEST_INVENTORY_DELTA | " + message
+                + " | ADDED [" + string.Join("; ", DescribeItems(e.Added, 12)) + "]"
+                + " | REMOVED [" + string.Join("; ", DescribeItems(e.Removed, 12)) + "]"
+                + " | QUANTITY_CHANGED [" + string.Join("; ", DescribeItems(e.QuantityChanged, 12)) + "]");
+        }
+        if (added >= 0 && removed >= 0 && changed >= 0 && added + removed + changed >= 8)
+            this.MarkAdaptiveSuspicion("large chest inventory change in " + location + " tile=" + tile
+                + " added=" + added + " removed=" + removed + " quantityChanged=" + changed);
+    }
 
     private void OnInventoryChanged(object? s, InventoryChangedEventArgs e)
     {
