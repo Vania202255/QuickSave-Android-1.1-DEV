@@ -33,6 +33,7 @@
     <Compile Include="../../src/Core/DungeonVolcanoMutableStateCodec.cs" Link="Core/DungeonVolcanoMutableStateCodec.cs" />
     <Compile Include="../../src/Core/DungeonRandomStateAdapter.cs" Link="Core/DungeonRandomStateAdapter.cs" />
     <Compile Include="../../src/Core/DungeonEntityRestorePlanner.cs" Link="Core/DungeonEntityRestorePlanner.cs" />
+    <Compile Include="../../src/Core/DungeonEntityCollectionDeltaPlanner.cs" Link="Core/DungeonEntityCollectionDeltaPlanner.cs" />
     <Compile Include="../../src/Core/DungeonEntityCoverageReport.cs" Link="Core/DungeonEntityCoverageReport.cs" />
     <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
