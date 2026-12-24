@@ -65,12 +65,22 @@ internal sealed class DungeonBushRestoreAdapter : IDungeonEntityRestoreAdapter
             throw new NotSupportedException("Bush adapter identity or payload format mismatch.");
 
         StardewValley.TerrainFeatures.Bush bush = (StardewValley.TerrainFeatures.Bush)existing;
-        float tileX = bush.tilePosition.Value.X;
-        float tileY = bush.tilePosition.Value.Y;
+        object? tilePosition = DungeonReflection.UnwrapNetFieldValue(
+            DungeonReflection.ReadMember(bush, "tilePosition"));
+        float tileX = ReadCoordinate(tilePosition, "X");
+        float tileY = ReadCoordinate(tilePosition, "Y");
         if (tileX < 0 || tileY < 0 || tileX != MathF.Floor(tileX) || tileY != MathF.Floor(tileY)
             || saved.TileX != (int)tileX || saved.TileY != (int)tileY
             || saved.PositionX != tileX * 64f || saved.PositionY != tileY * 64f)
             throw new NotSupportedException("Bush DTO coordinates do not match its runtime tilePosition.");
         return bush;
+    }
+
+    private static float ReadCoordinate(object? value, string member)
+    {
+        object? coordinate = DungeonReflection.ReadMember(value, member);
+        if (coordinate == null)
+            throw new NotSupportedException("Bush tilePosition is unavailable.");
+        return Convert.ToSingle(coordinate, CultureInfo.InvariantCulture);
     }
 }
