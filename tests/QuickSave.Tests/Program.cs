@@ -40,6 +40,7 @@ internal static class Program
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
         Run("ResourceClump payload gate permits only health changes", TestDungeonResourceClumpPayloadDelta);
         Run("Grass payload gate permits only weed-count changes", TestDungeonGrassPayloadDelta);
+        Run("BreakableContainer payload gate permits only health changes", TestDungeonBreakableContainerPayloadDelta);
         Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
@@ -1847,6 +1848,26 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonGrassPayloadDelta.Preflight(saved, missingCount, "missing-count"),
             "missing weed count must be rejected");
+    }
+
+    private static void TestDungeonBreakableContainerPayloadDelta()
+    {
+        const string current = """{"$type":"StardewValley.Objects.BreakableContainer","health":"3","debris":"12","hitSound":"woodWhack","breakSound":"barrelBreak","breakDebrisSource":"0,0,16,16","breakDebrisSource2":"0,0,16,16","QualifiedItemId":"(O)590"}""";
+        const string saved = """{"$type":"StardewValley.Objects.BreakableContainer","health":"1","debris":"12","hitSound":"woodWhack","breakSound":"barrelBreak","breakDebrisSource":"0,0,16,16","breakDebrisSource2":"0,0,16,16","QualifiedItemId":"(O)590"}""";
+
+        DungeonBreakableContainerMutableValues values =
+            DungeonBreakableContainerPayloadDelta.Preflight(saved, current, "objects/6,8");
+        AssertEqual(1, values.Health, "saved barrel health is restored");
+
+        string changedSound = current.Replace("barrelBreak", "stoneCrack", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonBreakableContainerPayloadDelta.Preflight(saved, changedSound, "barrel-sound"),
+            "different break configuration must be rejected");
+
+        string zeroHealth = saved.Replace("\"1\"", "\"0\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonBreakableContainerPayloadDelta.Preflight(zeroHealth, current, "zero-barrel-health"),
+            "destroyed barrel health must be rejected");
     }
 
     private static void TestDungeonDwarfGateEventSafety()
