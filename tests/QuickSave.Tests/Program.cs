@@ -48,6 +48,7 @@ internal static class Program
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
         Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
+        Run("volcano mutable-state codec validates water and cooled-lava payloads", TestDungeonVolcanoMutableStateCodec);
         Run("mine Random state adapters preserve supported internal streams", TestDungeonRandomStateAdapter);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
@@ -2254,6 +2255,45 @@ internal static class Program
         AssertThrows<ArgumentOutOfRangeException>(() => DungeonWaterTileSnapshot.Capture(0, 1,
             (_, _) => new DungeonWaterTileState(false, false)),
             "empty dimensions must be rejected");
+    }
+
+    private static void TestDungeonVolcanoMutableStateCodec()
+    {
+        const string water = """{"width":2,"height":2,"cells":[{"isWater":false,"isVisible":true},{"isWater":true,"isVisible":true},{"isWater":false,"isVisible":false},{"isWater":true,"isVisible":false}]}""";
+        const string cooled = """{"0,1":"True","1,0":"True"}""";
+
+        DungeonVolcanoMutableStateData parsed =
+            DungeonVolcanoMutableStateCodec.Parse(water, cooled, 2, 2);
+        AssertEqual(2, parsed.Width, "volcano water width");
+        AssertEqual(2, parsed.Height, "volcano water height");
+        Assert(!parsed.Water[0, 0] && parsed.Visible[0, 0], "first water cell values");
+        Assert(parsed.Water[0, 1] && parsed.Visible[0, 1], "second water cell values");
+        Assert(!parsed.Water[1, 0] && !parsed.Visible[1, 0], "third water cell values");
+        Assert(parsed.Water[1, 1] && !parsed.Visible[1, 1], "fourth water cell values");
+        AssertEqual(2, parsed.CooledLavaTiles.Count, "cooled lava count");
+        AssertEqual((0, 1), parsed.CooledLavaTiles[0], "cooled lava first coordinate");
+
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(water, cooled, 3, 2),
+            "water dimensions must match the saved map");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(
+                """{"width":2,"height":2,"cells":[{"isWater":false,"isVisible":true}]}""", cooled, 2, 2),
+            "incomplete water grids must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(water, """{"2,0":"True"}""", 2, 2),
+            "cooled lava outside the map must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(water, """{"0,1":"False"}""", 2, 2),
+            "false cooled-lava entries must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(water, """{"0,1":"True","0,1":"True"}""", 2, 2),
+            "duplicate cooled-lava coordinates must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonVolcanoMutableStateCodec.Parse(
+                """{"width":2,"height":2,"cells":[{"isWater":"true","isVisible":true},{"isWater":true,"isVisible":true},{"isWater":true,"isVisible":true},{"isWater":true,"isVisible":true}]}""",
+                cooled, 2, 2),
+            "non-boolean water cell values must be rejected");
     }
 
     private static void TestDungeonRandomStateAdapter()
