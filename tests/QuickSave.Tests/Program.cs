@@ -37,6 +37,7 @@ internal static class Program
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
         Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
+        Run("mine Random state adapters preserve supported internal streams", TestDungeonRandomStateAdapter);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1845,6 +1846,85 @@ internal static class Program
         AssertThrows<ArgumentOutOfRangeException>(() => DungeonWaterTileSnapshot.Capture(0, 1,
             (_, _) => new DungeonWaterTileState(false, false)),
             "empty dimensions must be rejected");
+    }
+
+    private static void TestDungeonRandomStateAdapter()
+    {
+        var legacy = new FakeLegacyRandom();
+        DungeonRandomStateDto legacyState =
+            DungeonRandomStateAdapter.CaptureCore(legacy, typeof(FakeLegacyRandom));
+        AssertEqual("mono-legacy-subtractive-v1", legacyState.Algorithm,
+            "legacy Mono Random layout must be identified");
+        AssertEqual(56, legacyState.SeedArray.Length, "legacy seed array must be complete");
+        legacy.Mutate();
+        DungeonRandomStateAdapter.RestoreCore(legacy, typeof(FakeLegacyRandom), legacyState);
+        DungeonRandomStateDto legacyRestored =
+            DungeonRandomStateAdapter.CaptureCore(legacy, typeof(FakeLegacyRandom));
+        AssertEqual(legacyState.Inext, legacyRestored.Inext, "legacy inext must be restored");
+        AssertEqual(legacyState.Inextp, legacyRestored.Inextp, "legacy inextp must be restored");
+        Assert(legacyState.SeedArray.SequenceEqual(legacyRestored.SeedArray),
+            "legacy seed array must be restored exactly");
+
+        var xoshiro = new FakeXoshiroRandom();
+        DungeonRandomStateDto xoshiroState =
+            DungeonRandomStateAdapter.CaptureCore(xoshiro, typeof(FakeXoshiroRandom));
+        AssertEqual("dotnet-xoshiro256**-v1", xoshiroState.Algorithm,
+            ".NET 9 Xoshiro256 implementation must be identified");
+        AssertEqual(4, xoshiroState.State64.Length, "all four Xoshiro state words must be captured");
+        xoshiro.Mutate();
+        DungeonRandomStateAdapter.RestoreCore(xoshiro, typeof(FakeXoshiroRandom), xoshiroState);
+        DungeonRandomStateDto xoshiroRestored =
+            DungeonRandomStateAdapter.CaptureCore(xoshiro, typeof(FakeXoshiroRandom));
+        Assert(xoshiroState.State64.SequenceEqual(xoshiroRestored.State64),
+            "all Xoshiro state words must be restored exactly");
+
+        DungeonRandomStateDto invalid = new DungeonRandomStateDto
+        {
+            Algorithm = "dotnet-xoshiro256**-v1",
+            State64 = new ulong[4]
+        };
+        AssertThrows<InvalidOperationException>(() => DungeonRandomStateAdapter.Validate(invalid),
+            "all-zero Xoshiro state must be rejected");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonRandomStateAdapter.RestoreCore(xoshiro, typeof(FakeXoshiroRandom), legacyState),
+            "state from another random algorithm must be rejected");
+    }
+
+    private sealed class FakeLegacyRandom
+    {
+        private int inext = 7;
+        private int inextp = 22;
+        private int[] SeedArray = Enumerable.Range(0, 56).ToArray();
+
+        public void Mutate()
+        {
+            inext = 1;
+            inextp = 2;
+            SeedArray = Enumerable.Repeat(123, 56).ToArray();
+        }
+    }
+
+    private sealed class FakeXoshiroRandom
+    {
+        private readonly FakeXoshiroImplementation _impl = new FakeXoshiroImplementation();
+
+        public void Mutate() => _impl.Mutate();
+    }
+
+    private sealed class FakeXoshiroImplementation
+    {
+        private ulong _s0 = 0x123456789abcdef0UL;
+        private ulong _s1 = 0x0fedcba987654321UL;
+        private ulong _s2 = 0x1122334455667788UL;
+        private ulong _s3 = 0x8877665544332211UL;
+
+        public void Mutate()
+        {
+            _s0 = 10;
+            _s1 = 20;
+            _s2 = 30;
+            _s3 = 40;
+        }
     }
 
     private static void TestDungeonMapCompatibility()
