@@ -37,6 +37,7 @@ internal sealed class QuickSaveForensics
     private DateTime pendingReportDeadlineUtc;
     private DateTime nextReportCheckUtc;
     private string pendingReportReason = "";
+    private string pendingReportOperation = "";
     private bool started;
 
     public QuickSaveForensics(IModHelper helper, IMonitor monitor, Action<string> record, Action<string> requestReport)
@@ -61,13 +62,14 @@ internal sealed class QuickSaveForensics
         if (!this.pendingReportEventUtc.HasValue || DateTime.UtcNow < this.nextReportCheckUtc)
             return;
 
-        bool terminal = this.HasTerminalQuickSaveLogEntry(this.pendingReportEventUtc.Value);
+        bool terminal = this.HasTerminalQuickSaveLogEntry(this.pendingReportEventUtc.Value, this.pendingReportOperation);
         bool timedOut = DateTime.UtcNow >= this.pendingReportDeadlineUtc;
         if (terminal || timedOut)
         {
             string reason = this.pendingReportReason + (terminal ? "-terminal-log-observed" : "-terminal-log-not-observed-timeout");
             this.pendingReportEventUtc = null;
             this.pendingReportReason = "";
+            this.pendingReportOperation = "";
             this.record("QUICKSAVE_FORENSIC_REPORT_TRIGGER: " + reason);
             this.requestReport(reason);
             return;
@@ -225,6 +227,8 @@ internal sealed class QuickSaveForensics
         this.pendingReportDeadlineUtc = DateTime.UtcNow.AddSeconds(60);
         this.nextReportCheckUtc = DateTime.UtcNow.AddSeconds(2);
         this.pendingReportReason = "quicksave-" + eventName.ToLowerInvariant();
+        this.pendingReportOperation = eventName == "SavedEvent" ? "SAVE" : "LOAD";
+        this.record("QUICKSAVE_FORENSIC_WAIT: operation=" + this.pendingReportOperation + "; timeoutSeconds=60");
     }
 
     private string ReadApiProperty(string name)
@@ -851,7 +855,7 @@ internal sealed class QuickSaveForensics
         }
     }
 
-    private bool HasTerminalQuickSaveLogEntry(DateTime afterUtc)
+    private bool HasTerminalQuickSaveLogEntry(DateTime afterUtc, string operation)
     {
         string? modDirectory = this.FindQuickSaveDirectory();
         string? savesRoot = GetSavesRoot();
@@ -859,7 +863,9 @@ internal sealed class QuickSaveForensics
         if (modDirectory != null) roots.Add(Path.Combine(modDirectory, "QuickSaveData"));
         if (savesRoot != null) roots.Add(Path.Combine(savesRoot, "QuickSaveAndroidData"));
 
-        string[] markers = { "SAVE OK", "SAVE FAILED", "LOAD OK", "LOAD PARTIAL", "LOAD FAILED", "load attempt finished" };
+        string[] markers = operation == "SAVE"
+            ? new[] { "SAVE OK", "SAVE FAILED" }
+            : new[] { "LOAD OK", "LOAD PARTIAL", "LOAD FAILED", "load attempt finished" };
         foreach (string root in roots.Distinct(StringComparer.Ordinal))
         {
             string path = Path.Combine(root, "logs", "QuickSave.log");
