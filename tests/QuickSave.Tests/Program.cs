@@ -36,6 +36,7 @@ internal static class Program
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
+        Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
@@ -1676,6 +1677,74 @@ internal static class Program
             "empty unsupported set has a positive diagnostic");
         Assert(DungeonEntityCoverageReport.Format(unsupported).Contains("StardewValley.Debris", StringComparison.Ordinal),
             "formatted report retains every unsupported type");
+    }
+
+
+    private static void TestDungeonEntityCollectionDeltaPlanner()
+    {
+        DungeonEntityDto Entity(string collection, string key, string typeId = "StardewValley.Object") =>
+            new DungeonEntityDto
+            {
+                Collection = collection, Key = key, TypeId = typeId,
+                PayloadFormat = "json", Payload = "{}"
+            };
+
+        var existingTarget = new object();
+        DungeonEntityDto savedMatch = Entity("objects", "1,1");
+        DungeonEntityDto savedAddition = Entity("debris", "list-index:0", "StardewValley.Debris");
+        DungeonEntityDto generatedMatch = Entity("objects", "1,1");
+        DungeonEntityDto generatedRemoval = Entity("characters", "list-index:2", "StardewValley.Monsters.GreenSlime");
+
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { savedMatch, savedAddition },
+            new[]
+            {
+                new DungeonEntityRuntimeRecord(generatedMatch, existingTarget),
+                new DungeonEntityRuntimeRecord(generatedRemoval, new object())
+            });
+
+        AssertEqual(3, plan.Entries.Count, "membership diff emits one entry for every identity");
+        AssertEqual(1, plan.Matched.Count(), "existing identity is matched");
+        AssertEqual(1, plan.Additions.Count(), "snapshot-only identity is an addition candidate");
+        AssertEqual(1, plan.Removals.Count(), "factory-only identity is a removal candidate");
+        Assert(ReferenceEquals(savedMatch, plan.Matched.Single().Saved),
+            "matched entry retains the exact saved DTO");
+        Assert(ReferenceEquals(existingTarget, plan.Matched.Single().Generated!.Target),
+            "matched entry retains the exact runtime target");
+        AssertEqual("debris", plan.Additions.Single().Saved!.Collection,
+            "addition candidate points to the saved entity");
+        AssertEqual("characters", plan.Removals.Single().Generated!.State.Collection,
+            "removal candidate points to the generated entity");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { Entity("objects", "duplicate"), Entity("objects", "duplicate") },
+                Array.Empty<DungeonEntityRuntimeRecord>()),
+            "duplicate saved identities are rejected");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                Array.Empty<DungeonEntityDto>(),
+                new[]
+                {
+                    new DungeonEntityRuntimeRecord(Entity("objects", "duplicate"), new object()),
+                    new DungeonEntityRuntimeRecord(Entity("objects", "duplicate"), new object())
+                }),
+            "duplicate generated identities are rejected");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { Entity("objects", "same", "StardewValley.Object") },
+                new[] { new DungeonEntityRuntimeRecord(Entity("objects", "same", "StardewValley.Furniture"), new object()) }),
+            "same identity with a changed runtime type is rejected");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { Entity("objects", "same") },
+                new[] { new DungeonEntityRuntimeRecord(
+                    new DungeonEntityDto { Collection = "objects", Key = "same", TypeId = "StardewValley.Object", PayloadFormat = "xml-fragment", Payload = "<x/>" },
+                    new object()) }),
+            "same identity with a changed payload format is rejected");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
