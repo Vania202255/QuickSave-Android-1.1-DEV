@@ -18,7 +18,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int CurrentSchemaVersion = 15;
+    public const int CurrentSchemaVersion = 16;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -266,6 +266,19 @@ internal sealed class DungeonStateDocument
                         throw new InvalidDataException("entity JSON payload is malformed at " + floor.Name + "/" + entity.Key, ex);
                     }
                 }
+                bool hasNetworkState = !string.IsNullOrEmpty(entity.NetworkStateFormat)
+                    || !string.IsNullOrEmpty(entity.NetworkStateSchema)
+                    || !string.IsNullOrEmpty(entity.NetworkStatePayload)
+                    || !string.IsNullOrEmpty(entity.NetworkStateSha256);
+                if (hasNetworkState)
+                {
+                    _ = DungeonNetFieldsPayloadContract.Validate(
+                        entity.NetworkStateFormat, entity.NetworkStateSchema,
+                        entity.NetworkStatePayload, entity.NetworkStateSha256,
+                        floor.Name + "/" + entity.Key);
+                    if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal))
+                        throw new InvalidDataException("NetFields state is only valid for character entities at " + floor.Name + "/" + entity.Key);
+                }
                 if (float.IsNaN(entity.PositionX) || float.IsInfinity(entity.PositionX)
                     || float.IsNaN(entity.PositionY) || float.IsInfinity(entity.PositionY))
                     throw new InvalidDataException("non-finite entity position at " + floor.Name + "/" + entity.Key);
@@ -419,6 +432,10 @@ internal sealed class DungeonEntityDto
     public string PayloadFormat { get; set; } = "json";
     public string Payload { get; set; } = string.Empty;
     public string PayloadSha256 { get; set; } = string.Empty;
+    public string NetworkStateFormat { get; set; } = string.Empty;
+    public string NetworkStateSchema { get; set; } = string.Empty;
+    public string NetworkStatePayload { get; set; } = string.Empty;
+    public string NetworkStateSha256 { get; set; } = string.Empty;
 }
 
 internal sealed class DungeonTileDeltaDto
