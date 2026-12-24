@@ -80,6 +80,11 @@ internal static class DungeonEntityCollectionDeltaPlanner
                     throw new InvalidOperationException("Dungeon entity runtime type changed at " + identity);
                 if (!string.Equals(savedEntity.PayloadFormat, runtime.State.PayloadFormat, StringComparison.Ordinal))
                     throw new InvalidOperationException("Dungeon entity payload format changed at " + identity);
+                if (savedEntity.PositionX != runtime.State.PositionX
+                    || savedEntity.PositionY != runtime.State.PositionY
+                    || savedEntity.TileX != runtime.State.TileX
+                    || savedEntity.TileY != runtime.State.TileY)
+                    throw new InvalidOperationException("Dungeon entity position changed at " + identity);
 
                 entries.Add(new DungeonEntityMembershipEntry(
                     DungeonEntityMembershipChange.Matched, identity, savedEntity, runtime));
