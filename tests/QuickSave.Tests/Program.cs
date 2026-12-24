@@ -1763,6 +1763,10 @@ internal static class Program
         string listIdentity = DungeonEntityStableIdentity.Create(null, 4, 0);
         AssertEqual("list-index:4", listIdentity,
             "list-backed identity must use the stable collection slot");
+        Assert(DungeonEntityStableIdentity.IsListIndex(listIdentity),
+            "list-index identities must be distinguishable from dictionary identities");
+        Assert(!DungeonEntityStableIdentity.IsListIndex("12,18#0"),
+            "dictionary-backed identities must not be classified as list indices");
 
         string afterPayloadMutation = DungeonEntityStableIdentity.Create(null, 4, 99);
         AssertEqual(listIdentity, afterPayloadMutation,
