@@ -503,7 +503,7 @@ internal static class DungeonStateCapture
 
         if (string.Equals(target.GetType().FullName, "StardewValley.Locations.DwarfGate", StringComparison.Ordinal))
         {
-            object? locationRef = DungeonReflection.ReadMember(target, "locationRef");
+            object? locationRef = ReadMember(target, "locationRef");
             if (locationRef != null)
             {
                 payload["locationRef"] = new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -659,8 +659,7 @@ internal static class DungeonStateCapture
         object? value = DungeonReflection.ReadMember(target, name);
         if (value == null || value is string) return value;
 
-        object? inner = DungeonReflection.ReadMember(value, "Value");
-        return inner ?? value;
+        return DungeonReflection.UnwrapNetFieldValue(value);
     }
 
     private static string? ReadString(object? target, string name) => ToInvariantString(ReadMember(target, name));
