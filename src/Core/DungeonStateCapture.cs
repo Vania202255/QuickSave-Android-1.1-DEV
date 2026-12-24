@@ -25,12 +25,13 @@ internal static class DungeonStateCapture
         "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
         "netElevatorLightSpot", "mapImageSource", "rainbowLights", "isLightingDark", "isFogUp",
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
-        "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath", "mapImageSourceSuffix",
+        "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath",
         "cooledLavaTiles", "dirtTiles", "brownSpots", "shortcutOutUnlocked", "bridgeUnlocked",
         "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
         "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "waterColor",
         "fogTime", "fogPos", "fogAlpha", "loadedDarkArea", "ladderHasSpawned", "ghostAdded",
         "isFallingDownShaft", "timeUntilElevatorLightUp", "forceFirstTime",
+        "calicoStatueSpot", "recentlyActivatedCalicoStatue",
         "hasAddedDesertFestivalStatue", "recentCalicoStatueEffect", "lastLevelsDownFallen",
         "mapWidth", "mapHeight", "modData"
     };
