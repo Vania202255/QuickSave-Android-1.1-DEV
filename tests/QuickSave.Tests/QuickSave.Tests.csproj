@@ -24,6 +24,7 @@
     <Compile Include="../../src/Core/DungeonReflection.cs" Link="Core/DungeonReflection.cs" />
     <Compile Include="../../src/Core/DungeonRestoreTransaction.cs" Link="Core/DungeonRestoreTransaction.cs" />
     <Compile Include="../../src/Core/DungeonEntityAdapterRegistry.cs" Link="Core/DungeonEntityAdapterRegistry.cs" />
+    <Compile Include="../../src/Core/DungeonEntityStableIdentity.cs" Link="Core/DungeonEntityStableIdentity.cs" />
     <Compile Include="../../src/Core/DungeonEntityCountCompatibility.cs" Link="Core/DungeonEntityCountCompatibility.cs" />
     <Compile Include="../../src/Core/DungeonEntityPayloadCompatibility.cs" Link="Core/DungeonEntityPayloadCompatibility.cs" />
     <Compile Include="../../src/Core/DungeonCollectionSnapshot.cs" Link="Core/DungeonCollectionSnapshot.cs" />
