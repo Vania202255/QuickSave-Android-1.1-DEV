@@ -37,6 +37,30 @@ internal static class DungeonEntityCoverageReport
             .ToArray();
     }
 
+
+    public static string DescribeEntityTypes(IEnumerable<DungeonEntityDto> entities)
+    {
+        if (entities == null) throw new ArgumentNullException(nameof(entities));
+        DungeonEntityDto[] validated = entities.ToArray();
+        for (int i = 0; i < validated.Length; i++)
+        {
+            DungeonEntityDto entity = validated[i]
+                ?? throw new InvalidOperationException("Dungeon entity inventory contains a null entry.");
+            if (string.IsNullOrWhiteSpace(entity.Collection) || string.IsNullOrWhiteSpace(entity.TypeId))
+                throw new InvalidOperationException("Dungeon entity inventory contains an incomplete collection/type identity.");
+        }
+
+        if (validated.Length == 0)
+            return "none";
+
+        return string.Join("; ", validated
+            .GroupBy(entity => new { entity.Collection, entity.TypeId })
+            .OrderBy(group => group.Key.Collection, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.TypeId, StringComparer.Ordinal)
+            .Select(group => group.Key.Collection + " | " + group.Key.TypeId + " | count="
+                + group.Count().ToString(CultureInfo.InvariantCulture)));
+    }
+
     public static string Format(IReadOnlyList<string> unsupported)
     {
         if (unsupported == null) throw new ArgumentNullException(nameof(unsupported));
