@@ -415,9 +415,10 @@ internal static class DungeonStateCapture
                 float py = positionIsTile ? rawY * 64f : rawY;
                 int tileX = (int)Math.Floor(positionIsTile ? rawX : rawX / 64f);
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
+                bool isSemanticWarp = string.Equals(collectionName, "warps", StringComparison.Ordinal)
+                    && target.GetType() == typeof(StardewValley.Warp);
                 string? keyText = ToInvariantString(key);
-                if (string.Equals(collectionName, "warps", StringComparison.Ordinal)
-                    && target.GetType() == typeof(StardewValley.Warp))
+                if (isSemanticWarp)
                 {
                     // Warp is list-backed, but its source tile is its semantic identity.
                     // Destination fields are mutable payload and must not participate in the key.
@@ -431,7 +432,9 @@ internal static class DungeonStateCapture
                     duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
                 }
-                string stableIdentity = DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
+                string stableIdentity = isSemanticWarp
+                    ? DungeonEntityStableIdentity.CreateWarp(tileX, tileY, duplicateOrdinal)
+                    : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
                 {
