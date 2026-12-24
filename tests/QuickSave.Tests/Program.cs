@@ -2273,22 +2273,25 @@ internal static class Program
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
-        const string saved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"4,5\"}";
-        const string current = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"False\",\"Position\":\"4,5\"}";
+        const string saved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"4,5\"}";
+        const string current = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"False\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"4,5\"}";
         Assert(DungeonInteriorDoorPayloadDelta.Preflight(saved, current, "4,5#0"),
             "saved interior door open state is restored");
 
-        const string moved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"5,5\"}";
+        const string moved = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"5,5\"}";
         AssertThrows<NotSupportedException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, moved, "4,5#0"),
             "interior door source position cannot be changed by the adapter");
 
-        const string unknown = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"Position\":\"4,5\",\"custom\":\"x\"}";
+        const string unknown = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"4,5\",\"custom\":\"x\"}";
         AssertThrows<InvalidDataException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, unknown, "4,5#0"),
             "unknown interior door fields are rejected");
 
-        const string invalid = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"yes\",\"Position\":\"4,5\"}";
+        const string invalid = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"yes\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"4,5\"}";
         AssertThrows<InvalidDataException>(() => DungeonInteriorDoorPayloadDelta.Preflight(invalid, current, "4,5#0"),
             "invalid interior door state is rejected");
+        const string changedTile = "{\\\"$type\\\":\\\"StardewValley.InteriorDoor, Stardew Valley\\\",\\\"$value\\\":\\\"True\\\",\\\"$doorTile\\\":\\\"StaticTile|Buildings|Maps/Mines/Volcano|121\\\",\\\"Position\\\":\\\"4,5\\\"}";
+        AssertThrows<NotSupportedException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, changedTile, "4,5#0"),
+            "interior door retained tile reference must match before restoring open state");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
