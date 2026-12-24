@@ -43,7 +43,7 @@ internal static class DungeonMonsterNetFieldsCodec
         if (monster.GetType().Assembly != typeof(Monster).Assembly)
             throw new NotSupportedException("NetFields snapshots are restricted to vanilla Monster types.");
 
-        string schema = ComputeSchema(monster.NetFields);
+        string schema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
         {
@@ -51,6 +51,7 @@ internal static class DungeonMonsterNetFieldsCodec
             writer.Flush();
         }
         byte[] bytes = stream.ToArray();
+        ValidatePayloadTypeNames(bytes, allowedTypes);
         if (bytes.Length == 0 || bytes.Length > DungeonNetFieldsPayloadContract.MaximumPayloadBytes)
             throw new NotSupportedException("Monster NetFields payload size is outside the supported bounds.");
 
@@ -73,9 +74,10 @@ internal static class DungeonMonsterNetFieldsCodec
             saved.NetworkStateFormat, saved.NetworkStateSchema,
             saved.NetworkStatePayload, saved.NetworkStateSha256,
             saved.Collection + "/" + saved.Key);
-        string runtimeSchema = ComputeSchema(monster.NetFields);
+        string runtimeSchema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
         if (!string.Equals(runtimeSchema, saved.NetworkStateSchema, StringComparison.Ordinal))
             throw new NotSupportedException("Monster NetFields schema changed at " + saved.Key + ".");
+        ValidatePayloadTypeNames(bytes, allowedTypes);
         if (bytes.Length == 0)
             throw new InvalidDataException("Monster NetFields payload is empty at " + saved.Key + ".");
     }
@@ -87,13 +89,14 @@ internal static class DungeonMonsterNetFieldsCodec
         if (monster.GetType().Assembly != typeof(Monster).Assembly)
             throw new NotSupportedException("Monster NetFields restore is restricted to vanilla runtime types.");
 
-        string runtimeSchema = ComputeSchema(monster.NetFields);
+        string runtimeSchema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
         if (!string.Equals(runtimeSchema, snapshot.Schema, StringComparison.Ordinal))
             throw new NotSupportedException("Monster NetFields schema mismatch during apply or rollback.");
 
         byte[] bytes = DungeonNetFieldsPayloadContract.Validate(
             DungeonNetFieldsPayloadContract.CurrentFormat, snapshot.Schema,
             snapshot.Payload, snapshot.Sha256, monster.GetType().FullName ?? "Monster");
+        ValidatePayloadTypeNames(bytes, allowedTypes);
 
         using var stream = new MemoryStream(bytes, writable: false);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
@@ -117,17 +120,19 @@ internal static class DungeonMonsterNetFieldsCodec
             saved.NetworkStateSchema, saved.NetworkStatePayload, saved.NetworkStateSha256);
     }
 
-    private static string ComputeSchema(NetFields fields)
+    private static string ComputeSchema(NetFields fields, out HashSet<string> allowedTypeNames)
     {
         if (fields == null) throw new ArgumentNullException(nameof(fields));
         var builder = new StringBuilder();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        Visit(fields, builder, visited, 0);
+        allowedTypeNames = new HashSet<string>(StringComparer.Ordinal);
+        Visit(fields, builder, visited, allowedTypeNames, 0);
         return DungeonNetFieldsPayloadContract.ComputeSha256(Encoding.UTF8.GetBytes(builder.ToString()));
     }
 
     private static void Visit(
-        INetSerializable node, StringBuilder builder, HashSet<object> visited, int depth)
+        INetSerializable node, StringBuilder builder, HashSet<object> visited,
+        HashSet<string> allowedTypeNames, int depth)
     {
         if (node == null) throw new NotSupportedException("Monster NetFields graph contains a null child.");
         if (depth > 64)
@@ -140,6 +145,14 @@ internal static class DungeonMonsterNetFieldsCodec
             && nodeType.Assembly != typeof(NetFields).Assembly)
             throw new NotSupportedException("Monster NetFields graph contains a non-vanilla runtime node: "
                 + (nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name));
+        AddAllowedType(nodeType, builder, allowedTypeNames);
+        if (IsNetRefBase(nodeType))
+        {
+            PropertyInfo? valueProperty = nodeType.GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
+            object? targetValue = valueProperty?.GetValue(node);
+            if (targetValue != null)
+                AddAllowedType(targetValue.GetType(), builder, allowedTypeNames);
+        }
         builder.Append(depth.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Append(':').Append(nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name)
             .Append(';');
@@ -163,7 +176,76 @@ internal static class DungeonMonsterNetFieldsCodec
         }
         builder.Append('[').Append(children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(']');
         foreach (INetSerializable child in children)
-            Visit(child, builder, visited, depth + 1);
+            Visit(child, builder, visited, allowedTypeNames, depth + 1);
+    }
+
+    private static void AddAllowedType(Type type, StringBuilder builder, HashSet<string> allowedTypeNames)
+    {
+        string? fullName = type.FullName;
+        if (!string.IsNullOrEmpty(fullName))
+        {
+            allowedTypeNames.Add(fullName);
+            builder.Append("type:").Append(fullName).Append(';');
+        }
+        if (type.IsGenericType)
+        {
+            foreach (Type argument in type.GetGenericArguments())
+                AddAllowedType(argument, builder, allowedTypeNames);
+        }
+    }
+
+    private static bool IsNetRefBase(Type type)
+    {
+        for (Type? current = type; current != null; current = current.BaseType)
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(NetRefBase<,>))
+                return true;
+        return false;
+    }
+
+    private static void ValidatePayloadTypeNames(byte[] bytes, HashSet<string> allowedTypeNames)
+    {
+        // Netcode writes Type.FullName strings with BinaryWriter.Write(string). Scan every
+        // possible 7-bit string boundary and reject type-shaped strings not present in the
+        // factory-created NetFields graph before ReadFull can resolve/instantiate them.
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            if (!TryRead7BitLength(bytes, index, out int length, out int prefixLength)
+                || length <= 0 || length > 512 || index + prefixLength + length > bytes.Length)
+                continue;
+            string candidate;
+            try { candidate = Encoding.UTF8.GetString(bytes, index + prefixLength, length); }
+            catch { continue; }
+            if (!LooksLikeTypeName(candidate))
+                continue;
+            if (!allowedTypeNames.Contains(candidate))
+                throw new NotSupportedException("Monster NetFields payload contains a type outside the factory allow-list: " + candidate);
+        }
+    }
+
+    private static bool TryRead7BitLength(byte[] bytes, int offset, out int value, out int bytesRead)
+    {
+        value = 0;
+        bytesRead = 0;
+        int shift = 0;
+        while (shift < 35 && offset + bytesRead < bytes.Length)
+        {
+            byte current = bytes[offset + bytesRead++];
+            value |= (current & 0x7F) << shift;
+            if ((current & 0x80) == 0)
+                return true;
+            shift += 7;
+        }
+        return false;
+    }
+
+    private static bool LooksLikeTypeName(string value)
+    {
+        if (value.Length < 4 || value.Length > 512 || value.IndexOf('.') < 0)
+            return false;
+        foreach (char c in value)
+            if (!(char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '+' || c == '`' || c == '[' || c == ']'))
+                return false;
+        return true;
     }
 
     private static MethodInfo? FindForEachChild(Type nodeType)
@@ -182,6 +264,15 @@ internal static class DungeonMonsterNetFieldsCodec
     {
         for (Type? type = node.GetType(); type != null; type = type.BaseType)
         {
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(NetRefBase<,>))
+            {
+                FieldInfo? serializer = type.GetField(
+                    "Serializer", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                if (serializer == null)
+                    throw new NotSupportedException("NetRef serializer metadata is unavailable.");
+                if (serializer.GetValue(node) != null)
+                    throw new NotSupportedException("Monster NetFields contains an XML-backed NetRef serializer.");
+            }
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(NetFieldBase<,>))
                 continue;
 
