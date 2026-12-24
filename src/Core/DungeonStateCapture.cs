@@ -11,10 +11,10 @@ using StardewValley.Locations;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Read-only first-pass capture adapter for generated dungeon floors.
-/// It records map topology/tiles and an allow-listed entity manifest without
-/// serializing any Stardew location, NetField, xTile object, or mod object.
-/// Restore is intentionally a separate gate until a transactional apply adapter exists.
+/// Read-only capture adapter for generated dungeon floors.
+/// It records map topology/tiles, supported scalar state, per-floor RNG state,
+/// and an allow-listed entity manifest without serializing live Stardew/xTile objects.
+/// Restore is performed by narrow transactional adapters; unsupported deltas fail closed.
 /// </summary>
 internal static class DungeonStateCapture
 {
