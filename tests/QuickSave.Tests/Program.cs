@@ -2261,21 +2261,21 @@ internal static class Program
         movedGenerated.PositionY = 128f;
         movedGenerated.TileX = 2;
         movedGenerated.TileY = 2;
-        AssertThrows<InvalidOperationException>(() =>
-            DungeonEntityCollectionDeltaPlanner.CreatePlan(
-                new[] { movedSaved },
-                new[] { new DungeonEntityRuntimeRecord(movedGenerated, new object()) }),
-            "same list index and runtime type at a different position is not treated as the same entity");
+        DungeonEntityCollectionDeltaPlan movedPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { movedSaved },
+            new[] { new DungeonEntityRuntimeRecord(movedGenerated, new object()) });
+        AssertEqual(1, movedPlan.Matched.Count(),
+            "membership planning defers mutable character position checks to the exact restore adapter");
 
         DungeonEntityDto listSaved = Entity("debris", "list-index:0", "StardewValley.Debris");
         DungeonEntityDto listGenerated = Entity("debris", "list-index:0", "StardewValley.Debris");
         listSaved.Payload = "{\"health\":10}";
         listGenerated.Payload = "{\"health\":5}";
-        AssertThrows<NotSupportedException>(() =>
-            DungeonEntityCollectionDeltaPlanner.CreatePlan(
-                new[] { listSaved },
-                new[] { new DungeonEntityRuntimeRecord(listGenerated, new object()) }),
-            "changed non-character list-backed payload remains rejected");
+        DungeonEntityCollectionDeltaPlan listPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { listSaved },
+            new[] { new DungeonEntityRuntimeRecord(listGenerated, new object()) });
+        AssertEqual(1, listPlan.Matched.Count(),
+            "membership planning defers list-backed payload safety to the registered restore adapter");
 
         DungeonEntityDto monsterSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
         DungeonEntityDto monsterGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
