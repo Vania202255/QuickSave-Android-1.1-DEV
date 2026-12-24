@@ -108,6 +108,29 @@ internal static class DungeonStateCapture
         return floor;
     }
 
+    internal static IReadOnlyList<string> CompareScalarsWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (runtimeLocation == null) throw new ArgumentNullException(nameof(runtimeLocation));
+        var current = new DungeonFloorDto
+        {
+            Name = runtimeLocation.NameOrUniqueName,
+            Kind = runtimeLocation is MineShaft ? "mine" : "volcano",
+            Level = ReadInt(runtimeLocation, runtimeLocation is MineShaft ? "mineLevel" : "level"),
+            MapPath = ReadString(runtimeLocation, "mapPath") ?? string.Empty
+        };
+        CaptureScalars(runtimeLocation, current);
+        var mismatches = new List<string>();
+        foreach (string key in saved.Scalars.Keys.Union(current.Scalars.Keys, StringComparer.Ordinal).OrderBy(key => key, StringComparer.Ordinal))
+        {
+            bool hasSaved = saved.Scalars.TryGetValue(key, out string? before);
+            bool hasCurrent = current.Scalars.TryGetValue(key, out string? after);
+            if (!hasSaved || !hasCurrent || !string.Equals(before, after, StringComparison.Ordinal))
+                mismatches.Add(key);
+        }
+        return mismatches;
+    }
+
     private static void CaptureScalars(object location, DungeonFloorDto floor)
     {
         foreach (string name in ScalarNames)
