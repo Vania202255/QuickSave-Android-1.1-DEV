@@ -121,12 +121,6 @@ internal static class DynamicLocationSnapshot
                 targets.Add((location, floor));
             }
 
-            // No concrete entity adapters are registered yet. Reject any entity-bearing
-            // floor before map mutation; never pretend a partial entity restore is complete.
-            var entityRegistry = new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>());
-            foreach (var target in targets)
-                entityRegistry.ValidateAll(target.Saved.Collections);
-
             // Factory output may contain incidental generated entities even when the DTO
             // has none. Compare each persisted collection count and scalar before map writes.
             List<DungeonLocationState> factoryStates = DungeonLocationState.Capture(targets.Select(target => target.Location));
@@ -134,6 +128,17 @@ internal static class DynamicLocationSnapshot
             foreach (var target in targets)
             {
                 DungeonLocationState generated = factoryByName[target.Saved.Name];
+
+                // No entity mutation adapter is active yet. Permit factory pass-through only
+                // when every entity (type, stable key, position and captured payload) is exact.
+                // Any changed, missing or extra entity blocks the restore before map writes.
+                IReadOnlyList<string> entityMismatches =
+                    DungeonStateCapture.CompareEntitiesWithRuntime(target.Saved, target.Location);
+                if (entityMismatches.Count > 0)
+                    throw new InvalidOperationException("Factory-generated entity state differs from saved DTO at "
+                        + target.Saved.Name + ": " + string.Join("; ", entityMismatches.Take(12))
+                        + "; a concrete entity restore adapter is required.");
+
                 var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
                     .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
                 IReadOnlyList<string> countMismatches =
