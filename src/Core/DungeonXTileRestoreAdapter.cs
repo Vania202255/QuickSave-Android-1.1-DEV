@@ -45,7 +45,23 @@ internal static class DungeonXTileRestoreAdapter
         public DungeonTileDeltaDto Expected { get; init; } = null!;
     }
 
-    public static void Apply(StardewValley.GameLocation location, DungeonFloorDto saved)
+    internal sealed class PreparedRestore
+    {
+        private readonly string floorName;
+        private readonly List<CellChange> changes;
+
+        private PreparedRestore(string floorName, List<CellChange> changes)
+        {
+            this.floorName = floorName;
+            this.changes = changes;
+        }
+    }
+
+    /// <summary>
+    /// Resolves and constructs every replacement cell without mutating the live map.
+    /// Call this for every floor before beginning a multi-floor restore transaction.
+    /// </summary>
+    public static PreparedRestore Prepare(StardewValley.GameLocation location, DungeonFloorDto saved)
     {
         if (location == null) throw new ArgumentNullException(nameof(location));
         if (saved == null) throw new ArgumentNullException(nameof(saved));
@@ -64,12 +80,11 @@ internal static class DungeonXTileRestoreAdapter
         Type animatedTileType = xTileAssembly.GetType(AnimatedTileName, throwOnError: true)!;
         Type propertyValueType = xTileAssembly.GetType(PropertyValueName, throwOnError: true)!;
 
-        // Preflight: resolve every layer/sheet, constructor and destination indexer, and
-        // instantiate every replacement tile before changing a live map cell.
         var changes = new List<CellChange>(saved.TileDeltas.Count);
         foreach (DungeonTileDeltaDto delta in saved.TileDeltas)
         {
-            object layer = layers[delta.Layer];
+            if (!layers.TryGetValue(delta.Layer, out object? layer))
+                throw new InvalidDataException("Saved tile references missing layer: " + delta.Layer);
             object tiles = DungeonReflection.ReadMember(layer, "Tiles")
                 ?? throw new InvalidOperationException("xTile layer has no tile array: " + delta.Layer);
             PropertyInfo indexer = FindCellIndexer(tiles.GetType());
@@ -78,11 +93,19 @@ internal static class DungeonXTileRestoreAdapter
                 delta, layer, sheets, staticTileType, animatedTileType, propertyValueType);
             changes.Add(new CellChange
             {
-                Layer = layer, Tiles = tiles, Indexer = indexer,
+                Tiles = tiles, Indexer = indexer,
                 X = delta.X, Y = delta.Y, Before = before, After = after, Expected = delta
             });
         }
 
+        return new PreparedRestore(saved.Name, changes);
+    }
+
+    /// <summary>Apply a previously prepared map only after all floors have passed preflight.</summary>
+    public static void Apply(PreparedRestore prepared)
+    {
+        if (prepared == null) throw new ArgumentNullException(nameof(prepared));
+        List<CellChange> changes = prepared.changes;
         var touched = new List<CellChange>(changes.Count);
         try
         {
@@ -98,7 +121,7 @@ internal static class DungeonXTileRestoreAdapter
                 object? actual = change.Indexer.GetValue(change.Tiles, new object[] { change.X, change.Y });
                 if (!VerifyTile(actual, expected))
                     throw new InvalidOperationException("xTile cell verification failed at "
-                        + saved.Name + "/" + expected.Layer + "/" + expected.X + "," + expected.Y);
+                        + prepared.floorName + "/" + expected.Layer + "/" + expected.X + "," + expected.Y);
             }
         }
         catch (Exception applyError)
@@ -116,34 +139,15 @@ internal static class DungeonXTileRestoreAdapter
         }
     }
 
-    /// <summary>Validate all tile replacements without changing the live map.</summary>
+    public static void Apply(StardewValley.GameLocation location, DungeonFloorDto saved)
+    {
+        Apply(Prepare(location, saved));
+    }
+
+    /// <summary>Compatibility wrapper for callers that only need a read-only preflight.</summary>
     public static void Preflight(StardewValley.GameLocation location, DungeonFloorDto saved)
     {
-        if (location == null) throw new ArgumentNullException(nameof(location));
-        if (saved == null) throw new ArgumentNullException(nameof(saved));
-        DungeonMapCompatibilityResult compatibility = DungeonStateCapture.CompareWithRuntime(saved, location);
-        if (!compatibility.IsCompatible)
-            throw new InvalidOperationException("Generated floor map is incompatible with saved tile DTO: "
-                + string.Join("; ", compatibility.Mismatches.Take(12)));
-
-        object map = DungeonReflection.ReadMember(location, "Map")
-            ?? throw new InvalidOperationException("Generated floor map is unavailable: " + saved.Name);
-        var layers = IndexById(DungeonReflection.ReadMember(map, "Layers"), "layer");
-        var sheets = IndexById(DungeonReflection.ReadMember(map, "TileSheets"), "tilesheet");
-        Assembly assembly = map.GetType().Assembly;
-        Type staticType = assembly.GetType(StaticTileName, throwOnError: true)!;
-        Type animatedType = assembly.GetType(AnimatedTileName, throwOnError: true)!;
-        Type propertyValueType = assembly.GetType(PropertyValueName, throwOnError: true)!;
-        foreach (DungeonTileDeltaDto delta in saved.TileDeltas)
-        {
-            if (!layers.TryGetValue(delta.Layer, out object? layer))
-                throw new InvalidDataException("Saved tile references missing layer: " + delta.Layer);
-            object tiles = DungeonReflection.ReadMember(layer, "Tiles")
-                ?? throw new InvalidOperationException("xTile layer has no tile array: " + delta.Layer);
-            _ = FindCellIndexer(tiles.GetType()).GetValue(tiles, new object[] { delta.X, delta.Y });
-            if (!delta.Removed)
-                _ = BuildTile(delta, layer, sheets, staticType, animatedType, propertyValueType);
-        }
+        _ = Prepare(location, saved);
     }
 
     /// <summary>Capture original cell references for a multi-floor transaction before any apply.</summary>
