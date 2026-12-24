@@ -6,7 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>StardewModDiagnostics</AssemblyName>
     <RootNamespace>StardewModDiagnostics</RootNamespace>
-    <Version>1.4.0-alpha.1</Version>
+    <Version>1.4.1-alpha.1</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
