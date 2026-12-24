@@ -188,8 +188,13 @@ internal static class DynamicLocationSnapshot
                         + "; scalar restore adapters are required before restore.");
             }
 
-            // Prepare mutable volcano water/lava state and its rollback image before any
-            // map or entity mutation. All dimensions and coordinates are validated here.
+            // Prepare mine mutable counters/pointers and volcano water/lava state before
+            // any map or entity mutation. All dimensions and coordinates are validated here.
+            var mineStatePlans = targets
+                .Where(target => target.Location is MineShaft)
+                .Select(target => DungeonMineMutableStateRestoreAdapter.Prepare(
+                    (MineShaft)target.Location, target.Saved))
+                .ToArray();
             var volcanoStatePlans = targets
                 .Where(target => target.Location is VolcanoDungeon)
                 .Select(target => DungeonVolcanoMutableStateRestoreAdapter.Prepare(
@@ -247,6 +252,9 @@ internal static class DynamicLocationSnapshot
                         throw new InvalidOperationException("Mine Random state verification failed: " + target.Saved.Name);
                 }
 
+                foreach (DungeonMineMutableStateRestoreAdapter.PreparedRestore mineState in mineStatePlans)
+                    DungeonMineMutableStateRestoreAdapter.Apply(mineState);
+
                 foreach (DungeonVolcanoMutableStateRestoreAdapter.PreparedRestore volcanoState in volcanoStatePlans)
                     DungeonVolcanoMutableStateRestoreAdapter.Apply(volcanoState);
 
@@ -261,11 +269,17 @@ internal static class DynamicLocationSnapshot
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
-                // Reverse the mutation order: volcano grids, mine RNG, entities, then map cells.
+                // Reverse the mutation order: volcano grids, mine counters/pointers, mine RNG,
+                // entities, then map cells.
                 for (int i = volcanoStatePlans.Length - 1; i >= 0; i--)
                 {
                     try { DungeonVolcanoMutableStateRestoreAdapter.RestoreRollback(volcanoStatePlans[i]); }
                     catch (Exception volcanoRollbackError) { rollbackErrors.Add(volcanoRollbackError); }
+                }
+                for (int i = mineStatePlans.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonMineMutableStateRestoreAdapter.RestoreRollback(mineStatePlans[i]); }
+                    catch (Exception mineStateRollbackError) { rollbackErrors.Add(mineStateRollbackError); }
                 }
                 for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
                 {
