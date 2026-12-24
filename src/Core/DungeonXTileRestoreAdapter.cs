@@ -92,6 +92,8 @@ internal static class DungeonXTileRestoreAdapter
             object? after = delta.Removed ? null
                 : VerifyTile(before, delta) ? before
                 : BuildTile(delta, layer, sheets, staticTileType, animatedTileType, propertyValueType);
+            if (ReferenceEquals(before, after))
+                continue;
             changes.Add(new CellChange
             {
                 Tiles = tiles, Indexer = indexer,
