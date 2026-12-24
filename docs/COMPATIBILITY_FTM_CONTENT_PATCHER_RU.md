@@ -4,11 +4,11 @@ Status: source review completed; runtime validation on Android is still required
 
 ## Farm Type Manager (FTM)
 
-Official source reviewed:
-- [QuickSave API contract](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Compatibility/QuickSave/EnableQuickSave.cs)
-- [FTM Saving event](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Saving.cs)
-- [FTM Saved event](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/Saved.cs)
-- [FTM DayStarted handler](https://github.com/Esca-MMC/FarmTypeManager/blob/master/FarmTypeManager/Events/DayStarted.cs)
+Official FTM v1.26.1 source reviewed (release targets Stardew Valley 1.6.15):
+- [QuickSave API contract](https://github.com/Esca-MMC/FarmTypeManager/blob/1.26.1/FarmTypeManager/Events/Compatibility/QuickSave/EnableQuickSave.cs)
+- [FTM Saving event](https://github.com/Esca-MMC/FarmTypeManager/blob/1.26.1/FarmTypeManager/Events/Saving.cs)
+- [FTM Saved event](https://github.com/Esca-MMC/FarmTypeManager/blob/1.26.1/FarmTypeManager/Events/Saved.cs)
+- [FTM DayStarted handler](https://github.com/Esca-MMC/FarmTypeManager/blob/1.26.1/FarmTypeManager/Events/DayStarted.cs)
 
 ### Confirmed behavior
 
