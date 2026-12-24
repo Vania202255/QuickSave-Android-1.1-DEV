@@ -23,6 +23,17 @@
     <Compile Include="../../src/Core/XTilePropertyValueCodec.cs" Link="Core/XTilePropertyValueCodec.cs" />
     <Compile Include="../../src/Core/DungeonReflection.cs" Link="Core/DungeonReflection.cs" />
     <Compile Include="../../src/Core/DungeonRestoreTransaction.cs" Link="Core/DungeonRestoreTransaction.cs" />
+    <Compile Include="../../src/Core/DungeonEntityAdapterRegistry.cs" Link="Core/DungeonEntityAdapterRegistry.cs" />
+    <Compile Include="../../src/Core/DungeonEntityCountCompatibility.cs" Link="Core/DungeonEntityCountCompatibility.cs" />
+    <Compile Include="../../src/Core/DungeonEntityPayloadCompatibility.cs" Link="Core/DungeonEntityPayloadCompatibility.cs" />
+    <Compile Include="../../src/Core/DungeonCollectionSnapshot.cs" Link="Core/DungeonCollectionSnapshot.cs" />
+    <Compile Include="../../src/Core/DungeonWaterTileSnapshot.cs" Link="Core/DungeonWaterTileSnapshot.cs" />
+    <Compile Include="../../src/Core/DungeonRandomStateAdapter.cs" Link="Core/DungeonRandomStateAdapter.cs" />
+    <Compile Include="../../src/Core/DungeonEntityRestorePlanner.cs" Link="Core/DungeonEntityRestorePlanner.cs" />
+    <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
+    <Compile Include="../../src/Core/DungeonHoeDirtPayloadDelta.cs" Link="Core/DungeonHoeDirtPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonDwarfGateEventSafety.cs" Link="Core/DungeonDwarfGateEventSafety.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />

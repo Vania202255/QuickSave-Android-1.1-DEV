@@ -11,10 +11,10 @@ using StardewValley.Locations;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Read-only first-pass capture adapter for generated dungeon floors.
-/// It records map topology/tiles and an allow-listed entity manifest without
-/// serializing any Stardew location, NetField, xTile object, or mod object.
-/// Restore is intentionally a separate gate until a transactional apply adapter exists.
+/// Read-only capture adapter for generated dungeon floors.
+/// It records map topology/tiles, supported scalar state, per-floor RNG state,
+/// and an allow-listed entity manifest without serializing live Stardew/xTile objects.
+/// Restore is performed by narrow transactional adapters; unsupported deltas fail closed.
 /// </summary>
 internal static class DungeonStateCapture
 {
@@ -25,9 +25,15 @@ internal static class DungeonStateCapture
         "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
         "netElevatorLightSpot", "mapImageSource", "rainbowLights", "isLightingDark", "isFogUp",
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
-        "generationSeed", "layoutIndex", "cooledLavaTiles", "dirtTiles", "shortcutOutUnlocked",
-        "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
-        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "mapWidth", "mapHeight", "modData"
+        "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath",
+        "cooledLavaTiles", "dirtTiles", "brownSpots", "shortcutOutUnlocked", "bridgeUnlocked",
+        "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
+        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "waterColor",
+        "fogTime", "fogPos", "fogAlpha", "loadedDarkArea", "ladderHasSpawned", "ghostAdded",
+        "isFallingDownShaft", "timeUntilElevatorLightUp", "forceFirstTime",
+        "calicoStatueSpot", "recentlyActivatedCalicoStatue",
+        "hasAddedDesertFestivalStatue", "recentCalicoStatueEffect", "lastLevelsDownFallen",
+        "mapWidth", "mapHeight", "modData"
     };
 
     private static readonly string[] EntityMembers =
@@ -45,13 +51,29 @@ internal static class DungeonStateCapture
         "fertilizer", "wateringCan", "isFertilized", "soilType", "preserve", "preservedType",
         "preservedParentSheetIndex", "preservedItemId", "preservedStack", "furniture_type",
         "rotation", "currentRotation", "x", "y", "X", "Y", "TargetName", "TargetX",
-        "TargetY", "npcOnly", "flipFarmer", "locked", "open", "width", "height"
+        "TargetY", "npcOnly", "flipFarmer", "locked", "open", "width", "height",
+        "type", "isRecipe", "category", "itemId", "isLostItem", "specialVariable",
+        "hasBeenInInventory", "specialItem", "SetFlagOnPickup", "modData", "tempData",
+        "owner", "questItem", "questId", "isOn", "fragility", "edibility", "setOutdoors",
+        "setIndoors", "isLamp", "lastOutputRuleId", "uses", "signText", "orderData",
+        "canBeSetDown", "canBeGrabbed", "boundingBox", "destroyOvernight",
+        "isTemporarilyInvisible", "shouldShowSign", "_destroyOvernight",
+        "_machineAnimationLoop", "_machineAnimationIndex", "_machineAnimationFrame",
+        "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
+        "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering",
+        "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker",
+        "nearWaterForPaddy", "c", "grassType", "numberOfWeeds", "grassSourceOffset",
+        "locationName", "isStructure",
+        "grassBladeHealth", "whichWeed", "offset1", "offset2", "offset3", "offset4", "flip",
+        "shakeLeft", "shakeRotation", "maxShake", "shakeRate", "whichView", "Offset"
     };
 
     private static readonly string[] NestedEntityMembers =
     {
-        "Items", "items", "heldObject", "heldItems", "inventory", "attachments", "boots", "rings",
-        "item", "Item", "chunks", "Chunks"
+        "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
+        "lightSource", "customBuff", "internalSound", "_machineAnimation", "crop", "queuedActions",
+        "pressedSwitches", "localPressedSwitches",
+        "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
     };
 
     private static readonly string[] CollectionNames =
@@ -99,7 +121,11 @@ internal static class DungeonStateCapture
             Name = location.NameOrUniqueName,
             Kind = location is MineShaft ? "mine" : "volcano",
             Level = ReadInt(location, location is MineShaft ? "mineLevel" : "level"),
-            MapPath = ReadString(location, "mapPath") ?? string.Empty
+            MapPath = ReadString(location, "mapPath") ?? string.Empty,
+            MineRandomState = location is MineShaft
+                ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "mineRandom")
+                    ?? throw new InvalidOperationException("Generated mine has no accessible mineRandom state.")))
+                : null
         };
 
         CaptureScalars(location, floor);
@@ -108,14 +134,55 @@ internal static class DungeonStateCapture
         return floor;
     }
 
+    internal static IReadOnlyList<string> CompareScalarsWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (runtimeLocation == null) throw new ArgumentNullException(nameof(runtimeLocation));
+        var current = new DungeonFloorDto
+        {
+            Name = runtimeLocation.NameOrUniqueName,
+            Kind = runtimeLocation is MineShaft ? "mine" : "volcano",
+            Level = ReadInt(runtimeLocation, runtimeLocation is MineShaft ? "mineLevel" : "level"),
+            MapPath = ReadString(runtimeLocation, "mapPath") ?? string.Empty
+        };
+        CaptureScalars(runtimeLocation, current);
+        var mismatches = new List<string>();
+        foreach (string key in saved.Scalars.Keys.Union(current.Scalars.Keys, StringComparer.Ordinal).OrderBy(key => key, StringComparer.Ordinal))
+        {
+            bool hasSaved = saved.Scalars.TryGetValue(key, out string? before);
+            bool hasCurrent = current.Scalars.TryGetValue(key, out string? after);
+            if (!hasSaved || !hasCurrent || !string.Equals(before, after, StringComparison.Ordinal))
+                mismatches.Add(key);
+        }
+        return mismatches;
+    }
+
     private static void CaptureScalars(object location, DungeonFloorDto floor)
     {
         foreach (string name in ScalarNames)
         {
             object? value = ReadMember(location, name);
-            string? text = value is IEnumerable && value is not string
-                ? JsonSerializer.Serialize(CaptureStructuredValue(value, 0))
-                : ToInvariantString(value);
+            string? text;
+            if (value == null)
+            {
+                text = null;
+            }
+            else if (name == "waterTiles")
+            {
+                text = JsonSerializer.Serialize(CaptureWaterTiles(value));
+            }
+            else if (name == "waterColor" || name == "netLighting" || name == "netFogColor")
+            {
+                text = JsonSerializer.Serialize(CaptureStructuredValue(value, 0));
+            }
+            else if (value is IEnumerable && value is not string)
+            {
+                text = JsonSerializer.Serialize(CaptureStructuredValue(value, 0));
+            }
+            else
+            {
+                text = ToInvariantString(value);
+            }
             if (text != null)
                 floor.Scalars[name] = text;
         }
@@ -260,21 +327,51 @@ internal static class DungeonStateCapture
         return indexer?.GetValue(tiles, new object[] { x, y });
     }
 
+    internal static IReadOnlyList<string> CompareEntitiesWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (runtimeLocation == null) throw new ArgumentNullException(nameof(runtimeLocation));
+        if (!IsGenerated(runtimeLocation) || !string.Equals(saved.Name, runtimeLocation.NameOrUniqueName, StringComparison.Ordinal))
+            throw new InvalidOperationException("Saved and runtime generated dungeon floor identities do not match.");
+
+        IReadOnlyList<DungeonEntityRuntimeRecord> records = CaptureEntityRecords(runtimeLocation);
+        return DungeonEntityPayloadCompatibility.FindMismatches(
+            saved.Collections, records.Select(record => record.State).ToArray());
+    }
+
+    internal static string CaptureEntityPayloadJson(object target)
+    {
+        if (target == null) throw new ArgumentNullException(nameof(target));
+        return JsonSerializer.Serialize(CaptureEntityPayload(target, 0));
+    }
+
     private static void CaptureCollections(object location, DungeonFloorDto floor)
     {
+        if (location is not GameLocation gameLocation)
+            throw new InvalidOperationException("Dungeon entity capture requires a GameLocation.");
+        foreach (DungeonEntityRuntimeRecord record in CaptureEntityRecords(gameLocation))
+            floor.Collections.Add(record.State);
+    }
+
+    internal static IReadOnlyList<DungeonEntityRuntimeRecord> CaptureEntityRecords(GameLocation location)
+    {
+        if (location == null) throw new ArgumentNullException(nameof(location));
+        string locationName = location.NameOrUniqueName;
+        var records = new List<DungeonEntityRuntimeRecord>();
+
         foreach (string collectionName in CollectionNames)
         {
             object? collection = ReadMember(location, collectionName);
             if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
                 continue;
             if (collection is not IEnumerable entries)
-                throw new InvalidOperationException("Dungeon collection is unavailable: " + floor.Name + "." + collectionName);
+                throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
 
             var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (object? entry in entries)
             {
                 if (entry == null)
-                    throw new InvalidOperationException("Null entry in " + floor.Name + "." + collectionName);
+                    throw new InvalidOperationException("Null entry in " + locationName + "." + collectionName);
 
                 object? key = ReadMember(entry, "Key");
                 object? value = ReadMember(entry, "Value");
@@ -286,8 +383,15 @@ internal static class DungeonStateCapture
                 bool positionIsTile = false;
                 if (position == null)
                 {
-                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile") ?? ReadMember(target, "tilePosition");
+                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile")
+                        ?? ReadMember(target, "tilePosition") ?? ReadMember(target, "netTile");
                     positionIsTile = position != null;
+                }
+                if (position == null && string.Equals(target.GetType().FullName,
+                    "StardewValley.Warp", StringComparison.Ordinal))
+                {
+                    position = target;
+                    positionIsTile = true;
                 }
                 float rawX = ReadFloat(position, "X");
                 float rawY = ReadFloat(position, "Y");
@@ -303,15 +407,14 @@ internal static class DungeonStateCapture
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
                 string keyText = ToInvariantString(key)
                     ?? (target.GetType().Name + "@" + tileX.ToString(CultureInfo.InvariantCulture) + "," + tileY.ToString(CultureInfo.InvariantCulture));
-                Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
-                string payloadJson = JsonSerializer.Serialize(payload);
+                string payloadJson = CaptureEntityPayloadJson(target);
                 string stableIdentity = key != null
                     ? keyText
                     : keyText + ":" + Hashing.Sha256Hex(System.Text.Encoding.UTF8.GetBytes(payloadJson));
                 duplicateOrdinals.TryGetValue(stableIdentity, out int duplicateOrdinal);
                 duplicateOrdinals[stableIdentity] = duplicateOrdinal + 1;
 
-                floor.Collections.Add(new DungeonEntityDto
+                var state = new DungeonEntityDto
                 {
                     Collection = collectionName,
                     Key = stableIdentity + "#" + duplicateOrdinal.ToString(CultureInfo.InvariantCulture),
@@ -322,9 +425,12 @@ internal static class DungeonStateCapture
                     TileY = tileY,
                     PayloadFormat = "json",
                     Payload = payloadJson
-                });
+                };
+                records.Add(new DungeonEntityRuntimeRecord(state, target));
             }
         }
+
+        return records;
     }
 
     private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string?>> output, Dictionary<int, Dictionary<string, string>> typeOutput)
@@ -357,16 +463,64 @@ internal static class DungeonStateCapture
         }
     }
 
+    private static Dictionary<string, object?> CaptureWaterTiles(object waterTiles)
+    {
+        if (!string.Equals(waterTiles.GetType().FullName, "StardewValley.WaterTiles", StringComparison.Ordinal))
+            throw new NotSupportedException("Unsupported water tile grid runtime type: " + waterTiles.GetType().FullName);
+
+        object? rawGrid = ReadMember(waterTiles, "waterTiles");
+        if (rawGrid is not Array grid || grid.Rank != 2)
+            throw new InvalidOperationException("Volcano water tile grid is missing or is not a two-dimensional array.");
+
+        int width = grid.GetLength(0);
+        int height = grid.GetLength(1);
+        return DungeonWaterTileSnapshot.Capture(width, height, (x, y) =>
+        {
+            object? cell = grid.GetValue(x, y);
+            if (cell == null)
+                throw new InvalidOperationException("Water tile grid contains a null cell at " + x + "," + y);
+            object? isWater = ReadMember(cell, "isWater");
+            object? isVisible = ReadMember(cell, "isVisible");
+            if (isWater is not bool water || isVisible is not bool visible)
+                throw new InvalidOperationException("Water tile cell has an unsupported runtime shape at " + x + "," + y);
+            return new DungeonWaterTileState(water, visible);
+        });
+    }
+
     private static Dictionary<string, object?> CaptureEntityPayload(object target, int depth)
     {
         var payload = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["$type"] = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name
         };
+        string? rootValue = DungeonEntityRootValue.TryCapture(target);
+        if (rootValue != null)
+            payload["$value"] = rootValue;
+
+        if (string.Equals(target.GetType().FullName, "StardewValley.Locations.DwarfGate", StringComparison.Ordinal))
+        {
+            object? locationRef = DungeonReflection.ReadMember(target, "locationRef");
+            if (locationRef != null)
+            {
+                payload["locationRef"] = new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["$type"] = locationRef.GetType().AssemblyQualifiedName ?? locationRef.GetType().FullName,
+                    ["locationName"] = ReadMember(locationRef, "LocationName"),
+                    ["isStructure"] = ReadMember(locationRef, "IsStructure")
+                };
+            }
+        }
+
         foreach (string member in EntityMembers)
         {
             object? value = ReadMember(target, member);
             if (value == null) continue;
+            if (member == "c" || member == "color" || member == "glowingColor"
+                || value is Array || value is IDictionary)
+            {
+                payload[member] = CaptureStructuredValue(value, depth + 1);
+                continue;
+            }
             string? text = ToInvariantString(value);
             if (text != null) payload[member] = text;
         }
@@ -414,9 +568,7 @@ internal static class DungeonStateCapture
         if (value == null) return null;
         if (depth > 5)
             throw new InvalidOperationException("Structured dungeon payload exceeds the supported depth at " + value.GetType().FullName);
-        string? scalar = value is string || value.GetType().IsPrimitive || value is decimal || value is Enum
-            ? Convert.ToString(value, CultureInfo.InvariantCulture)
-            : null;
+        string? scalar = DungeonEntityRootValue.TryCapture(value);
         if (scalar != null) return scalar;
 
         object? x = ReadMember(value, "X");
@@ -426,7 +578,14 @@ internal static class DungeonStateCapture
         object? b = ReadMember(value, "B");
         object? a = ReadMember(value, "A");
         if (x != null && y != null)
+        {
+            object? width = ReadMember(value, "Width");
+            object? height = ReadMember(value, "Height");
+            if (width != null && height != null)
+                return string.Join(",", new[] { x, y, width, height }
+                    .Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
             return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
+        }
         if (r != null && g != null && b != null && a != null)
             return string.Join(",", new[] { r, g, b, a }.Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
 

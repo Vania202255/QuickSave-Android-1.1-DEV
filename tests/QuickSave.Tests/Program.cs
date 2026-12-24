@@ -32,6 +32,17 @@ internal static class Program
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
+        Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
+        Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
+        Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
+        Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
+        Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
+        Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
+        Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
+        Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
+        Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
+        Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
+        Run("mine Random state adapters preserve supported internal streams", TestDungeonRandomStateAdapter);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1557,6 +1568,217 @@ internal static class Program
         AssertEqual("before-1", world["mine1"], "capture failure leaves world untouched");
     }
 
+    private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
+    {
+        public string Collection => "objects";
+        public string RuntimeTypeId => "StardewValley.Object";
+        public int PreflightCalls { get; private set; }
+        public void Preflight(object existing, DungeonEntityDto saved) => PreflightCalls++;
+        public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
+        public void Apply(object existing, DungeonEntityDto saved) { }
+        public bool Verify(object existing, DungeonEntityDto saved) => true;
+        public void Rollback(object existing, object snapshot) { }
+    }
+
+    private static void TestDungeonEntityAdapterRegistry()
+    {
+        var adapter = new FakeDungeonEntityAdapter();
+        var registry = new DungeonEntityAdapterRegistry(new[] { adapter });
+        var supported = new DungeonEntityDto
+        {
+            Collection = adapter.Collection,
+            TypeId = adapter.RuntimeTypeId
+        };
+        Assert(ReferenceEquals(adapter, registry.GetRequired(supported)),
+            "exact collection and runtime type must resolve the registered adapter");
+
+        var unsupported = new DungeonEntityDto
+        {
+            Collection = "characters",
+            TypeId = "Unknown.Mod.Monster, Unknown.Mod"
+        };
+        AssertThrows<NotSupportedException>(() => registry.GetRequired(unsupported),
+            "unknown entity types must fail before runtime mutation");
+        AssertThrows<InvalidOperationException>(() => new DungeonEntityAdapterRegistry(new[] { adapter, adapter }),
+            "duplicate adapter registrations must be rejected");
+        AssertThrows<NotSupportedException>(() => registry.ValidateAll(new[] { supported, unsupported }),
+            "bulk entity preflight must reject a document containing any unsupported type");
+    }
+
+    private static void TestDungeonEntityRestorePlanner()
+    {
+        var adapter = new FakeDungeonEntityAdapter();
+        var registry = new DungeonEntityAdapterRegistry(new[] { adapter });
+        var saved = new DungeonEntityDto
+        {
+            Collection = "objects", Key = "10,12#0", TypeId = adapter.RuntimeTypeId,
+            PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+            PayloadFormat = "json", Payload = "{\"Stack\":\"4\",\"Quality\":\"2\"}"
+        };
+        var same = new DungeonEntityDto
+        {
+            Collection = saved.Collection, Key = saved.Key, TypeId = saved.TypeId,
+            PositionX = saved.PositionX, PositionY = saved.PositionY, TileX = saved.TileX, TileY = saved.TileY,
+            PayloadFormat = saved.PayloadFormat, Payload = saved.Payload
+        };
+        var runtime = new DungeonEntityRuntimeRecord(same, new object());
+        AssertEqual(0, DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime }, registry).Count,
+            "identical factory entities need no mutation operation");
+        AssertEqual(1, adapter.PreflightCalls, "registered entities must be preflighted even for exact pass-through");
+
+        var changed = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = same.TypeId,
+            PositionX = same.PositionX, PositionY = same.PositionY, TileX = same.TileX, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = "{\"Stack\":\"2\",\"Quality\":\"0\"}"
+        };
+        IReadOnlyList<DungeonEntityRestoreOperation> plan = DungeonEntityRestorePlanner.CreatePlan(
+            new[] { saved }, new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) }, registry);
+        AssertEqual(1, plan.Count, "registered adapter must authorize one supported payload delta");
+        AssertEqual(2, adapter.PreflightCalls, "payload delta must be preflighted before a plan is returned");
+        Assert(ReferenceEquals(runtime.Target, plan[0].Target), "plan must retain the exact runtime entity reference");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, Array.Empty<DungeonEntityRuntimeRecord>(), registry),
+            "missing factory entities must fail closed");
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(Array.Empty<DungeonEntityDto>(), new[] { runtime }, registry),
+            "unexpected factory entities must fail closed");
+
+        var wrongType = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = "Other.Object",
+            PositionX = same.PositionX, PositionY = same.PositionY, TileX = same.TileX, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = same.Payload
+        };
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { new DungeonEntityRuntimeRecord(wrongType, runtime.Target) }, registry),
+            "runtime type changes must fail closed");
+
+        var wrongPosition = new DungeonEntityDto
+        {
+            Collection = same.Collection, Key = same.Key, TypeId = same.TypeId,
+            PositionX = same.PositionX + 64f, PositionY = same.PositionY, TileX = same.TileX + 1, TileY = same.TileY,
+            PayloadFormat = same.PayloadFormat, Payload = same.Payload
+        };
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { new DungeonEntityRuntimeRecord(wrongPosition, runtime.Target) }, registry),
+            "runtime position changes must fail closed");
+
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved },
+                new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) },
+                new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
+            "payload deltas without an exact registered adapter must fail closed");
+
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime },
+                new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
+            "unknown entity types must fail closed even when their payloads match");
+    }
+
+    private static void TestDungeonObjectPayloadDelta()
+    {
+        const string saved = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        const string current = "{\"Stack\":\"1\",\"Quality\":\"0\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        DungeonObjectMutableValues values = DungeonObjectPayloadDelta.Preflight(saved, current, "10,12#0");
+        AssertEqual(4, values.Stack, "saved stack must be extracted");
+        AssertEqual(2, values.Quality, "saved quality must be extracted");
+
+        const string changedIdentity = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)766\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(changedIdentity, current, "10,12#0"),
+            "item identity changes must not be treated as stack/quality deltas");
+
+        const string nested = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"heldObject\":{\"$type\":\"StardewValley.Object\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(nested, nested, "10,12#0"),
+            "nested held objects must remain unsupported");
+
+        const string tempData = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"tempData\":{\"custom\":\"value\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(tempData, tempData, "10,12#0"),
+            "non-empty tempData must remain unsupported");
+
+        const string invalidQuality = "{\"Stack\":\"4\",\"Quality\":\"5\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonObjectPayloadDelta.Preflight(invalidQuality, current, "10,12#0"),
+            "quality values above the supported range must be rejected");
+
+        const string missingStack = "{\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonObjectPayloadDelta.Preflight(missingStack, current, "10,12#0"),
+            "missing mutable fields must be rejected");
+    }
+
+    private static void TestDungeonEntityRootValue()
+    {
+        AssertEqual("True", DungeonEntityRootValue.TryCapture(true),
+            "boolean root values must be captured");
+        AssertEqual("42", DungeonEntityRootValue.TryCapture(42),
+            "integer root values must be captured");
+        AssertEqual("hello", DungeonEntityRootValue.TryCapture("hello"),
+            "string root values must be captured");
+        AssertEqual("1.5", DungeonEntityRootValue.TryCapture(1.5m),
+            "decimal root values must use invariant formatting");
+        AssertEqual("Sample", DungeonEntityRootValue.TryCapture(RootValueTestEnum.Sample),
+            "enum root values must be captured by name");
+        AssertEqual(null, DungeonEntityRootValue.TryCapture(new object()),
+            "complex root objects must not be flattened into a scalar");
+    }
+
+    private enum RootValueTestEnum
+    {
+        Sample
+    }
+
+    private static void TestDungeonHoeDirtPayloadDelta()
+    {
+        const string saved = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"-1\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        const string current = "{\"state\":\"0\",\"fertilizer\":\"\",\"nearWaterForPaddy\":\"-1\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        DungeonHoeDirtMutableValues values = DungeonHoeDirtPayloadDelta.Preflight(saved, current, "8,9#0");
+        AssertEqual(1, values.State, "saved HoeDirt state must be extracted");
+        AssertEqual("369", values.Fertilizer, "saved fertilizer ID must be extracted");
+
+        const string changedPaddy = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"2\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(changedPaddy, current, "8,9#0"),
+            "paddy state changes must remain outside this adapter");
+
+        const string withCrop = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"-1\",\"crop\":{\"$type\":\"StardewValley.Crop\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(withCrop, withCrop, "8,9#0"),
+            "HoeDirt with a crop must remain unsupported");
+
+        const string queued = "{\"state\":\"1\",\"fertilizer\":\"369\",\"queuedActions\":[{\"$type\":\"System.Action\"}]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(queued, queued, "8,9#0"),
+            "queued actions must remain unsupported");
+
+        const string negative = "{\"state\":\"-1\",\"fertilizer\":\"369\"}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(negative, negative, "8,9#0"),
+            "negative HoeDirt state must be rejected");
+    }
+
+    private static void TestDungeonDwarfGateEventSafety()
+    {
+        DungeonDwarfGateEventSafety.Validate(null, null, 0, 0);
+        DungeonDwarfGateEventSafety.Validate(4, 4, 0, 0);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 3, 0, 0),
+            "unprocessed open event counters must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(null, 3, 0, 0),
+            "incomplete open event counters must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 4, 1, 0),
+            "incoming press events must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 4, 0, 1),
+            "outgoing press events must block pass-through");
+    }
+
     private static void TestDungeonDtoEmptyFloorHash()
     {
         var document = new DungeonStateDocument
@@ -1595,6 +1817,11 @@ internal static class Program
                     MapPath = "Maps\\Mines\\10",
                     MapWidth = 64,
                     MapHeight = 64,
+                    MineRandomState = new DungeonRandomStateDto
+                    {
+                        Algorithm = "dotnet-xoshiro256**-v1",
+                        State64 = new ulong[] { 0x123456789abcdef0UL, 0x0fedcba987654321UL, 0x1122334455667788UL, 0x8877665544332211UL }
+                    },
                     Layers = new List<DungeonLayerDto>
                     {
                         new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string?> { ["LayerProp"] = "LayerValue" }, PropertyTypes = new Dictionary<string, string> { ["LayerProp"] = "System.String" } },
@@ -1635,6 +1862,11 @@ internal static class Program
         DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
         AssertEqual(1, restored.Floors.Count, "one floor round-trips");
         AssertEqual("UndergroundMine90", restored.Floors[0].Name, "floor identity round-trips");
+        AssertEqual("dotnet-xoshiro256**-v1", restored.Floors[0].MineRandomState!.Algorithm,
+            "mine random algorithm round-trips");
+        Assert(restored.Floors[0].MineRandomState!.State64.SequenceEqual(new ulong[]
+            { 0x123456789abcdef0UL, 0x0fedcba987654321UL, 0x1122334455667788UL, 0x8877665544332211UL }),
+            "mine random state words round-trip");
         AssertEqual(64, restored.Floors[0].FloorSha256.Length, "floor hash is populated");
         AssertEqual("mine", restored.Floors[0].TileDeltas[0].TileSheetId, "tile sheet identity round-trips");
         AssertEqual("xTile.Tiles.StaticTile", restored.Floors[0].TileDeltas[0].TileType, "tile runtime type round-trips");
@@ -1674,6 +1906,239 @@ internal static class Program
         restored.Floors[0].Tilesheets[0].SpacingWidth = 1;
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
+
+        DungeonStateDocument unknownTileType = DungeonStateDocument.Deserialize(bytes);
+        unknownTileType.Floors[0].TileDeltas[0].TileType = "Evil.CustomTile";
+        AssertThrows<InvalidDataException>(() => unknownTileType.Validate(),
+            "unknown tile runtime types must be rejected before any future apply");
+
+        DungeonStateDocument staticWithFrames = DungeonStateDocument.Deserialize(bytes);
+        staticWithFrames.Floors[0].TileDeltas[0].Frames.Add(new DungeonTileFrameDto
+        {
+            TileSheetId = "mine", TileIndex = 124, BlendMode = "Alpha"
+        });
+        AssertThrows<InvalidDataException>(() => staticWithFrames.Validate(),
+            "static tiles must not carry animated frame payloads");
+
+        DungeonStateDocument removedWithPayload = DungeonStateDocument.Deserialize(bytes);
+        DungeonTileDeltaDto removedTile = removedWithPayload.Floors[0].TileDeltas[0];
+        removedTile.Removed = true;
+        AssertThrows<InvalidDataException>(() => removedWithPayload.Validate(),
+            "removed tile records must not retain live tile payload");
+    }
+
+    private static void TestDungeonEntityCountCompatibility()
+    {
+        var saved = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["objects"] = 2,
+            ["characters"] = 0,
+            ["moddedCollection"] = 1
+        };
+        var generated = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["objects"] = 2,
+            ["characters"] = 0
+        };
+
+        IReadOnlyList<string> missing = DungeonEntityCountCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, missing.Count, "a saved-only collection must be reported");
+        Assert(missing[0].StartsWith("moddedCollection:", StringComparison.Ordinal),
+            "the saved-only collection name must be reported");
+
+        generated["extraFactoryCollection"] = 1;
+        IReadOnlyList<string> extra = DungeonEntityCountCompatibility.FindMismatches(saved, generated);
+        AssertEqual(2, extra.Count, "saved-only and factory-only collections must both be reported");
+        Assert(extra.Any(item => item.StartsWith("extraFactoryCollection:", StringComparison.Ordinal)),
+            "the factory-only collection name must be reported");
+
+        generated.Remove("extraFactoryCollection");
+        saved.Remove("moddedCollection");
+        AssertEqual(0, DungeonEntityCountCompatibility.FindMismatches(saved, generated).Count,
+            "matching counts including explicit zero counts must pass");
+    }
+
+    private static void TestDungeonEntityPayloadCompatibility()
+    {
+        var saved = new List<DungeonEntityDto>
+        {
+            new DungeonEntityDto
+            {
+                Collection = "objects", Key = "10,12#0", TypeId = "StardewValley.Object",
+                PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+                PayloadFormat = "json", Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3}"
+            }
+        };
+        var generated = new List<DungeonEntityDto>
+        {
+            new DungeonEntityDto
+            {
+                Collection = "objects", Key = "10,12#0", TypeId = "StardewValley.Object",
+                PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+                PayloadFormat = "json", Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3}"
+            }
+        };
+
+        AssertEqual(0, DungeonEntityPayloadCompatibility.FindMismatches(saved, generated).Count,
+            "identical generated entities may safely pass through unchanged");
+        generated[0].Payload = "{\"qualifiedItemId\":\"(O)766\",\"stack\":3}";
+        IReadOnlyList<string> changed = DungeonEntityPayloadCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, changed.Count, "changed entity payload must be rejected");
+        Assert(changed[0].StartsWith("changed:", StringComparison.Ordinal),
+            "changed entity diagnostic must identify the entity");
+        generated.Clear();
+        IReadOnlyList<string> missing = DungeonEntityPayloadCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, missing.Count, "missing generated entity must be rejected");
+        Assert(missing[0].StartsWith("missing-from-factory:", StringComparison.Ordinal),
+            "missing entity diagnostic must identify its direction");
+    }
+
+    private static void TestDungeonCollectionSnapshot()
+    {
+        var source = new List<string> { "original-a", "original-b" };
+        DungeonCollectionSnapshot<string> snapshot = DungeonCollectionSnapshot<string>.Capture(source);
+        source.Clear();
+        source.Add("mutated");
+        snapshot.Restore(source);
+        AssertEqual(2, source.Count, "restore must replace the complete collection");
+        AssertEqual("original-a", source[0], "first original entry must be restored");
+        AssertEqual("original-b", source[1], "second original entry must be restored");
+
+        var empty = new List<string>();
+        DungeonCollectionSnapshot<string>.Capture(empty).Restore(source);
+        AssertEqual(0, source.Count, "empty original collection must restore as empty");
+
+        var set = new HashSet<int> { 3, 7 };
+        DungeonCollectionSnapshot<int> setSnapshot = DungeonCollectionSnapshot<int>.Capture(set);
+        set.Add(11);
+        setSnapshot.Restore(set);
+        Assert(set.SetEquals(new[] { 3, 7 }),
+            "set-backed factory bookkeeping must restore the exact original members");
+    }
+
+    private static void TestDungeonWaterTileSnapshot()
+    {
+        var water = new bool[2, 3]
+        {
+            { false, true, false },
+            { true, true, false }
+        };
+        var visible = new bool[2, 3]
+        {
+            { true, true, false },
+            { false, true, true }
+        };
+
+        Dictionary<string, object?> snapshot = DungeonWaterTileSnapshot.Capture(2, 3,
+            (x, y) => new DungeonWaterTileState(water[x, y], visible[x, y]));
+        AssertEqual(2, (int)snapshot["width"]!, "water grid width must be retained");
+        AssertEqual(3, (int)snapshot["height"]!, "water grid height must be retained");
+        var cells = (List<object?>)snapshot["cells"]!;
+        AssertEqual(6, cells.Count, "every cell must be captured");
+        var cell = (Dictionary<string, object?>)cells[1]!;
+        AssertEqual(true, (bool)cell["isWater"]!, "water state must be captured");
+        AssertEqual(true, (bool)cell["isVisible"]!, "visibility state must be captured");
+        var last = (Dictionary<string, object?>)cells[5]!;
+        AssertEqual(false, (bool)last["isWater"]!, "last cell must preserve false water state");
+        AssertEqual(true, (bool)last["isVisible"]!, "last cell must preserve visibility");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonWaterTileSnapshot.Capture(0, 1,
+            (_, _) => new DungeonWaterTileState(false, false)),
+            "empty dimensions must be rejected");
+    }
+
+    private static void TestDungeonRandomStateAdapter()
+    {
+        var legacy = new FakeLegacyRandom();
+        DungeonRandomStateDto legacyState =
+            DungeonRandomStateAdapter.CaptureCore(legacy, typeof(FakeLegacyRandom));
+        AssertEqual("mono-legacy-subtractive-v1", legacyState.Algorithm,
+            "legacy Mono Random layout must be identified");
+        AssertEqual(56, legacyState.SeedArray.Length, "legacy seed array must be complete");
+        legacy.Mutate();
+        DungeonRandomStateAdapter.RestoreCore(legacy, typeof(FakeLegacyRandom), legacyState);
+        DungeonRandomStateDto legacyRestored =
+            DungeonRandomStateAdapter.CaptureCore(legacy, typeof(FakeLegacyRandom));
+        AssertEqual(legacyState.Inext, legacyRestored.Inext, "legacy inext must be restored");
+        AssertEqual(legacyState.Inextp, legacyRestored.Inextp, "legacy inextp must be restored");
+        Assert(legacyState.SeedArray.SequenceEqual(legacyRestored.SeedArray),
+            "legacy seed array must be restored exactly");
+
+        var xoshiro = new FakeXoshiroRandom();
+        DungeonRandomStateDto xoshiroState =
+            DungeonRandomStateAdapter.CaptureCore(xoshiro, typeof(FakeXoshiroRandom));
+        AssertEqual("dotnet-xoshiro256**-v1", xoshiroState.Algorithm,
+            ".NET 9 Xoshiro256 implementation must be identified");
+        AssertEqual(4, xoshiroState.State64.Length, "all four Xoshiro state words must be captured");
+        xoshiro.Mutate();
+        DungeonRandomStateAdapter.RestoreCore(xoshiro, typeof(FakeXoshiroRandom), xoshiroState);
+        DungeonRandomStateDto xoshiroRestored =
+            DungeonRandomStateAdapter.CaptureCore(xoshiro, typeof(FakeXoshiroRandom));
+        Assert(xoshiroState.State64.SequenceEqual(xoshiroRestored.State64),
+            "all Xoshiro state words must be restored exactly");
+        Assert(xoshiro.Snapshot().SequenceEqual(xoshiroState.State64),
+            "fake Xoshiro fields must be directly observable after restore");
+
+        var runtimeRandom = new Random();
+        DungeonRandomStateDto runtimeState = DungeonRandomStateAdapter.Capture(runtimeRandom);
+        int expectedNext = runtimeRandom.Next();
+        DungeonRandomStateAdapter.Restore(runtimeRandom, runtimeState);
+        Assert(DungeonRandomStateAdapter.Verify(runtimeRandom, runtimeState),
+            "actual .NET runtime Random state must verify immediately after restoration");
+        AssertEqual(expectedNext, runtimeRandom.Next(),
+            "actual .NET runtime Random must resume at the exact next value");
+
+        DungeonRandomStateDto invalid = new DungeonRandomStateDto
+        {
+            Algorithm = "dotnet-xoshiro256**-v1",
+            State64 = new ulong[4]
+        };
+        AssertThrows<InvalidOperationException>(() => DungeonRandomStateAdapter.Validate(invalid),
+            "all-zero Xoshiro state must be rejected");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonRandomStateAdapter.RestoreCore(xoshiro, typeof(FakeXoshiroRandom), legacyState),
+            "state from another random algorithm must be rejected");
+    }
+
+    private sealed class FakeLegacyRandom
+    {
+        private int inext = 7;
+        private int inextp = 22;
+        private int[] SeedArray = Enumerable.Range(0, 56).ToArray();
+
+        public void Mutate()
+        {
+            inext = 1;
+            inextp = 2;
+            SeedArray = Enumerable.Repeat(123, 56).ToArray();
+        }
+
+        public int[] Snapshot() => new[] { inext, inextp }.Concat(SeedArray).ToArray();
+    }
+
+    private sealed class FakeXoshiroRandom
+    {
+        private readonly FakeXoshiroImplementation _impl = new FakeXoshiroImplementation();
+
+        public void Mutate() => _impl.Mutate();
+        public ulong[] Snapshot() => _impl.Snapshot();
+    }
+
+    private sealed class FakeXoshiroImplementation
+    {
+        private ulong _s0 = 0x123456789abcdef0UL;
+        private ulong _s1 = 0x0fedcba987654321UL;
+        private ulong _s2 = 0x1122334455667788UL;
+        private ulong _s3 = 0x8877665544332211UL;
+
+        public void Mutate()
+        {
+            _s0 = 10;
+            _s1 = 20;
+            _s2 = 30;
+            _s3 = 40;
+        }
+
+        public ulong[] Snapshot() => new[] { _s0, _s1, _s2, _s3 };
     }
 
     private static void TestDungeonMapCompatibility()

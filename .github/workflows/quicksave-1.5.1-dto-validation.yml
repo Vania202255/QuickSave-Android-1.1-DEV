@@ -2,8 +2,10 @@ name: QuickSave 1.5.1 DTO migration validation
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [feat/dungeon-tile-dto-hardening]
   push:
-    branches: [quicksave-1.5.1-dungeon-state-dto, feat/dungeon-restore-transaction-core]
+    branches: [quicksave-1.5.1-dungeon-state-dto, feat/dungeon-restore-transaction-core, feat/dungeon-tile-dto-hardening, feat/dungeon-runtime-restore-foundation]
     paths:
       - 'QuickSave.csproj'
       - 'global.json'
