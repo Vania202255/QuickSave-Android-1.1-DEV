@@ -374,8 +374,18 @@ internal static class DungeonStateCapture
                 continue;
             if (collection == null)
                 throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
-            IEnumerable entries = DungeonCollectionEntryEnumerator.GetEntries(
-                collection, locationName + "." + collectionName);
+            IEnumerable entries;
+            if (string.Equals(collectionName, "interiorDoors", StringComparison.Ordinal))
+            {
+                object? fieldDictionary = DungeonReflection.ReadMember(collection, "FieldDict");
+                entries = fieldDictionary as IEnumerable
+                    ?? throw new InvalidOperationException("Interior door field dictionary is unavailable: " + locationName);
+            }
+            else
+            {
+                entries = DungeonCollectionEntryEnumerator.GetEntries(
+                    collection, locationName + "." + collectionName);
+            }
 
             var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
             int collectionIndex = 0;
@@ -386,13 +396,19 @@ internal static class DungeonStateCapture
                     throw new InvalidOperationException("Null entry in " + locationName + "." + collectionName);
 
                 object? key = ReadMember(entry, "Key");
-                object? value = ReadMember(entry, "Value");
+                // InteriorDoor is itself a NetField<bool>; retain the exact field object
+                // from FieldDict so the adapter can restore its Value without replacing it.
+                object? value = string.Equals(collectionName, "interiorDoors", StringComparison.Ordinal)
+                    ? DungeonReflection.ReadMember(entry, "Value")
+                    : ReadMember(entry, "Value");
+                if (key != null && value == null)
+                    throw new InvalidOperationException("Null dictionary value in " + locationName + "." + collectionName);
                 object target = value ?? entry;
                 // FTM entities are captured/restored by their own versioned sidecars.
                 if (SaveGraphInspector.IsFtmType(target))
                     continue;
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
-                bool positionIsTile = false;
+                bool positionIsTile = target.GetType() == typeof(StardewValley.InteriorDoor);
                 if (position == null)
                 {
                     position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile")
@@ -520,6 +536,13 @@ internal static class DungeonStateCapture
         string? rootValue = DungeonEntityRootValue.TryCapture(target);
         if (rootValue != null)
             payload["$value"] = rootValue;
+        if (target.GetType() == typeof(StardewValley.InteriorDoor))
+        {
+            object? doorValue = ReadMember(target, "Value");
+            if (doorValue is not bool isOpen)
+                throw new InvalidOperationException("InteriorDoor Value is unavailable or has an unexpected type.");
+            payload["$value"] = isOpen.ToString(CultureInfo.InvariantCulture);
+        }
 
         if (string.Equals(target.GetType().FullName, "StardewValley.Locations.DwarfGate", StringComparison.Ordinal))
         {
