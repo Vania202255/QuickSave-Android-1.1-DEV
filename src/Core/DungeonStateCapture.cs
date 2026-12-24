@@ -152,6 +152,10 @@ internal static class DungeonStateCapture
         var mismatches = new List<string>();
         foreach (string key in saved.Scalars.Keys.Union(current.Scalars.Keys, StringComparer.Ordinal).OrderBy(key => key, StringComparer.Ordinal))
         {
+            // These two volcano values have explicit, type-safe restore logic. The derived
+            // localCooledLavaTiles cache is deliberately absent from the DTO.
+            if (DungeonVolcanoMutableStateRestoreAdapter.HandlesScalar(key))
+                continue;
             bool hasSaved = saved.Scalars.TryGetValue(key, out string? before);
             bool hasCurrent = current.Scalars.TryGetValue(key, out string? after);
             if (!hasSaved || !hasCurrent || !string.Equals(before, after, StringComparison.Ordinal))
