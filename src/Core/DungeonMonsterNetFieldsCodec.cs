@@ -97,7 +97,10 @@ internal static class DungeonMonsterNetFieldsCodec
 
         using var stream = new MemoryStream(bytes, writable: false);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
-        monster.NetFields.ReadFull(reader, new NetClock().netVersion);
+        NetVersion version = monster.NetFields.Root == null
+            ? new NetClock().netVersion
+            : monster.NetFields.Root.Clock.netVersion;
+        monster.NetFields.ReadFull(reader, version);
         if (stream.Position != stream.Length)
             throw new InvalidDataException("Monster NetFields reader did not consume the complete payload.");
         monster.NetFields.MarkClean();
