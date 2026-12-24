@@ -233,6 +233,10 @@ internal static class DungeonMonsterNetFieldsCodec
                     throw new NotSupportedException("NetRef serializer metadata is unavailable.");
                 if (serializer.GetValue(node) != null)
                     throw new NotSupportedException("Monster NetFields contains an XML-backed NetRef serializer.");
+                FieldInfo? conflictResolve = type.GetField(
+                    "OnConflictResolve", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (conflictResolve?.GetValue(node) is Delegate)
+                    throw new NotSupportedException("Monster NetFields contains an unreviewed NetRef conflict callback.");
             }
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(NetFieldBase<,>))
                 continue;
