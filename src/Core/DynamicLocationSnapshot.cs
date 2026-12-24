@@ -65,6 +65,8 @@ internal static class DynamicLocationSnapshot
             + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", tiles=" + tileRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", entities=" + entityRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ", entityTypes=[" + DungeonEntityCoverageReport.DescribeEntityTypes(
+                document.Floors.SelectMany(floor => floor.Collections)) + "]"
             + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", restore=INCOMPLETE_COVERAGE.");
         throw new NotSupportedException(
