@@ -58,6 +58,7 @@ internal static class Program
         Run("dungeon dictionary collections enumerate Pairs rather than wrapper dictionaries", TestDungeonCollectionEntryEnumerator);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
+        Run("vanilla object removals preserve backing store and rollback exact references", TestDungeonObjectsCollectionRestoreAdapter);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2605,6 +2606,89 @@ internal static class Program
         AssertEqual(1, changedSource.Additions.Count(), "a new source tile is reported as an addition candidate");
         AssertEqual(1, changedSource.Removals.Count(), "a changed source tile is reported as a removal candidate");
     }
+
+    private static void TestDungeonObjectsCollectionRestoreAdapter()
+    {
+        string typeId = typeof(StardewValley.Object).AssemblyQualifiedName!;
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter("objects", typeId)
+        });
+        var location = new StardewValley.GameLocation();
+        var key = new Microsoft.Xna.Framework.Vector2(2, 3);
+        var item = new StardewValley.Object();
+        location.netObjects.Add(key, item);
+        var generated = new DungeonEntityDto
+        {
+            Collection = "objects", Key = "2,3#0", TypeId = typeId,
+            TileX = 2, TileY = 3, PositionX = 128f, PositionY = 192f,
+            PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(generated, item) });
+        var prepared = DungeonObjectsCollectionRestoreAdapter.Prepare(location, plan, registry);
+        AssertEqual(1, DungeonObjectsCollectionRestoreAdapter.CountRemovals(prepared),
+            "one exact base object removal is planned");
+        DungeonObjectsCollectionRestoreAdapter.Apply(prepared);
+        Assert(DungeonObjectsCollectionRestoreAdapter.Verify(prepared),
+            "removed object is absent from both backing stores");
+        Assert(!location.netObjects.ContainsKey(key), "network object key was removed");
+        DungeonObjectsCollectionRestoreAdapter.RestoreRollback(prepared);
+        Assert(location.netObjects.TryGetValue(key, out StardewValley.Object restored)
+            && ReferenceEquals(item, restored), "rollback restores the same network object reference");
+
+        var overlayLocation = new StardewValley.GameLocation();
+        var overlayItem = new StardewValley.Object();
+        overlayLocation.overlayObjects.Add(key, overlayItem);
+        DungeonEntityCollectionDeltaPlan overlayPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(generated, overlayItem) });
+        var overlayPrepared = DungeonObjectsCollectionRestoreAdapter.Prepare(overlayLocation, overlayPlan, registry);
+        DungeonObjectsCollectionRestoreAdapter.Apply(overlayPrepared);
+        Assert(DungeonObjectsCollectionRestoreAdapter.Verify(overlayPrepared),
+            "overlay removal leaves no hidden base entry");
+        DungeonObjectsCollectionRestoreAdapter.RestoreRollback(overlayPrepared);
+        Assert(overlayLocation.overlayObjects.TryGetValue(key, out StardewValley.Object restoredOverlay)
+            && ReferenceEquals(overlayItem, restoredOverlay), "rollback restores the original overlay backing store");
+
+        var ambiguousLocation = new StardewValley.GameLocation();
+        ambiguousLocation.netObjects.Add(key, new StardewValley.Object());
+        ambiguousLocation.overlayObjects.Add(key, new StardewValley.Object());
+        DungeonEntityCollectionDeltaPlan ambiguousPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(generated, item) });
+        AssertThrows<InvalidOperationException>(
+            () => DungeonObjectsCollectionRestoreAdapter.Prepare(ambiguousLocation, ambiguousPlan, registry),
+            "overlapping network and overlay keys are rejected");
+
+        var addition = new DungeonEntityDto
+        {
+            Collection = "objects", Key = "2,3#0", TypeId = typeId,
+            TileX = 2, TileY = 3, PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan additionPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { addition }, Array.Empty<DungeonEntityRuntimeRecord>());
+        AssertThrows<NotSupportedException>(
+            () => DungeonObjectsCollectionRestoreAdapter.Prepare(location, additionPlan, registry),
+            "object additions remain fail-closed");
+
+        var derived = new DerivedTestStardewObject();
+        var derivedDto = new DungeonEntityDto
+        {
+            Collection = "objects", Key = "2,3#0",
+            TypeId = typeof(DerivedTestStardewObject).AssemblyQualifiedName!,
+            TileX = 2, TileY = 3, PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan derivedPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(derivedDto, derived) });
+        AssertThrows<NotSupportedException>(
+            () => DungeonObjectsCollectionRestoreAdapter.Prepare(location, derivedPlan, registry),
+            "derived and modded object types remain fail-closed");
+    }
+
+    private sealed class DerivedTestStardewObject : StardewValley.Object { }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
