@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
         Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
+        Run("NetFields embedded type names are limited to factory types", TestDungeonNetFieldsTypeManifest);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
@@ -1570,6 +1571,47 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonNetFieldsTypeManifest()
+    {
+        byte[] allowedBytes;
+        using (var stream = new MemoryStream())
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write("StardewValley.Monsters.GreenSlime");
+            writer.Write("VolcanoDungeon1");
+            writer.Flush();
+            allowedBytes = stream.ToArray();
+        }
+        DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(
+            allowedBytes, new HashSet<string>(new[] { "StardewValley.Monsters.GreenSlime" }, StringComparer.Ordinal));
+
+        byte[] unknownType;
+        using (var stream = new MemoryStream())
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write("ModdedNamespace.CustomMonster");
+            writer.Flush();
+            unknownType = stream.ToArray();
+        }
+        AssertThrows<NotSupportedException>(() =>
+            DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(
+                unknownType, new HashSet<string>(new[] { "StardewValley.Monsters.GreenSlime" }, StringComparer.Ordinal)),
+            "unknown NetRef types must be rejected before NetFields.ReadFull can instantiate them");
+
+        byte[] dottedValue;
+        using (var stream = new MemoryStream())
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write("mod.data");
+            writer.Flush();
+            dottedValue = stream.ToArray();
+        }
+        AssertThrows<NotSupportedException>(() =>
+            DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(
+                dottedValue, new HashSet<string>(StringComparer.Ordinal)),
+            "ambiguous dotted strings fail closed rather than being treated as harmless values");
+    }
+
     private static void TestDungeonNetFieldsPayloadContract()
     {
         byte[] bytes = { 1, 2, 3, 4, 5 };
