@@ -69,8 +69,12 @@ internal static class DungeonStateCapture
             CapturedUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
         };
 
-        foreach (GameLocation location in locations.Where(IsGenerated).OrderBy(p => p.NameOrUniqueName, StringComparer.Ordinal))
+        foreach (GameLocation location in locations.Where(IsGenerated))
             document.Floors.Add(CaptureFloor(location));
+
+        // Preserve the dependency order required to recreate factory-generated floors:
+        // lower levels must be active before higher levels choose layouts/maps.
+        document.Floors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
 
         if (document.Floors.Count == 0)
             throw new InvalidOperationException("No generated dungeon floors were available for DTO capture.");
