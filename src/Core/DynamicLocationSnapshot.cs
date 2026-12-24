@@ -136,9 +136,9 @@ internal static class DynamicLocationSnapshot
         FieldInfo? contentField = typeof(VolcanoDungeon).GetField(
             "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels.ToArray())
-        {
-            try
+        DungeonCacheDisposal.DisposeAndClear(
+            VolcanoDungeon.activeLevels.ToArray(),
+            level =>
             {
                 object? content = contentField?.GetValue(level);
                 if (content is IDisposable disposable)
@@ -152,15 +152,10 @@ internal static class DynamicLocationSnapshot
                         binder: null, types: Type.EmptyTypes, modifiers: null);
                     dispose?.Invoke(content, null);
                 }
-            }
-            catch (Exception ex)
-            {
-                ModLog.Warn("Unable to dispose a cached VolcanoDungeon content manager without gameplay cleanup: "
-                    + ex.GetType().Name + ": " + ex.Message);
-            }
-        }
-
-        VolcanoDungeon.activeLevels.Clear();
+            },
+            () => VolcanoDungeon.activeLevels.Clear(),
+            ex => ModLog.Warn("Unable to dispose a cached VolcanoDungeon content manager without gameplay cleanup: "
+                + ex.GetType().Name + ": " + ex.Message));
     }
 
     public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations()
