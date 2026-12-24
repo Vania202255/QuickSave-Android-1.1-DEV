@@ -136,9 +136,23 @@ internal static class DungeonStateCapture
         foreach (string name in ScalarNames)
         {
             object? value = ReadMember(location, name);
-            string? text = value is IEnumerable && value is not string
-                ? JsonSerializer.Serialize(CaptureStructuredValue(value, 0))
-                : ToInvariantString(value);
+            string? text;
+            if (value == null)
+            {
+                text = null;
+            }
+            else if (name == "waterTiles")
+            {
+                text = JsonSerializer.Serialize(CaptureWaterTiles(value));
+            }
+            else if (value is IEnumerable && value is not string)
+            {
+                text = JsonSerializer.Serialize(CaptureStructuredValue(value, 0));
+            }
+            else
+            {
+                text = ToInvariantString(value);
+            }
             if (text != null)
                 floor.Scalars[name] = text;
         }
@@ -390,6 +404,43 @@ internal static class DungeonStateCapture
             }
             propertyTypes[propertyName] = typeName;
         }
+    }
+
+    private static Dictionary<string, object?> CaptureWaterTiles(object waterTiles)
+    {
+        if (!string.Equals(waterTiles.GetType().FullName, "StardewValley.WaterTiles", StringComparison.Ordinal))
+            throw new NotSupportedException("Unsupported water tile grid runtime type: " + waterTiles.GetType().FullName);
+
+        object? rawGrid = ReadMember(waterTiles, "waterTiles");
+        if (rawGrid is not Array grid || grid.Rank != 2)
+            throw new InvalidOperationException("Volcano water tile grid is missing or is not a two-dimensional array.");
+
+        int width = grid.GetLength(0);
+        int height = grid.GetLength(1);
+        var cells = new List<object?>(checked(width * height));
+        for (int x = 0; x < width; x++)
+        for (int y = 0; y < height; y++)
+        {
+            object? cell = grid.GetValue(x, y);
+            if (cell == null)
+                throw new InvalidOperationException("Water tile grid contains a null cell at " + x + "," + y);
+            object? isWater = ReadMember(cell, "isWater");
+            object? isVisible = ReadMember(cell, "isVisible");
+            if (isWater is not bool water || isVisible is not bool visible)
+                throw new InvalidOperationException("Water tile cell has an unsupported runtime shape at " + x + "," + y);
+            cells.Add(new Dictionary<string, object?>
+            {
+                ["isWater"] = water,
+                ["isVisible"] = visible
+            });
+        }
+
+        return new Dictionary<string, object?>
+        {
+            ["width"] = width,
+            ["height"] = height,
+            ["cells"] = cells
+        };
     }
 
     private static Dictionary<string, object?> CaptureEntityPayload(object target, int depth)
