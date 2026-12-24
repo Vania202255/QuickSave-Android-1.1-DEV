@@ -31,6 +31,7 @@ internal static class Program
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
+        Run("dungeon restore verification compares complete floor hashes", TestDungeonFloorRestoreVerification);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
@@ -2871,6 +2872,44 @@ internal static class Program
         DungeonMapCompatibilityResult unexpected = DungeonMapCompatibility.CompareDocuments(saved, current);
         Assert(!unexpected.IsCompatible, "unexpected runtime floor is rejected");
         Assert(unexpected.Mismatches.Any(x => x.Contains("VolcanoDungeon5", StringComparison.Ordinal)), "unexpected floor diagnostic identifies exact floor");
+    }
+
+    private static void TestDungeonFloorRestoreVerification()
+    {
+        DungeonFloorDto Floor(string name, string hash) =>
+            new DungeonFloorDto { Name = name, FloorSha256 = hash };
+
+        string hashA = new string('a', 64);
+        string hashB = new string('b', 64);
+        AssertEqual(0, DungeonFloorRestoreVerification.FindMismatches(
+            new[] { Floor("UndergroundMine90", hashA) },
+            new[] { Floor("UndergroundMine90", hashA) }).Count,
+            "identical post-restore floor hashes must pass");
+
+        IReadOnlyList<string> changed = DungeonFloorRestoreVerification.FindMismatches(
+            new[] { Floor("UndergroundMine90", hashA) },
+            new[] { Floor("UndergroundMine90", hashB) });
+        AssertEqual(1, changed.Count, "changed floor content must fail whole-floor verification");
+        Assert(changed[0].StartsWith("floor-hash-mismatch:", StringComparison.Ordinal),
+            "hash mismatch must identify the floor");
+
+        IReadOnlyList<string> missing = DungeonFloorRestoreVerification.FindMismatches(
+            new[] { Floor("UndergroundMine90", hashA) },
+            Array.Empty<DungeonFloorDto>());
+        AssertEqual("missing-floor:UndergroundMine90", missing[0],
+            "missing restored floor must be reported");
+
+        IReadOnlyList<string> unexpected = DungeonFloorRestoreVerification.FindMismatches(
+            Array.Empty<DungeonFloorDto>(),
+            new[] { Floor("VolcanoDungeon5", hashA) });
+        AssertEqual("unexpected-floor:VolcanoDungeon5", unexpected[0],
+            "unexpected restored floor must be reported");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonFloorRestoreVerification.FindMismatches(
+                new[] { Floor("UndergroundMine90", hashA), Floor("UndergroundMine90", hashA) },
+                new[] { Floor("UndergroundMine90", hashA) }),
+            "duplicate saved floor identities must be rejected");
     }
 
     private static void TestDungeonStateDtoRejectsInvalidData()
