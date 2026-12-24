@@ -172,9 +172,11 @@ internal static class DynamicLocationSnapshot
                         + "; scalar restore adapters are required before restore.");
             }
 
-            // Preflight every floor and capture every rollback cell before the first map write.
-            foreach (var target in targets)
-                DungeonXTileRestoreAdapter.Preflight(target.Location, target.Saved);
+            // Construct every replacement tile exactly once, then capture every rollback
+            // cell before the first map write. This avoids a second full tile allocation pass.
+            var preparedMaps = targets
+                .Select(target => DungeonXTileRestoreAdapter.Prepare(target.Location, target.Saved))
+                .ToArray();
             var rollback = targets.Select(target =>
                 DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
             var entityRollback = targets
@@ -193,8 +195,8 @@ internal static class DynamicLocationSnapshot
 
             try
             {
-                foreach (var target in targets)
-                    DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+                foreach (DungeonXTileRestoreAdapter.PreparedRestore preparedMap in preparedMaps)
+                    DungeonXTileRestoreAdapter.Apply(preparedMap);
 
                 foreach (var entry in entityRollback)
                 {
