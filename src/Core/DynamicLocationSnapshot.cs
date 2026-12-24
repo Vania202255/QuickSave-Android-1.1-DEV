@@ -182,12 +182,11 @@ internal static class DynamicLocationSnapshot
                     continue;
                 string typeId = runtimeType.AssemblyQualifiedName
                     ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
-                if (registeredMonsterTypes.Add(typeId))
+                if (registeredMonsterTypes.Add(typeId)
+                    && string.Equals(entity.NetworkStateFormat,
+                        DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal))
                 {
-                    entityAdapters.Add(string.Equals(entity.NetworkStateFormat,
-                        DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal)
-                        ? new DungeonMonsterNetFieldsRestoreAdapter(runtimeType)
-                        : new DungeonMonsterHealthRestoreAdapter(runtimeType));
+                    entityAdapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType));
                 }
             }
             var entityRegistry = new DungeonEntityAdapterRegistry(entityAdapters);
