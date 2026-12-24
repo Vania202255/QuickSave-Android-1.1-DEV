@@ -1401,11 +1401,9 @@ internal static class Program
     }
     private static void TestDungeonCacheDisposal()
     {
-        var items = new List<CacheDisposalFixture>
-        {
-            new CacheDisposalFixture(throwOnDispose: true),
-            new CacheDisposalFixture(throwOnDispose: false)
-        };
+        var first = new CacheDisposalFixture(throwOnDispose: true);
+        var second = new CacheDisposalFixture(throwOnDispose: false);
+        var items = new List<CacheDisposalFixture> { first, second };
         int reported = 0;
         int clearCalls = 0;
 
@@ -1415,10 +1413,10 @@ internal static class Program
             () => { items.Clear(); clearCalls++; },
             _ => reported++);
 
-        AssertEqual(1, items[0].DisposeCalls, "first resource disposal attempted");
-        AssertEqual(1, items[1].DisposeCalls, "later resources still disposed after one failure");
-        AssertEqual(0, items[0].GameplayCleanupCalls, "gameplay cleanup is never invoked");
-        AssertEqual(0, items[1].GameplayCleanupCalls, "gameplay cleanup is never invoked for later items");
+        AssertEqual(1, first.DisposeCalls, "first resource disposal attempted");
+        AssertEqual(1, second.DisposeCalls, "later resources still disposed after one failure");
+        AssertEqual(0, first.GameplayCleanupCalls, "gameplay cleanup is never invoked");
+        AssertEqual(0, second.GameplayCleanupCalls, "gameplay cleanup is never invoked for later items");
         AssertEqual(1, reported, "disposal failure is reported once");
         AssertEqual(1, clearCalls, "cache collection is cleared exactly once");
         AssertEqual(0, items.Count, "cache collection is empty");
