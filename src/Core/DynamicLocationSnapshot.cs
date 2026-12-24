@@ -138,8 +138,9 @@ internal static class DynamicLocationSnapshot
                 targets.Add((location, floor));
             }
 
-            // Build the fixed adapter allow-list, then add a health-only adapter for each
-            // exact vanilla Monster subtype found in the factory-created characters list.
+            // Build the fixed adapter allow-list, then register an exact adapter for each
+            // vanilla Monster type present in the one saved floor. Full NetFields is preferred;
+            // if capture was conservatively unavailable, only health-only deltas are allowed.
             var entityAdapters = new List<IDungeonEntityRestoreAdapter>
             {
                 new DungeonObjectRestoreAdapter(),
@@ -168,18 +169,26 @@ internal static class DynamicLocationSnapshot
                 runtimeEntitiesByFloor.Add(target.Saved.Name, records);
                 membershipPlans.Add(target.Saved.Name,
                     DungeonEntityCollectionDeltaPlanner.CreatePlan(target.Saved.Collections, records));
-                foreach (DungeonEntityRuntimeRecord record in records)
-                {
-                    if (!string.Equals(record.State.Collection, "characters", StringComparison.Ordinal)
-                        || record.Target is not StardewValley.Monsters.Monster monster
-                        || monster.GetType().Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
-                        continue;
-                    string typeId = monster.GetType().AssemblyQualifiedName
-                        ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
-                    if (registeredMonsterTypes.Add(typeId))
-                        entityAdapters.Add(new DungeonMonsterHealthRestoreAdapter(monster.GetType()));
-                }
                 allSavedEntities.AddRange(target.Saved.Collections);
+            }
+            foreach (DungeonEntityDto entity in allSavedEntities)
+            {
+                if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal))
+                    continue;
+                Type? runtimeType = Type.GetType(entity.TypeId, throwOnError: false, ignoreCase: false);
+                if (runtimeType == null
+                    || !typeof(StardewValley.Monsters.Monster).IsAssignableFrom(runtimeType)
+                    || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
+                    continue;
+                string typeId = runtimeType.AssemblyQualifiedName
+                    ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
+                if (registeredMonsterTypes.Add(typeId))
+                {
+                    entityAdapters.Add(string.Equals(entity.NetworkStateFormat,
+                        DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal)
+                        ? new DungeonMonsterNetFieldsRestoreAdapter(runtimeType)
+                        : new DungeonMonsterHealthRestoreAdapter(runtimeType));
+                }
             }
             var entityRegistry = new DungeonEntityAdapterRegistry(entityAdapters);
 
