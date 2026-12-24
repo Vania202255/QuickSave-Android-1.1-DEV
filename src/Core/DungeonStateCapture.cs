@@ -378,8 +378,15 @@ internal static class DungeonStateCapture
                 bool positionIsTile = false;
                 if (position == null)
                 {
-                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile") ?? ReadMember(target, "tilePosition");
+                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile")
+                        ?? ReadMember(target, "tilePosition") ?? ReadMember(target, "netTile");
                     positionIsTile = position != null;
+                }
+                if (position == null && string.Equals(target.GetType().FullName,
+                    "StardewValley.Warp", StringComparison.Ordinal))
+                {
+                    position = target;
+                    positionIsTile = true;
                 }
                 float rawX = ReadFloat(position, "X");
                 float rawY = ReadFloat(position, "Y");
