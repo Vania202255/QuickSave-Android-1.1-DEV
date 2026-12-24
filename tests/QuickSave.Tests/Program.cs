@@ -1674,6 +1674,25 @@ internal static class Program
         restored.Floors[0].Tilesheets[0].SpacingWidth = 1;
         AssertEqual("StardewValley.Object", restored.Floors[0].Collections[0].TypeId, "entity runtime type round-trips");
         AssertEqual(document.SaveUniqueId, restored.SaveUniqueId, "save identity round-trips");
+
+        DungeonStateDocument unknownTileType = DungeonStateDocument.Deserialize(bytes);
+        unknownTileType.Floors[0].TileDeltas[0].TileType = "Evil.CustomTile";
+        AssertThrows<InvalidDataException>(() => unknownTileType.Validate(),
+            "unknown tile runtime types must be rejected before any future apply");
+
+        DungeonStateDocument staticWithFrames = DungeonStateDocument.Deserialize(bytes);
+        staticWithFrames.Floors[0].TileDeltas[0].Frames.Add(new DungeonTileFrameDto
+        {
+            TileSheetId = "mine", TileIndex = 124, BlendMode = "Alpha"
+        });
+        AssertThrows<InvalidDataException>(() => staticWithFrames.Validate(),
+            "static tiles must not carry animated frame payloads");
+
+        DungeonStateDocument removedWithPayload = DungeonStateDocument.Deserialize(bytes);
+        DungeonTileDeltaDto removedTile = removedWithPayload.Floors[0].TileDeltas[0];
+        removedTile.Removed = true;
+        AssertThrows<InvalidDataException>(() => removedWithPayload.Validate(),
+            "removed tile records must not retain live tile payload");
     }
 
     private static void TestDungeonMapCompatibility()
