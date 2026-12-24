@@ -1742,6 +1742,18 @@ internal static class Program
             DungeonCurrentFloorContract.ValidateSingleFloor(
                 new[] { "UndergroundMine90" }, string.Empty, "untrusted-current-floor test"),
             "an unknown current floor identity is rejected");
+
+        DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity("UndergroundMine90", "UndergroundMine90");
+        DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity("Farm", "Farm");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity(null, "Farm"),
+            "a missing game current location is not misclassified as an ordinary-world save");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity("Farm", null),
+            "a missing farmer location is not misclassified as an ordinary-world save");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity("UndergroundMine90", "Farm"),
+            "a game/farmer location mismatch is rejected before snapshot selection");
     }
 
     private static void TestDungeonFloorOrdering()
