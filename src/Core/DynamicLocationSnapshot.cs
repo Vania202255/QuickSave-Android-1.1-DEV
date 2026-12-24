@@ -25,6 +25,10 @@ internal static class DynamicLocationSnapshot
     public static List<GameLocation> BuildLiveLocations()
     {
         GameLocation? current = Game1.currentLocation;
+        GameLocation? playerLocation = Game1.player?.currentLocation;
+        if (current != null && playerLocation != null
+            && !string.Equals(current.NameOrUniqueName, playerLocation.NameOrUniqueName, StringComparison.Ordinal))
+            throw new InvalidOperationException("Game1.currentLocation does not match the player's current floor; refusing to snapshot the wrong dungeon.");
         if (!IsGeneratedLocation(current))
             return new List<GameLocation>();
         return new List<GameLocation> { current! };
