@@ -108,6 +108,7 @@ internal static class Program
         Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
         Run("FTM owner manifests without loaded runtime yield partial assessment", TestFtmNotLoadedAssessment);
+        Run("loaded FTM runtime without owner manifests yields partial assessment", TestFtmLoadedWithoutOwnersAssessment);
         Run("root Mods manifest does not hide nested FTM folders", TestFtmRootManifestDoesNotHideNestedOwners);
         Run("FTM capture, store and restore with quarantine and rollback", TestFtmRestore);
         Run("FTM tampered payload is rejected before touching live files", TestFtmTamper);
@@ -1273,6 +1274,22 @@ internal static class Program
             ftmRuntimeLoaded: false);
         Assert(!result.IsComplete, "sidecars alone must not imply a complete FTM restore when the FTM mod is not loaded");
         Assert(result.Reason.Contains("Farm Type Manager is not loaded", StringComparison.Ordinal), "missing runtime reason is reported");
+    }
+
+    private static void TestFtmLoadedWithoutOwnersAssessment()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: Array.Empty<string>(),
+            savedOwnerCount: 0,
+            expectedSidecarCount: 0,
+            currentOwnerPaths: Array.Empty<string>(),
+            restoredSidecarCount: 0,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: true);
+        Assert(!result.IsComplete, "loaded FTM must have at least its own discoverable manifest");
+        Assert(result.Reason.Contains("no FTM owner manifests", StringComparison.Ordinal), "missing owner manifest reason is reported");
     }
 
     private static void TestFtmRootManifestDoesNotHideNestedOwners()
