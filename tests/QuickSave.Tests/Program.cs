@@ -38,6 +38,7 @@ internal static class Program
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
+        Run("dungeon entity inventory reports exact collection and runtime types", TestDungeonEntityInventory);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
@@ -1825,6 +1826,31 @@ internal static class Program
             "negative list indices must be rejected");
         AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.Create("key", 0, -1),
             "negative duplicate ordinals must be rejected");
+    }
+
+    private static void TestDungeonEntityInventory()
+    {
+        DungeonEntityDto Entity(string collection, string typeId, string key) => new DungeonEntityDto
+        {
+            Collection = collection, Key = key, TypeId = typeId,
+            PayloadFormat = "json", Payload = "{}"
+        };
+
+        string inventory = DungeonEntityCoverageReport.DescribeEntityTypes(new[]
+        {
+            Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:0"),
+            Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:1"),
+            Entity("objects", "StardewValley.Object", "1,1"),
+            Entity("debris", "StardewValley.Debris", "list-index:0")
+        });
+        AssertEqual("characters | StardewValley.Monsters.GreenSlime | count=2; debris | StardewValley.Debris | count=1; objects | StardewValley.Object | count=1",
+            inventory, "entity inventory must be deterministic and aggregate collection/type counts");
+        AssertEqual("none", DungeonEntityCoverageReport.DescribeEntityTypes(Array.Empty<DungeonEntityDto>()),
+            "empty entity inventory must be explicit");
+        AssertThrows<InvalidOperationException>(() => DungeonEntityCoverageReport.DescribeEntityTypes(
+            new DungeonEntityDto[] { null! }), "entity inventory must reject null entries");
+        AssertThrows<InvalidOperationException>(() => DungeonEntityCoverageReport.DescribeEntityTypes(
+            new[] { Entity("characters", "", "list-index:0") }), "entity inventory must reject incomplete type identity");
     }
 
     private static void TestDungeonEntityCoverageReport()
