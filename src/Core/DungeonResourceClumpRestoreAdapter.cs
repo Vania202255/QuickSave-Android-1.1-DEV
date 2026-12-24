@@ -66,13 +66,23 @@ internal sealed class DungeonResourceClumpRestoreAdapter : IDungeonEntityRestore
 
         StardewValley.TerrainFeatures.ResourceClump clump =
             (StardewValley.TerrainFeatures.ResourceClump)existing;
-        float tileX = clump.tile.Value.X;
-        float tileY = clump.tile.Value.Y;
+        object? tilePosition = DungeonReflection.UnwrapNetFieldValue(
+            DungeonReflection.ReadMember(clump, "tile"));
+        float tileX = ReadCoordinate(tilePosition, "X");
+        float tileY = ReadCoordinate(tilePosition, "Y");
         if (tileX < 0 || tileY < 0 || tileX != MathF.Floor(tileX) || tileY != MathF.Floor(tileY)
             || saved.TileX != (int)tileX || saved.TileY != (int)tileY
             || saved.PositionX != tileX * 64f || saved.PositionY != tileY * 64f)
             throw new NotSupportedException("ResourceClump DTO coordinates do not match its runtime tile.");
         return clump;
+    }
+
+    private static float ReadCoordinate(object? value, string member)
+    {
+        object? coordinate = DungeonReflection.ReadMember(value, member);
+        if (coordinate == null)
+            throw new NotSupportedException("ResourceClump tile is unavailable.");
+        return Convert.ToSingle(coordinate, CultureInfo.InvariantCulture);
     }
 
     private sealed class ResourceClumpMutableSnapshot
