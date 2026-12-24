@@ -1170,7 +1170,7 @@ internal sealed class SaveService
                     // Continue vanilla loading for a usable world, but report LOAD PARTIAL.
                 }
             }
-            this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
+            this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations(load.RuntimeState?.LocationName ?? string.Empty));
             return;
         }
 
