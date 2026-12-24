@@ -251,11 +251,11 @@ QuickSave 1.5.1 уже реализует QuickSave API и exact-owner sidecar c
 
 ## 8. Повторная проверка текущего QuickSave 1.5.1 DTO
 
-На HEAD `dcd0511ca117bbfc2be701b103c9d3892a59a0ca`:
-- GitHub Actions: 51 тест, 0 ошибок, PASS.
+На HEAD `44b2d31925bc111c46623bb5a9170a3fc35ddfe5`:
+- GitHub Actions: сборка успешна, 0 warnings / 0 errors, 93 offline tests PASS.
 - Это offline compile/test, не Android runtime verification.
-- DTO чистый и не содержит Stardew/xTile/Netcode ссылок — это правильная граница.
-- `SerializeSidecar` пока fail-closed; полноценный apply/rollback ещё не реализован.
+- DTO остаётся чистой границей без Stardew/xTile/Netcode runtime objects.
+- SerializeSidecar всё ещё fail-closed; apply/rollback уже частично реализованы, но полный coverage gate не пройден.
 
 ### 8.1 Обнаруженные пробелы в текущем capture
 
@@ -267,6 +267,14 @@ QuickSave 1.5.1 уже реализует QuickSave API и exact-owner sidecar c
 6. Animated frames хранятся только как sheet/index/blend/interval. Frame property metadata и runtime-specific transforms должны быть частью DTO.
 7. Текущий `PropertyTypes` whitelist — Boolean/Int32/Single/String. Его надо подтвердить на целевой xTile assembly; неизвестный тип должен вызывать fail-closed, а не неявное ToString.
 8. Текущий hash подтверждает целостность байтов DTO, но не подлинность и не совместимость исходной карты. В документации это надо разделять.
+
+
+### 8.3 Новые проверки коллекций и узкие адаптеры (2026-12-25)
+
+1. Capture теперь использует публичные Pairs views для dictionary-backed коллекций (objects, terrainFeatures, doors и т. п.). Обычный IEnumerable у Stardew NetDictionary/OverlaidDictionary может выдавать serialization wrapper dictionary, а не отдельные сущности; прежний обход мог классифицировать wrapper вместо записей.
+2. Для interiorDoors capture использует FieldDict и сохраняет точную ссылку на InteriorDoor NetField object, не разворачивая её до bool до того, как adapter получит target. Payload включает open bit, координату и подпись retained tile (runtime type, tilesheet ID/image source, tile index); восстановление разрешает только изменение open bit при совпадении остальных данных. Map cell delta и open bit восстанавливаются в одной транзакции.
+3. Для warps идентичность теперь основана на исходной клетке, а не на list index. Узкий adapter меняет только destination name/coordinates и vanilla flags; исходные координаты, runtime type и неизвестные поля должны совпадать. Добавлены строгие проверки JSON shape, identity и rollback.
+4. Это не включает создание/удаление сущностей и не покрывает characters/monsters, furniture, debris, nested items/chests или mod-owned entities. SerializeSidecar остаётся закрытым до полного покрытия.
 
 ### 8.2 Подтверждение null и tile property поведения в Android SMAPI fork
 
