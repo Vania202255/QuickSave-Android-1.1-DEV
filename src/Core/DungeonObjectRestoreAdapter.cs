@@ -24,6 +24,11 @@ internal sealed class DungeonObjectRestoreAdapter : IDungeonEntityRestoreAdapter
         Dictionary<string, string> expected = ReadPayload(saved.Payload);
         Dictionary<string, string> current = ReadPayload(DungeonStateCapture.CaptureEntityPayloadJson(item));
 
+        EnsureNoUnsupportedNestedState(expected, saved.Key);
+        EnsureNoUnsupportedNestedState(current, saved.Key);
+        EnsureEmptyDictionary(expected, "tempData", saved.Key);
+        EnsureEmptyDictionary(current, "tempData", saved.Key);
+
         foreach (string name in expected.Keys.Union(current.Keys, StringComparer.Ordinal))
         {
             if (name == "Stack" || name == "Quality")
@@ -105,6 +110,36 @@ internal sealed class DungeonObjectRestoreAdapter : IDungeonEntityRestoreAdapter
                 throw new InvalidDataException("Dungeon entity payload contains a duplicate field: " + property.Name);
         }
         return values;
+    }
+
+    private static void EnsureNoUnsupportedNestedState(Dictionary<string, string> values, string entityKey)
+    {
+        string[] nestedNames =
+        {
+            "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
+            "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
+        };
+        foreach (string name in nestedNames)
+        {
+            if (values.TryGetValue(name, out string? raw) && !IsEmptyJsonContainer(raw))
+                throw new NotSupportedException("Base object adapter does not restore nested state at "
+                    + entityKey + " (field " + name + ").");
+        }
+    }
+
+    private static void EnsureEmptyDictionary(Dictionary<string, string> values, string name, string entityKey)
+    {
+        if (values.TryGetValue(name, out string? raw) && !IsEmptyJsonContainer(raw))
+            throw new NotSupportedException("Base object adapter does not restore non-empty " + name + " at " + entityKey);
+    }
+
+    private static bool IsEmptyJsonContainer(string raw)
+    {
+        using JsonDocument document = JsonDocument.Parse(raw);
+        JsonElement root = document.RootElement;
+        return root.ValueKind == JsonValueKind.Null
+            || (root.ValueKind == JsonValueKind.Object && !root.EnumerateObject().Any())
+            || (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() == 0);
     }
 
     private static int ReadInt(Dictionary<string, string> values, string name, string entityKey)
