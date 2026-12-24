@@ -11,6 +11,11 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DungeonEntityStableIdentity
 {
+    public static bool IsListIndex(string key)
+    {
+        return key != null && key.StartsWith("list-index:", StringComparison.Ordinal);
+    }
+
     public static string Create(string? dictionaryKey, int collectionIndex, int duplicateOrdinal)
     {
         if (collectionIndex < 0)
