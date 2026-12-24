@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
+        Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1555,6 +1556,41 @@ internal static class Program
             "rollback snapshots must be captured before any mutation");
         AssertEqual(1, captureCount, "all rollback captures run before apply begins");
         AssertEqual("before-1", world["mine1"], "capture failure leaves world untouched");
+    }
+
+    private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
+    {
+        public string Collection => "objects";
+        public string RuntimeTypeId => "StardewValley.Object, Stardew Valley";
+        public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
+        public void Apply(object existing, DungeonEntityDto saved) { }
+        public bool Verify(object existing, DungeonEntityDto saved) => true;
+        public void Rollback(object existing, object snapshot) { }
+    }
+
+    private static void TestDungeonEntityAdapterRegistry()
+    {
+        var adapter = new FakeDungeonEntityAdapter();
+        var registry = new DungeonEntityAdapterRegistry(new[] { adapter });
+        var supported = new DungeonEntityDto
+        {
+            Collection = adapter.Collection,
+            TypeId = adapter.RuntimeTypeId
+        };
+        Assert(ReferenceEquals(adapter, registry.GetRequired(supported)),
+            "exact collection and runtime type must resolve the registered adapter");
+
+        var unsupported = new DungeonEntityDto
+        {
+            Collection = "characters",
+            TypeId = "Unknown.Mod.Monster, Unknown.Mod"
+        };
+        AssertThrows<NotSupportedException>(() => registry.GetRequired(unsupported),
+            "unknown entity types must fail before runtime mutation");
+        AssertThrows<InvalidOperationException>(() => new DungeonEntityAdapterRegistry(new[] { adapter, adapter }),
+            "duplicate adapter registrations must be rejected");
+        AssertThrows<NotSupportedException>(() => registry.ValidateAll(new[] { supported, unsupported }),
+            "bulk entity preflight must reject a document containing any unsupported type");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
