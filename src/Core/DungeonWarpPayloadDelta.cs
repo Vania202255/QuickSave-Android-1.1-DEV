@@ -53,6 +53,8 @@ internal static class DungeonWarpPayloadDelta
         if (!saved.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(RequiredFields)
             || !current.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(RequiredFields))
             throw new InvalidDataException("Warp payload has missing or unsupported fields at " + entityKey);
+        if (!IsExactWarpTypeId(saved["$type"]) || !IsExactWarpTypeId(current["$type"]))
+            throw new NotSupportedException("Warp payload contains a non-vanilla runtime type at " + entityKey);
 
         int savedX = ReadNonNegativeInt(saved, "X", entityKey);
         int savedY = ReadNonNegativeInt(saved, "Y", entityKey);
@@ -85,6 +87,12 @@ internal static class DungeonWarpPayloadDelta
             ReadNonNegativeInt(saved, "TargetY", entityKey),
             ReadBoolean(saved, "flipFarmer", entityKey),
             ReadBoolean(saved, "npcOnly", entityKey));
+    }
+
+    private static bool IsExactWarpTypeId(string typeId)
+    {
+        return string.Equals(typeId, "StardewValley.Warp", StringComparison.Ordinal)
+            || typeId.StartsWith("StardewValley.Warp,", StringComparison.Ordinal);
     }
 
     private static Dictionary<string, string> ReadPayload(string json, string entityKey, string source)
