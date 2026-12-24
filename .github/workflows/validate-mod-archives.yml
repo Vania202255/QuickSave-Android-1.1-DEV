@@ -1,0 +1,92 @@
+name: Validate uploaded mod archives
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'StardewValleyExpanded-master.zip.part*'
+      - 'Content Patcher 2.9.1-1915-2-9-1-1773542770.zip'
+      - 'FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout archive sources
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Assemble SVE archive parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=(
+            StardewValleyExpanded-master.zip.part000
+            StardewValleyExpanded-master.zip.part001
+            StardewValleyExpanded-master.zip.part002
+            StardewValleyExpanded-master.zip.part003
+            StardewValleyExpanded-master.zip.part004
+            StardewValleyExpanded-master.zip.part005
+          )
+          for part in "${expected[@]}"; do
+            test -s "$part" || { echo "::error::Missing or empty archive part: $part"; exit 1; }
+          done
+          cat "${expected[@]}" > StardewValleyExpanded-master.zip
+          echo "Assembled bytes: $(stat -c %s StardewValleyExpanded-master.zip)"
+          sha256sum StardewValleyExpanded-master.zip | tee sve.sha256
+
+      - name: Verify ZIP integrity and mod manifests
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          archives = [
+              pathlib.Path("StardewValleyExpanded-master.zip"),
+              pathlib.Path("Content Patcher 2.9.1-1915-2-9-1-1773542770.zip"),
+              pathlib.Path("FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip"),
+          ]
+          report = ["# Archive validation report", ""]
+          for path in archives:
+              if not path.is_file():
+                  raise SystemExit(f"Missing archive: {path}")
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              with zipfile.ZipFile(path) as z:
+                  bad = z.testzip()
+                  if bad:
+                      raise SystemExit(f"CRC failure in {path}: {bad}")
+                  names = z.namelist()
+                  manifests = [n for n in names if n.lower().endswith("manifest.json")]
+                  if not manifests:
+                      raise SystemExit(f"No manifest.json found in {path}")
+                  parsed = []
+                  for name in manifests:
+                      try:
+                          data = json.loads(z.read(name))
+                          parsed.append((name, data))
+                      except Exception as exc:
+                          raise SystemExit(f"Invalid manifest {name} in {path}: {exc}")
+                  report += [f"## {path.name}", f"- Bytes: {path.stat().st_size}", f"- SHA-256: {digest}", f"- ZIP entries: {len(names)}", f"- CRC: PASS"]
+                  for name, data in parsed:
+                      report.append(f"- Manifest: {name}; Name: {data.get('Name','?')}; Version: {data.get('Version','?')}; UniqueID: {data.get('UniqueID','?')}")
+                  report.append("")
+                  print("\n".join(report[-7:]))
+          pathlib.Path("archive-validation-report.md").write_text("\n".join(report), encoding="utf-8")
+          PY
+
+      - name: Publish verified validation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-mod-archives-${{ github.run_number }}
+          path: |
+            StardewValleyExpanded-master.zip
+            sve.sha256
+            archive-validation-report.md
+          if-no-files-found: error
+          retention-days: 30
