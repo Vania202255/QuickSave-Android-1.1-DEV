@@ -34,6 +34,7 @@ internal static class Program
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
+        Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1761,6 +1762,41 @@ internal static class Program
         saved.Remove("moddedCollection");
         AssertEqual(0, DungeonEntityCountCompatibility.FindMismatches(saved, generated).Count,
             "matching counts including explicit zero counts must pass");
+    }
+
+    private static void TestDungeonEntityPayloadCompatibility()
+    {
+        var saved = new List<DungeonEntityDto>
+        {
+            new DungeonEntityDto
+            {
+                Collection = "objects", Key = "10,12#0", TypeId = "StardewValley.Object",
+                PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+                PayloadFormat = "json", Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3}"
+            }
+        };
+        var generated = new List<DungeonEntityDto>
+        {
+            new DungeonEntityDto
+            {
+                Collection = "objects", Key = "10,12#0", TypeId = "StardewValley.Object",
+                PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+                PayloadFormat = "json", Payload = "{\"qualifiedItemId\":\"(O)751\",\"stack\":3}"
+            }
+        };
+
+        AssertEqual(0, DungeonEntityPayloadCompatibility.FindMismatches(saved, generated).Count,
+            "identical generated entities may safely pass through unchanged");
+        generated[0].Payload = "{\"qualifiedItemId\":\"(O)766\",\"stack\":3}";
+        IReadOnlyList<string> changed = DungeonEntityPayloadCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, changed.Count, "changed entity payload must be rejected");
+        Assert(changed[0].StartsWith("changed:", StringComparison.Ordinal),
+            "changed entity diagnostic must identify the entity");
+        generated.Clear();
+        IReadOnlyList<string> missing = DungeonEntityPayloadCompatibility.FindMismatches(saved, generated);
+        AssertEqual(1, missing.Count, "missing generated entity must be rejected");
+        Assert(missing[0].StartsWith("missing-from-factory:", StringComparison.Ordinal),
+            "missing entity diagnostic must identify its direction");
     }
 
     private static void TestDungeonMapCompatibility()
