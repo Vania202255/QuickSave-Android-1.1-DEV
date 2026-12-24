@@ -28,6 +28,7 @@
     <Compile Include="../../src/Core/DungeonEntityPayloadCompatibility.cs" Link="Core/DungeonEntityPayloadCompatibility.cs" />
     <Compile Include="../../src/Core/DungeonCollectionSnapshot.cs" Link="Core/DungeonCollectionSnapshot.cs" />
     <Compile Include="../../src/Core/DungeonWaterTileSnapshot.cs" Link="Core/DungeonWaterTileSnapshot.cs" />
+    <Compile Include="../../src/Core/DungeonRandomStateAdapter.cs" Link="Core/DungeonRandomStateAdapter.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
