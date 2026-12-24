@@ -40,7 +40,10 @@ internal sealed class DungeonEntityCollectionDeltaPlan
 {
     public DungeonEntityCollectionDeltaPlan(IReadOnlyList<DungeonEntityMembershipEntry> entries)
     {
-        Entries = entries ?? throw new ArgumentNullException(nameof(entries));
+        if (entries == null) throw new ArgumentNullException(nameof(entries));
+        if (entries.Any(entry => entry == null))
+            throw new ArgumentException("Collection delta plan cannot contain null entries.", nameof(entries));
+        Entries = Array.AsReadOnly(entries.ToArray());
     }
 
     public IReadOnlyList<DungeonEntityMembershipEntry> Entries { get; }
