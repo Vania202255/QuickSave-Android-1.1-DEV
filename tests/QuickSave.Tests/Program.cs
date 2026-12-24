@@ -2650,7 +2650,8 @@ internal static class Program
 
         var characterAdapter = new FakeDungeonEntityAdapter("characters", "StardewValley.Monsters.GreenSlime")
         {
-            AllowsListIndexPayloadDelta = true
+            AllowsListIndexPayloadDelta = true,
+            AllowsPositionDelta = true
         };
         var characterRegistry = new DungeonEntityAdapterRegistry(new[] { characterAdapter });
         var characterSaved = new DungeonEntityDto
@@ -2671,6 +2672,36 @@ internal static class Program
             characterRegistry);
         AssertEqual(1, characterPlan.Count,
             "character list-index health delta is deferred to the exact runtime adapter");
+
+        var changedCharacterPosition = new DungeonEntityDto
+        {
+            Collection = characterSaved.Collection, Key = characterSaved.Key, TypeId = characterSaved.TypeId,
+            PositionX = characterSaved.PositionX + 64f, PositionY = characterSaved.PositionY,
+            TileX = characterSaved.TileX + 1, TileY = characterSaved.TileY,
+            PayloadFormat = characterSaved.PayloadFormat, Payload = characterSaved.Payload
+        };
+        AssertEqual(1, DungeonEntityRestorePlanner.CreatePlan(
+            new[] { characterSaved },
+            new[] { new DungeonEntityRuntimeRecord(changedCharacterPosition, new object()) },
+            characterRegistry).Count,
+            "only an adapter explicitly permitting position changes can restore a moved character");
+
+        var missingNetworkCapture = new DungeonEntityDto
+        {
+            Collection = characterSaved.Collection, Key = characterSaved.Key, TypeId = characterSaved.TypeId,
+            PositionX = characterSaved.PositionX, PositionY = characterSaved.PositionY,
+            TileX = characterSaved.TileX, TileY = characterSaved.TileY,
+            PayloadFormat = characterSaved.PayloadFormat, Payload = characterSaved.Payload,
+            NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat,
+            NetworkStateSchema = new string('a', 64),
+            NetworkStatePayload = Convert.ToBase64String(new byte[] { 1 }),
+            NetworkStateSha256 = DungeonNetFieldsPayloadContract.ComputeSha256(new byte[] { 1 })
+        };
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
+            new[] { missingNetworkCapture },
+            new[] { new DungeonEntityRuntimeRecord(characterCurrent, new object()) },
+            characterRegistry),
+            "a snapshot with NetFields state cannot silently downgrade to a factory entity without it");
     }
 
     private static void TestDungeonObjectPayloadDelta()
