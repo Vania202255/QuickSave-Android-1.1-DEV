@@ -39,6 +39,8 @@ internal static class Program
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
+        Run("bush semantic identity is stable across health changes", TestDungeonBushStableIdentity);
+        Run("bush payload delta restores only non-walnut health", TestDungeonBushPayloadDelta);
         Run("warp destination deltas preserve membership identity", TestDungeonWarpMembershipDelta);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
         Run("interior door payload delta restores only open state", TestDungeonInteriorDoorPayloadDelta);
@@ -2285,6 +2287,39 @@ internal static class Program
         const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
             "incomplete warp payloads are rejected");
+    }
+
+    private static void TestDungeonBushStableIdentity()
+    {
+        string first = DungeonEntityStableIdentity.CreateBush(6, 7, 0);
+        string duplicate = DungeonEntityStableIdentity.CreateBush(6, 7, 1);
+        string other = DungeonEntityStableIdentity.CreateBush(7, 7, 0);
+        AssertEqual("bush:6,7#0", first, "bush identity is based on tile position");
+        AssertEqual("bush:6,7#1", duplicate, "duplicate bush tiles receive deterministic ordinals");
+        Assert(first != other, "different bush tiles have different identities");
+        Assert(!DungeonEntityStableIdentity.IsListIndex(first), "bush semantic identity is not treated as a list index");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.CreateBush(0, -1, 0),
+            "negative bush coordinates are rejected");
+    }
+
+    private static void TestDungeonBushPayloadDelta()
+    {
+        const string saved = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"-0.5\",\"size\":\"3\",\"tilePosition\":\"6,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"-1\",\"sourceRect\":\"0,224,16,32\"}";
+        const string current = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"0\",\"size\":\"3\",\"tilePosition\":\"6,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"-1\",\"sourceRect\":\"0,224,16,32\"}";
+        DungeonBushMutableValues values = DungeonBushPayloadDelta.Preflight(saved, current, "bush:6,7#0");
+        AssertEqual(-0.5f, values.Health, "saved non-walnut bush health is captured");
+
+        const string changedPosition = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"-0.5\",\"size\":\"3\",\"tilePosition\":\"7,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"-1\",\"sourceRect\":\"0,224,16,32\"}";
+        AssertThrows<NotSupportedException>(() => DungeonBushPayloadDelta.Preflight(saved, changedPosition, "bush:6,7#0"),
+            "bush tile position cannot change during a health-only restore");
+
+        const string walnut = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"0\",\"size\":\"4\",\"tilePosition\":\"6,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"1\",\"sourceRect\":\"0,224,16,32\"}";
+        AssertThrows<NotSupportedException>(() => DungeonBushPayloadDelta.Preflight(walnut, walnut, "bush:6,7#0"),
+            "walnut bushes with unique spawn mutex state remain unsupported");
+
+        const string invalidHealth = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"-1\",\"size\":\"3\",\"tilePosition\":\"6,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"-1\",\"sourceRect\":\"0,224,16,32\"}";
+        AssertThrows<InvalidDataException>(() => DungeonBushPayloadDelta.Preflight(invalidHealth, current, "bush:6,7#0"),
+            "destroyed bush health is rejected because the bush should no longer be present");
     }
 
     private static void TestDungeonWarpMembershipDelta()
