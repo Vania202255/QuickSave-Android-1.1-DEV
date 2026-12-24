@@ -39,6 +39,7 @@ internal static class Program
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
         Run("ResourceClump payload gate permits only health changes", TestDungeonResourceClumpPayloadDelta);
+        Run("Grass payload gate permits only weed-count changes", TestDungeonGrassPayloadDelta);
         Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
@@ -1821,6 +1822,31 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonResourceClumpPayloadDelta.Preflight(infiniteHealth, current, "infinite-health"),
             "non-finite health must be rejected");
+    }
+
+    private static void TestDungeonGrassPayloadDelta()
+    {
+        const string current = """{"$type":"StardewValley.TerrainFeatures.Grass","grassType":"1","numberOfWeeds":"4","grassSourceOffset":"40","tilePosition":"8,9"}""";
+        const string saved = """{"$type":"StardewValley.TerrainFeatures.Grass","grassType":"1","numberOfWeeds":"2","grassSourceOffset":"40","tilePosition":"8,9"}""";
+
+        DungeonGrassMutableValues values =
+            DungeonGrassPayloadDelta.Preflight(saved, current, "terrainFeatures/8,9");
+        AssertEqual(2, values.NumberOfWeeds, "saved Grass weed count is restored");
+
+        string changedType = current.Replace("\"1\"", "\"2\"", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonGrassPayloadDelta.Preflight(saved, changedType, "grass-type"),
+            "different grass type must be rejected");
+
+        string invalidCount = saved.Replace("\"2\"", "\"5\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonGrassPayloadDelta.Preflight(invalidCount, current, "grass-count"),
+            "weed count above four must be rejected");
+
+        string missingCount = current.Replace(",\"numberOfWeeds\":\"4\"", string.Empty, StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonGrassPayloadDelta.Preflight(saved, missingCount, "missing-count"),
+            "missing weed count must be rejected");
     }
 
     private static void TestDungeonDwarfGateEventSafety()
