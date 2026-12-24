@@ -18,7 +18,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int CurrentSchemaVersion = 12;
+    public const int CurrentSchemaVersion = 13;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
