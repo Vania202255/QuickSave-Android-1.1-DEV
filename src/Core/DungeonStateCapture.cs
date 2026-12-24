@@ -283,6 +283,18 @@ internal static class DungeonStateCapture
         return indexer?.GetValue(tiles, new object[] { x, y });
     }
 
+    internal static IReadOnlyList<string> CompareEntitiesWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
+    {
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (runtimeLocation == null) throw new ArgumentNullException(nameof(runtimeLocation));
+        if (!IsGenerated(runtimeLocation) || !string.Equals(saved.Name, runtimeLocation.NameOrUniqueName, StringComparison.Ordinal))
+            throw new InvalidOperationException("Saved and runtime generated dungeon floor identities do not match.");
+
+        var current = new DungeonFloorDto { Name = runtimeLocation.NameOrUniqueName };
+        CaptureCollections(runtimeLocation, current);
+        return DungeonEntityPayloadCompatibility.FindMismatches(saved.Collections, current.Collections);
+    }
+
     private static void CaptureCollections(object location, DungeonFloorDto floor)
     {
         foreach (string collectionName in CollectionNames)
