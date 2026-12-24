@@ -40,6 +40,7 @@ internal static class Program
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("warp semantic identity is stable across destination changes", TestDungeonWarpStableIdentity);
         Run("bush semantic identity is stable across health changes", TestDungeonBushStableIdentity);
+        Run("resource clump semantic identity is stable across list reordering", TestDungeonResourceClumpStableIdentity);
         Run("bush payload delta restores only non-walnut health", TestDungeonBushPayloadDelta);
         Run("warp destination deltas preserve membership identity", TestDungeonWarpMembershipDelta);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
@@ -2302,6 +2303,18 @@ internal static class Program
             "negative bush coordinates are rejected");
     }
 
+    private static void TestDungeonResourceClumpStableIdentity()
+    {
+        string first = DungeonEntityStableIdentity.CreateResourceClump(4, 6, 622, 2, 2, 0);
+        string duplicate = DungeonEntityStableIdentity.CreateResourceClump(4, 6, 622, 2, 2, 1);
+        string otherKind = DungeonEntityStableIdentity.CreateResourceClump(4, 6, 600, 2, 2, 0);
+        string otherSize = DungeonEntityStableIdentity.CreateResourceClump(4, 6, 622, 3, 2, 0);
+        AssertEqual("resourceClump:4,6:622:2x2#0", first, "clump identity includes tile, kind and dimensions");
+        AssertEqual("resourceClump:4,6:622:2x2#1", duplicate, "duplicate clump identities receive deterministic ordinals");
+        Assert(first != otherKind && first != otherSize, "different clump kinds or dimensions have distinct identities");
+        Assert(!DungeonEntityStableIdentity.IsListIndex(first), "clump semantic identity is not a list index");
+    }
+
     private static void TestDungeonBushPayloadDelta()
     {
         const string saved = "{\"$type\":\"StardewValley.TerrainFeatures.Bush, Stardew Valley\",\"health\":\"-0.5\",\"size\":\"3\",\"tilePosition\":\"6,7\",\"greenhouseBush\":\"False\",\"overrideSeason\":\"-1\",\"sourceRect\":\"0,224,16,32\"}";
@@ -2611,21 +2624,21 @@ internal static class Program
 
     private static void TestDungeonResourceClumpPayloadDelta()
     {
-        const string current = """{"$type":"StardewValley.TerrainFeatures.ResourceClump","width":"2","height":"2","parentSheetIndex":"622","health":"5.5","netTile":"4,6","textureName":"Texture"}""";
-        const string saved = """{"$type":"StardewValley.TerrainFeatures.ResourceClump","width":"2","height":"2","parentSheetIndex":"622","health":"2.25","netTile":"4,6","textureName":"Texture"}""";
+        const string current = """{"$type":"StardewValley.TerrainFeatures.ResourceClump","width":"2","height":"2","parentSheetIndex":"622","health":"5.5","tile":"4,6","textureName":"Texture"}""";
+        const string saved = """{"$type":"StardewValley.TerrainFeatures.ResourceClump","width":"2","height":"2","parentSheetIndex":"622","health":"2.25","tile":"4,6","textureName":"Texture"}""";
 
         DungeonResourceClumpMutableValues values =
-            DungeonResourceClumpPayloadDelta.Preflight(saved, current, "resourceClumps/list-index:0");
+            DungeonResourceClumpPayloadDelta.Preflight(saved, current, "resourceClumps/resourceClump:4,6:622:2x2#0");
         AssertEqual(2.25f, values.Health, "saved ResourceClump health is restored");
 
         string changedKind = current.Replace("\"622\"", "\"600\"", StringComparison.Ordinal);
         AssertThrows<NotSupportedException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(saved, changedKind, "clump-kind"),
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedKind, "resourceClump:4,6:600:2x2#0"),
             "different clump kind must be rejected");
 
         string changedTile = current.Replace("\"4,6\"", "\"5,6\"", StringComparison.Ordinal);
         AssertThrows<NotSupportedException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(saved, changedTile, "clump-tile"),
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedTile, "resourceClump:5,6:622:2x2#0"),
             "different clump tile must be rejected");
 
         string missingHealth = current.Replace(",\"health\":\"5.5\"", string.Empty, StringComparison.Ordinal);
