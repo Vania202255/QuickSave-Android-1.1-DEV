@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Locations;
@@ -66,7 +67,7 @@ internal static class DungeonVolcanoMutableStateRestoreAdapter
             throw new InvalidOperationException("Volcano runtime water grid dimensions differ from the saved DTO.");
 
         var originalWater = (WaterTiles.WaterTileData[,])waterTiles.waterTiles.Clone();
-        var originalCooled = location.cooledLavaTiles
+        var originalCooled = location.cooledLavaTiles.Pairs
             .Select(pair => new KeyValuePair<Vector2, bool>(pair.Key, pair.Value)).ToArray();
         var originalLocalCooled = location.localCooledLavaTiles.ToArray();
 
@@ -127,7 +128,7 @@ internal static class DungeonVolcanoMutableStateRestoreAdapter
         }
 
         var actual = new HashSet<(int X, int Y)>();
-        foreach (KeyValuePair<Vector2, bool> pair in prepared.Location.cooledLavaTiles)
+        foreach (KeyValuePair<Vector2, bool> pair in prepared.Location.cooledLavaTiles.Pairs)
         {
             if (!pair.Value || pair.Key.X != MathF.Truncate(pair.Key.X)
                 || pair.Key.Y != MathF.Truncate(pair.Key.Y))
