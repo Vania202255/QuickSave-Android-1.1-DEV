@@ -18,6 +18,7 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
     public void Preflight(object existing, DungeonEntityDto saved)
     {
         RequireIdentity(existing, saved);
+        EnsureLocationReference(existing);
         EnsureNoPendingEvents(existing);
         string current = DungeonStateCapture.CaptureEntityPayloadJson(existing);
         if (!string.Equals(current, saved.Payload, StringComparison.Ordinal))
@@ -29,6 +30,7 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
         if (existing == null) throw new ArgumentNullException(nameof(existing));
         if (existing.GetType() != typeof(StardewValley.Locations.DwarfGate))
             throw new NotSupportedException("DwarfGate runtime type mismatch.");
+        EnsureLocationReference(existing);
         EnsureNoPendingEvents(existing);
         return DungeonStateCapture.CaptureEntityPayloadJson(existing);
     }
@@ -42,6 +44,7 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
     {
         if (existing == null || existing.GetType() != typeof(StardewValley.Locations.DwarfGate))
             return false;
+        EnsureLocationReference(existing);
         EnsureNoPendingEvents(existing);
         return string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(existing),
             saved.Payload, StringComparison.Ordinal);
@@ -54,6 +57,7 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
             throw new NotSupportedException("DwarfGate runtime type mismatch during rollback.");
         if (snapshot is not string payload)
             throw new ArgumentException("Invalid DwarfGate rollback snapshot.", nameof(snapshot));
+        EnsureLocationReference(existing);
         EnsureNoPendingEvents(existing);
         if (!string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(existing),
             payload, StringComparison.Ordinal))
@@ -88,9 +92,26 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
         }
 
         object? pressEvent = ReadMember(gate, "pressEvent");
-        DungeonDwarfGateEventSafety.Validate(openCounter, openCurrentCount,
-            Count(pressEvent == null ? null : ReadMember(pressEvent, "incomingEvents")),
-            Count(pressEvent == null ? null : ReadMember(pressEvent, "outgoingEvents")));
+        int incomingCount = 0;
+        int outgoingCount = 0;
+        if (pressEvent != null)
+        {
+            object? incoming = ReadMember(pressEvent, "incomingEvents");
+            object? outgoing = ReadMember(pressEvent, "outgoingEvents");
+            if (incoming == null || outgoing == null)
+                throw new NotSupportedException("DwarfGate press event queues are unavailable.");
+            incomingCount = Count(incoming);
+            outgoingCount = Count(outgoing);
+        }
+        DungeonDwarfGateEventSafety.Validate(openCounter, openCurrentCount, incomingCount, outgoingCount);
+    }
+
+    private static void EnsureLocationReference(object gate)
+    {
+        object? locationRef = ReadMember(gate, "locationRef");
+        if (locationRef == null || ReadMember(locationRef, "LocationName") == null
+            || ReadMember(locationRef, "IsStructure") == null)
+            throw new NotSupportedException("DwarfGate location reference is incomplete.");
     }
 
     private static int Count(object? value)
