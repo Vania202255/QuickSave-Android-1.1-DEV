@@ -66,6 +66,7 @@ internal static class DungeonStateCapture
     private static readonly string[] NestedEntityMembers =
     {
         "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
+        "lightSource", "customBuff", "internalSound", "_machineAnimation",
         "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
     };
 
