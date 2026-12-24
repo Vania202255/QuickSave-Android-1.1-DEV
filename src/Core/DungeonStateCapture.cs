@@ -28,7 +28,7 @@ internal static class DungeonStateCapture
         "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath",
         "cooledLavaTiles", "dirtTiles", "brownSpots", "shortcutOutUnlocked", "bridgeUnlocked",
         "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
-        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "waterColor",
+        "pixelMap", "heightMap", "waterTiles", "waterColor",
         "fogTime", "fogPos", "fogAlpha", "loadedDarkArea", "ladderHasSpawned", "ghostAdded",
         "isFallingDownShaft", "timeUntilElevatorLightUp", "forceFirstTime",
         "calicoStatueSpot", "recentlyActivatedCalicoStatue",
