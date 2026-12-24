@@ -1478,6 +1478,8 @@ internal static class Program
         var fixture = new ReflectionReaderFixture();
         AssertEqual("public-value", DungeonReflection.ReadMember(fixture, "Good"), "public property read");
         AssertEqual("private-value", DungeonReflection.ReadMember(fixture, "hidden"), "private field read");
+        AssertEqual("base-private-value", DungeonReflection.ReadMember(new ReflectionReaderDerivedFixture(), "baseHidden"),
+            "private base-class field read");
         AssertEqual(null, DungeonReflection.ReadMember(fixture, "Missing"), "missing optional member returns null");
         AssertThrows<InvalidOperationException>(() => DungeonReflection.ReadMember(fixture, "Broken"), "throwing property getter is not silently treated as missing");
     }
@@ -1488,6 +1490,12 @@ internal static class Program
         public string Broken => throw new InvalidOperationException("fixture getter failure");
         public string ReadHidden() => this.hidden;
     }
+    private class ReflectionReaderBaseFixture
+    {
+        private readonly string baseHidden = "base-private-value";
+    }
+    private sealed class ReflectionReaderDerivedFixture : ReflectionReaderBaseFixture { }
+
     private static void TestDungeonNetFieldUnwrap()
     {
         var integer = new Netcode.NetField<int> { Value = 42 };
