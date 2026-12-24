@@ -12,6 +12,7 @@ internal interface IDungeonEntityRestoreAdapter
 {
     string Collection { get; }
     string RuntimeTypeId { get; }
+    void Preflight(object existing, DungeonEntityDto saved);
     object CaptureRollback(object existing);
     void Apply(object existing, DungeonEntityDto saved);
     bool Verify(object existing, DungeonEntityDto saved);
