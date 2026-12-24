@@ -82,8 +82,7 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
         object? openEvent = ReadMember(gate, "openEvent");
         if (openEvent != null)
         {
-            object? counter = ReadMember(openEvent, "Counter");
-            object? counterValue = counter == null ? null : ReadMember(counter, "Value");
+            object? counterValue = ReadMember(openEvent, "Counter");
             object? currentCount = ReadMember(openEvent, "currentCount");
             if (counterValue == null || currentCount == null)
                 throw new NotSupportedException("DwarfGate open event counters are unavailable.");
@@ -132,16 +131,6 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
 
     private static object? ReadMember(object? target, string name)
     {
-        if (target == null) return null;
-        for (Type? type = target.GetType(); type != null; type = type.BaseType)
-        {
-            FieldInfo? field = type.GetField(name,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-            if (field != null) return field.GetValue(target);
-            PropertyInfo? property = type.GetProperty(name,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-            if (property != null) return property.GetValue(target);
-        }
-        return null;
+        return DungeonReflection.UnwrapNetFieldValue(DungeonReflection.ReadMember(target, name));
     }
 }
