@@ -1,0 +1,87 @@
+name: Merge SMAPI backup parts
+
+on:
+  push:
+    branches:
+      - backup/merge-smapi-parts
+    paths:
+      - ".github/workflows/merge-smapi-backup.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository with backup parts
+        uses: actions/checkout@v4
+        with:
+          ref: backup/merge-smapi-parts
+          lfs: false
+
+      - name: Verify all 18 parts and concatenate in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected_sizes=(
+            25165824 25165824 25165824 25165824 25165824 25165824
+            25165824 25165824 25165824 25165824 25165824 25165824
+            25165824 25165824 25165824 25165824 25165824 17044005
+          )
+          expected_shas=(
+            f4126d57c684979ab47b44c6f5518c007f669f99
+            7bf0f2edd8945558d372092e1b92f8a8fa4eb4dc
+            8e7fd9fa7a1830229d1a40e365de0058d01d862a
+            cc645bbe2ffc61aedbb601fe4340ab67937717f7
+            040a24cb237c2535f95ba3c42139417d6b91a07f
+            a6d637eb93ca7251ef9ac03ada6f2186fd5a507a
+            e16e96834c8ddc1e09ddd90d81f1436f5af44ff0
+            31d63be3dbe259f79c91dccce64bfed63cb69946
+            2e3ec3366a3e56bc2745a788f2bc385dde072ba2
+            c0afb64f265222cc7316093974731aabfdf8c530
+            5971973a695ab3374dd889ab428292463888f756
+            7d78bc5a212ca8c146728653bbe5cdeb704f96ab
+            33975e16ba38503cd6c46bda6d387fb7811b0d0f
+            97f476e6c36d23e18535f6d74f3f87c81b009fb0
+            6d6ea821956174b162276594f5efe7c8ceee7a15
+            0d6d191f94065ffa6df5e41491fb458168a2ae2f
+            801ee69009fe9188a2c5571d24aa07848fc67229
+            c63218a32fbbe13dc122312b979f760dda44d36c
+          )
+          mkdir -p merged
+          : > merged/abc.smapi.gameloader
+          for i in $(seq 0 17); do
+            n=$(printf "%03d" "$i")
+            f="abc.smapi.gameloader.part_$n"
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+            actual_size=$(stat -c %s "$f")
+            test "$actual_size" = "${expected_sizes[$i]}" || {
+              echo "Size mismatch: $f ($actual_size)"; exit 1;
+            }
+            actual_sha=$(git hash-object "$f")
+            test "$actual_sha" = "${expected_shas[$i]}" || {
+              echo "Git blob SHA mismatch: $f ($actual_sha)"; exit 1;
+            }
+            cat "$f" >> merged/abc.smapi.gameloader
+            echo "Verified $f"
+          done
+          expected_total=427178181
+          actual_total=$(stat -c %s merged/abc.smapi.gameloader)
+          test "$actual_total" = "$expected_total"
+          sha256sum merged/abc.smapi.gameloader | tee merged/SHA256SUMS.txt
+          head -c 32 merged/abc.smapi.gameloader | od -An -tx1 | tr -d ' \n' > merged/first32.hex
+          printf '\n' >> merged/first32.hex
+          printf 'parts=18\nbytes=%s\n' "$actual_total" > merged/MERGE_INFO.txt
+          cat merged/first32.hex >> merged/MERGE_INFO.txt
+          cat merged/SHA256SUMS.txt >> merged/MERGE_INFO.txt
+
+      - name: Publish merged backup as a downloadable GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged-smapi-backup
+          path: merged/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
