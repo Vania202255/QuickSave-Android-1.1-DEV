@@ -24,6 +24,7 @@
     <Compile Include="../../src/Core/DungeonFloorOrdering.cs" Link="Core/DungeonFloorOrdering.cs" />
     <Compile Include="../../src/Core/DungeonCurrentFloorContract.cs" Link="Core/DungeonCurrentFloorContract.cs" />
     <Compile Include="../../src/Core/DungeonNetFieldsPayloadContract.cs" Link="Core/DungeonNetFieldsPayloadContract.cs" />
+    <Compile Include="../../src/Core/DungeonCharacterLocationContext.cs" Link="Core/DungeonCharacterLocationContext.cs" />
     <Compile Include="../../src/Core/DungeonFloorRestoreVerification.cs" Link="Core/DungeonFloorRestoreVerification.cs" />
     <Compile Include="../../src/Core/DungeonStateDto.cs" Link="Core/DungeonStateDto.cs" />
     <Compile Include="../../src/Core/XTilePropertyValueCodec.cs" Link="Core/XTilePropertyValueCodec.cs" />

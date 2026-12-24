@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using StardewValley.Monsters;
 
 namespace QuickSave.Core;
@@ -101,25 +100,13 @@ internal sealed class DungeonMonsterNetFieldsRestoreAdapter : IDungeonEntityRest
 
     private void EnsureCurrentFloor(Monster monster)
     {
-        string currentName = monster.currentLocation?.NameOrUniqueName ?? string.Empty;
-        if (!string.Equals(currentName, expectedFloorName, StringComparison.Ordinal))
-            throw new NotSupportedException("Monster NetLocationRef does not point to the expected generated floor: "
-                + expectedFloorName);
+        DungeonCharacterLocationContext.ValidateCurrentLocation(
+            monster.currentLocation?.NameOrUniqueName, expectedFloorName);
     }
 
     private void EnsureSavedAndCurrentFloor(Monster monster, DungeonEntityDto saved)
     {
         EnsureCurrentFloor(monster);
-        using JsonDocument document = JsonDocument.Parse(saved.Payload);
-        if (document.RootElement.ValueKind != JsonValueKind.Object
-            || !document.RootElement.TryGetProperty("currentLocationRef", out JsonElement locationRef)
-            || locationRef.ValueKind != JsonValueKind.Object
-            || !locationRef.TryGetProperty("locationName", out JsonElement locationName)
-            || locationName.ValueKind != JsonValueKind.String
-            || !string.Equals(locationName.GetString(), expectedFloorName, StringComparison.Ordinal)
-            || !locationRef.TryGetProperty("isStructure", out JsonElement isStructure)
-            || isStructure.ValueKind != JsonValueKind.False)
-            throw new NotSupportedException("Saved Monster NetLocationRef context does not match the generated floor: "
-                + expectedFloorName);
+        DungeonCharacterLocationContext.ValidateSavedPayload(saved.Payload, expectedFloorName);
     }
 }

@@ -33,6 +33,7 @@ internal static class Program
         Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
         Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
         Run("NetFields embedded type names are limited to factory types", TestDungeonNetFieldsTypeManifest);
+        Run("generated-floor Character location context is validated before restore", TestDungeonCharacterLocationContext);
         Run("vanilla Monster NetFields snapshot round-trips and rejects unsafe callbacks", TestDungeonMonsterNetFieldsCodec);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
@@ -1572,6 +1573,31 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonCharacterLocationContext()
+    {
+        const string valid = "{\"currentLocationRef\":{\"locationName\":\"UndergroundMine60\",\"isStructure\":false}}";
+        DungeonCharacterLocationContext.ValidateSavedPayload(valid, "UndergroundMine60");
+        DungeonCharacterLocationContext.ValidateCurrentLocation("UndergroundMine60", "UndergroundMine60");
+
+        AssertThrows<NotSupportedException>(() =>
+            DungeonCharacterLocationContext.ValidateSavedPayload(valid, "UndergroundMine70"),
+            "saved Character location must match the exact generated floor");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonCharacterLocationContext.ValidateSavedPayload(
+                "{\"currentLocationRef\":{\"locationName\":\"UndergroundMine60\",\"isStructure\":true}}",
+                "UndergroundMine60"),
+            "a structure reference is not a generated floor reference");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonCharacterLocationContext.ValidateCurrentLocation("IslandSouth", "UndergroundMine60"),
+            "live Character must still belong to the generated floor");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonCharacterLocationContext.ValidateSavedPayload("{}", "UndergroundMine60"),
+            "missing location reference must fail closed");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCharacterLocationContext.ValidateSavedPayload("{invalid", "UndergroundMine60"),
+            "malformed Character payload must be rejected");
+    }
+
     private static void TestDungeonMonsterNetFieldsCodec()
     {
         var monster = new StardewValley.Monsters.Monster();
