@@ -1636,6 +1636,11 @@ internal static class Program
                     MapPath = "Maps\\Mines\\10",
                     MapWidth = 64,
                     MapHeight = 64,
+                    MineRandomState = new DungeonRandomStateDto
+                    {
+                        Algorithm = "dotnet-xoshiro256**-v1",
+                        State64 = new ulong[] { 0x123456789abcdef0UL, 0x0fedcba987654321UL, 0x1122334455667788UL, 0x8877665544332211UL }
+                    },
                     Layers = new List<DungeonLayerDto>
                     {
                         new DungeonLayerDto { Id = "Buildings", Width = 64, Height = 64, TileWidth = 64, TileHeight = 64, Visible = false, Properties = new Dictionary<string, string?> { ["LayerProp"] = "LayerValue" }, PropertyTypes = new Dictionary<string, string> { ["LayerProp"] = "System.String" } },
@@ -1676,6 +1681,11 @@ internal static class Program
         DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
         AssertEqual(1, restored.Floors.Count, "one floor round-trips");
         AssertEqual("UndergroundMine90", restored.Floors[0].Name, "floor identity round-trips");
+        AssertEqual("dotnet-xoshiro256**-v1", restored.Floors[0].MineRandomState!.Algorithm,
+            "mine random algorithm round-trips");
+        Assert(restored.Floors[0].MineRandomState!.State64.SequenceEqual(new ulong[]
+            { 0x123456789abcdef0UL, 0x0fedcba987654321UL, 0x1122334455667788UL, 0x8877665544332211UL }),
+            "mine random state words round-trip");
         AssertEqual(64, restored.Floors[0].FloorSha256.Length, "floor hash is populated");
         AssertEqual("mine", restored.Floors[0].TileDeltas[0].TileSheetId, "tile sheet identity round-trips");
         AssertEqual("xTile.Tiles.StaticTile", restored.Floors[0].TileDeltas[0].TileType, "tile runtime type round-trips");
