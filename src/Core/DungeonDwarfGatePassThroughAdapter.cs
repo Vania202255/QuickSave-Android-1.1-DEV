@@ -1,0 +1,122 @@
+using System;
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Exact-only DwarfGate pass-through. It refuses to run while either network event has
+/// pending work; gate switches, open state, tile position and location reference must match.
+/// </summary>
+internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestoreAdapter
+{
+    public string Collection => "dwarfGates";
+    public string RuntimeTypeId => typeof(StardewValley.Locations.DwarfGate).AssemblyQualifiedName
+        ?? throw new InvalidOperationException("DwarfGate has no assembly-qualified type identity.");
+
+    public void Preflight(object existing, DungeonEntityDto saved)
+    {
+        RequireIdentity(existing, saved);
+        EnsureNoPendingEvents(existing);
+        string current = DungeonStateCapture.CaptureEntityPayloadJson(existing);
+        if (!string.Equals(current, saved.Payload, StringComparison.Ordinal))
+            throw new NotSupportedException("DwarfGate state differs from the generated floor at " + saved.Key);
+    }
+
+    public object CaptureRollback(object existing)
+    {
+        if (existing == null) throw new ArgumentNullException(nameof(existing));
+        if (existing.GetType() != typeof(StardewValley.Locations.DwarfGate))
+            throw new NotSupportedException("DwarfGate runtime type mismatch.");
+        EnsureNoPendingEvents(existing);
+        return DungeonStateCapture.CaptureEntityPayloadJson(existing);
+    }
+
+    public void Apply(object existing, DungeonEntityDto saved)
+    {
+        Preflight(existing, saved);
+    }
+
+    public bool Verify(object existing, DungeonEntityDto saved)
+    {
+        if (existing == null || existing.GetType() != typeof(StardewValley.Locations.DwarfGate))
+            return false;
+        EnsureNoPendingEvents(existing);
+        return string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(existing),
+            saved.Payload, StringComparison.Ordinal);
+    }
+
+    public void Rollback(object existing, object snapshot)
+    {
+        if (existing == null) throw new ArgumentNullException(nameof(existing));
+        if (existing.GetType() != typeof(StardewValley.Locations.DwarfGate))
+            throw new NotSupportedException("DwarfGate runtime type mismatch during rollback.");
+        if (snapshot is not string payload)
+            throw new ArgumentException("Invalid DwarfGate rollback snapshot.", nameof(snapshot));
+        EnsureNoPendingEvents(existing);
+        if (!string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(existing),
+            payload, StringComparison.Ordinal))
+            throw new InvalidOperationException("DwarfGate changed during a pass-through transaction.");
+    }
+
+    private void RequireIdentity(object existing, DungeonEntityDto saved)
+    {
+        if (existing == null) throw new ArgumentNullException(nameof(existing));
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        if (existing.GetType() != typeof(StardewValley.Locations.DwarfGate)
+            || saved.Collection != Collection
+            || !string.Equals(saved.TypeId, RuntimeTypeId, StringComparison.Ordinal)
+            || saved.PayloadFormat != "json")
+            throw new NotSupportedException("DwarfGate identity or payload format mismatch.");
+    }
+
+    private static void EnsureNoPendingEvents(object gate)
+    {
+        object? openEvent = ReadMember(gate, "openEvent");
+        if (openEvent != null)
+        {
+            object? counter = ReadMember(openEvent, "Counter");
+            object? counterValue = counter == null ? null : ReadMember(counter, "Value");
+            object? currentCount = ReadMember(openEvent, "currentCount");
+            if (counterValue == null || currentCount == null
+                || Convert.ToInt32(counterValue, CultureInfo.InvariantCulture)
+                    != Convert.ToInt32(currentCount, CultureInfo.InvariantCulture))
+                throw new NotSupportedException("DwarfGate open event has pending or unverifiable state.");
+        }
+
+        object? pressEvent = ReadMember(gate, "pressEvent");
+        if (pressEvent != null
+            && (Count(ReadMember(pressEvent, "incomingEvents")) > 0
+                || Count(ReadMember(pressEvent, "outgoingEvents")) > 0))
+            throw new NotSupportedException("DwarfGate press event has pending work.");
+    }
+
+    private static int Count(object? value)
+    {
+        if (value == null) return 0;
+        if (value is ICollection collection) return collection.Count;
+        if (value is IEnumerable enumerable)
+        {
+            int count = 0;
+            foreach (object? _ in enumerable) count++;
+            return count;
+        }
+        throw new NotSupportedException("DwarfGate event queue is not enumerable.");
+    }
+
+    private static object? ReadMember(object? target, string name)
+    {
+        if (target == null) return null;
+        for (Type? type = target.GetType(); type != null; type = type.BaseType)
+        {
+            FieldInfo? field = type.GetField(name,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (field != null) return field.GetValue(target);
+            PropertyInfo? property = type.GetProperty(name,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (property != null) return property.GetValue(target);
+        }
+        return null;
+    }
+}
