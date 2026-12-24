@@ -1139,15 +1139,19 @@ internal static class Program
         string sve = Path.Combine(mods, "Stardew Valley Expanded", "[FTM] SVE");
         string grandpasFarm = Path.Combine(mods, "Stardew Valley Expanded", "[FTM] Grandpa's Farm");
         string decoy = Path.Combine(mods, "UnrelatedMod");
+        string contentPatcherPack = Path.Combine(mods, "ContentPatcherMapPack");
         Directory.CreateDirectory(Path.Combine(sve, "data"));
         Directory.CreateDirectory(Path.Combine(grandpasFarm, "data"));
         Directory.CreateDirectory(decoy);
+        Directory.CreateDirectory(contentPatcherPack);
         File.WriteAllText(Path.Combine(sve, "manifest.json"),
             "{\"Name\":\"SVE FTM pack\",\"UniqueID\":\"tester.SVE.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
         File.WriteAllText(Path.Combine(grandpasFarm, "manifest.json"),
             "{\"Name\":\"Grandpa's Farm FTM pack\",\"UniqueID\":\"tester.GrandpasFarm.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
         File.WriteAllText(Path.Combine(decoy, "manifest.json"),
             "{\"Name\":\"Unrelated mod\",\"UniqueID\":\"tester.Unrelated\",\"Dependencies\":[{\"UniqueID\":\"Esca.FarmTypeManager\"}]}");
+        File.WriteAllText(Path.Combine(contentPatcherPack, "manifest.json"),
+            "{\"Name\":\"Content Patcher map pack\",\"UniqueID\":\"tester.CPMap\",\"ContentPackFor\":{\"UniqueID\":\"Pathoschild.ContentPatcher\"}}");
         File.WriteAllText(Path.Combine(sve, "data", Slot + FtmSidecarStore.Suffix), "{\"sve\":\"saved\"}");
         File.WriteAllText(Path.Combine(grandpasFarm, "data", Slot + FtmSidecarStore.Suffix), "{\"grandpasFarm\":\"saved\"}");
 
@@ -1157,6 +1161,7 @@ internal static class Program
         Assert(owners.Contains("Stardew Valley Expanded/[FTM] SVE"), "SVE FTM content pack is detected");
         Assert(owners.Contains("Stardew Valley Expanded/[FTM] Grandpa's Farm"), "Grandpa's Farm FTM content pack is detected");
         Assert(!owners.Contains("UnrelatedMod"), "an unrelated dependency mentioning FTM is not misclassified");
+        Assert(!owners.Contains("ContentPatcherMapPack"), "a Content Patcher pack is not misclassified as an FTM owner");
 
         FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(3, captured.Entries.Count, "FTM plus SVE and Grandpa's Farm sidecars are captured");
