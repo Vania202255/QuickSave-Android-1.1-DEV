@@ -27,6 +27,7 @@ internal static class Program
         baseDir = Directory.CreateTempSubdirectory("quicksave-tests-").FullName;
         ModLog.Configure(null, (message, level) => { });
 
+        Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
@@ -1398,6 +1399,46 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonCacheDisposal()
+    {
+        var items = new List<CacheDisposalFixture>
+        {
+            new CacheDisposalFixture(throwOnDispose: true),
+            new CacheDisposalFixture(throwOnDispose: false)
+        };
+        int reported = 0;
+        int clearCalls = 0;
+
+        DungeonCacheDisposal.DisposeAndClear(
+            items,
+            item => item.Dispose(),
+            () => { items.Clear(); clearCalls++; },
+            _ => reported++);
+
+        AssertEqual(1, items[0].DisposeCalls, "first resource disposal attempted");
+        AssertEqual(1, items[1].DisposeCalls, "later resources still disposed after one failure");
+        AssertEqual(0, items[0].GameplayCleanupCalls, "gameplay cleanup is never invoked");
+        AssertEqual(0, items[1].GameplayCleanupCalls, "gameplay cleanup is never invoked for later items");
+        AssertEqual(1, reported, "disposal failure is reported once");
+        AssertEqual(1, clearCalls, "cache collection is cleared exactly once");
+        AssertEqual(0, items.Count, "cache collection is empty");
+    }
+
+    private sealed class CacheDisposalFixture
+    {
+        private readonly bool throwOnDispose;
+        public CacheDisposalFixture(bool throwOnDispose) => this.throwOnDispose = throwOnDispose;
+        public int DisposeCalls { get; private set; }
+        public int GameplayCleanupCalls { get; private set; }
+        public void GameplayCleanup() => this.GameplayCleanupCalls++;
+        public void Dispose()
+        {
+            this.DisposeCalls++;
+            if (this.throwOnDispose)
+                throw new InvalidOperationException("fixture disposal failure");
+        }
+    }
+
     private static void TestDungeonReflectionReader()
     {
         var fixture = new ReflectionReaderFixture();
