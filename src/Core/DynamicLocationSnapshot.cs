@@ -128,6 +128,7 @@ internal static class DynamicLocationSnapshot
             var entityRegistry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
             {
                 new DungeonObjectRestoreAdapter(),
+                new DungeonHoeDirtRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
                 new DungeonExactPassThroughEntityAdapter("interiorDoors", typeof(bool)),
                 new DungeonExactPassThroughEntityAdapter("warps", typeof(StardewValley.Warp)),
