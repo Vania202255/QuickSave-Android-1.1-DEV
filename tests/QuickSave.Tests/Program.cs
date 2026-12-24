@@ -45,6 +45,7 @@ internal static class Program
         Run("bush payload delta restores only non-walnut health", TestDungeonBushPayloadDelta);
         Run("warp destination deltas preserve membership identity", TestDungeonWarpMembershipDelta);
         Run("warp payload delta restores only destination and flags", TestDungeonWarpPayloadDelta);
+        Run("monster health payload delta restores only health on exact vanilla types", TestDungeonMonsterHealthPayloadDelta);
         Run("interior door payload delta restores only open state", TestDungeonInteriorDoorPayloadDelta);
         Run("interior door tile references are not detached by map deltas", TestDungeonInteriorDoorTileReferenceGuard);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
@@ -1863,8 +1864,15 @@ internal static class Program
 
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
     {
-        public string Collection => "objects";
-        public string RuntimeTypeId => "StardewValley.Object";
+        private readonly string collection;
+        private readonly string runtimeTypeId;
+        public FakeDungeonEntityAdapter(string collection = "objects", string runtimeTypeId = "StardewValley.Object")
+        {
+            this.collection = collection;
+            this.runtimeTypeId = runtimeTypeId;
+        }
+        public string Collection => collection;
+        public string RuntimeTypeId => runtimeTypeId;
         public int PreflightCalls { get; private set; }
         public void Preflight(object existing, DungeonEntityDto saved) => PreflightCalls++;
         public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
@@ -2139,15 +2147,25 @@ internal static class Program
                 new[] { new DungeonEntityRuntimeRecord(movedGenerated, new object()) }),
             "same list index and runtime type at a different position is not treated as the same entity");
 
-        DungeonEntityDto listSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
-        DungeonEntityDto listGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        DungeonEntityDto listSaved = Entity("debris", "list-index:0", "StardewValley.Debris");
+        DungeonEntityDto listGenerated = Entity("debris", "list-index:0", "StardewValley.Debris");
         listSaved.Payload = "{\"health\":10}";
         listGenerated.Payload = "{\"health\":5}";
         AssertThrows<NotSupportedException>(() =>
             DungeonEntityCollectionDeltaPlanner.CreatePlan(
                 new[] { listSaved },
                 new[] { new DungeonEntityRuntimeRecord(listGenerated, new object()) }),
-            "changed list-backed payload is rejected until a stable semantic identity exists");
+            "changed non-character list-backed payload remains rejected");
+
+        DungeonEntityDto monsterSaved = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        DungeonEntityDto monsterGenerated = Entity("characters", "list-index:0", "StardewValley.Monsters.GreenSlime");
+        monsterSaved.Payload = "{\"Health\":\"10\",\"MaxHealth\":\"10\"}";
+        monsterGenerated.Payload = "{\"Health\":\"5\",\"MaxHealth\":\"10\"}";
+        DungeonEntityCollectionDeltaPlan monsterPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { monsterSaved },
+            new[] { new DungeonEntityRuntimeRecord(monsterGenerated, new object()) });
+        AssertEqual(DungeonEntityMembershipChange.Matched, monsterPlan.Matched.Single().Change,
+            "character list-index identity may defer payload differences to its exact type adapter");
     }
 
 
@@ -2314,6 +2332,33 @@ internal static class Program
         const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
             "incomplete warp payloads are rejected");
+    }
+
+    private static void TestDungeonMonsterHealthPayloadDelta()
+    {
+        const string saved = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"7\",\"health\":\"7\",\"MaxHealth\":\"10\",\"Position\":\"64,128\",\"FacingDirection\":\"2\",\"isHardModeMonster\":\"False\"}";
+        const string current = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"5\",\"health\":\"5\",\"MaxHealth\":\"10\",\"Position\":\"64,128\",\"FacingDirection\":\"2\",\"isHardModeMonster\":\"False\"}";
+        AssertEqual(7, DungeonMonsterHealthPayloadDelta.Preflight(saved, current, "list-index:0"),
+            "saved monster health is extracted while all other captured fields remain exact");
+
+        const string changedPosition = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"5\",\"health\":\"5\",\"MaxHealth\":\"10\",\"Position\":\"128,128\",\"FacingDirection\":\"2\",\"isHardModeMonster\":\"False\"}";
+        AssertThrows<NotSupportedException>(() => DungeonMonsterHealthPayloadDelta.Preflight(saved, changedPosition, "list-index:0"),
+            "monster movement is not included in the health-only adapter");
+
+        const string changedAi = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"5\",\"health\":\"5\",\"MaxHealth\":\"10\",\"Position\":\"64,128\",\"FacingDirection\":\"3\",\"isHardModeMonster\":\"False\"}";
+        AssertThrows<NotSupportedException>(() => DungeonMonsterHealthPayloadDelta.Preflight(saved, changedAi, "list-index:0"),
+            "captured monster facing/AI fields must remain exact");
+
+        const string zeroHealth = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"0\",\"health\":\"0\",\"MaxHealth\":\"10\",\"Position\":\"64,128\",\"FacingDirection\":\"2\",\"isHardModeMonster\":\"False\"}";
+        AssertThrows<InvalidDataException>(() => DungeonMonsterHealthPayloadDelta.Preflight(zeroHealth, current, "list-index:0"),
+            "dead monster health is rejected");
+
+        const string overHealth = "{\"$type\":\"StardewValley.Monsters.GreenSlime\",\"Health\":\"11\",\"health\":\"11\",\"MaxHealth\":\"10\",\"Position\":\"64,128\",\"FacingDirection\":\"2\",\"isHardModeMonster\":\"False\"}";
+        AssertThrows<InvalidDataException>(() => DungeonMonsterHealthPayloadDelta.Preflight(overHealth, current, "list-index:0"),
+            "monster health above MaxHealth is rejected");
+
+        AssertThrows<NotSupportedException>(() => DungeonMonsterHealthPayloadDelta.Preflight(saved, current, "10,12#0"),
+            "monster health adapter requires list-index identity");
     }
 
     private static void TestDungeonBushStableIdentity()
@@ -2552,7 +2597,7 @@ internal static class Program
 
         var listSaved = new DungeonEntityDto
         {
-            Collection = "characters", Key = "list-index:0", TypeId = adapter.RuntimeTypeId,
+            Collection = "debris", Key = "list-index:0", TypeId = "StardewValley.Debris",
             PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
             PayloadFormat = "json", Payload = "{\"health\":10}"
         };
@@ -2567,7 +2612,28 @@ internal static class Program
                 new[] { listSaved },
                 new[] { new DungeonEntityRuntimeRecord(listCurrent, new object()) },
                 registry),
-            "runtime restore planner must reject changed payloads for list-index identities");
+            "runtime restore planner must reject changed payloads for non-character list-index identities");
+
+        var characterAdapter = new FakeDungeonEntityAdapter("characters", "StardewValley.Monsters.GreenSlime");
+        var characterRegistry = new DungeonEntityAdapterRegistry(new[] { characterAdapter });
+        var characterSaved = new DungeonEntityDto
+        {
+            Collection = "characters", Key = "list-index:0", TypeId = characterAdapter.RuntimeTypeId,
+            PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+            PayloadFormat = "json", Payload = "{\"Health\":\"10\",\"MaxHealth\":\"10\"}"
+        };
+        var characterCurrent = new DungeonEntityDto
+        {
+            Collection = characterSaved.Collection, Key = characterSaved.Key, TypeId = characterSaved.TypeId,
+            PositionX = characterSaved.PositionX, PositionY = characterSaved.PositionY, TileX = characterSaved.TileX, TileY = characterSaved.TileY,
+            PayloadFormat = characterSaved.PayloadFormat, Payload = "{\"Health\":\"5\",\"MaxHealth\":\"10\"}"
+        };
+        IReadOnlyList<DungeonEntityRestoreOperation> characterPlan = DungeonEntityRestorePlanner.CreatePlan(
+            new[] { characterSaved },
+            new[] { new DungeonEntityRuntimeRecord(characterCurrent, new object()) },
+            characterRegistry);
+        AssertEqual(1, characterPlan.Count,
+            "character list-index health delta is deferred to the exact runtime adapter");
     }
 
     private static void TestDungeonObjectPayloadDelta()

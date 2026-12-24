@@ -75,6 +75,7 @@ internal static class DungeonEntityRestorePlanner
                 || expected.TileX != current.TileX || expected.TileY != current.TileY)
                 throw new InvalidOperationException("Dungeon entity position changed at " + key);
             if (DungeonEntityStableIdentity.IsListIndex(expected.Key)
+                && !string.Equals(expected.Collection, "characters", StringComparison.Ordinal)
                 && !string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal))
                 throw new NotSupportedException("List-backed dungeon entity payload changed without a stable identity: " + key);
             if (!string.Equals(expected.PayloadFormat, current.PayloadFormat, StringComparison.Ordinal))

@@ -48,6 +48,7 @@
     <Compile Include="../../src/Core/DungeonBreakableContainerPayloadDelta.cs" Link="Core/DungeonBreakableContainerPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonTreePayloadDelta.cs" Link="Core/DungeonTreePayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonWarpPayloadDelta.cs" Link="Core/DungeonWarpPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonMonsterHealthPayloadDelta.cs" Link="Core/DungeonMonsterHealthPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonInteriorDoorPayloadDelta.cs" Link="Core/DungeonInteriorDoorPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonBushPayloadDelta.cs" Link="Core/DungeonBushPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonInteriorDoorTileReferenceGuard.cs" Link="Core/DungeonInteriorDoorTileReferenceGuard.cs" />

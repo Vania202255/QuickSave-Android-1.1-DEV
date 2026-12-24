@@ -138,9 +138,9 @@ internal static class DynamicLocationSnapshot
                 targets.Add((location, floor));
             }
 
-            // Build every entity plan before any map or entity mutation. Only exact runtime
-            // types with a registered, narrow adapter may differ from factory output.
-            var entityRegistry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+            // Build the fixed adapter allow-list, then add a health-only adapter for each
+            // exact vanilla Monster subtype found in the factory-created characters list.
+            var entityAdapters = new List<IDungeonEntityRestoreAdapter>
             {
                 new DungeonObjectRestoreAdapter(),
                 new DungeonHoeDirtRestoreAdapter(),
@@ -155,7 +155,8 @@ internal static class DynamicLocationSnapshot
                 new DungeonBushRestoreAdapter(),
                 new DungeonBreakableContainerRestoreAdapter(),
                 new DungeonDwarfGatePassThroughAdapter()
-            });
+            };
+            var registeredMonsterTypes = new HashSet<string>(StringComparer.Ordinal);
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
             var runtimeEntitiesByFloor = new Dictionary<string, IReadOnlyList<DungeonEntityRuntimeRecord>>(StringComparer.Ordinal);
             var membershipPlans = new Dictionary<string, DungeonEntityCollectionDeltaPlan>(StringComparer.Ordinal);
@@ -167,8 +168,20 @@ internal static class DynamicLocationSnapshot
                 runtimeEntitiesByFloor.Add(target.Saved.Name, records);
                 membershipPlans.Add(target.Saved.Name,
                     DungeonEntityCollectionDeltaPlanner.CreatePlan(target.Saved.Collections, records));
+                foreach (DungeonEntityRuntimeRecord record in records)
+                {
+                    if (!string.Equals(record.State.Collection, "characters", StringComparison.Ordinal)
+                        || record.Target is not StardewValley.Monsters.Monster monster
+                        || monster.GetType().Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
+                        continue;
+                    string typeId = monster.GetType().AssemblyQualifiedName
+                        ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
+                    if (registeredMonsterTypes.Add(typeId))
+                        entityAdapters.Add(new DungeonMonsterHealthRestoreAdapter(monster.GetType()));
+                }
                 allSavedEntities.AddRange(target.Saved.Collections);
             }
+            var entityRegistry = new DungeonEntityAdapterRegistry(entityAdapters);
 
             // Report the complete unsupported type surface in one pass instead of
             // failing on the first unknown entity and requiring repeated restore attempts.
