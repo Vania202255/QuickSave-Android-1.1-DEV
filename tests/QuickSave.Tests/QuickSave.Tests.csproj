@@ -17,6 +17,7 @@
     <Compile Include="XTilePropertyValueStub.cs" />
     <Compile Include="NetcodeNetFieldStub.cs" />
     <Compile Include="StardewMonsterNetFieldsStub.cs" />
+    <Compile Include="StardewObjectCollectionStub.cs" />
     <Compile Include="../../src/Core/DungeonMonsterNetFieldsCodec.cs" Link="Core/DungeonMonsterNetFieldsCodec.cs" />
     <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
@@ -43,6 +44,7 @@
     <Compile Include="../../src/Core/DungeonEntityRestorePlanner.cs" Link="Core/DungeonEntityRestorePlanner.cs" />
     <Compile Include="../../src/Core/DungeonEntityCollectionDeltaPlanner.cs" Link="Core/DungeonEntityCollectionDeltaPlanner.cs" />
     <Compile Include="../../src/Core/DungeonEntityCollectionMutationTransaction.cs" Link="Core/DungeonEntityCollectionMutationTransaction.cs" />
+    <Compile Include="../../src/Core/DungeonObjectsCollectionRestoreAdapter.cs" Link="Core/DungeonObjectsCollectionRestoreAdapter.cs" />
     <Compile Include="../../src/Core/DungeonEntityCoverageReport.cs" Link="Core/DungeonEntityCoverageReport.cs" />
     <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
