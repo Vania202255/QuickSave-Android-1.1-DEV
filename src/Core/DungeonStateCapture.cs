@@ -64,6 +64,7 @@ internal static class DungeonStateCapture
         "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker",
         "nearWaterForPaddy", "c", "grassType", "numberOfWeeds", "grassSourceOffset",
         "locationName", "isStructure",
+        "debris", "hitSound", "breakSound", "breakDebrisSource", "breakDebrisSource2",
         "grassBladeHealth", "whichWeed", "offset1", "offset2", "offset3", "offset4", "flip",
         "shakeLeft", "shakeRotation", "maxShake", "shakeRate", "whichView", "Offset"
     };
