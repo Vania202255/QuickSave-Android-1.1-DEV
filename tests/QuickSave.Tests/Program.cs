@@ -2196,6 +2196,10 @@ internal static class Program
         Assert(values.FlipFarmer, "saved flipFarmer flag is captured");
         Assert(!values.NpcOnly, "saved npcOnly flag is captured");
 
+        const string wrongType = "{\"$type\":\"StardewValley.Objects.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(wrongType, current, "warp:12,34#0"),
+            "derived or non-vanilla warp runtime types are rejected");
+
         const string changedSource = "{\"$type\":\"StardewValley.Warp\",\"X\":\"13\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(saved, changedSource, "warp:12,34#0"),
             "warp source tile cannot be restored as a mutable destination delta");
