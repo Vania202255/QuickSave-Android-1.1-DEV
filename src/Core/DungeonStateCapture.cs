@@ -62,7 +62,9 @@ internal static class DungeonStateCapture
         "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
         "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering",
         "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker",
-        "nearWaterForPaddy", "c"
+        "nearWaterForPaddy", "c", "grassType", "numberOfWeeds", "grassSourceOffset",
+        "grassBladeHealth", "whichWeed", "offset1", "offset2", "offset3", "offset4", "flip",
+        "shakeLeft", "shakeRotation", "maxShake", "shakeRate", "whichView", "Offset"
     };
 
     private static readonly string[] NestedEntityMembers =
@@ -497,7 +499,8 @@ internal static class DungeonStateCapture
         {
             object? value = ReadMember(target, member);
             if (value == null) continue;
-            if (member == "c" || member == "color" || member == "glowingColor")
+            if (member == "c" || member == "color" || member == "glowingColor"
+                || value is Array || value is IDictionary)
             {
                 payload[member] = CaptureStructuredValue(value, depth + 1);
                 continue;
