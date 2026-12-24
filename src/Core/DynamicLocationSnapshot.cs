@@ -232,10 +232,6 @@ internal static class DynamicLocationSnapshot
 
             // Factory output may contain incidental generated entities even when the DTO
             // has none. Compare persisted collection counts and scalars before map writes.
-            }
-
-            // Factory output may contain incidental generated entities even when the DTO
-            // has none. Compare persisted collection counts and scalars before map writes.
             List<DungeonLocationState> factoryStates = DungeonLocationState.Capture(targets.Select(target => target.Location));
             var factoryByName = factoryStates.ToDictionary(state => state.LocationName, StringComparer.Ordinal);
             foreach (var target in targets)
