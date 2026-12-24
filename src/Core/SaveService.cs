@@ -613,7 +613,16 @@ internal sealed class SaveService
             // Do not mutate the live world until the selected generation has been staged and
             // verified successfully. A filesystem/staging failure above must leave the current
             // generated mine/volcano instances intact.
-            DynamicLocationSnapshot.ClearGeneratedCachesForLoad();
+            string targetFloorName = load.RuntimeState?.LocationName ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(targetFloorName)
+                && DynamicLocationSnapshot.IsGeneratedLocationName(targetFloorName))
+            {
+                DynamicLocationSnapshot.ClearGeneratedCachesForLoad(targetFloorName);
+            }
+            else if (generationMineCount + generationVolcanoCount > 0)
+            {
+                throw new LoadAbortedException("generated-floor snapshot has no trusted current-floor identity; refusing to clear any dungeon cache");
+            }
 
             ModLog.Info("[" + attempt + "] calling SaveGame.Load('" + tempLoadName + "', emergency=false, backup=false) via staged folder '" + tempLoadDir + "' (originalSaveName='" + (load.OriginalSaveName ?? string.Empty) + "').");
             SaveGame.Load(tempLoadName, false, false);
