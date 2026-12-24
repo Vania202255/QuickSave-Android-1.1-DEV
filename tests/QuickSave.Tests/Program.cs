@@ -1567,6 +1567,7 @@ internal static class Program
     {
         public string Collection => "objects";
         public string RuntimeTypeId => "StardewValley.Object, Stardew Valley";
+        public void Preflight(object existing, DungeonEntityDto saved) { }
         public object CaptureRollback(object existing) => existing.ToString() ?? string.Empty;
         public void Apply(object existing, DungeonEntityDto saved) { }
         public bool Verify(object existing, DungeonEntityDto saved) => true;
