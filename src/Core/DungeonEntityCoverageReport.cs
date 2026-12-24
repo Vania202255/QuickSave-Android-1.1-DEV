@@ -18,8 +18,17 @@ internal static class DungeonEntityCoverageReport
         if (entities == null) throw new ArgumentNullException(nameof(entities));
         if (registry == null) throw new ArgumentNullException(nameof(registry));
 
-        return entities
-            .Where(entity => entity != null && !registry.TryGet(entity, out _))
+        DungeonEntityDto[] validated = entities.ToArray();
+        for (int i = 0; i < validated.Length; i++)
+        {
+            DungeonEntityDto entity = validated[i]
+                ?? throw new InvalidOperationException("Dungeon entity coverage input contains a null entry.");
+            if (string.IsNullOrWhiteSpace(entity.Collection) || string.IsNullOrWhiteSpace(entity.TypeId))
+                throw new InvalidOperationException("Dungeon entity coverage input contains an incomplete collection/type identity.");
+        }
+
+        return validated
+            .Where(entity => !registry.TryGet(entity, out _))
             .GroupBy(entity => new { entity.Collection, entity.TypeId })
             .OrderBy(group => group.Key.Collection, StringComparer.Ordinal)
             .ThenBy(group => group.Key.TypeId, StringComparer.Ordinal)
