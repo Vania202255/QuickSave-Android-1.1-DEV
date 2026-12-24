@@ -109,6 +109,7 @@ internal static class Program
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
         Run("FTM owner manifests without loaded runtime yield partial assessment", TestFtmNotLoadedAssessment);
         Run("loaded FTM runtime without owner manifests yields partial assessment", TestFtmLoadedWithoutOwnersAssessment);
+        Run("missing one FTM owner sidecar yields partial assessment", TestFtmOwnerSidecarCoverageAssessment);
         Run("root Mods manifest does not hide nested FTM folders", TestFtmRootManifestDoesNotHideNestedOwners);
         Run("FTM capture, store and restore with quarantine and rollback", TestFtmRestore);
         Run("FTM tampered payload is rejected before touching live files", TestFtmTamper);
@@ -1290,6 +1291,28 @@ internal static class Program
             ftmRuntimeLoaded: true);
         Assert(!result.IsComplete, "loaded FTM must have at least its own discoverable manifest");
         Assert(result.Reason.Contains("no FTM owner manifests", StringComparison.Ordinal), "missing owner manifest reason is reported");
+    }
+
+    private static void TestFtmOwnerSidecarCoverageAssessment()
+    {
+        string[] owners =
+        {
+            "FarmTypeManager",
+            "Stardew Valley Expanded/[FTM] SVE",
+            "Stardew Valley Expanded/[FTM] Grandpa's Farm"
+        };
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: owners,
+            savedOwnerCount: owners.Length,
+            expectedSidecarCount: 2,
+            currentOwnerPaths: owners,
+            restoredSidecarCount: 2,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: true);
+        Assert(!result.IsComplete, "two sidecars cannot fully represent three discovered FTM owners");
+        Assert(result.Reason.Contains("sidecar coverage is incomplete", StringComparison.Ordinal), "missing owner sidecar reason is reported");
     }
 
     private static void TestFtmRootManifestDoesNotHideNestedOwners()
