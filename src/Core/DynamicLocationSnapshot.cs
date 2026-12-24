@@ -141,13 +141,28 @@ internal static class DynamicLocationSnapshot
                 new DungeonDwarfGatePassThroughAdapter()
             });
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
+            var runtimeEntitiesByFloor = new Dictionary<string, IReadOnlyList<DungeonEntityRuntimeRecord>>(StringComparer.Ordinal);
+            var allSavedEntities = new List<DungeonEntityDto>();
             foreach (var target in targets)
             {
                 IReadOnlyList<DungeonEntityRuntimeRecord> records =
                     DungeonStateCapture.CaptureEntityRecords(target.Location);
-                entityPlans.Add(target.Saved.Name,
-                    DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections, records, entityRegistry));
+                runtimeEntitiesByFloor.Add(target.Saved.Name, records);
+                allSavedEntities.AddRange(target.Saved.Collections);
             }
+
+            // Report the complete unsupported type surface in one pass instead of
+            // failing on the first unknown entity and requiring repeated restore attempts.
+            IReadOnlyList<string> unsupportedEntityTypes =
+                DungeonEntityCoverageReport.FindUnsupported(allSavedEntities, entityRegistry);
+            if (unsupportedEntityTypes.Count > 0)
+                throw new NotSupportedException("Generated dungeon entity adapter coverage is incomplete: "
+                    + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
+
+            foreach (var target in targets)
+                entityPlans.Add(target.Saved.Name,
+                    DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections,
+                        runtimeEntitiesByFloor[target.Saved.Name], entityRegistry));
 
             // Factory output may contain incidental generated entities even when the DTO
             // has none. Compare persisted collection counts and scalars before map writes.
