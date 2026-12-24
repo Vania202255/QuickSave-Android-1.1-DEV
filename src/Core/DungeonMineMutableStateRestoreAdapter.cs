@@ -93,5 +93,10 @@ internal static class DungeonMineMutableStateRestoreAdapter
         prepared.Location.stonesLeftOnThisLevel = prepared.OriginalStones;
         prepared.Location.tileBeneathLadder = prepared.OriginalLadder;
         prepared.Location.tileBeneathElevator = prepared.OriginalElevator;
+        if (prepared.Location.stonesLeftOnThisLevel != prepared.OriginalStones
+            || prepared.Location.tileBeneathLadder != prepared.OriginalLadder
+            || prepared.Location.tileBeneathElevator != prepared.OriginalElevator)
+            throw new InvalidOperationException("Mine mutable scalar rollback verification failed at "
+                + prepared.Location.NameOrUniqueName);
     }
 }
