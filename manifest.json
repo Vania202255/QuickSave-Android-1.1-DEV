@@ -2,7 +2,7 @@
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
   "Version": "1.5.1-dev.2",
-  "Description": "Development checkpoint: generated dungeon floors are captured into a location-independent DTO and integrity-checked, but restore is not implemented. Not an install candidate; saves involving generated floors are deliberately rejected.",
+  "Description": "Experimental development build. Ordinary world data uses the standard Stardew save; only the player's current generated MineShaft or VolcanoDungeon floor is stored in a separate DTO sidecar. Restore is transactional only for explicitly supported entity, map, and scalar state. Unsupported types or deltas fail closed and may produce a partial load. Not a backup replacement; test on a copied save.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
