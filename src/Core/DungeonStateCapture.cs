@@ -45,7 +45,7 @@ internal static class DungeonStateCapture
         "growthStage", "daysUntilMature", "daysOfGrowth", "flipped", "showNextIndex",
         "size", "datePlanted", "tileSheetOffset", "townBush", "greenhouseBush", "overrideSeason", "sourceRect", "inPot", "drawShadow",
         "whichFloor", "netName", "triggeredOpen", "opened", "pressedSwitches", "gateIndex",
-        "tilePosition", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
+        "tilePosition", "tile", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
         "isHardModeMonster", "isPrismatic", "wasKilled", "isInvincible", "resilience",
         "slipperiness", "Position", "position", "tileLocation", "velocity", "scale",
         "treeType", "stump", "tapped", "fertilized", "hasSeed", "hasMoss",
@@ -411,7 +411,7 @@ internal static class DungeonStateCapture
                 bool positionIsTile = target.GetType() == typeof(StardewValley.InteriorDoor);
                 if (position == null)
                 {
-                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "Tile")
+                    position = ReadMember(target, "tileLocation") ?? ReadMember(target, "tile") ?? ReadMember(target, "Tile")
                         ?? ReadMember(target, "tilePosition") ?? ReadMember(target, "netTile");
                     positionIsTile = position != null;
                 }
@@ -437,6 +437,8 @@ internal static class DungeonStateCapture
                     && target.GetType() == typeof(StardewValley.Warp);
                 bool isSemanticBush = string.Equals(collectionName, "largeTerrainFeatures", StringComparison.Ordinal)
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.Bush);
+                bool isSemanticResourceClump = string.Equals(collectionName, "resourceClumps", StringComparison.Ordinal)
+                    && target.GetType() == typeof(StardewValley.TerrainFeatures.ResourceClump);
                 string? keyText = ToInvariantString(key);
                 if (isSemanticWarp)
                 {
@@ -451,6 +453,15 @@ internal static class DungeonStateCapture
                     keyText = "bush:" + tileX.ToString(CultureInfo.InvariantCulture)
                         + "," + tileY.ToString(CultureInfo.InvariantCulture);
                 }
+                else if (isSemanticResourceClump)
+                {
+                    // ResourceClump list order is not identity; use its fixed tile, kind and dimensions.
+                    keyText = "resourceClump:" + tileX.ToString(CultureInfo.InvariantCulture)
+                        + "," + tileY.ToString(CultureInfo.InvariantCulture) + ":"
+                        + ReadInt(target, "parentSheetIndex").ToString(CultureInfo.InvariantCulture) + ":"
+                        + ReadInt(target, "width").ToString(CultureInfo.InvariantCulture) + "x"
+                        + ReadInt(target, "height").ToString(CultureInfo.InvariantCulture);
+                }
                 string payloadJson = CaptureEntityPayloadJson(target);
                 int duplicateOrdinal = 0;
                 if (keyText != null)
@@ -462,7 +473,11 @@ internal static class DungeonStateCapture
                     ? DungeonEntityStableIdentity.CreateWarp(tileX, tileY, duplicateOrdinal)
                     : isSemanticBush
                         ? DungeonEntityStableIdentity.CreateBush(tileX, tileY, duplicateOrdinal)
-                        : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
+                        : isSemanticResourceClump
+                            ? DungeonEntityStableIdentity.CreateResourceClump(tileX, tileY,
+                                ReadInt(target, "parentSheetIndex"), ReadInt(target, "width"),
+                                ReadInt(target, "height"), duplicateOrdinal)
+                            : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
                 {
