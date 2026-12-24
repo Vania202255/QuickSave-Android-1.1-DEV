@@ -34,6 +34,7 @@ internal static class Program
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
+        Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -1635,6 +1636,43 @@ internal static class Program
             "negative list indices must be rejected");
         AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.Create("key", 0, -1),
             "negative duplicate ordinals must be rejected");
+    }
+
+    private static void TestDungeonEntityCoverageReport()
+    {
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter()
+        });
+        DungeonEntityDto Entity(string collection, string typeId, string key) => new DungeonEntityDto
+        {
+            Collection = collection,
+            Key = key,
+            TypeId = typeId,
+            PayloadFormat = "json",
+            Payload = "{}"
+        };
+
+        IReadOnlyList<string> unsupported = DungeonEntityCoverageReport.FindUnsupported(
+            new[]
+            {
+                Entity("objects", "StardewValley.Object", "1,1"),
+                Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:0"),
+                Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:1"),
+                Entity("debris", "StardewValley.Debris", "list-index:0")
+            },
+            registry);
+
+        AssertEqual(2, unsupported.Count, "coverage report groups all unsupported collection/type pairs");
+        AssertEqual("characters | StardewValley.Monsters.GreenSlime | count=2", unsupported[0],
+            "coverage report aggregates repeated unsupported monster types");
+        AssertEqual("debris | StardewValley.Debris | count=1", unsupported[1],
+            "coverage report includes unsupported debris types");
+        AssertEqual("all entity types have registered adapters",
+            DungeonEntityCoverageReport.Format(Array.Empty<string>()),
+            "empty unsupported set has a positive diagnostic");
+        Assert(DungeonEntityCoverageReport.Format(unsupported).Contains("StardewValley.Debris", StringComparison.Ordinal),
+            "formatted report retains every unsupported type");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
