@@ -85,6 +85,9 @@ internal static class DungeonEntityCollectionDeltaPlanner
                     || savedEntity.TileX != runtime.State.TileX
                     || savedEntity.TileY != runtime.State.TileY)
                     throw new InvalidOperationException("Dungeon entity position changed at " + identity);
+                if (DungeonEntityStableIdentity.IsListIndex(savedEntity.Key)
+                    && !string.Equals(savedEntity.Payload, runtime.State.Payload, StringComparison.Ordinal))
+                    throw new NotSupportedException("List-backed dungeon entity payload changed without a stable identity: " + identity);
 
                 entries.Add(new DungeonEntityMembershipEntry(
                     DungeonEntityMembershipChange.Matched, identity, savedEntity, runtime));
