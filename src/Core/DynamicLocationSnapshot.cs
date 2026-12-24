@@ -219,6 +219,12 @@ internal static class DynamicLocationSnapshot
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
+                // Reverse the mutation order: mine RNG, entities, then map cells.
+                for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
+                    catch (Exception randomRollbackError) { rollbackErrors.Add(randomRollbackError); }
+                }
                 for (int i = entityRollback.Length - 1; i >= 0; i--)
                 {
                     try
@@ -227,11 +233,6 @@ internal static class DynamicLocationSnapshot
                             entityRollback[i].Operation.Target, entityRollback[i].Snapshot);
                     }
                     catch (Exception entityRollbackError) { rollbackErrors.Add(entityRollbackError); }
-                }
-                for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
-                {
-                    try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
-                    catch (Exception randomRollbackError) { rollbackErrors.Add(randomRollbackError); }
                 }
                 for (int i = rollback.Length - 1; i >= 0; i--)
                 {
