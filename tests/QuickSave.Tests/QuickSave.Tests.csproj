@@ -20,6 +20,7 @@
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
     <Compile Include="../../src/Core/DungeonCacheDisposal.cs" Link="Core/DungeonCacheDisposal.cs" />
     <Compile Include="../../src/Core/DungeonFloorOrdering.cs" Link="Core/DungeonFloorOrdering.cs" />
+    <Compile Include="../../src/Core/DungeonFloorRestoreVerification.cs" Link="Core/DungeonFloorRestoreVerification.cs" />
     <Compile Include="../../src/Core/DungeonStateDto.cs" Link="Core/DungeonStateDto.cs" />
     <Compile Include="../../src/Core/XTilePropertyValueCodec.cs" Link="Core/XTilePropertyValueCodec.cs" />
     <Compile Include="../../src/Core/DungeonReflection.cs" Link="Core/DungeonReflection.cs" />
