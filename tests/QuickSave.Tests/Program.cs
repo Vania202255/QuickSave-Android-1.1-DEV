@@ -2289,7 +2289,7 @@ internal static class Program
         const string invalid = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"yes\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|120\",\"Position\":\"4,5\"}";
         AssertThrows<InvalidDataException>(() => DungeonInteriorDoorPayloadDelta.Preflight(invalid, current, "4,5#0"),
             "invalid interior door state is rejected");
-        const string changedTile = "{\\\"$type\\\":\\\"StardewValley.InteriorDoor, Stardew Valley\\\",\\\"$value\\\":\\\"True\\\",\\\"$doorTile\\\":\\\"StaticTile|Buildings|Maps/Mines/Volcano|121\\\",\\\"Position\\\":\\\"4,5\\\"}";
+        const string changedTile = "{\"$type\":\"StardewValley.InteriorDoor, Stardew Valley\",\"$value\":\"True\",\"$doorTile\":\"StaticTile|Buildings|Maps/Mines/Volcano|121\",\"Position\":\"4,5\"}";
         AssertThrows<NotSupportedException>(() => DungeonInteriorDoorPayloadDelta.Preflight(saved, changedTile, "4,5#0"),
             "interior door retained tile reference must match before restoring open state");
     }
