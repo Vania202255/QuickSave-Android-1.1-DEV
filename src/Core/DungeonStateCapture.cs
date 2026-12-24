@@ -416,6 +416,14 @@ internal static class DungeonStateCapture
                 int tileX = (int)Math.Floor(positionIsTile ? rawX : rawX / 64f);
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
                 string? keyText = ToInvariantString(key);
+                if (string.Equals(collectionName, "warps", StringComparison.Ordinal)
+                    && target.GetType() == typeof(StardewValley.Warp))
+                {
+                    // Warp is list-backed, but its source tile is its semantic identity.
+                    // Destination fields are mutable payload and must not participate in the key.
+                    keyText = "warp:" + ReadInt(target, "X").ToString(CultureInfo.InvariantCulture)
+                        + "," + ReadInt(target, "Y").ToString(CultureInfo.InvariantCulture);
+                }
                 string payloadJson = CaptureEntityPayloadJson(target);
                 int duplicateOrdinal = 0;
                 if (keyText != null)
