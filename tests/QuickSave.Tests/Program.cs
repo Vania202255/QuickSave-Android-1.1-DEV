@@ -2187,8 +2187,8 @@ internal static class Program
 
     private static void TestDungeonWarpPayloadDelta()
     {
-        const string saved = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
-        const string current = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon0\",\"TargetX\":\"4\",\"TargetY\":\"5\",\"flipFarmer\":\"False\",\"npcOnly\":\"True\"}";
+        const string saved = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        const string current = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon0\",\"TargetX\":\"4\",\"TargetY\":\"5\",\"flipFarmer\":\"False\",\"npcOnly\":\"True\"}";
         DungeonWarpMutableValues values = DungeonWarpPayloadDelta.Preflight(saved, current, "warp:12,34#0");
         AssertEqual("VolcanoDungeon1", values.TargetName, "saved warp destination name is captured");
         AssertEqual(8, values.TargetX, "saved warp target X is captured");
@@ -2196,23 +2196,23 @@ internal static class Program
         Assert(values.FlipFarmer, "saved flipFarmer flag is captured");
         Assert(!values.NpcOnly, "saved npcOnly flag is captured");
 
-        const string wrongType = "{\"$type\":\"StardewValley.Objects.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        const string wrongType = "{\"$type\":\"StardewValley.Objects.Warp\",\"x\":\"12\",\"y\":\"34\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(wrongType, current, "warp:12,34#0"),
             "derived or non-vanilla warp runtime types are rejected");
 
-        const string changedSource = "{\"$type\":\"StardewValley.Warp\",\"X\":\"13\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        const string changedSource = "{\"$type\":\"StardewValley.Warp\",\"x\":\"13\",\"y\":\"34\",\"X\":\"13\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         AssertThrows<NotSupportedException>(() => DungeonWarpPayloadDelta.Preflight(saved, changedSource, "warp:12,34#0"),
             "warp source tile cannot be restored as a mutable destination delta");
 
-        const string changedExtra = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\",\"customState\":\"changed\"}";
+        const string changedExtra = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\",\"customState\":\"changed\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(saved, changedExtra, "warp:12,34#0"),
             "unknown or mod-owned warp fields cannot be silently discarded");
 
-        const string invalidCoordinate = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"-1\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
+        const string invalidCoordinate = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"-1\",\"TargetY\":\"9\",\"flipFarmer\":\"True\",\"npcOnly\":\"False\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(invalidCoordinate, current, "warp:12,34#0"),
             "negative warp destination coordinates are rejected");
 
-        const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
+        const string missingFlag = "{\"$type\":\"StardewValley.Warp\",\"x\":\"12\",\"y\":\"34\",\"X\":\"12\",\"Y\":\"34\",\"TargetName\":\"VolcanoDungeon1\",\"TargetX\":\"8\",\"TargetY\":\"9\",\"flipFarmer\":\"True\"}";
         AssertThrows<InvalidDataException>(() => DungeonWarpPayloadDelta.Preflight(missingFlag, current, "warp:12,34#0"),
             "incomplete warp payloads are rejected");
     }
