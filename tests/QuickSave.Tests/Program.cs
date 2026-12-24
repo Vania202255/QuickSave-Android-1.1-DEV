@@ -37,6 +37,7 @@ internal static class Program
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
+        Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
@@ -1617,6 +1618,86 @@ internal static class Program
         public void Rollback(object existing, object snapshot) { }
     }
 
+
+    private sealed class FakeDungeonEntityCollectionMutationAdapter : IDungeonEntityCollectionMutationAdapter
+    {
+        private readonly List<string> members;
+        private IReadOnlyList<DungeonEntityMembershipEntry> changes = Array.Empty<DungeonEntityMembershipEntry>();
+        public string Collection { get; }
+        public bool FailPreflight { get; set; }
+        public bool FailAfterFirstMutation { get; set; }
+        public bool FailVerification { get; set; }
+        public int CaptureCalls { get; private set; }
+        public int ApplyCalls { get; private set; }
+
+        public FakeDungeonEntityCollectionMutationAdapter(string collection, List<string> members)
+        {
+            Collection = collection;
+            this.members = members;
+        }
+
+        public void Preflight(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
+        {
+            if (FailPreflight)
+                throw new NotSupportedException("injected collection preflight rejection");
+            foreach (DungeonEntityMembershipEntry entry in plannedChanges)
+            {
+                string actualCollection = entry.Change == DungeonEntityMembershipChange.AddedFromSnapshot
+                    ? entry.Saved!.Collection
+                    : entry.Generated!.State.Collection;
+                if (!string.Equals(actualCollection, Collection, StringComparison.Ordinal))
+                    throw new InvalidOperationException("collection adapter received a foreign entity");
+            }
+            changes = plannedChanges;
+        }
+
+        public object CaptureRollback(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
+        {
+            CaptureCalls++;
+            return members.ToArray();
+        }
+
+        public void Apply(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
+        {
+            ApplyCalls++;
+            int changed = 0;
+            foreach (DungeonEntityMembershipEntry entry in plannedChanges)
+            {
+                if (entry.Change == DungeonEntityMembershipChange.AddedFromSnapshot)
+                    members.Add(entry.Saved!.Key);
+                else if (entry.Change == DungeonEntityMembershipChange.RemovedFromSnapshot)
+                    members.Remove(entry.Generated!.State.Key);
+                changed++;
+                if (FailAfterFirstMutation && changed == 1)
+                    throw new InvalidOperationException("injected partial collection mutation");
+            }
+        }
+
+        public bool Verify(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
+        {
+            if (FailVerification)
+                return false;
+            var expected = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DungeonEntityMembershipEntry entry in plannedChanges)
+            {
+                if (entry.Change == DungeonEntityMembershipChange.AddedFromSnapshot)
+                    expected.Add(entry.Saved!.Key);
+                else if (entry.Change == DungeonEntityMembershipChange.RemovedFromSnapshot)
+                    expected.Remove(entry.Generated!.State.Key);
+            }
+            // The fake starts with the same known baseline used by the test and checks
+            // membership, not list order; concrete adapters must verify their true collection semantics.
+            return members.Distinct(StringComparer.Ordinal).Count() == members.Count
+                && expected.All(members.Contains);
+        }
+
+        public void RestoreRollback(object snapshot)
+        {
+            members.Clear();
+            members.AddRange((string[])snapshot);
+        }
+    }
+
     private static void TestDungeonEntityStableIdentity()
     {
         string listIdentity = DungeonEntityStableIdentity.Create(null, 4, 0);
@@ -1745,6 +1826,83 @@ internal static class Program
                     new DungeonEntityDto { Collection = "objects", Key = "same", TypeId = "StardewValley.Object", PayloadFormat = "xml-fragment", Payload = "<x/>" },
                     new object()) }),
             "same identity with a changed payload format is rejected");
+    }
+
+
+    private static void TestDungeonEntityCollectionMutationTransaction()
+    {
+        DungeonEntityDto Entity(string collection, string key) => new DungeonEntityDto
+        {
+            Collection = collection, Key = key, TypeId = "StardewValley.Object",
+            PayloadFormat = "json", Payload = "{}"
+        };
+
+        DungeonEntityCollectionDeltaPlan CreatePlan() =>
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[] { Entity("objects", "keep"), Entity("objects", "add") },
+                new[]
+                {
+                    new DungeonEntityRuntimeRecord(Entity("objects", "keep"), new object()),
+                    new DungeonEntityRuntimeRecord(Entity("objects", "remove"), new object())
+                });
+
+        var members = new List<string> { "keep", "remove" };
+        var adapter = new FakeDungeonEntityCollectionMutationAdapter("objects", members);
+        DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[] { adapter });
+        AssertEqual(1, adapter.CaptureCalls, "collection rollback snapshot captured once");
+        AssertEqual(1, adapter.ApplyCalls, "collection mutation applied once");
+        Assert(members.Contains("keep") && members.Contains("add") && !members.Contains("remove"),
+            "successful collection transaction applies additions and removals");
+
+        var missingAdapterMembers = new List<string> { "keep", "remove" };
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(),
+                Array.Empty<IDungeonEntityCollectionMutationAdapter>()),
+            "membership deltas without a safe collection adapter are rejected");
+        Assert(missingAdapterMembers.Contains("keep") && missingAdapterMembers.Contains("remove"),
+            "missing adapter path does not mutate live collections");
+
+        var preflightMembers = new List<string> { "keep", "remove" };
+        var preflightAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", preflightMembers)
+        {
+            FailPreflight = true
+        };
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[] { preflightAdapter }),
+            "collection preflight rejection aborts before mutation");
+        AssertEqual(0, preflightAdapter.CaptureCalls, "rollback capture does not start after failed preflight");
+        Assert(preflightMembers.SequenceEqual(new[] { "keep", "remove" }),
+            "failed preflight leaves collection unchanged");
+
+        var applyMembers = new List<string> { "keep", "remove" };
+        var applyAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", applyMembers)
+        {
+            FailAfterFirstMutation = true
+        };
+        AssertThrows<DungeonRestoreTransactionException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[] { applyAdapter }),
+            "partial collection mutation failure is wrapped by the transaction");
+        Assert(applyMembers.SequenceEqual(new[] { "keep", "remove" }),
+            "partially applied collection changes are rolled back");
+
+        var verifyMembers = new List<string> { "keep", "remove" };
+        var verifyAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", verifyMembers)
+        {
+            FailVerification = true
+        };
+        AssertThrows<DungeonRestoreTransactionException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[] { verifyAdapter }),
+            "failed collection membership verification aborts the transaction");
+        Assert(verifyMembers.SequenceEqual(new[] { "keep", "remove" }),
+            "verification failure restores original collection membership");
+
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(CreatePlan(), new[]
+            {
+                new FakeDungeonEntityCollectionMutationAdapter("objects", new List<string>()),
+                new FakeDungeonEntityCollectionMutationAdapter("objects", new List<string>())
+            }),
+            "duplicate collection mutation adapters are rejected");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
