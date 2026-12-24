@@ -132,7 +132,7 @@ internal static class DynamicLocationSnapshot
                 new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
                 new DungeonExactPassThroughEntityAdapter("interiorDoors", typeof(bool)),
                 new DungeonExactPassThroughEntityAdapter("warps", typeof(StardewValley.Warp)),
-                new DungeonExactPassThroughEntityAdapter("resourceClumps", typeof(StardewValley.TerrainFeatures.ResourceClump)),
+                new DungeonResourceClumpRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Grass)),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
                 new DungeonDwarfGatePassThroughAdapter()
