@@ -43,7 +43,7 @@ internal static class DungeonStateCapture
         "Health", "MaxHealth", "health", "StunTime", "FacingDirection", "facingDirection",
         "isSpawnedObject", "MinutesUntilReady", "minutesUntilReady", "readyForHarvest",
         "growthStage", "daysUntilMature", "daysOfGrowth", "flipped", "showNextIndex",
-        "size", "datePlanted", "tileSheetOffset", "townBush", "inPot", "drawShadow",
+        "size", "datePlanted", "tileSheetOffset", "townBush", "greenhouseBush", "overrideSeason", "sourceRect", "inPot", "drawShadow",
         "whichFloor", "netName", "triggeredOpen", "opened", "pressedSwitches", "gateIndex",
         "tilePosition", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
         "isHardModeMonster", "isPrismatic", "wasKilled", "isInvincible", "resilience",
@@ -435,6 +435,8 @@ internal static class DungeonStateCapture
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
                 bool isSemanticWarp = string.Equals(collectionName, "warps", StringComparison.Ordinal)
                     && target.GetType() == typeof(StardewValley.Warp);
+                bool isSemanticBush = string.Equals(collectionName, "largeTerrainFeatures", StringComparison.Ordinal)
+                    && target.GetType() == typeof(StardewValley.TerrainFeatures.Bush);
                 string? keyText = ToInvariantString(key);
                 if (isSemanticWarp)
                 {
@@ -442,6 +444,12 @@ internal static class DungeonStateCapture
                     // Destination fields are mutable payload and must not participate in the key.
                     keyText = "warp:" + ReadInt(target, "X").ToString(CultureInfo.InvariantCulture)
                         + "," + ReadInt(target, "Y").ToString(CultureInfo.InvariantCulture);
+                }
+                else if (isSemanticBush)
+                {
+                    // Bush is list-backed; its tilePosition is stable while health is mutable.
+                    keyText = "bush:" + tileX.ToString(CultureInfo.InvariantCulture)
+                        + "," + tileY.ToString(CultureInfo.InvariantCulture);
                 }
                 string payloadJson = CaptureEntityPayloadJson(target);
                 int duplicateOrdinal = 0;
@@ -452,7 +460,9 @@ internal static class DungeonStateCapture
                 }
                 string stableIdentity = isSemanticWarp
                     ? DungeonEntityStableIdentity.CreateWarp(tileX, tileY, duplicateOrdinal)
-                    : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
+                    : isSemanticBush
+                        ? DungeonEntityStableIdentity.CreateBush(tileX, tileY, duplicateOrdinal)
+                        : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
                 {
