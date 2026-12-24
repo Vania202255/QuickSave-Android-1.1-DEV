@@ -1,7 +1,7 @@
 name: Stardew Mod Diagnostics build
 on:
   push:
-    branches: [stardew-mod-diagnostics, stardew-mod-diagnostics-v1.1, stardew-mod-diagnostics-v1.2, stardew-mod-diagnostics-v1.3, stardew-mod-diagnostics-v1.3.1, stardew-mod-diagnostics-v1.3.2, stardew-mod-diagnostics-v1.4-quicksave-forensics]
+    branches: [stardew-mod-diagnostics, stardew-mod-diagnostics-v1.1, stardew-mod-diagnostics-v1.2, stardew-mod-diagnostics-v1.3, stardew-mod-diagnostics-v1.3.1, stardew-mod-diagnostics-v1.3.2, stardew-mod-diagnostics-v1.4-quicksave-forensics, stardew-mod-diagnostics-v1.4.1-terminal-correlation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,23 +41,23 @@ jobs:
           cp StardewModDiagnostics/bin/Release/StardewModDiagnostics.dll out/StardewModDiagnostics/
           cp StardewModDiagnostics/manifest.json out/StardewModDiagnostics/
           cp StardewModDiagnostics/README_RU.md out/StardewModDiagnostics/
-          (cd out && zip -qr StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip StardewModDiagnostics)
-          sha256sum out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip > out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip.sha256
+          (cd out && zip -qr StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip StardewModDiagnostics)
+          sha256sum out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip > out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip.sha256
       - name: Verify installable ZIP
         run: |
           set -euo pipefail
-          unzip -t out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip
+          unzip -t out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip
           python3 - <<'PY'
           import json, zipfile
-          path = "out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip"
+          path = "out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip"
           with zipfile.ZipFile(path) as archive:
               manifest = json.loads(archive.read("StardewModDiagnostics/manifest.json"))
-              assert manifest["Version"] == "1.4.0-alpha.1", manifest
+              assert manifest["Version"] == "1.4.1-alpha.1", manifest
               assert manifest["UniqueID"] == "DLX.StardewModDiagnostics", manifest
               assert "StardewModDiagnostics/StardewModDiagnostics.dll" in archive.namelist()
               assert len(archive.read("StardewModDiagnostics/StardewModDiagnostics.dll")) > 10000
           PY
-          sha256sum -c out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip.sha256
+          sha256sum -c out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip.sha256
           python3 - <<'PY'
           from pathlib import Path
           entry = Path("StardewModDiagnostics/src/ModEntry.cs").read_text()
@@ -75,15 +75,19 @@ jobs:
           assert "CaptureSection" in entry and "OnOneSecondUpdateTicked" in entry
           assert "quickSaveEvidence" in trace
           assert "stardewdiag_report" in entry
+          assert "pendingReportOperation" in quicksave
+          assert "HasTerminalQuickSaveLogEntry(DateTime afterUtc, string operation)" in quicksave
+          assert 'new[] { "SAVE OK", "SAVE FAILED" }' in quicksave
+          assert 'new[] { "LOAD OK", "LOAD PARTIAL", "LOAD FAILED", "load attempt finished" }' in quicksave
           for marker in ["DUNGEON_DTO", "DUNGEON_FLOOR", "ENTITY |", "TILE_DELTA |", "HashText", "FTM_PAYLOAD", "16 MiB safety limit"]:
               assert marker in quicksave, marker
           print("QuickSave forensic integration checks passed")
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: StardewModDiagnostics_1.4.0-alpha.1_INSTALL
+          name: StardewModDiagnostics_1.4.1-alpha.1_INSTALL
           path: |
-            out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip
-            out/StardewModDiagnostics_1.4.0-alpha.1_INSTALL.zip.sha256
+            out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip
+            out/StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip.sha256
           retention-days: 14
           if-no-files-found: error
