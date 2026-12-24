@@ -49,10 +49,17 @@ internal static class DynamicLocationSnapshot
     }
 
     /// <summary>
-    /// The DTO save path remains fail-closed until entity and scalar restore coverage is complete.
+    /// Capture generated dungeon floors into the versioned sidecar. Capture/serialization is
+    /// independent from runtime restore coverage: the load path reconstructs vanilla floors,
+    /// preflights every entity/scalar delta, and applies only registered transactional adapters.
+    /// Unsupported state is reported as LOAD PARTIAL before any dungeon mutation, never treated
+    /// as successfully restored.
     /// </summary>
     public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations)
     {
+        if (liveLocations == null)
+            throw new ArgumentNullException(nameof(liveLocations));
+
         List<GameLocation> generated = liveLocations.Where(IsGeneratedLocation).ToList();
         if (generated.Count == 0)
             return Array.Empty<byte>();
@@ -61,17 +68,16 @@ internal static class DynamicLocationSnapshot
         byte[] dtoBytes = document.Serialize();
         int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
         int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
-        ModLog.Info("Generated dungeon DTO capture completed in read-only mode: floors="
+        string entityTypes = DungeonEntityCoverageReport.DescribeEntityTypes(
+            document.Floors.SelectMany(floor => floor.Collections));
+        ModLog.Info("Generated dungeon DTO sidecar serialized: floors="
             + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", tiles=" + tileRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", entities=" + entityRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", entityTypes=[" + DungeonEntityCoverageReport.DescribeEntityTypes(
-                document.Floors.SelectMany(floor => floor.Collections)) + "]"
+            + ", entityTypes=[" + entityTypes + "]"
             + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", restore=INCOMPLETE_COVERAGE.");
-        throw new NotSupportedException(
-            "Generated dungeon DTO was captured and validated, but its entity and scalar restore coverage is incomplete. " +
-            "The snapshot is deliberately rejected to prevent a QuickLoad that could silently lose unsupported floor state.");
+            + ", restore=TRANSACTIONAL_PREFLIGHT_ON_LOAD.");
+        return dtoBytes;
     }
 
     /// <summary>
