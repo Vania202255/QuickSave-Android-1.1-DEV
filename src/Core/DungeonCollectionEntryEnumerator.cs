@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Reflection;
 
 namespace QuickSave.Core;
 
@@ -17,12 +18,14 @@ internal static class DungeonCollectionEntryEnumerator
         if (string.IsNullOrWhiteSpace(identity))
             throw new ArgumentException("Collection identity is required.", nameof(identity));
 
-        object? pairs = DungeonReflection.ReadMember(collection, "Pairs");
-        if (pairs != null)
+        PropertyInfo? pairsProperty = collection.GetType().GetProperty(
+            "Pairs", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (pairsProperty != null)
         {
+            object? pairs = DungeonReflection.ReadMember(collection, "Pairs");
             if (pairs is IEnumerable pairEntries)
                 return pairEntries;
-            throw new InvalidOperationException("Dungeon collection Pairs view is not enumerable: " + identity);
+            throw new InvalidOperationException("Dungeon collection Pairs view is unavailable or not enumerable: " + identity);
         }
 
         if (collection is IEnumerable entries)
