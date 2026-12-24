@@ -102,6 +102,8 @@ internal static class DynamicLocationSnapshot
                 throw new InvalidDataException("generated dungeon DTO floor identity does not match its kind: " + floor.Name);
             if (string.IsNullOrWhiteSpace(floor.MapPath) || floor.MapWidth <= 0 || floor.MapHeight <= 0)
                 throw new InvalidDataException("generated dungeon DTO has incomplete map identity: " + floor.Name);
+            if (floor.Kind == "mine" && floor.MineRandomState == null)
+                throw new InvalidDataException("generated mine DTO is missing its consumed Random state: " + floor.Name);
         }
 
         List<DungeonFloorDto> orderedFloors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
@@ -159,11 +161,37 @@ internal static class DynamicLocationSnapshot
                 DungeonXTileRestoreAdapter.Preflight(target.Location, target.Saved);
             var rollback = targets.Select(target =>
                 DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
+            var mineRandomRollback = targets
+                .Where(target => target.Location is MineShaft)
+                .Select(target =>
+                {
+                    object? randomValue = DungeonReflection.ReadMember(target.Location, "mineRandom");
+                    if (randomValue is not Random random)
+                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
+                    return (Random: random, State: DungeonRandomStateAdapter.Capture(random));
+                }).ToArray();
 
             try
             {
                 foreach (var target in targets)
                     DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+
+                // Restore the saved per-floor mine RNG stream after the vanilla factory
+                // has consumed its own generation draws. Future mining/spawn decisions
+                // must continue from the exact snapshot state, not the factory's new stream.
+                foreach (var target in targets)
+                {
+                    if (target.Location is not MineShaft mine)
+                        continue;
+                    DungeonRandomStateDto savedRandom = target.Saved.MineRandomState
+                        ?? throw new InvalidDataException("Saved mine Random state is missing: " + target.Saved.Name);
+                    object? randomValue = DungeonReflection.ReadMember(mine, "mineRandom");
+                    if (randomValue is not Random random)
+                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
+                    DungeonRandomStateAdapter.Restore(random, savedRandom);
+                    if (!DungeonRandomStateAdapter.Verify(random, savedRandom))
+                        throw new InvalidOperationException("Mine Random state verification failed: " + target.Saved.Name);
+                }
 
                 // Keep post-apply validation and result capture inside the rollback scope.
                 // A failure after the final tile write must still restore every floor.
@@ -176,6 +204,11 @@ internal static class DynamicLocationSnapshot
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
+                for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
+                    catch (Exception randomRollbackError) { rollbackErrors.Add(randomRollbackError); }
+                }
                 for (int i = rollback.Length - 1; i >= 0; i--)
                 {
                     try { DungeonXTileRestoreAdapter.RestoreRollback(rollback[i]); }
