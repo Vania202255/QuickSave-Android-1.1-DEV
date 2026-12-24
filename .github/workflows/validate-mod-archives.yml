@@ -4,10 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'StardewValleyExpanded-master.zip.part*'
-      - 'Content Patcher 2.9.1-1915-2-9-1-1773542770.zip'
-      - 'FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip'
 
 permissions:
   contents: read
