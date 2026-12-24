@@ -33,7 +33,7 @@ internal static class DungeonXTileRestoreAdapter
         internal object? Before;
     }
 
-    private sealed class CellChange
+    internal sealed class CellChange
     {
         public object Layer { get; init; } = null!;
         public object Tiles { get; init; } = null!;
@@ -47,10 +47,10 @@ internal static class DungeonXTileRestoreAdapter
 
     internal sealed class PreparedRestore
     {
-        private readonly string floorName;
-        private readonly List<CellChange> changes;
+        internal readonly string floorName;
+        internal readonly List<CellChange> changes;
 
-        private PreparedRestore(string floorName, List<CellChange> changes)
+        internal PreparedRestore(string floorName, List<CellChange> changes)
         {
             this.floorName = floorName;
             this.changes = changes;
