@@ -2643,17 +2643,17 @@ internal static class Program
 
         string missingHealth = current.Replace(",\"health\":\"5.5\"", string.Empty, StringComparison.Ordinal);
         AssertThrows<InvalidDataException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(saved, missingHealth, "missing-health"),
+            DungeonResourceClumpPayloadDelta.Preflight(saved, missingHealth, "resourceClump:4,6:622:2x2#0"),
             "missing health must be rejected");
 
         string zeroHealth = saved.Replace("\"2.25\"", "\"0\"", StringComparison.Ordinal);
         AssertThrows<InvalidDataException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(zeroHealth, current, "zero-health"),
+            DungeonResourceClumpPayloadDelta.Preflight(zeroHealth, current, "resourceClump:4,6:622:2x2#0"),
             "destroyed clump health must be rejected");
 
         string infiniteHealth = saved.Replace("\"2.25\"", "\"Infinity\"", StringComparison.Ordinal);
         AssertThrows<InvalidDataException>(() =>
-            DungeonResourceClumpPayloadDelta.Preflight(infiniteHealth, current, "infinite-health"),
+            DungeonResourceClumpPayloadDelta.Preflight(infiniteHealth, current, "resourceClump:4,6:622:2x2#0"),
             "non-finite health must be rejected");
     }
 
