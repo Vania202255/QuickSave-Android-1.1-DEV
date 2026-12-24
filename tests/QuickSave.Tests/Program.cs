@@ -34,6 +34,7 @@ internal static class Program
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
+        Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
@@ -1666,6 +1667,40 @@ internal static class Program
                 new[] { new DungeonEntityRuntimeRecord(changed, runtime.Target) },
                 new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
             "payload deltas without an exact registered adapter must fail closed");
+    }
+
+    private static void TestDungeonObjectPayloadDelta()
+    {
+        const string saved = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        const string current = "{\"Stack\":\"1\",\"Quality\":\"0\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        DungeonObjectMutableValues values = DungeonObjectPayloadDelta.Preflight(saved, current, "10,12#0");
+        AssertEqual(4, values.Stack, "saved stack must be extracted");
+        AssertEqual(2, values.Quality, "saved quality must be extracted");
+
+        const string changedIdentity = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)766\",\"Name\":\"Stone\",\"modData\":[],\"tempData\":[]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(changedIdentity, current, "10,12#0"),
+            "item identity changes must not be treated as stack/quality deltas");
+
+        const string nested = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"heldObject\":{\"$type\":\"StardewValley.Object\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(nested, nested, "10,12#0"),
+            "nested held objects must remain unsupported");
+
+        const string tempData = "{\"Stack\":\"4\",\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\",\"tempData\":{\"custom\":\"value\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonObjectPayloadDelta.Preflight(tempData, tempData, "10,12#0"),
+            "non-empty tempData must remain unsupported");
+
+        const string invalidQuality = "{\"Stack\":\"4\",\"Quality\":\"5\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\"}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonObjectPayloadDelta.Preflight(invalidQuality, current, "10,12#0"),
+            "quality values above the supported range must be rejected");
+
+        const string missingStack = "{\"Quality\":\"2\",\"ItemId\":\"(O)390\",\"Name\":\"Stone\"}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonObjectPayloadDelta.Preflight(missingStack, current, "10,12#0"),
+            "missing mutable fields must be rejected");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
