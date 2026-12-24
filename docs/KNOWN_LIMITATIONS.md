@@ -15,7 +15,7 @@ Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT
 
 - Generated-floor DTOs use a versioned JSON sidecar contract, separate from the historical XML sidecar format. Generation build/verification checks DTO schema, save unique ID, game version, floor names and mine/volcano counts.
 - Historical XML sidecars retain a separate legacy validation path; new JSON DTO sidecars are never parsed as XML.
-- Dungeon DTO application is deferred from SMAPI `SaveAddedLocations` to `SaveLoadedLocations`. SMAPI documents the earlier stage as location instances added but saved location data not yet restored; applying at that earlier point would be overwritten by vanilla deserialization.
+- Dungeon DTO application is deferred from SMAPI `SaveAddedLocations` to `SaveLoadedLocations`. The saved floor is selected by the persisted `RuntimeState.LocationName`, not `Game1.currentLocation`: Stardew's load enumerator doesn't assign the new `Game1.currentLocation` until later than the `SaveLoadedLocations` stage. The post-load audit resolves exactly one target instance by its saved name from `Game1.locations`/the matching active cache, and ignores a stale pre-load `currentLocation` reference.
 - Active/previous generation transaction, integrity checks, staging ownership, rollback, FTM sidecar manifest and quarantine logic remain in the current source branch.
 - Unknown or incomplete restore data must remain fail-closed; do not convert a partial snapshot into a claimed full restore.
 
