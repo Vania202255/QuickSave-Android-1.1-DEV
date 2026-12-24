@@ -18,6 +18,20 @@ internal static class DungeonXTileRestoreAdapter
     private const string AnimatedTileName = "xTile.Tiles.AnimatedTile";
     private const string PropertyValueName = "xTile.ObjectModel.PropertyValue";
 
+    internal sealed class RollbackSnapshot
+    {
+        internal readonly List<CellSnapshot> Cells = new List<CellSnapshot>();
+    }
+
+    internal sealed class CellSnapshot
+    {
+        internal object Tiles = null!;
+        internal PropertyInfo Indexer = null!;
+        internal int X;
+        internal int Y;
+        internal object? Before;
+    }
+
     private sealed class CellChange
     {
         public object Layer { get; init; } = null!;
@@ -100,6 +114,74 @@ internal static class DungeonXTileRestoreAdapter
                 throw new AggregateException("xTile apply failed and one or more original map cells could not be restored.", new[] { applyError }.Concat(rollbackErrors));
             throw new InvalidOperationException("xTile tile-cell apply failed; all touched cells were restored.", applyError);
         }
+    }
+
+    /// <summary>Validate all tile replacements without changing the live map.</summary>
+    public static void Preflight(StardewValley.GameLocation location, DungeonFloorDto saved)
+    {
+        if (location == null) throw new ArgumentNullException(nameof(location));
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        DungeonMapCompatibilityResult compatibility = DungeonStateCapture.CompareWithRuntime(saved, location);
+        if (!compatibility.IsCompatible)
+            throw new InvalidOperationException("Generated floor map is incompatible with saved tile DTO: "
+                + string.Join("; ", compatibility.Mismatches.Take(12)));
+
+        object map = DungeonReflection.ReadMember(location, "Map")
+            ?? throw new InvalidOperationException("Generated floor map is unavailable: " + saved.Name);
+        var layers = IndexById(DungeonReflection.ReadMember(map, "Layers"), "layer");
+        var sheets = IndexById(DungeonReflection.ReadMember(map, "TileSheets"), "tilesheet");
+        Assembly assembly = map.GetType().Assembly;
+        Type staticType = assembly.GetType(StaticTileName, throwOnError: true)!;
+        Type animatedType = assembly.GetType(AnimatedTileName, throwOnError: true)!;
+        Type propertyValueType = assembly.GetType(PropertyValueName, throwOnError: true)!;
+        foreach (DungeonTileDeltaDto delta in saved.TileDeltas)
+        {
+            if (!layers.TryGetValue(delta.Layer, out object? layer))
+                throw new InvalidDataException("Saved tile references missing layer: " + delta.Layer);
+            object tiles = DungeonReflection.ReadMember(layer, "Tiles")
+                ?? throw new InvalidOperationException("xTile layer has no tile array: " + delta.Layer);
+            _ = FindCellIndexer(tiles.GetType()).GetValue(tiles, new object[] { delta.X, delta.Y });
+            if (!delta.Removed)
+                _ = BuildTile(delta, layer, sheets, staticType, animatedType, propertyValueType);
+        }
+    }
+
+    /// <summary>Capture original cell references for a multi-floor transaction before any apply.</summary>
+    public static RollbackSnapshot CaptureRollback(StardewValley.GameLocation location, DungeonFloorDto saved)
+    {
+        if (location == null) throw new ArgumentNullException(nameof(location));
+        if (saved == null) throw new ArgumentNullException(nameof(saved));
+        object map = DungeonReflection.ReadMember(location, "Map")
+            ?? throw new InvalidOperationException("Generated floor map is unavailable: " + saved.Name);
+        var layers = IndexById(DungeonReflection.ReadMember(map, "Layers"), "layer");
+        var snapshot = new RollbackSnapshot();
+        foreach (DungeonTileDeltaDto delta in saved.TileDeltas)
+        {
+            object layer = layers[delta.Layer];
+            object tiles = DungeonReflection.ReadMember(layer, "Tiles")
+                ?? throw new InvalidOperationException("xTile layer has no tile array: " + delta.Layer);
+            PropertyInfo indexer = FindCellIndexer(tiles.GetType());
+            snapshot.Cells.Add(new CellSnapshot
+            {
+                Tiles = tiles, Indexer = indexer, X = delta.X, Y = delta.Y,
+                Before = indexer.GetValue(tiles, new object[] { delta.X, delta.Y })
+            });
+        }
+        return snapshot;
+    }
+
+    public static void RestoreRollback(RollbackSnapshot snapshot)
+    {
+        if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+        var errors = new List<Exception>();
+        for (int i = snapshot.Cells.Count - 1; i >= 0; i--)
+        {
+            CellSnapshot cell = snapshot.Cells[i];
+            try { cell.Indexer.SetValue(cell.Tiles, cell.Before, new object[] { cell.X, cell.Y }); }
+            catch (Exception ex) { errors.Add(ex); }
+        }
+        if (errors.Count > 0)
+            throw new AggregateException("One or more xTile map cells could not be rolled back.", errors);
     }
 
     private static object BuildTile(
