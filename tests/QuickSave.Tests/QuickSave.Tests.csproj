@@ -22,6 +22,7 @@
     <Compile Include="../../src/Core/DungeonStateDto.cs" Link="Core/DungeonStateDto.cs" />
     <Compile Include="../../src/Core/XTilePropertyValueCodec.cs" Link="Core/XTilePropertyValueCodec.cs" />
     <Compile Include="../../src/Core/DungeonReflection.cs" Link="Core/DungeonReflection.cs" />
+    <Compile Include="../../src/Core/DungeonRestoreTransaction.cs" Link="Core/DungeonRestoreTransaction.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
