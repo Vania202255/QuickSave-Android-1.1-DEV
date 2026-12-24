@@ -52,6 +52,7 @@ internal static class Program
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
         Run("xTile PropertyValue wrappers retain native CLR types", TestUnwrapXTilePropertyValue);
         Run("dungeon reflection reader fails closed on getter errors", TestDungeonReflectionReader);
+        Run("dungeon capture unwraps NetField values including null", TestDungeonNetFieldUnwrap);
                 Run("dungeon DTO rejects duplicate floors and invalid map deltas", TestDungeonStateDtoRejectsInvalidData);
         Run("dungeon DTO detects entity payload tampering", TestDungeonStateDtoPayloadTamper);
         Run("hashing known vector", TestHashing);
@@ -1487,6 +1488,24 @@ internal static class Program
         public string Broken => throw new InvalidOperationException("fixture getter failure");
         public string ReadHidden() => this.hidden;
     }
+    private static void TestDungeonNetFieldUnwrap()
+    {
+        var integer = new Netcode.NetField<int> { Value = 42 };
+        AssertEqual(42, DungeonReflection.UnwrapNetFieldValue(integer), "NetField integer Value is unwrapped");
+
+        var nullable = new Netcode.NetField<string?> { Value = null };
+        AssertEqual(null, DungeonReflection.UnwrapNetFieldValue(nullable), "a null NetField.Value remains null");
+
+        var ordinary = new OrdinaryValueFixture { Value = "keep-wrapper" };
+        Assert(ReferenceEquals(ordinary, DungeonReflection.UnwrapNetFieldValue(ordinary)),
+            "ordinary Value properties must not be mistaken for NetField wrappers");
+    }
+
+    private sealed class OrdinaryValueFixture
+    {
+        public string Value { get; set; } = string.Empty;
+    }
+
     private static void TestDungeonTileIndexPropertyKey()
     {
         Assert(
