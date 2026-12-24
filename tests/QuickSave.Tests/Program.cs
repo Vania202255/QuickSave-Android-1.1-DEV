@@ -1132,27 +1132,37 @@ internal static class Program
         Directory.CreateDirectory(mods);
         MakeFtmTree(mods, Slot);
 
+        // The real target setup has the FTM mod plus the SVE and Grandpa's Farm FTM packs.
+        FileOps.TryDeleteDirectory(Path.Combine(mods, "Packs", "MyPack"));
+
         string sve = Path.Combine(mods, "Stardew Valley Expanded", "[FTM] SVE");
         string grandpasFarm = Path.Combine(mods, "Stardew Valley Expanded", "[FTM] Grandpa's Farm");
+        string decoy = Path.Combine(mods, "UnrelatedMod");
         Directory.CreateDirectory(Path.Combine(sve, "data"));
         Directory.CreateDirectory(Path.Combine(grandpasFarm, "data"));
+        Directory.CreateDirectory(decoy);
         File.WriteAllText(Path.Combine(sve, "manifest.json"),
             "{\"Name\":\"SVE FTM pack\",\"UniqueID\":\"tester.SVE.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
         File.WriteAllText(Path.Combine(grandpasFarm, "manifest.json"),
             "{\"Name\":\"Grandpa's Farm FTM pack\",\"UniqueID\":\"tester.GrandpasFarm.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        File.WriteAllText(Path.Combine(decoy, "manifest.json"),
+            "{\"Name\":\"Unrelated mod\",\"UniqueID\":\"tester.Unrelated\",\"Dependencies\":[{\"UniqueID\":\"Esca.FarmTypeManager\"}]}");
         File.WriteAllText(Path.Combine(sve, "data", Slot + FtmSidecarStore.Suffix), "{\"sve\":\"saved\"}");
         File.WriteAllText(Path.Combine(grandpasFarm, "data", Slot + FtmSidecarStore.Suffix), "{\"grandpasFarm\":\"saved\"}");
 
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(3, owners.Count, "exactly the FTM mod and two target content packs are detected");
         Assert(owners.Contains("FarmTypeManager"), "FTM mod is detected");
         Assert(owners.Contains("Stardew Valley Expanded/[FTM] SVE"), "SVE FTM content pack is detected");
         Assert(owners.Contains("Stardew Valley Expanded/[FTM] Grandpa's Farm"), "Grandpa's Farm FTM content pack is detected");
+        Assert(!owners.Contains("UnrelatedMod"), "an unrelated dependency mentioning FTM is not misclassified");
 
         FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
-        AssertEqual(4, captured.Entries.Count, "FTM plus all three installed FTM content packs are captured");
+        AssertEqual(3, captured.Entries.Count, "FTM plus SVE and Grandpa's Farm sidecars are captured");
         Assert(captured.Entries.Any(entry => entry.Owner == "Stardew Valley Expanded/[FTM] SVE"), "SVE sidecar is included");
         Assert(captured.Entries.Any(entry => entry.Owner == "Stardew Valley Expanded/[FTM] Grandpa's Farm"), "Grandpa's Farm sidecar is included");
     }
+
 
     private static void TestFtmCaptureIgnoresTempStagingSidecars()
     {
