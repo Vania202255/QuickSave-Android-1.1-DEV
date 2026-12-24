@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using StardewValley;
 using StardewValley.Locations;
 
@@ -40,6 +41,21 @@ internal static class DungeonFactoryTransaction
             catch (Exception factoryError)
             {
                 var rollbackErrors = new List<Exception>();
+
+                // Newly-created floors own temporary xTile content managers. Remove their
+                // registrations and dispose those managers without calling gameplay cleanup
+                // (which could collect essential debris into the live farmer inventory).
+                MineShaft[] newMines = MineShaft.activeMines
+                    .Where(mine => !originalMines.Contains(mine)).ToArray();
+                VolcanoDungeon[] newVolcanoLevels = VolcanoDungeon.activeLevels
+                    .Where(level => !originalVolcanoLevels.Contains(level)).ToArray();
+                DungeonCacheDisposal.DisposeAndClear(newMines,
+                    mine => DisposeMapContent(mine, typeof(MineShaft)), () => { },
+                    error => rollbackErrors.Add(error));
+                DungeonCacheDisposal.DisposeAndClear(newVolcanoLevels,
+                    level => DisposeMapContent(level, typeof(VolcanoDungeon)), () => { },
+                    error => rollbackErrors.Add(error));
+
                 TryRestore(() => Replace(Game1.locations, originalLocations), rollbackErrors);
                 TryRestore(() => Replace(MineShaft.activeMines, originalMines), rollbackErrors);
                 TryRestore(() => Replace(VolcanoDungeon.activeLevels, originalVolcanoLevels), rollbackErrors);
@@ -66,6 +82,30 @@ internal static class DungeonFactoryTransaction
             // layout into later generation work.
             originalVolcanoSetPieces.Restore(VolcanoDungeon.setPieceAreas);
         }
+    }
+
+    private static void DisposeMapContent(object location, Type runtimeType)
+    {
+        FieldInfo? contentField = runtimeType.GetField("mapContent",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        if (contentField == null)
+            throw new MissingFieldException(runtimeType.FullName, "mapContent");
+
+        object? content = contentField.GetValue(location);
+        if (content is IDisposable disposable)
+        {
+            disposable.Dispose();
+            return;
+        }
+        if (content == null)
+            return;
+
+        MethodInfo? dispose = content.GetType().GetMethod("Dispose",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null, types: Type.EmptyTypes, modifiers: null);
+        if (dispose == null)
+            throw new MissingMethodException(content.GetType().FullName, "Dispose()");
+        dispose.Invoke(content, null);
     }
 
     private static void Replace<T>(IList<T> target, IReadOnlyList<T> snapshot)
