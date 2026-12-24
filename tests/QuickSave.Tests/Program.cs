@@ -36,6 +36,7 @@ internal static class Program
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
+        Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
@@ -1728,6 +1729,35 @@ internal static class Program
     private enum RootValueTestEnum
     {
         Sample
+    }
+
+    private static void TestDungeonHoeDirtPayloadDelta()
+    {
+        const string saved = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"-1\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        const string current = "{\"state\":\"0\",\"fertilizer\":\"\",\"nearWaterForPaddy\":\"-1\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        DungeonHoeDirtMutableValues values = DungeonHoeDirtPayloadDelta.Preflight(saved, current, "8,9#0");
+        AssertEqual(1, values.State, "saved HoeDirt state must be extracted");
+        AssertEqual("369", values.Fertilizer, "saved fertilizer ID must be extracted");
+
+        const string changedPaddy = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"2\",\"c\":\"255,255,255,255\",\"modData\":[]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(changedPaddy, current, "8,9#0"),
+            "paddy state changes must remain outside this adapter");
+
+        const string withCrop = "{\"state\":\"1\",\"fertilizer\":\"369\",\"nearWaterForPaddy\":\"-1\",\"crop\":{\"$type\":\"StardewValley.Crop\"}}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(withCrop, withCrop, "8,9#0"),
+            "HoeDirt with a crop must remain unsupported");
+
+        const string queued = "{\"state\":\"1\",\"fertilizer\":\"369\",\"queuedActions\":[{\"$type\":\"System.Action\"}]}";
+        AssertThrows<NotSupportedException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(queued, queued, "8,9#0"),
+            "queued actions must remain unsupported");
+
+        const string negative = "{\"state\":\"-1\",\"fertilizer\":\"369\"}";
+        AssertThrows<InvalidDataException>(() =>
+            DungeonHoeDirtPayloadDelta.Preflight(negative, negative, "8,9#0"),
+            "negative HoeDirt state must be rejected");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
