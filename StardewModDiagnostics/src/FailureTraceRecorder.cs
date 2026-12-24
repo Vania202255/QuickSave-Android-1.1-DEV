@@ -134,7 +134,7 @@ internal sealed class FailureTraceRecorder
             lock (this.gate) snapshot = new List<string>(this.trace);
 
             StringBuilder output = new();
-            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.3 — ADAPTIVE FAILURE TRACE");
+            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.3.2 — ADAPTIVE FAILURE TRACE");
             output.AppendLine("Trigger: " + reason);
             output.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
             output.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
