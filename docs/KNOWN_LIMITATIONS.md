@@ -4,10 +4,10 @@ Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT
 
 ## Blocking correctness gaps
 
-- **Generated dungeon save remains deliberately fail-closed.** `DungeonStateCapture` can produce and validate a DTO, but `DynamicLocationSnapshot.SerializeSidecar` still throws whenever generated mine/volcano floors are present. This prevents committing a snapshot which has not passed the full restore-coverage gate.
-- **Dungeon DTO restore is only partially implemented.** RestoreFromSidecar uses vanilla factories, preflights map/scalar/entity state, and transactionally applies supported map deltas, mine/volcano mutable state, mine RNG state, and narrow allow-listed entity payload deltas. Exact vanilla adapters now cover Warp destination/flags and InteriorDoor open state (with unchanged source/tile-reference checks and a pre-mutation guard against replacing a retained door tile), alongside existing object, HoeDirt, ResourceClump, Grass, Tree, BreakableContainer and DwarfGate handling. Unknown types, unsupported payload changes, collection-membership differences, or scalar differences are rejected before mutation. General entity creation/removal is not enabled in the live restore path.
+- **Dungeon snapshot scope is one floor only.** QuickSave now captures exactly `Game1.currentLocation` when it is a generated MineShaft or VolcanoDungeon. Other active/cached mine and volcano floors are excluded from the DTO and dungeon audit. A sidecar with zero or multiple floors, or a floor name that differs from the player's current floor, is rejected. QuickLoad invalidates only the selected saved floor's cache entry; other active floor instances are retained. This is a source-level scope guarantee, not yet an Android runtime proof.
+- **Single-floor DTO restore is only partially implemented.** RestoreFromSidecar recreates only the floor named by the one-floor sidecar, preflights map/scalar/entity state, and transactionally applies supported map deltas, mine/volcano mutable state, mine RNG state, and narrow allow-listed entity payload deltas. Exact vanilla adapters cover Warp destination/flags and InteriorDoor open state (with unchanged source/tile-reference checks and a pre-mutation guard against replacing a retained door tile), alongside existing object, HoeDirt, ResourceClump, Grass, Tree, BreakableContainer, Bush and DwarfGate handling. Unknown types, unsupported payload changes, collection-membership differences, or scalar differences are rejected before mutation. General entity creation/removal is not enabled in the live restore path.
 - **Full dungeon payload coverage is incomplete.** Chests and nested item/inventory graphs, characters/monsters and their network/AI state, furniture, debris, FruitTree/GiantCrop, SVE/FTM-specific entities, some pending events, tile transform semantics, and a base-map fingerprint are not fully implemented or runtime-verified. Dictionary capture now enumerates Stardew Pairs views and preserves exact InteriorDoor field references; this improves inventory accuracy but does not itself make unsupported types restorable.
-- **No Android runtime validation of this branch.** Latest CI at 95c474e9a7fe014cc35c9517ae88130fefdaf04a compiled with 0 warnings / 0 errors and passed 94 offline tests. This does not prove a live Stardew 1.6.15.3 / SMAPI Android 4.3.2.5 save/load round trip.
+- **No Android runtime validation of this branch.** The most recent confirmed pre-scope CI passed 99 offline tests; the current single-floor changes require a fresh green CI run and then a live Stardew 1.6.15.3 / SMAPI Android 4.3.2.5 round trip. The user's Android 16 storage access issue remains a device-test blocker.
 - **Factory rollback is bounded.** The factory transaction restores known game caches and RNG references, but cannot guarantee rollback of every arbitrary mod/world side effect triggered by factory generation.
 - **Exact target reference assemblies are required.** The GitHub workflow builds against the checked-in reference set and runs offline logic tests; device-side behavior remains unproven.
 
@@ -28,10 +28,10 @@ Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT
 
 ## Release gates
 
-1. Implement and test DTO restore for a single mine floor with a factory-created target map.
+1. Complete safe restore for exactly one current floor at a time (mine, Skull Cavern, or volcano), with no mutation of other cached floors.
 2. Add rollback DTO capture and prove rollback after an injected failure at each apply phase.
-3. Verify exact tile map state, doors/ladders/switches, objects, terrain, debris, monsters, player location/position and relevant modData.
-4. Extend to multiple mine floors, Skull Cavern and Volcano Dungeon.
+3. Verify exact tile map state, doors/ladders/switches, objects, terrain, debris, monsters, player location/position and relevant modData for the selected floor.
+4. Test switching floors between snapshots: each generation must contain only its own current-floor DTO and QuickLoad must target only that floor.
 5. Verify FTM/SVE/Grandpa's Farm and Content Patcher interactions on Android.
 6. Verify vanilla save remains untouched and ordinary saving after QuickLoad still targets the original save.
 7. Run the complete Android R1–R12 acceptance suite; publish only if all required cases pass or are explicitly documented as unsupported.
