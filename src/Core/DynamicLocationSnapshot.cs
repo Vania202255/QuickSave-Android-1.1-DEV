@@ -137,7 +137,7 @@ internal static class DynamicLocationSnapshot
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Tree)),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.CosmeticPlant)),
-                new DungeonExactPassThroughEntityAdapter("objects", typeof(StardewValley.Objects.BreakableContainer)),
+                new DungeonBreakableContainerRestoreAdapter(),
                 new DungeonDwarfGatePassThroughAdapter()
             });
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
