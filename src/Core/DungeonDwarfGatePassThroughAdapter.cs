@@ -98,8 +98,11 @@ internal sealed class DungeonDwarfGatePassThroughAdapter : IDungeonEntityRestore
         {
             object? incoming = ReadMember(pressEvent, "incomingEvents");
             object? outgoing = ReadMember(pressEvent, "outgoingEvents");
-            if (incoming == null || outgoing == null)
-                throw new NotSupportedException("DwarfGate press event queues are unavailable.");
+            object? interpolationWait = ReadMember(pressEvent, "InterpolationWait");
+            if (incoming == null || outgoing == null || interpolationWait == null)
+                throw new NotSupportedException("DwarfGate press event state is unavailable.");
+            if (Convert.ToBoolean(interpolationWait, CultureInfo.InvariantCulture))
+                throw new NotSupportedException("DwarfGate press event is waiting for interpolation.");
             incomingCount = Count(incoming);
             outgoingCount = Count(outgoing);
         }
