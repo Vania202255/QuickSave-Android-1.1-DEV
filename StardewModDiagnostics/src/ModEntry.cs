@@ -28,16 +28,19 @@ public sealed class ModEntry : Mod
     private readonly List<string> worldChangeDetails = new();
     private readonly DateTime startedUtc = DateTime.UtcNow;
     private LocationStateRecorder? locationRecorder;
+    private QuickSaveForensics? quickSaveForensics;
     private bool pendingAdaptiveReport;
     private DateTime lastAdaptiveReportUtc = DateTime.MinValue;
 
     public override void Entry(IModHelper helper)
     {
         this.Record("SMAPI mod Entry");
-        new FailureTraceRecorder(this.Helper, this.Monitor).Start();
+        this.quickSaveForensics = new QuickSaveForensics(this.Helper, this.Monitor, this.Record, this.WriteReport);
+        new FailureTraceRecorder(this.Helper, this.Monitor, this.quickSaveForensics.CaptureSection).Start();
         this.locationRecorder = new LocationStateRecorder(this.Helper);
         this.locationRecorder.Start();
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+        helper.ConsoleCommands.Add("stardewdiag_report", "Write a full Stardew Mod Diagnostics report including QuickSave evidence.", this.CommandReport);
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         helper.Events.GameLoop.Saving += this.OnSaving;
         helper.Events.GameLoop.Saved += this.OnSaved;
@@ -63,10 +66,20 @@ public sealed class ModEntry : Mod
         helper.Events.Multiplayer.ModMessageReceived += this.OnModMessageReceived;
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         AppDomain.CurrentDomain.ProcessExit += this.OnProcessExit;
-        this.Monitor.Log("Adaptive balanced diagnostics 1.3.2 recording started. No game, save, or other mod files will be changed.", LogLevel.Info);
+        this.Monitor.Log("Stardew Mod Diagnostics 1.4.0-alpha.1 started. QuickSave forensic integration is read-only.", LogLevel.Info);
     }
 
-    private void OnGameLaunched(object? s, GameLaunchedEventArgs e) => this.Record("GameLaunched");
+    private void OnGameLaunched(object? s, GameLaunchedEventArgs e)
+    {
+        this.Record("GameLaunched");
+        this.quickSaveForensics?.Start();
+    }
+
+    private void CommandReport(string command, string[] args)
+    {
+        this.WriteReport("manual-console-command");
+        this.Monitor.Log("A full diagnostic report was requested.", LogLevel.Info);
+    }
     private void OnSaveLoaded(object? s, SaveLoadedEventArgs e) => this.Record("SaveLoaded");
     private void OnSaving(object? s, SavingEventArgs e) => this.Record("Saving");
     private void OnSaved(object? s, SavedEventArgs e) { this.Record("Saved"); this.WriteReport("saved-event"); }
@@ -104,6 +117,7 @@ public sealed class ModEntry : Mod
         }
         if (writeAdaptive)
             this.WriteReport("adaptive-suspicious-change");
+        this.quickSaveForensics?.OnOneSecondUpdateTicked();
     }
 
     private void OnUpdateTicked(object? s, UpdateTickedEventArgs e)
@@ -386,8 +400,8 @@ public sealed class ModEntry : Mod
 
         try
         {
-            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.3.2 — BALANCED ADAPTIVE");
-            b.AppendLine("Collection mode: balanced background sampling + adaptive evidence capture on suspicious bursts.");
+            b.AppendLine("STARDEW MOD DIAGNOSTICS 1.4.0 — QUICKSAVE FORENSICS");
+            b.AppendLine("Collection mode: balanced/adaptive SMAPI capture plus QuickSave API lifecycle, internal logs, config, generation metadata, storage inventory, FTM sidecar manifest and dungeon DTO evidence.");
             b.AppendLine("Adaptive thresholds are heuristics, not proof of a mod fault; legitimate mass spawns may trigger them.");
             b.AppendLine("Report trigger: " + reason);
             b.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
@@ -413,6 +427,8 @@ public sealed class ModEntry : Mod
                     b.AppendLine("  DEP | " + dep.UniqueID + " | required=" + dep.IsRequired + " | minimum=" + dep.MinimumVersion);
             }
 
+            b.AppendLine();
+            b.AppendLine(this.quickSaveForensics?.CaptureSection() ?? "QuickSave forensic collector unavailable.");
             b.AppendLine();
             b.AppendLine("=== EVENT COUNTS ===");
             foreach (var item in counterSnapshot.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
