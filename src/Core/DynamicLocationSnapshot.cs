@@ -128,15 +128,27 @@ internal static class DynamicLocationSnapshot
                 entityRegistry.ValidateAll(target.Saved.Collections);
 
             // Factory output may contain incidental generated entities even when the DTO
-            // has none. Capture and compare counts before applying map deltas.
-            DungeonStateDocument factoryState = DungeonStateCapture.Capture(targets.Select(target => target.Location));
-            var factoryFloors = factoryState.Floors.ToDictionary(floor => floor.Name, StringComparer.Ordinal);
+            // has none. Compare each persisted collection count and scalar before map writes.
+            List<DungeonLocationState> factoryStates = DungeonLocationState.Capture(targets.Select(target => target.Location));
+            var factoryByName = factoryStates.ToDictionary(state => state.LocationName, StringComparer.Ordinal);
             foreach (var target in targets)
             {
-                DungeonFloorDto generated = factoryFloors[target.Saved.Name];
-                if (generated.Collections.Count != target.Saved.Collections.Count)
-                    throw new InvalidOperationException("Factory-generated entity count differs from saved DTO at "
-                        + target.Saved.Name + "; entity adapter coverage is required before restore.");
+                DungeonLocationState generated = factoryByName[target.Saved.Name];
+                var savedCounts = target.Saved.Collections.GroupBy(entity => entity.Collection, StringComparer.Ordinal)
+                    .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+                foreach (KeyValuePair<string, int> count in generated.Counts)
+                {
+                    savedCounts.TryGetValue(count.Key, out int savedCount);
+                    if (count.Value != savedCount)
+                        throw new InvalidOperationException("Factory-generated entity count differs from saved DTO at "
+                            + target.Saved.Name + "/" + count.Key + ": saved=" + savedCount + ", factory=" + count.Value
+                            + "; entity adapter coverage is required before restore.");
+                }
+                IReadOnlyList<string> scalarMismatches = DungeonStateCapture.CompareScalarsWithRuntime(target.Saved, target.Location);
+                if (scalarMismatches.Count > 0)
+                    throw new InvalidOperationException("Factory-generated floor scalars differ from saved DTO at "
+                        + target.Saved.Name + ": " + string.Join(",", scalarMismatches.Take(12))
+                        + "; scalar restore adapters are required before restore.");
             }
 
             // Preflight every floor and capture every rollback cell before the first map write.
