@@ -26,8 +26,9 @@ internal sealed class DungeonMineMutableStateData
 }
 
 /// <summary>
-/// Strict parser for the small set of MineShaft runtime pointers/counters which can
-/// change without changing entity membership: remaining stones and ladder/elevator tiles.
+/// Strict parser for the MineShaft runtime pointers/counters and spawn guards which can
+/// change without changing entity membership: remaining stones, ladder/elevator tiles,
+/// ladder/ghost spawn guards, and the dark-area flag.
 /// </summary>
 internal static class DungeonMineMutableStateCodec
 {

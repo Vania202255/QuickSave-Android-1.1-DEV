@@ -6,8 +6,9 @@ using StardewValley.Locations;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Narrow MineShaft scalar adapter for remaining stone count and ladder/elevator tile
-/// pointers. It never changes generated room flags, pending events, lighting or RNG.
+/// Transactional MineShaft scalar adapter for remaining stones, ladder/elevator pointers,
+/// ladder/ghost spawn guards, and the dark-area flag. Pending events, fog effects and RNG
+/// remain factory-validated and are not mutated by this adapter.
 /// </summary>
 internal static class DungeonMineMutableStateRestoreAdapter
 {
