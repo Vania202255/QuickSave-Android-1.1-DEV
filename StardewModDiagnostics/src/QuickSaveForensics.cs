@@ -545,9 +545,9 @@ internal sealed class QuickSaveForensics
                 return;
             }
             b.AppendLine("DUNGEON_DTO | fileBytes=" + info.Length);
-            if (info.Length > 32L * 1024L * 1024L)
+            if (info.Length > 16L * 1024L * 1024L)
             {
-                b.AppendLine("DUNGEON_DTO | parse skipped: file exceeds 32 MiB safety limit");
+                b.AppendLine("DUNGEON_DTO | parse skipped: file exceeds 16 MiB safety limit");
                 return;
             }
 
@@ -577,9 +577,9 @@ internal sealed class QuickSaveForensics
             int floorIndex = 0;
             foreach (JsonElement floor in floors.EnumerateArray())
             {
-                if (floorIndex >= 80)
+                if (floorIndex >= 60)
                 {
-                    b.AppendLine("DUNGEON_DTO | floor details truncated at 80");
+                    b.AppendLine("DUNGEON_DTO | floor details truncated at 60");
                     break;
                 }
 
@@ -611,9 +611,9 @@ internal sealed class QuickSaveForensics
                     int entityIndex = 0;
                     foreach (JsonElement entity in collections.EnumerateArray())
                     {
-                        if (entityIndex >= 240)
+                        if (entityIndex >= 120)
                         {
-                            b.AppendLine("DUNGEON_ENTITIES | details truncated at 240 per floor");
+                            b.AppendLine("DUNGEON_ENTITIES | details truncated at 120 per floor");
                             break;
                         }
 
@@ -642,9 +642,9 @@ internal sealed class QuickSaveForensics
                     int tileIndex = 0;
                     foreach (JsonElement tile in tileDeltas.EnumerateArray())
                     {
-                        if (tileIndex >= 160)
+                        if (tileIndex >= 100)
                         {
-                            b.AppendLine("DUNGEON_TILE_DELTAS | details truncated at 160 per floor");
+                            b.AppendLine("DUNGEON_TILE_DELTAS | details truncated at 100 per floor");
                             break;
                         }
 
@@ -695,7 +695,7 @@ internal sealed class QuickSaveForensics
                 b.AppendLine(label + " | details truncated at " + limit);
                 break;
             }
-            b.AppendLine(label + " | " + Clean(describe(item)));
+            b.AppendLine(label + " | " + CleanBounded(describe(item), 500));
         }
     }
 
@@ -713,7 +713,7 @@ internal sealed class QuickSaveForensics
                 break;
             }
             string value = item.Value.ValueKind == JsonValueKind.String ? item.Value.GetString() ?? "<null>" : item.Value.ToString();
-            b.AppendLine(label + " | " + Clean(item.Name) + "=" + Clean(value));
+            b.AppendLine(label + " | " + CleanBounded(item.Name, 180) + "=" + CleanBounded(value, 500));
         }
     }
 
@@ -961,5 +961,11 @@ internal sealed class QuickSaveForensics
 
     private static string Clean(string value)
         => value.Replace("\r", " ").Replace("\n", " ").Replace("|", "/");
+
+    private static string CleanBounded(string value, int maxLength)
+    {
+        string clean = Clean(value);
+        return clean.Length <= maxLength ? clean : clean.Substring(0, maxLength) + "[truncated]";
+    }
 
 }
