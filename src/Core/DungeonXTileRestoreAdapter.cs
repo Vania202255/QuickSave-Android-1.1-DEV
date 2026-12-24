@@ -189,6 +189,24 @@ internal static class DungeonXTileRestoreAdapter
         return snapshot;
     }
 
+    public static RollbackSnapshot CaptureRollback(PreparedRestore prepared)
+    {
+        if (prepared == null) throw new ArgumentNullException(nameof(prepared));
+        var snapshot = new RollbackSnapshot();
+        foreach (CellChange change in prepared.changes)
+        {
+            snapshot.Cells.Add(new CellSnapshot
+            {
+                Tiles = change.Tiles,
+                Indexer = change.Indexer,
+                X = change.X,
+                Y = change.Y,
+                Before = change.Before
+            });
+        }
+        return snapshot;
+    }
+
     public static void RestoreRollback(RollbackSnapshot snapshot)
     {
         if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
