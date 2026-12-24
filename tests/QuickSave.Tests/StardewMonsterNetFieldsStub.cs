@@ -60,6 +60,7 @@ namespace Netcode
         private Delegate? fieldChangeVisibleEvent;
         public T Value { get; set; } = default!;
         public void AddVisibleHandler(Delegate handler) => fieldChangeVisibleEvent = Delegate.Combine(fieldChangeVisibleEvent, handler);
+        public void AddHiddenHandler(Delegate handler) => fieldChangeEvent = Delegate.Combine(fieldChangeEvent, handler);
     }
 
     internal abstract class NetRefBase<T, TSelf> : NetFieldBase<T, TSelf>
