@@ -22,8 +22,8 @@ internal sealed class DungeonMonsterHealthRestoreAdapter : IDungeonEntityRestore
 
     public string Collection => "characters";
     public string RuntimeTypeId => runtimeType.AssemblyQualifiedName
-    public bool AllowsListIndexPayloadDelta => true;
         ?? throw new InvalidOperationException("Monster subtype has no assembly-qualified type identity.");
+    public bool AllowsListIndexPayloadDelta => true;
 
     public void Preflight(object existing, DungeonEntityDto saved)
     {
