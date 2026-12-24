@@ -67,7 +67,7 @@ jobs:
             cat "$f" >> merged/abc.smapi.gameloader
             echo "Verified $f"
           done
-          expected_total=427178181
+          expected_total=444863013
           actual_total=$(stat -c %s merged/abc.smapi.gameloader)
           test "$actual_total" = "$expected_total"
           sha256sum merged/abc.smapi.gameloader | tee merged/SHA256SUMS.txt
