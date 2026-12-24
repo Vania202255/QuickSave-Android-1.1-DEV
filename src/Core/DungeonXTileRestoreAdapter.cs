@@ -319,7 +319,15 @@ internal static class DungeonXTileRestoreAdapter
             if (entry == null) continue;
             string? key = Convert.ToString(DungeonReflection.ReadMember(entry, "Key"), CultureInfo.InvariantCulture);
             object? value = XTilePropertyValueCodec.Unwrap(DungeonReflection.ReadMember(entry, "Value"));
-            if (key != null) actual[key] = value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+            if (key != null)
+            {
+                if (!types.TryGetValue(key, out string? expectedType))
+                    return false;
+                string actualType = value?.GetType().FullName ?? "System.String";
+                if (!string.Equals(actualType, expectedType, StringComparison.Ordinal))
+                    return false;
+                actual[key] = value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+            }
         }
         if (actual.Count != expected.Count) return false;
         foreach (KeyValuePair<string, string?> pair in expected)
