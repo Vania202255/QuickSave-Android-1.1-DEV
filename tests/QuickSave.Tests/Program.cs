@@ -33,6 +33,7 @@ internal static class Program
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
+        Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity coverage report aggregates all unsupported types", TestDungeonEntityCoverageReport);
@@ -1632,6 +1633,34 @@ internal static class Program
             "a null rollback snapshot must reject the transaction during capture");
         AssertEqual(0, applyCalls, "null rollback snapshot prevents every apply callback");
         AssertEqual("before", world["mine"], "null rollback snapshot leaves all targets untouched");
+    }
+
+    private static void TestDungeonRestoreTransactionFreezesSteps()
+    {
+        var world = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["first"] = "before",
+            ["second"] = "before"
+        };
+        int applyCalls = 0;
+        var steps = new List<DungeonRestoreStep<Dictionary<string, string>, object>>();
+        steps.Add(new DungeonRestoreStep<Dictionary<string, string>, object>(
+            "first", world,
+            _ => { steps.Clear(); return new object(); },
+            (target, _) => { applyCalls++; target["first"] = "after"; },
+            target => target["first"] == "after",
+            (target, _) => target["first"] = "before"));
+        steps.Add(new DungeonRestoreStep<Dictionary<string, string>, object>(
+            "second", world, _ => new object(),
+            (target, _) => { applyCalls++; target["second"] = "after"; },
+            target => target["second"] == "after",
+            (target, _) => target["second"] = "before"));
+
+        DungeonRestoreTransaction.Execute(steps);
+        AssertEqual(0, steps.Count, "the callback was able to mutate only the caller-owned list");
+        AssertEqual(2, applyCalls, "the frozen transaction still applies every originally planned step");
+        AssertEqual("after", world["first"], "first frozen step is applied");
+        AssertEqual("after", world["second"], "second frozen step is applied");
     }
 
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
