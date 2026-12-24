@@ -125,8 +125,14 @@ internal static class DynamicLocationSnapshot
 
             // Build every entity plan before any map or entity mutation. Only exact runtime
             // types with a registered, narrow adapter may differ from factory output.
-            var entityRegistry = new DungeonEntityAdapterRegistry(
-                new IDungeonEntityRestoreAdapter[] { new DungeonObjectRestoreAdapter() });
+            var entityRegistry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+            {
+                new DungeonObjectRestoreAdapter(),
+                new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
+                new DungeonExactPassThroughEntityAdapter("interiorDoors", typeof(bool)),
+                new DungeonExactPassThroughEntityAdapter("warps", typeof(StardewValley.Warp)),
+                new DungeonExactPassThroughEntityAdapter("resourceClumps", typeof(StardewValley.TerrainFeatures.ResourceClump))
+            });
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
             foreach (var target in targets)
             {
