@@ -38,6 +38,7 @@ internal static class Program
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
+        Run("ResourceClump payload gate permits only health changes", TestDungeonResourceClumpPayloadDelta);
         Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
@@ -1785,6 +1786,41 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonHoeDirtPayloadDelta.Preflight(negative, negative, "8,9#0"),
             "negative HoeDirt state must be rejected");
+    }
+
+    private static void TestDungeonResourceClumpPayloadDelta()
+    {
+        const string current = "{\\"$type\\":\\"StardewValley.TerrainFeatures.ResourceClump\\",\\"width\\":\\"2\\",\\"height\\":\\"2\\",\\"parentSheetIndex\\":\\"622\\",\\"health\\":\\"5.5\\",\\"netTile\\":\\"4,6\\",\\"textureName\\":\\"TileSheets\\\\\\\\Objects_2\\"}";
+        const string saved = "{\\"$type\\":\\"StardewValley.TerrainFeatures.ResourceClump\\",\\"width\\":\\"2\\",\\"height\\":\\"2\\",\\"parentSheetIndex\\":\\"622\\",\\"health\\":\\"2.25\\",\\"netTile\\":\\"4,6\\",\\"textureName\\":\\"TileSheets\\\\\\\\Objects_2\\"}";
+
+        DungeonResourceClumpMutableValues values =
+            DungeonResourceClumpPayloadDelta.Preflight(saved, current, "resourceClumps/list-index:0");
+        AssertEqual(2.25f, values.Health, "saved ResourceClump health is restored");
+
+        string changedKind = current.Replace("\\"622\\"", "\\"600\\"", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedKind, "clump-kind"),
+            "different clump kind must be rejected");
+
+        string changedTile = current.Replace("\\"4,6\\"", "\\"5,6\\"", StringComparison.Ordinal);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonResourceClumpPayloadDelta.Preflight(saved, changedTile, "clump-tile"),
+            "different clump tile must be rejected");
+
+        string missingHealth = current.Replace(",\\"health\\":\\"5.5\\"", string.Empty, StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonResourceClumpPayloadDelta.Preflight(saved, missingHealth, "missing-health"),
+            "missing health must be rejected");
+
+        string zeroHealth = saved.Replace("\\"2.25\\"", "\\"0\\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonResourceClumpPayloadDelta.Preflight(zeroHealth, current, "zero-health"),
+            "destroyed clump health must be rejected");
+
+        string infiniteHealth = saved.Replace("\\"2.25\\"", "\\"Infinity\\"", StringComparison.Ordinal);
+        AssertThrows<InvalidDataException>(() =>
+            DungeonResourceClumpPayloadDelta.Preflight(infiniteHealth, current, "infinite-health"),
+            "non-finite health must be rejected");
     }
 
     private static void TestDungeonDwarfGateEventSafety()
