@@ -6,16 +6,23 @@ namespace QuickSave.Core;
 
 internal sealed class DungeonMineMutableStateData
 {
-    public DungeonMineMutableStateData(int stonesLeft, (int X, int Y) ladder, (int X, int Y) elevator)
+    public DungeonMineMutableStateData(int stonesLeft, (int X, int Y) ladder, (int X, int Y) elevator,
+        bool ladderHasSpawned, bool ghostAdded, bool loadedDarkArea)
     {
         StonesLeft = stonesLeft;
         Ladder = ladder;
         Elevator = elevator;
+        LadderHasSpawned = ladderHasSpawned;
+        GhostAdded = ghostAdded;
+        LoadedDarkArea = loadedDarkArea;
     }
 
     public int StonesLeft { get; }
     public (int X, int Y) Ladder { get; }
     public (int X, int Y) Elevator { get; }
+    public bool LadderHasSpawned { get; }
+    public bool GhostAdded { get; }
+    public bool LoadedDarkArea { get; }
 }
 
 /// <summary>
@@ -25,11 +32,16 @@ internal sealed class DungeonMineMutableStateData
 internal static class DungeonMineMutableStateCodec
 {
     public static DungeonMineMutableStateData Parse(
-        string stonesLeft, string ladderTile, string elevatorTile, int mapWidth, int mapHeight)
+        string stonesLeft, string ladderTile, string elevatorTile,
+        string ladderHasSpawned, string ghostAdded, string loadedDarkArea,
+        int mapWidth, int mapHeight)
     {
         if (stonesLeft == null) throw new ArgumentNullException(nameof(stonesLeft));
         if (ladderTile == null) throw new ArgumentNullException(nameof(ladderTile));
         if (elevatorTile == null) throw new ArgumentNullException(nameof(elevatorTile));
+        if (ladderHasSpawned == null) throw new ArgumentNullException(nameof(ladderHasSpawned));
+        if (ghostAdded == null) throw new ArgumentNullException(nameof(ghostAdded));
+        if (loadedDarkArea == null) throw new ArgumentNullException(nameof(loadedDarkArea));
         if (mapWidth <= 0 || mapHeight <= 0)
             throw new ArgumentOutOfRangeException(nameof(mapWidth), "Mine map dimensions must be positive.");
 
@@ -42,7 +54,17 @@ internal static class DungeonMineMutableStateCodec
 
         return new DungeonMineMutableStateData(parsedStones,
             ParseTile(ladderTile, mapWidth, mapHeight, "ladder"),
-            ParseTile(elevatorTile, mapWidth, mapHeight, "elevator"));
+            ParseTile(elevatorTile, mapWidth, mapHeight, "elevator"),
+            ParseBool(ladderHasSpawned, "ladderHasSpawned"),
+            ParseBool(ghostAdded, "ghostAdded"),
+            ParseBool(loadedDarkArea, "loadedDarkArea"));
+    }
+
+    private static bool ParseBool(string value, string name)
+    {
+        if (!bool.TryParse(value, out bool parsed))
+            throw new InvalidDataException("Mine " + name + " value is not a valid boolean.");
+        return parsed;
     }
 
     private static (int X, int Y) ParseTile(string value, int width, int height, string name)

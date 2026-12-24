@@ -3323,29 +3323,35 @@ internal static class Program
     private static void TestDungeonMineMutableStateCodec()
     {
         DungeonMineMutableStateData parsed = DungeonMineMutableStateCodec.Parse(
-            "17", "12,24", "0,0", 64, 64);
+            "17", "12,24", "0,0", "True", "False", "True", 64, 64);
         AssertEqual(17, parsed.StonesLeft, "mine stones-left counter");
         AssertEqual((12, 24), parsed.Ladder, "mine ladder pointer");
         AssertEqual((0, 0), parsed.Elevator, "unset elevator pointer sentinel");
+        Assert(parsed.LadderHasSpawned, "ladder spawn guard is restored");
+        Assert(!parsed.GhostAdded, "ghost spawn guard is restored");
+        Assert(parsed.LoadedDarkArea, "dark-area runtime flag is restored");
 
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("-1", "12,24", "0,0", 64, 64),
+            DungeonMineMutableStateCodec.Parse("-1", "12,24", "0,0", "True", "False", "False", 64, 64),
             "negative stones-left counter must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("4097", "12,24", "0,0", 64, 64),
+            DungeonMineMutableStateCodec.Parse("4097", "12,24", "0,0", "True", "False", "False", 64, 64),
             "stones-left counter above map capacity must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "64,24", "0,0", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "64,24", "0,0", "True", "False", "False", 64, 64),
             "ladder pointer outside the map must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", "True", "False", "False", 64, 64),
             "malformed ladder pointer must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("0", "0,0", "0,0", int.MaxValue, int.MaxValue),
+            DungeonMineMutableStateCodec.Parse("0", "0,0", "0,0", "True", "False", "False", int.MaxValue, int.MaxValue),
             "overflowing mine map capacity must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", "True", "False", "False", 64, 64),
             "negative elevator pointer must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "maybe", "False", "False", 64, 64),
+            "invalid ladderHasSpawned flag must be rejected");
     }
 
     private static void TestDungeonRandomStateAdapter()
