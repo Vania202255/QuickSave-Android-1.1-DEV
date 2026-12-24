@@ -33,8 +33,11 @@ internal static class DungeonMineMutableStateCodec
         if (mapWidth <= 0 || mapHeight <= 0)
             throw new ArgumentOutOfRangeException(nameof(mapWidth), "Mine map dimensions must be positive.");
 
+        long mapCapacity = (long)mapWidth * mapHeight;
+        if (mapCapacity > int.MaxValue)
+            throw new InvalidDataException("Mine map capacity exceeds the supported scalar range.");
         if (!int.TryParse(stonesLeft, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedStones)
-            || parsedStones < 0 || parsedStones > checked(mapWidth * mapHeight))
+            || parsedStones < 0 || parsedStones > mapCapacity)
             throw new InvalidDataException("Mine stones-left count is outside the supported map range.");
 
         return new DungeonMineMutableStateData(parsedStones,
