@@ -152,11 +152,15 @@ internal sealed class SaveService
                 ? FtmSidecarStore.FindFtmOwners(modsRoot, this.Diagnostics)
                 : new List<string>();
             bool ftmRuntimeLoaded = this.IsFtmRuntimeLoaded();
+            if (this.config.EnableFtmSidecarSnapshots && ftmRuntimeLoaded && string.IsNullOrWhiteSpace(modsRoot))
+                throw new SaveAbortedException("Farm Type Manager is loaded, but the Mods root is unavailable; refusing to create a generation without its sidecars.");
+            if (this.config.EnableFtmSidecarSnapshots && ftmRuntimeLoaded && ftmOwners.Count == 0)
+                throw new SaveAbortedException("Farm Type Manager is loaded, but no FTM owner manifests were discovered; refusing to create an unverifiable sidecar snapshot.");
             if (this.config.EnableFtmSidecarSnapshots && ftmOwners.Count > 0 && !ftmRuntimeLoaded)
                 throw new SaveAbortedException("FTM manifests were found, but Farm Type Manager is not loaded; refusing to create a generation without its QuickSave lifecycle.");
             if (this.config.EnableFtmSidecarSnapshots)
             {
-                ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "]");
+                ModLog.Debug(this.Diagnostics, "[" + attempt + "] slot=" + slot + ", modsRoot=" + (modsRoot ?? "<unavailable>") + ", FTM owners=[" + string.Join(", ", ftmOwners) + "], ftmLoaded=" + ftmRuntimeLoaded.ToString(CultureInfo.InvariantCulture) + ");
                 if (string.IsNullOrWhiteSpace(modsRoot))
                 {
                     ModLog.Warn("[" + attempt + "] FTM sidecar snapshots are enabled but the Mods folder is unavailable; FTM QuickSave sidecar files cannot be captured/restored for this save. Configure ModsRootPath or verify mod folder layout.");
@@ -535,6 +539,7 @@ internal sealed class SaveService
 
             ModLog.Info("[" + attempt + "] FTM sidecars prepared for load: enabled=" + this.config.EnableFtmSidecarSnapshots
                 + ", ownersAtLoad=" + currentFtmOwnerPaths.Count.ToString(CultureInfo.InvariantCulture) + " [" + string.Join(",", currentFtmOwnerPaths) + "]"
+                + ", ftmLoaded=" + this.IsFtmRuntimeLoaded().ToString(CultureInfo.InvariantCulture)
                 + ", ownersAtSave=" + savedFtmOwnerCount.ToString(CultureInfo.InvariantCulture) + " [" + string.Join(",", savedFtmOwnerPaths) + "]"
                 + ", manifestEntries=" + expectedFtmSidecarCount.ToString(CultureInfo.InvariantCulture)
                 + ", expectedCurrentSave=" + expectedCurrentFtmSidecarCount.ToString(CultureInfo.InvariantCulture)
