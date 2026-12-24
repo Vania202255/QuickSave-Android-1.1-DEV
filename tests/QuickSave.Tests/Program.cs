@@ -30,6 +30,7 @@ internal static class Program
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
+        Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
@@ -1567,6 +1568,29 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonCurrentFloorContract()
+    {
+        DungeonCurrentFloorContract.ValidateSingleFloor(
+            new[] { "UndergroundMine90" }, "UndergroundMine90", "current-floor test");
+
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateSingleFloor(
+                new[] { "UndergroundMine90", "UndergroundMine95" }, "UndergroundMine90", "two-floor test"),
+            "a sidecar containing all cached floors is rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateSingleFloor(
+                Array.Empty<string>(), "UndergroundMine90", "empty-floor test"),
+            "a missing current floor is rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateSingleFloor(
+                new[] { "UndergroundMine95" }, "UndergroundMine90", "wrong-floor test"),
+            "a sidecar for a different floor is rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonCurrentFloorContract.ValidateSingleFloor(
+                new[] { "UndergroundMine90" }, string.Empty, "untrusted-current-floor test"),
+            "an unknown current floor identity is rejected");
+    }
+
     private static void TestDungeonFloorOrdering()
     {
         var floors = new List<DungeonFloorDto>
