@@ -67,6 +67,12 @@ internal static class DungeonWarpPayloadDelta
         if (savedX != savedFieldX || savedY != savedFieldY
             || currentX != currentFieldX || currentY != currentFieldY)
             throw new InvalidDataException("Warp source fields disagree at " + entityKey);
+        string identityPrefix = "warp:" + savedX.ToString(CultureInfo.InvariantCulture)
+            + "," + savedY.ToString(CultureInfo.InvariantCulture) + "#";
+        if (!entityKey.StartsWith(identityPrefix, StringComparison.Ordinal)
+            || !int.TryParse(entityKey.Substring(identityPrefix.Length), NumberStyles.None,
+                CultureInfo.InvariantCulture, out int duplicateOrdinal) || duplicateOrdinal < 0)
+            throw new NotSupportedException("Warp payload source tile does not match its stable identity at " + entityKey);
 
         foreach (string name in saved.Keys.Union(current.Keys, StringComparer.Ordinal))
         {
