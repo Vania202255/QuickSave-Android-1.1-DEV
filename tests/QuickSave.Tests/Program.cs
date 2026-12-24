@@ -1822,6 +1822,15 @@ internal static class Program
         }
     }
 
+    private sealed class NullPairsTestCollection : IEnumerable
+    {
+        public object? Pairs => null;
+        public IEnumerator GetEnumerator()
+        {
+            yield return "fallback-must-not-run";
+        }
+    }
+
     private sealed class FakeDungeonEntityAdapter : IDungeonEntityRestoreAdapter
     {
         public string Collection => "objects";
@@ -2220,6 +2229,9 @@ internal static class Program
         AssertThrows<InvalidOperationException>(() =>
             DungeonCollectionEntryEnumerator.GetEntries(new InvalidPairsTestCollection(), "test.InvalidPairs"),
             "a non-enumerable Pairs property is rejected instead of silently enumerating the wrapper");
+        AssertThrows<InvalidOperationException>(() =>
+            DungeonCollectionEntryEnumerator.GetEntries(new NullPairsTestCollection(), "test.NullPairs"),
+            "a null Pairs property is rejected instead of silently enumerating the wrapper");
         AssertThrows<ArgumentNullException>(() =>
             DungeonCollectionEntryEnumerator.GetEntries(null!, "test.Null"),
             "null collections are rejected");
