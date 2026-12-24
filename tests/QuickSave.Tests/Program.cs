@@ -1817,6 +1817,12 @@ internal static class Program
             "empty unsupported set has a positive diagnostic");
         Assert(DungeonEntityCoverageReport.Format(unsupported).Contains("StardewValley.Debris", StringComparison.Ordinal),
             "formatted report retains every unsupported type");
+        AssertThrows<InvalidOperationException>(() => DungeonEntityCoverageReport.FindUnsupported(
+            new DungeonEntityDto[] { null! }, registry),
+            "coverage report must reject null entries instead of silently omitting them");
+        AssertThrows<InvalidOperationException>(() => DungeonEntityCoverageReport.FindUnsupported(
+            new[] { Entity("", "StardewValley.Object", "bad") }, registry),
+            "coverage report must reject incomplete collection/type identities");
     }
 
 
