@@ -11,6 +11,22 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DungeonCurrentFloorContract
 {
+    /// <summary>
+    /// Verifies that the game-level current location and the farmer's location identify
+    /// the same live location before deciding whether a generated-floor sidecar is needed.
+    /// Missing location context is not treated as an ordinary-world save.
+    /// </summary>
+    public static void ValidateRuntimeLocationIdentity(string? gameCurrentLocationName, string? playerCurrentLocationName)
+    {
+        if (string.IsNullOrWhiteSpace(gameCurrentLocationName))
+            throw new InvalidDataException("Game1.currentLocation has no trusted location identity.");
+        if (string.IsNullOrWhiteSpace(playerCurrentLocationName))
+            throw new InvalidDataException("The farmer's current location has no trusted location identity.");
+        if (!string.Equals(gameCurrentLocationName, playerCurrentLocationName, StringComparison.Ordinal))
+            throw new InvalidDataException("Game1.currentLocation does not match the farmer's current location: game="
+                + gameCurrentLocationName + ", farmer=" + playerCurrentLocationName + ".");
+    }
+
     public static void ValidateSingleFloor(
         IReadOnlyCollection<string> floorNames, string currentFloorName, string context)
     {
