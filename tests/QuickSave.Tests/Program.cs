@@ -35,6 +35,7 @@ internal static class Program
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
+        Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1797,6 +1798,22 @@ internal static class Program
         AssertEqual(1, missing.Count, "missing generated entity must be rejected");
         Assert(missing[0].StartsWith("missing-from-factory:", StringComparison.Ordinal),
             "missing entity diagnostic must identify its direction");
+    }
+
+    private static void TestDungeonCollectionSnapshot()
+    {
+        var source = new List<string> { "original-a", "original-b" };
+        DungeonCollectionSnapshot<string> snapshot = DungeonCollectionSnapshot<string>.Capture(source);
+        source.Clear();
+        source.Add("mutated");
+        snapshot.Restore(source);
+        AssertEqual(2, source.Count, "restore must replace the complete collection");
+        AssertEqual("original-a", source[0], "first original entry must be restored");
+        AssertEqual("original-b", source[1], "second original entry must be restored");
+
+        var empty = new List<string>();
+        DungeonCollectionSnapshot<string>.Capture(empty).Restore(source);
+        AssertEqual(0, source.Count, "empty original collection must restore as empty");
     }
 
     private static void TestDungeonMapCompatibility()
