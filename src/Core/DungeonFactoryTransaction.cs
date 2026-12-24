@@ -23,7 +23,10 @@ internal static class DungeonFactoryTransaction
         GameLocation[] originalLocations = Game1.locations.ToArray();
         MineShaft[] originalMines = MineShaft.activeMines.ToArray();
         VolcanoDungeon[] originalVolcanoLevels = VolcanoDungeon.activeLevels.ToArray();
-        int[] originalMushroomLevels = MineShaft.mushroomLevelsGeneratedToday.ToArray();
+        DungeonCollectionSnapshot<int> originalMushroomLevels =
+            DungeonCollectionSnapshot<int>.Capture(MineShaft.mushroomLevelsGeneratedToday);
+        DungeonCollectionSnapshot<Microsoft.Xna.Framework.Rectangle> originalVolcanoSetPieces =
+            DungeonCollectionSnapshot<Microsoft.Xna.Framework.Rectangle>.Capture(VolcanoDungeon.setPieceAreas);
 
         try
         {
@@ -55,9 +58,13 @@ internal static class DungeonFactoryTransaction
             // MineShaft.chooseLevelType may add a floor to this daily set while rebuilding
             // its deterministic map. Reconstructing a floor must not consume that gameplay
             // allowance, even when the restore transaction itself succeeds.
-            MineShaft.mushroomLevelsGeneratedToday.Clear();
-            foreach (int level in originalMushroomLevels)
-                MineShaft.mushroomLevelsGeneratedToday.Add(level);
+            originalMushroomLevels.Restore(MineShaft.mushroomLevelsGeneratedToday);
+
+            // VolcanoDungeon.GenerateLevel uses this static list as generation scratch
+            // data (including ApplySetPieces). It is not floor-owned state; leaving the
+            // last reconstructed floor's rectangles globally active leaks one floor's
+            // layout into later generation work.
+            originalVolcanoSetPieces.Restore(VolcanoDungeon.setPieceAreas);
         }
     }
 
