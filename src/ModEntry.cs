@@ -39,6 +39,7 @@ public sealed class ModEntry : Mod
             this.api,
             this.GetSavesRoot,
             this.GetModsRoot,
+            () => helper.ModRegistry.IsLoaded("Esca.FarmTypeManager"),
             this.GetModDirectory,
             this.Translate,
             this.ShowHud);
