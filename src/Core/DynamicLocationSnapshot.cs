@@ -163,9 +163,17 @@ internal static class DynamicLocationSnapshot
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
 
             foreach (var target in targets)
+            {
+                IReadOnlyList<string> doorTileConflicts =
+                    DungeonInteriorDoorTileReferenceGuard.FindConflicts(
+                        target.Saved.Collections, target.Saved.TileDeltas);
+                if (doorTileConflicts.Count > 0)
+                    throw new NotSupportedException("Generated dungeon restore would detach a retained InteriorDoor tile reference: "
+                        + string.Join("; ", doorTileConflicts.Take(12)));
                 entityPlans.Add(target.Saved.Name,
                     DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections,
                         runtimeEntitiesByFloor[target.Saved.Name], entityRegistry));
+            }
 
             // Factory output may contain incidental generated entities even when the DTO
             // has none. Compare persisted collection counts and scalars before map writes.
