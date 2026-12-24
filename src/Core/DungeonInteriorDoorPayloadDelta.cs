@@ -16,7 +16,7 @@ internal static class DungeonInteriorDoorPayloadDelta
 {
     private static readonly HashSet<string> RequiredFields = new(StringComparer.Ordinal)
     {
-        "$type", "$value", "Position"
+        "$type", "$value", "$doorTile", "Position"
     };
 
     public static bool Preflight(string savedPayload, string currentPayload, string entityKey)
@@ -32,6 +32,9 @@ internal static class DungeonInteriorDoorPayloadDelta
             throw new InvalidDataException("InteriorDoor payload has missing or unsupported fields at " + entityKey);
         if (!IsExactType(saved["$type"]) || !IsExactType(current["$type"]))
             throw new NotSupportedException("InteriorDoor payload contains a non-vanilla runtime type at " + entityKey);
+
+        if (!string.Equals(saved["$doorTile"], current["$doorTile"], StringComparison.Ordinal))
+            throw new NotSupportedException("InteriorDoor retained tile reference changed at " + entityKey);
 
         string position = saved["Position"];
         if (!string.Equals(position, current["Position"], StringComparison.Ordinal))
