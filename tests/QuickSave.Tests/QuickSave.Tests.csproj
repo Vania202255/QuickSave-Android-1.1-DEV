@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="XTilePropertyValueStub.cs" />
+    <Compile Include="NetcodeNetFieldStub.cs" />
     <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
     <Compile Include="../../src/Core/DungeonCacheDisposal.cs" Link="Core/DungeonCacheDisposal.cs" />
