@@ -318,26 +318,44 @@ internal static class DungeonStateCapture
         if (!IsGenerated(runtimeLocation) || !string.Equals(saved.Name, runtimeLocation.NameOrUniqueName, StringComparison.Ordinal))
             throw new InvalidOperationException("Saved and runtime generated dungeon floor identities do not match.");
 
-        var current = new DungeonFloorDto { Name = runtimeLocation.NameOrUniqueName };
-        CaptureCollections(runtimeLocation, current);
-        return DungeonEntityPayloadCompatibility.FindMismatches(saved.Collections, current.Collections);
+        IReadOnlyList<DungeonEntityRuntimeRecord> records = CaptureEntityRecords(runtimeLocation);
+        return DungeonEntityPayloadCompatibility.FindMismatches(
+            saved.Collections, records.Select(record => record.State).ToArray());
+    }
+
+    internal static string CaptureEntityPayloadJson(object target)
+    {
+        if (target == null) throw new ArgumentNullException(nameof(target));
+        return JsonSerializer.Serialize(CaptureEntityPayload(target, 0));
     }
 
     private static void CaptureCollections(object location, DungeonFloorDto floor)
     {
+        if (location is not GameLocation gameLocation)
+            throw new InvalidOperationException("Dungeon entity capture requires a GameLocation.");
+        foreach (DungeonEntityRuntimeRecord record in CaptureEntityRecords(gameLocation))
+            floor.Collections.Add(record.State);
+    }
+
+    internal static IReadOnlyList<DungeonEntityRuntimeRecord> CaptureEntityRecords(GameLocation location)
+    {
+        if (location == null) throw new ArgumentNullException(nameof(location));
+        string locationName = location.NameOrUniqueName;
+        var records = new List<DungeonEntityRuntimeRecord>();
+
         foreach (string collectionName in CollectionNames)
         {
             object? collection = ReadMember(location, collectionName);
             if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
                 continue;
             if (collection is not IEnumerable entries)
-                throw new InvalidOperationException("Dungeon collection is unavailable: " + floor.Name + "." + collectionName);
+                throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
 
             var duplicateOrdinals = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (object? entry in entries)
             {
                 if (entry == null)
-                    throw new InvalidOperationException("Null entry in " + floor.Name + "." + collectionName);
+                    throw new InvalidOperationException("Null entry in " + locationName + "." + collectionName);
 
                 object? key = ReadMember(entry, "Key");
                 object? value = ReadMember(entry, "Value");
@@ -366,15 +384,14 @@ internal static class DungeonStateCapture
                 int tileY = (int)Math.Floor(positionIsTile ? rawY : rawY / 64f);
                 string keyText = ToInvariantString(key)
                     ?? (target.GetType().Name + "@" + tileX.ToString(CultureInfo.InvariantCulture) + "," + tileY.ToString(CultureInfo.InvariantCulture));
-                Dictionary<string, object?> payload = CaptureEntityPayload(target, 0);
-                string payloadJson = JsonSerializer.Serialize(payload);
+                string payloadJson = CaptureEntityPayloadJson(target);
                 string stableIdentity = key != null
                     ? keyText
                     : keyText + ":" + Hashing.Sha256Hex(System.Text.Encoding.UTF8.GetBytes(payloadJson));
                 duplicateOrdinals.TryGetValue(stableIdentity, out int duplicateOrdinal);
                 duplicateOrdinals[stableIdentity] = duplicateOrdinal + 1;
 
-                floor.Collections.Add(new DungeonEntityDto
+                var state = new DungeonEntityDto
                 {
                     Collection = collectionName,
                     Key = stableIdentity + "#" + duplicateOrdinal.ToString(CultureInfo.InvariantCulture),
@@ -385,9 +402,12 @@ internal static class DungeonStateCapture
                     TileY = tileY,
                     PayloadFormat = "json",
                     Payload = payloadJson
-                });
+                };
+                records.Add(new DungeonEntityRuntimeRecord(state, target));
             }
         }
+
+        return records;
     }
 
     private static void CaptureTileIndexProperties(object? source, Dictionary<int, Dictionary<string, string?>> output, Dictionary<int, Dictionary<string, string>> typeOutput)
