@@ -27,7 +27,8 @@ Official source reviewed:
 - Capture each exact current-save `*_QuickSave_SaveData.save` file after FTM's pre-save callback has written it.
 - Do not mix stale files from previous staging names or another save slot.
 - Restore the sidecar bytes before starting the vanilla load and keep `IsLoading` true through SMAPI's load stages and `DayStarted`.
-- Do not claim FTM completeness when FTM owners exist but the expected sidecars are absent, incomplete, or fail hash verification.
+- When FTM is loaded and sidecar snapshots are enabled, abort the save if the Mods root or FTM owner manifests cannot be discovered, if FTM is not actually loaded despite FTM manifests being present, or if no `SavingEvent` subscriber is registered.
+- Do not claim FTM completeness when FTM owners exist but the FTM runtime is not loaded, expected sidecars are absent, incomplete, or fail hash verification.
 - FTM sidecars describe FTM-managed protected spawns and related trackers. They are not a complete serialization of every monster's live AI, health, or every world object.
 - FTM-assembly entities are excluded from the independent dungeon DTO/fingerprint because FTM removes and restores them through its own `_QuickSave` sidecar. The dungeon audit is repeated after FTM's low-priority `DayStarted` handler; FTM completeness is still assessed separately from the dungeon DTO.
 
@@ -44,7 +45,7 @@ Official source reviewed:
 
 Content Patcher applies content-pack changes to game assets (including maps, data, images, and custom locations) through SMAPI's content pipeline. It is not an FTM-style mid-day sidecar owner and should not be treated as one by QuickSave.
 
-QuickSave logs whether `Pathoschild.ContentPatcher` and `Esca.FarmTypeManager` are loaded at `GameLaunched`. This is diagnostic only and does not gate normal gameplay. QuickSave must not attempt to serialize Content Patcher's internal token/cache state, invalidate its assets, or force a global Content Patcher reload during snapshot creation. The game and SMAPI content pipeline remain responsible for loading and propagating edited map assets. QuickSave should preserve the vanilla location graph and avoid constructing generated MineShaft/VolcanoDungeon objects outside the normal map initialization lifecycle.
+QuickSave logs whether `Pathoschild.ContentPatcher` and `Esca.FarmTypeManager` are loaded at `GameLaunched`. The live FTM runtime status is also checked at save/load time: a save with enabled FTM snapshots is refused if FTM is loaded but its owner manifests or Mods root cannot be resolved; a load with owner manifests but no loaded FTM runtime is reported partial. This prevents a sidecar-only restore from being mislabeled as full FTM compatibility. QuickSave must not attempt to serialize Content Patcher's internal token/cache state, invalidate its assets, or force a global Content Patcher reload during snapshot creation. The game and SMAPI content pipeline remain responsible for loading and propagating edited map assets. QuickSave should preserve the vanilla location graph and avoid constructing generated MineShaft/VolcanoDungeon objects outside the normal map initialization lifecycle.
 
 FTM's low-priority `DayStarted` ordering is intentional: Content Patcher and other mods can update tokens before FTM reloads spawn data. QuickSave must preserve this event order.
 
