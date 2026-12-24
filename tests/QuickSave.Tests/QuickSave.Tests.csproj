@@ -34,6 +34,7 @@
     <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
     <Compile Include="../../src/Core/DungeonHoeDirtPayloadDelta.cs" Link="Core/DungeonHoeDirtPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonResourceClumpPayloadDelta.cs" Link="Core/DungeonResourceClumpPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonDwarfGateEventSafety.cs" Link="Core/DungeonDwarfGateEventSafety.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
