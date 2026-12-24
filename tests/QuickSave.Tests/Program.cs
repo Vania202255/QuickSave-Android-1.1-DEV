@@ -1936,6 +1936,13 @@ internal static class Program
         var empty = new List<string>();
         DungeonCollectionSnapshot<string>.Capture(empty).Restore(source);
         AssertEqual(0, source.Count, "empty original collection must restore as empty");
+
+        var set = new HashSet<int> { 3, 7 };
+        DungeonCollectionSnapshot<int> setSnapshot = DungeonCollectionSnapshot<int>.Capture(set);
+        set.Add(11);
+        setSnapshot.Restore(set);
+        Assert(set.SetEquals(new[] { 3, 7 }),
+            "set-backed factory bookkeeping must restore the exact original members");
     }
 
     private static void TestDungeonWaterTileSnapshot()
