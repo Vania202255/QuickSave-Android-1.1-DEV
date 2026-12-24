@@ -258,8 +258,19 @@ internal static class DynamicLocationSnapshot
                 foreach (DungeonVolcanoMutableStateRestoreAdapter.PreparedRestore volcanoState in volcanoStatePlans)
                     DungeonVolcanoMutableStateRestoreAdapter.Apply(volcanoState);
 
+                // Re-capture the complete DTO while rollback is still available. This validates
+                // the final map, scalar, RNG and entity state together, not just adapter-local writes.
+                DungeonStateDocument actualDocument = DungeonStateCapture.Capture(
+                    targets.Select(target => target.Location));
+                _ = actualDocument.Serialize();
+                IReadOnlyList<string> postRestoreMismatches =
+                    DungeonFloorRestoreVerification.FindMismatches(document.Floors, actualDocument.Floors);
+                if (postRestoreMismatches.Count > 0)
+                    throw new InvalidOperationException("Generated dungeon post-restore verification failed: "
+                        + string.Join("; ", postRestoreMismatches.Take(12)));
+
                 // Keep post-apply validation and result capture inside the rollback scope.
-                // A failure after the final tile or volcano-state write must still restore every floor.
+                // A failure after the final tile, entity, or volcano-state write must restore every floor.
                 DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
                 ModLog.Info("Generated dungeon map and supported entity DTOs restored transactionally for "
                     + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
