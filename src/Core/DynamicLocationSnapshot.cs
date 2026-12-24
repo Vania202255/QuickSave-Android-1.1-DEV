@@ -213,7 +213,7 @@ internal static class DynamicLocationSnapshot
                 DynamicLocationRestoreResult restored = CaptureCurrentGeneratedLocations();
                 ModLog.Info("Generated dungeon map and supported entity DTOs restored transactionally for "
                     + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                    + " floors. Unsupported entity deltas remain fail-closed.");
+                    + " floors. Unsupported entity types and deltas remain fail-closed.");
                 return restored;
             }
             catch (Exception applyError)
