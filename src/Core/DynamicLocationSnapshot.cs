@@ -18,25 +18,16 @@ internal static class DynamicLocationSnapshot
 {
     public const string SerializationMode = GenerationFiles.DynamicSerializationMode;
 
+    /// <summary>
+    /// QuickSave captures exactly the generated floor occupied by the player. Other
+    /// generated floors may exist in Stardew's caches, but are deliberately excluded.
+    /// </summary>
     public static List<GameLocation> BuildLiveLocations()
     {
-        var result = new List<GameLocation>();
-        var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
-        foreach (GameLocation location in Game1.locations)
-            Add(location, result, visited);
-        foreach (MineShaft mine in MineShaft.activeMines)
-        {
-            if (IsGeneratedMine(mine))
-                Add(mine, result, visited);
-        }
-        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels)
-        {
-            if (IsGeneratedVolcano(level))
-                Add(level, result, visited);
-        }
-        if (IsGeneratedLocation(Game1.currentLocation))
-            Add(Game1.currentLocation!, result, visited);
-        return result;
+        GameLocation? current = Game1.currentLocation;
+        if (!IsGeneratedLocation(current))
+            return new List<GameLocation>();
+        return new List<GameLocation> { current! };
     }
 
     /// <summary>Locations inspected by the polymorphic type audit and FTM extraction, including generated sidecar floors.</summary>
@@ -63,8 +54,14 @@ internal static class DynamicLocationSnapshot
         List<GameLocation> generated = liveLocations.Where(IsGeneratedLocation).ToList();
         if (generated.Count == 0)
             return Array.Empty<byte>();
+        if (generated.Count != 1 || Game1.currentLocation == null
+            || !ReferenceEquals(generated[0], Game1.currentLocation))
+            throw new InvalidOperationException("QuickSave dungeon sidecar must contain exactly the player's current generated floor.");
 
         DungeonStateDocument document = DungeonStateCapture.Capture(generated);
+        if (document.Floors.Count != 1
+            || !string.Equals(document.Floors[0].Name, Game1.currentLocation.NameOrUniqueName, StringComparison.Ordinal))
+            throw new InvalidDataException("QuickSave dungeon DTO did not capture exactly the player's current floor.");
         byte[] dtoBytes = document.Serialize();
         int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
         int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
@@ -100,6 +97,14 @@ internal static class DynamicLocationSnapshot
         if (!string.Equals(document.GameVersion, Game1.version, StringComparison.Ordinal))
             throw new InvalidDataException("generated dungeon DTO game version mismatch: saved="
                 + document.GameVersion + ", current=" + Game1.version);
+
+        if (document.Floors.Count != 1)
+            throw new InvalidDataException("QuickSave supports exactly one generated dungeon floor per snapshot; found "
+                + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+        string currentFloorName = Game1.currentLocation?.NameOrUniqueName ?? string.Empty;
+        if (!string.Equals(document.Floors[0].Name, currentFloorName, StringComparison.Ordinal))
+            throw new InvalidDataException("generated dungeon DTO floor does not match the loaded player's current floor: saved="
+                + document.Floors[0].Name + ", current=" + currentFloorName + ".");
 
         foreach (DungeonFloorDto floor in document.Floors)
         {
@@ -348,52 +353,73 @@ internal static class DynamicLocationSnapshot
         return MineShaft.IsGeneratedLevel(name) || VolcanoDungeon.IsGeneratedLevel(name);
     }
 
-    public static void ClearGeneratedCachesForLoad()
+    /// <summary>
+    /// Remove only the generated floor being quick-loaded. Other cached floors and their
+    /// content managers remain live and untouched.
+    /// </summary>
+    public static void ClearGeneratedCachesForLoad(string targetFloorName)
     {
-        Game1.locations.RemoveAll(IsGeneratedLocation);
-        MineShaft.clearActiveMines();
-        ClearVolcanoLevelsWithoutGameplayCleanup();
-        // Game1.getLocationFromName caches dynamic locations; flush disposed instances so
-        // the vanilla factories create fresh instances for this load.
-        Game1.flushLocationLookup();
-        ModLog.Info("Generated dungeon caches cleared before QuickLoad; generated-floor restoration is unavailable until the DTO runtime adapter is implemented.");
-    }
+        if (string.IsNullOrWhiteSpace(targetFloorName) || !IsGeneratedLocationName(targetFloorName))
+            throw new ArgumentException("A generated current-floor name is required.", nameof(targetFloorName));
 
-    private static void ClearVolcanoLevelsWithoutGameplayCleanup()
-    {
-        // VolcanoDungeon.ClearAllLevels() calls CleanUp() before removing each level.
-        // On the host, CleanUp() collects essential-item debris into the live farmer
-        // inventory. QuickLoad must never grant/duplicate those items while discarding
-        // the old runtime cache, so dispose only the per-level content manager here.
-        FieldInfo? contentField = typeof(VolcanoDungeon).GetField(
-            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        GameLocation[] matches = Game1.locations
+            .Where(location => IsGeneratedLocation(location)
+                && string.Equals(location.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
+            .ToArray();
+        foreach (GameLocation location in matches)
+            Game1.locations.Remove(location);
 
-        DungeonCacheDisposal.DisposeAndClear(
-            VolcanoDungeon.activeLevels.ToArray(),
-            level =>
+        MineShaft.activeMines.RemoveAll(level =>
+            string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal));
+
+        VolcanoDungeon[] removedVolcanoLevels = VolcanoDungeon.activeLevels
+            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
+            .ToArray();
+        if (removedVolcanoLevels.Length > 0)
+        {
+            FieldInfo? contentField = typeof(VolcanoDungeon).GetField(
+                "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+            foreach (VolcanoDungeon level in removedVolcanoLevels)
             {
-                object? content = contentField?.GetValue(level);
-                if (content is IDisposable disposable)
+                try
                 {
-                    disposable.Dispose();
+                    object? content = contentField?.GetValue(level);
+                    if (content is IDisposable disposable)
+                        disposable.Dispose();
+                    else if (content != null)
+                    {
+                        MethodInfo? dispose = content.GetType().GetMethod(
+                            "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                            binder: null, types: Type.EmptyTypes, modifiers: null);
+                        dispose?.Invoke(content, null);
+                    }
                 }
-                else if (content != null)
+                catch (Exception ex)
                 {
-                    MethodInfo? dispose = content.GetType().GetMethod(
-                        "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                        binder: null, types: Type.EmptyTypes, modifiers: null);
-                    dispose?.Invoke(content, null);
+                    ModLog.Warn("Unable to dispose only target VolcanoDungeon cache '" + targetFloorName
+                        + "' without gameplay cleanup: " + ex.GetType().Name + ": " + ex.Message);
+                    throw;
                 }
-            },
-            () => VolcanoDungeon.activeLevels.Clear(),
-            ex => ModLog.Warn("Unable to dispose a cached VolcanoDungeon content manager without gameplay cleanup: "
-                + ex.GetType().Name + ": " + ex.Message));
+            }
+            foreach (VolcanoDungeon level in removedVolcanoLevels)
+                VolcanoDungeon.activeLevels.Remove(level);
+        }
+
+        // Flush only the name lookup index; do not clear the other active floor lists.
+        Game1.flushLocationLookup();
+        ModLog.Info("QuickLoad cache invalidation scoped to current floor only: " + targetFloorName
+            + "; other generated floors were retained.");
     }
 
     public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations()
     {
-        List<MineShaft> mines = MineShaft.activeMines.Where(IsGeneratedMine).ToList();
-        List<VolcanoDungeon> volcanoLevels = VolcanoDungeon.activeLevels.Where(IsGeneratedVolcano).ToList();
+        GameLocation? current = Game1.currentLocation;
+        List<MineShaft> mines = current is MineShaft mine && IsGeneratedMine(mine)
+            ? new List<MineShaft> { mine }
+            : new List<MineShaft>();
+        List<VolcanoDungeon> volcanoLevels = current is VolcanoDungeon volcano && IsGeneratedVolcano(volcano)
+            ? new List<VolcanoDungeon> { volcano }
+            : new List<VolcanoDungeon>();
         return new DynamicLocationRestoreResult(mines, volcanoLevels);
     }
 
