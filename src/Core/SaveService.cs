@@ -713,7 +713,7 @@ internal sealed class SaveService
                 // handler. Re-audit generated floors only after all DayStarted handlers ran.
                 try
                 {
-                    this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations());
+                    this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations(load.RuntimeState?.LocationName ?? string.Empty));
                 }
                 catch (Exception auditEx)
                 {
@@ -1158,7 +1158,7 @@ internal sealed class SaveService
             {
                 try
                 {
-                    DynamicLocationRestoreResult restored = DynamicLocationSnapshot.RestoreFromSidecar(load.Selection.Generation!.DynamicLocationsPath);
+                    DynamicLocationRestoreResult restored = DynamicLocationSnapshot.RestoreFromSidecar(load.Selection.Generation!.DynamicLocationsPath, load.RuntimeState?.LocationName ?? string.Empty);
                     load.DynamicSidecarRestored = true;
                     ModLog.Info("[" + load.Attempt + "] generated-location DTO applied after location-data restoration: " + restored.Describe() + ".");
                 }
