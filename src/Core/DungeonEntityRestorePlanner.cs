@@ -70,12 +70,11 @@ internal static class DungeonEntityRestorePlanner
             if (!string.Equals(expected.PayloadFormat, current.PayloadFormat, StringComparison.Ordinal))
                 throw new InvalidOperationException("Dungeon entity payload format changed at " + key);
 
-            if (string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal))
-                continue;
-
             IDungeonEntityRestoreAdapter adapter = registry.GetRequired(expected);
             adapter.Preflight(generatedRecord.Target, expected);
-            operations.Add(new DungeonEntityRestoreOperation(adapter, generatedRecord.Target, expected));
+
+            if (!string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal))
+                operations.Add(new DungeonEntityRestoreOperation(adapter, generatedRecord.Target, expected));
         }
 
         return operations;
