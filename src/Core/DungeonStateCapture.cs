@@ -25,9 +25,14 @@ internal static class DungeonStateCapture
         "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
         "netElevatorLightSpot", "mapImageSource", "rainbowLights", "isLightingDark", "isFogUp",
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
-        "generationSeed", "layoutIndex", "cooledLavaTiles", "dirtTiles", "shortcutOutUnlocked",
-        "bridgeUnlocked", "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
-        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "waterColor", "mapWidth", "mapHeight", "modData"
+        "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath", "mapImageSourceSuffix",
+        "cooledLavaTiles", "dirtTiles", "brownSpots", "shortcutOutUnlocked", "bridgeUnlocked",
+        "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
+        "localCooledLavaTiles", "pixelMap", "heightMap", "waterTiles", "waterColor",
+        "fogTime", "fogPos", "fogAlpha", "loadedDarkArea", "ladderHasSpawned", "ghostAdded",
+        "isFallingDownShaft", "timeUntilElevatorLightUp", "forceFirstTime",
+        "hasAddedDesertFestivalStatue", "recentCalicoStatueEffect", "lastLevelsDownFallen",
+        "mapWidth", "mapHeight", "modData"
     };
 
     private static readonly string[] EntityMembers =
@@ -148,6 +153,10 @@ internal static class DungeonStateCapture
             else if (name == "waterTiles")
             {
                 text = JsonSerializer.Serialize(CaptureWaterTiles(value));
+            }
+            else if (name == "waterColor" || name == "netLighting" || name == "netFogColor")
+            {
+                text = JsonSerializer.Serialize(CaptureStructuredValue(value, 0));
             }
             else if (value is IEnumerable && value is not string)
             {
