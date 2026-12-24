@@ -48,6 +48,7 @@
     <Compile Include="../../src/Core/DungeonTreePayloadDelta.cs" Link="Core/DungeonTreePayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonWarpPayloadDelta.cs" Link="Core/DungeonWarpPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonInteriorDoorPayloadDelta.cs" Link="Core/DungeonInteriorDoorPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonInteriorDoorTileReferenceGuard.cs" Link="Core/DungeonInteriorDoorTileReferenceGuard.cs" />
     <Compile Include="../../src/Core/DungeonDwarfGateEventSafety.cs" Link="Core/DungeonDwarfGateEventSafety.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
