@@ -60,7 +60,8 @@ internal static class DungeonStateCapture
         "isTemporarilyInvisible", "shouldShowSign", "_destroyOvernight",
         "_machineAnimationLoop", "_machineAnimationIndex", "_machineAnimationFrame",
         "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
-        "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering"
+        "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering",
+        "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker"
     };
 
     private static readonly string[] NestedEntityMembers =
@@ -480,6 +481,10 @@ internal static class DungeonStateCapture
         {
             ["$type"] = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name
         };
+        string? rootValue = DungeonEntityRootValue.TryCapture(target);
+        if (rootValue != null)
+            payload["$value"] = rootValue;
+
         foreach (string member in EntityMembers)
         {
             object? value = ReadMember(target, member);
@@ -531,9 +536,7 @@ internal static class DungeonStateCapture
         if (value == null) return null;
         if (depth > 5)
             throw new InvalidOperationException("Structured dungeon payload exceeds the supported depth at " + value.GetType().FullName);
-        string? scalar = value is string || value.GetType().IsPrimitive || value is decimal || value is Enum
-            ? Convert.ToString(value, CultureInfo.InvariantCulture)
-            : null;
+        string? scalar = DungeonEntityRootValue.TryCapture(value);
         if (scalar != null) return scalar;
 
         object? x = ReadMember(value, "X");
