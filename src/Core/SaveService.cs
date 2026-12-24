@@ -217,9 +217,11 @@ internal sealed class SaveService
             if (modsRoot != null)
             {
                 ModLog.Info("[" + attempt + "] FTM sidecars captured for snapshot: " + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " file(s).");
-                if (ftmOwners.Count > 0 && ftmSet.Entries.Count == 0)
+                if (ftmOwners.Count > 0 && ftmSet.Entries.Count != ftmOwners.Count)
                 {
-                    ModLog.Warn("[" + attempt + "] FTM owners were discovered but no QuickSave sidecar files were captured; verify FTM wrote its _QuickSave_SaveData.save files and the sidecar pattern is supported.");
+                    ModLog.Warn("[" + attempt + "] FTM sidecar coverage is incomplete: owners=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture)
+                        + ", captured=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture)
+                        + ". QuickLoad will report FTM state as partial unless every installed FTM owner has its current-save sidecar.");
                 }
             }
 
