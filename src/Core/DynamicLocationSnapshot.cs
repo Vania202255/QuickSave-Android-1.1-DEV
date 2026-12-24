@@ -104,9 +104,71 @@ internal static class DynamicLocationSnapshot
                 throw new InvalidDataException("generated dungeon DTO has incomplete map identity: " + floor.Name);
         }
 
-        ModLog.Warn("Generated dungeon DTO sidecar passed schema, payload, floor-hash, save-ID and game-version checks, but no transactional DTO apply adapter is available. No saved floor data was applied.");
-        throw new NotSupportedException(
-            "Generated dungeon DTO was validated, but restore is blocked until the xTile/entity apply adapter and rollback transaction are implemented.");
+        List<DungeonFloorDto> orderedFloors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
+        int factorySeed = unchecked((int)(document.SaveUniqueId ^ (long)orderedFloors[0].Level));
+        return DungeonFactoryTransaction.Execute(factorySeed, () =>
+        {
+            var targets = new List<(GameLocation Location, DungeonFloorDto Saved)>();
+            foreach (DungeonFloorDto floor in orderedFloors)
+            {
+                // The game's own router dispatches generated names to MineShaft.GetMine
+                // and VolcanoDungeon.GetLevel and registers the resulting instances.
+                GameLocation? location = Game1.getLocationFromNameInLocationsList(floor.Name);
+                if (location == null
+                    || (floor.Kind == "mine" && location is not MineShaft)
+                    || (floor.Kind == "volcano" && location is not VolcanoDungeon))
+                    throw new InvalidOperationException("Vanilla factory did not create the expected generated floor: " + floor.Name);
+                targets.Add((location, floor));
+            }
+
+            // No concrete entity adapters are registered yet. Reject any entity-bearing
+            // floor before map mutation; never pretend a partial entity restore is complete.
+            var entityRegistry = new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>());
+            foreach (var target in targets)
+                entityRegistry.ValidateAll(target.Saved.Collections);
+
+            // Factory output may contain incidental generated entities even when the DTO
+            // has none. Capture and compare counts before applying map deltas.
+            DungeonStateDocument factoryState = DungeonStateCapture.Capture(targets.Select(target => target.Location));
+            var factoryFloors = factoryState.Floors.ToDictionary(floor => floor.Name, StringComparer.Ordinal);
+            foreach (var target in targets)
+            {
+                DungeonFloorDto generated = factoryFloors[target.Saved.Name];
+                if (generated.Collections.Count != target.Saved.Collections.Count)
+                    throw new InvalidOperationException("Factory-generated entity count differs from saved DTO at "
+                        + target.Saved.Name + "; entity adapter coverage is required before restore.");
+            }
+
+            // Preflight every floor and capture every rollback cell before the first map write.
+            foreach (var target in targets)
+                DungeonXTileRestoreAdapter.Preflight(target.Location, target.Saved);
+            var rollback = targets.Select(target =>
+                DungeonXTileRestoreAdapter.CaptureRollback(target.Location, target.Saved)).ToArray();
+
+            try
+            {
+                foreach (var target in targets)
+                    DungeonXTileRestoreAdapter.Apply(target.Location, target.Saved);
+            }
+            catch (Exception applyError)
+            {
+                var rollbackErrors = new List<Exception>();
+                for (int i = rollback.Length - 1; i >= 0; i--)
+                {
+                    try { DungeonXTileRestoreAdapter.RestoreRollback(rollback[i]); }
+                    catch (Exception rollbackError) { rollbackErrors.Add(rollbackError); }
+                }
+                if (rollbackErrors.Count > 0)
+                    throw new AggregateException("Dungeon map restore failed and global map rollback was incomplete.",
+                        new[] { applyError }.Concat(rollbackErrors));
+                throw;
+            }
+
+            ModLog.Info("Generated dungeon map DTO restored transactionally for "
+                + targets.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + " floors. Entity restore remains fail-closed until concrete adapters are registered.");
+            return CaptureCurrentGeneratedLocations();
+        });
     }
 
     public static bool IsGeneratedLocationName(string? name)
