@@ -24,6 +24,14 @@ internal static class DungeonEntityStableIdentity
             + "," + tileY.ToString(CultureInfo.InvariantCulture), 0, duplicateOrdinal);
     }
 
+    public static string CreateBush(int tileX, int tileY, int duplicateOrdinal)
+    {
+        if (tileX < 0) throw new ArgumentOutOfRangeException(nameof(tileX));
+        if (tileY < 0) throw new ArgumentOutOfRangeException(nameof(tileY));
+        return Create("bush:" + tileX.ToString(CultureInfo.InvariantCulture)
+            + "," + tileY.ToString(CultureInfo.InvariantCulture), 0, duplicateOrdinal);
+    }
+
     public static string Create(string? dictionaryKey, int collectionIndex, int duplicateOrdinal)
     {
         if (collectionIndex < 0)
