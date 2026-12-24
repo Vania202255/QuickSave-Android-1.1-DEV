@@ -90,7 +90,7 @@ namespace Netcode
         }
     }
 
-    internal sealed class FakeNetRefTarget { }
+    public sealed class FakeNetRefTarget { }
 }
 
 namespace StardewValley.Monsters
