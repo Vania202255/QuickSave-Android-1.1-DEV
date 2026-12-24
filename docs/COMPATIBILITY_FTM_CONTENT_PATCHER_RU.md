@@ -31,7 +31,7 @@ Official source reviewed:
 - FTM sidecars describe FTM-managed protected spawns and related trackers. They are not a complete serialization of every monster's live AI, health, or every world object.
 - FTM-assembly entities are excluded from the independent dungeon DTO/fingerprint because FTM removes and restores them through its own `_QuickSave` sidecar. The dungeon audit is repeated after FTM's low-priority `DayStarted` handler; FTM completeness is still assessed separately from the dungeon DTO.
 
-The current QuickSave implementation scans FTM and FTM content-pack manifests, captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. The Android test must still confirm all three detected owners in the user's setup: FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM].
+The current QuickSave implementation parses only the root `UniqueID` and direct `ContentPackFor.UniqueID` fields from each manifest (not arbitrary dependency fields), captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. Offline regression coverage now models the user's three-owner layout (FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM]), stores all three sidecars in one generation, restores them together, and verifies rollback. It also confirms that an unrelated mod mentioning FTM in `Dependencies` and a Content Patcher pack are not classified as FTM owners. This fixture is not a substitute for the Android in-game test.
 
 ## Content Patcher
 
@@ -44,7 +44,7 @@ Official source reviewed:
 
 Content Patcher applies content-pack changes to game assets (including maps, data, images, and custom locations) through SMAPI's content pipeline. It is not an FTM-style mid-day sidecar owner and should not be treated as one by QuickSave.
 
-QuickSave must not attempt to serialize Content Patcher's internal token/cache state or force a global Content Patcher reload during snapshot creation. The game and SMAPI content pipeline remain responsible for loading and propagating edited map assets. QuickSave should preserve the vanilla location graph and avoid constructing generated MineShaft/VolcanoDungeon objects outside the normal map initialization lifecycle.
+QuickSave logs whether `Pathoschild.ContentPatcher` and `Esca.FarmTypeManager` are loaded at `GameLaunched`. This is diagnostic only and does not gate normal gameplay. QuickSave must not attempt to serialize Content Patcher's internal token/cache state, invalidate its assets, or force a global Content Patcher reload during snapshot creation. The game and SMAPI content pipeline remain responsible for loading and propagating edited map assets. QuickSave should preserve the vanilla location graph and avoid constructing generated MineShaft/VolcanoDungeon objects outside the normal map initialization lifecycle.
 
 FTM's low-priority `DayStarted` ordering is intentional: Content Patcher and other mods can update tokens before FTM reloads spawn data. QuickSave must preserve this event order.
 
