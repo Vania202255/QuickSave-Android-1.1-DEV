@@ -75,6 +75,8 @@ jobs:
           assert "CaptureSection" in entry and "OnOneSecondUpdateTicked" in entry
           assert "quickSaveEvidence" in trace
           assert "stardewdiag_report" in entry
+          for marker in ["DUNGEON_DTO", "DUNGEON_FLOOR", "ENTITY |", "TILE_DELTA |", "HashText", "FTM_PAYLOAD", "16 MiB safety limit"]:
+              assert marker in quicksave, marker
           print("QuickSave forensic integration checks passed")
           PY
       - uses: actions/upload-artifact@v4
