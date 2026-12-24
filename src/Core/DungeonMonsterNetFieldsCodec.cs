@@ -77,7 +77,7 @@ internal static class DungeonMonsterNetFieldsCodec
         string runtimeSchema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
         if (!string.Equals(runtimeSchema, saved.NetworkStateSchema, StringComparison.Ordinal))
             throw new NotSupportedException("Monster NetFields schema changed at " + saved.Key + ".");
-        ValidatePayloadTypeNames(bytes, allowedTypes);
+        DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(bytes, allowedTypes);
         if (bytes.Length == 0)
             throw new InvalidDataException("Monster NetFields payload is empty at " + saved.Key + ".");
     }
@@ -96,7 +96,7 @@ internal static class DungeonMonsterNetFieldsCodec
         byte[] bytes = DungeonNetFieldsPayloadContract.Validate(
             DungeonNetFieldsPayloadContract.CurrentFormat, snapshot.Schema,
             snapshot.Payload, snapshot.Sha256, monster.GetType().FullName ?? "Monster");
-        ValidatePayloadTypeNames(bytes, allowedTypes);
+        DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(bytes, allowedTypes);
 
         using var stream = new MemoryStream(bytes, writable: false);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
