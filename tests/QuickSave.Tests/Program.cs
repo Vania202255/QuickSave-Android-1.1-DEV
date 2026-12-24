@@ -33,6 +33,7 @@ internal static class Program
         Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
         Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
         Run("NetFields embedded type names are limited to factory types", TestDungeonNetFieldsTypeManifest);
+        Run("vanilla Monster NetFields snapshot round-trips and rejects unsafe callbacks", TestDungeonMonsterNetFieldsCodec);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
@@ -1571,6 +1572,49 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonMonsterNetFieldsCodec()
+    {
+        var monster = new StardewValley.Monsters.Monster();
+        monster.health.Value = 9;
+        DungeonNetFieldsSnapshot saved = DungeonMonsterNetFieldsCodec.Capture(monster);
+        monster.health.Value = 2;
+        DungeonMonsterNetFieldsCodec.Restore(monster, saved);
+        AssertEqual(9, monster.health.Value, "full NetFields restore must recover the exact captured health value");
+        DungeonNetFieldsSnapshot verified = DungeonMonsterNetFieldsCodec.Capture(monster);
+        AssertEqual(saved.Schema, verified.Schema, "NetFields schema remains stable after restore");
+        AssertEqual(saved.Sha256, verified.Sha256, "NetFields binary payload round-trips exactly");
+
+        var referenceMonster = new StardewValley.Monsters.Monster();
+        var reference = new Netcode.FakeNetRef(new Netcode.FakeNetRefTarget());
+        referenceMonster.NetFields.AddFields(reference);
+        DungeonNetFieldsSnapshot referenceSnapshot = DungeonMonsterNetFieldsCodec.Capture(referenceMonster);
+        reference.Value = null!;
+        DungeonMonsterNetFieldsCodec.Restore(referenceMonster, referenceSnapshot);
+        Assert(reference.Value is Netcode.FakeNetRefTarget,
+            "NetRef target type must be restored only when present in the factory graph allow-list");
+
+        var callbackMonster = new StardewValley.Monsters.Monster();
+        callbackMonster.health.AddVisibleHandler((Action)(() => { }));
+        AssertThrows<NotSupportedException>(() => DungeonMonsterNetFieldsCodec.Capture(callbackMonster),
+            "unknown NetField callbacks must block full-state capture");
+
+        var serializerMonster = new StardewValley.Monsters.Monster();
+        var serializedReference = new Netcode.FakeNetRef(new Netcode.FakeNetRefTarget())
+        {
+            Serializer = new System.Xml.Serialization.XmlSerializer(typeof(Netcode.FakeNetRefTarget))
+        };
+        serializerMonster.NetFields.AddFields(serializedReference);
+        AssertThrows<NotSupportedException>(() => DungeonMonsterNetFieldsCodec.Capture(serializerMonster),
+            "XML-backed NetRef serializers must remain unsupported");
+
+        var conflictMonster = new StardewValley.Monsters.Monster();
+        var conflictReference = new Netcode.FakeNetRef(new Netcode.FakeNetRefTarget());
+        conflictReference.AddConflictHandler((Action)(() => { }));
+        conflictMonster.NetFields.AddFields(conflictReference);
+        AssertThrows<NotSupportedException>(() => DungeonMonsterNetFieldsCodec.Capture(conflictMonster),
+            "unreviewed NetRef conflict callbacks must remain unsupported");
+    }
+
     private static void TestDungeonNetFieldsTypeManifest()
     {
         byte[] allowedBytes;
