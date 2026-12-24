@@ -43,6 +43,7 @@ internal sealed class LocationStateRecorder
         this.helper.Events.World.NpcListChanged += this.OnNpcListChanged;
         this.helper.Events.World.BuildingListChanged += this.OnBuildingListChanged;
         this.helper.Events.World.TerrainFeatureListChanged += this.OnTerrainChanged;
+        this.helper.Events.World.ChestInventoryChanged += this.OnChestInventoryChanged;
         this.helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
     }
 
@@ -86,10 +87,35 @@ internal sealed class LocationStateRecorder
 
     private void OnTerrainChanged(object? sender, TerrainFeatureListChangedEventArgs e)
     {
-        int added = e.Added.Count(), removed = e.Removed.Count();
+        int added = SafeCount(e.Added), removed = SafeCount(e.Removed);
         this.Add("WORLD_CHANGE TERRAIN location=" + Safe(() => e.Location?.NameOrUniqueName) + " added=" + added + " removed=" + removed);
-        if (added + removed >= 12)
+        if (added >= 0 && removed >= 0 && added + removed >= 12)
             this.CaptureLocation(e.Location, "ADAPTIVE_SUSPICIOUS_TERRAIN_CHANGE added=" + added + " removed=" + removed);
+    }
+
+    private void OnChestInventoryChanged(object? sender, ChestInventoryChangedEventArgs e)
+    {
+        int added = SafeCount(e.Added), removed = SafeCount(e.Removed), changed = SafeCount(e.QuantityChanged);
+        string location = Safe(() => e.Location?.NameOrUniqueName);
+        string tile = Position(e.Chest) ?? "unknown";
+        this.Add("CHEST_INVENTORY_CHANGE location=" + location + " tile=" + tile
+            + " added=" + added + " removed=" + removed + " quantityChanged=" + changed);
+        if (added >= 0 && removed >= 0 && changed >= 0 && added + removed + changed >= 8)
+            this.CaptureLocation(e.Location, "ADAPTIVE_CHEST_INVENTORY_CHANGE tile=" + tile
+                + " added=" + added + " removed=" + removed + " quantityChanged=" + changed);
+    }
+
+    private static int SafeCount(IEnumerable? items)
+    {
+        if (items == null) return -1;
+        try
+        {
+            if (items is ICollection collection) return collection.Count;
+            int count = 0;
+            foreach (object? ignored in items) count++;
+            return count;
+        }
+        catch { return -1; }
     }
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
