@@ -2314,6 +2314,10 @@ internal static class Program
 
     private static void TestDungeonStateDtoRejectsInvalidData()
     {
+        AssertThrows<InvalidDataException>(() =>
+            new DungeonStateDocument { SchemaVersion = 11 }.Validate(),
+            "pre-stable-identity DTO schema must be rejected rather than misread with the new identity rules");
+
         var duplicate = new DungeonStateDocument
         {
             GameVersion = "1.6.15.3",
