@@ -49,7 +49,7 @@ internal static class DynamicLocationSnapshot
     }
 
     /// <summary>
-    /// The DTO capture path is read-only. It remains fail-closed until transactional restore is implemented.
+    /// The DTO save path remains fail-closed until entity and scalar restore coverage is complete.
     /// </summary>
     public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations)
     {
@@ -66,10 +66,10 @@ internal static class DynamicLocationSnapshot
             + ", tiles=" + tileRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", entities=" + entityRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", restore=NOT_IMPLEMENTED.");
+            + ", restore=INCOMPLETE_COVERAGE.");
         throw new NotSupportedException(
-            "Generated dungeon DTO was captured and validated, but no transactional DTO restore adapter exists yet. " +
-            "The snapshot is deliberately rejected to prevent a QuickLoad that cannot restore these floors.");
+            "Generated dungeon DTO was captured and validated, but its entity and scalar restore coverage is incomplete. " +
+            "The snapshot is deliberately rejected to prevent a QuickLoad that could silently lose unsupported floor state.");
     }
 
     /// <summary>
