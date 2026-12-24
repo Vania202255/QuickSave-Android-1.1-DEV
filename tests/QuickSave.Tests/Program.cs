@@ -30,6 +30,7 @@ internal static class Program
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1490,6 +1491,27 @@ internal static class Program
             "empty property names must be rejected");
         Assert(!DungeonTileIndexPropertyKey.TryParse("OrdinarySheetProperty", out _, out _),
             "ordinary sheet properties must not be mistaken for tile-index properties");
+    }
+
+    private static void TestDungeonDtoEmptyFloorHash()
+    {
+        var document = new DungeonStateDocument
+        {
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 434910128,
+            CapturedUtc = "2026-12-24T00:00:00Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                CreateTestDungeonFloor("UndergroundMine1", "mine", 1)
+            }
+        };
+
+        byte[] bytes = document.Serialize();
+        AssertEqual(64, document.Floors[0].FloorSha256.Length,
+            "empty generated floor still receives a SHA-256 floor hash");
+        DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
+        AssertEqual(0, restored.Floors[0].Collections.Count,
+            "empty floor round-trips without inventing entity records");
     }
 
     private static void TestDungeonStateDtoRoundTrip()

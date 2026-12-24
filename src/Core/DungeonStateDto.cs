@@ -46,16 +46,22 @@ internal sealed class DungeonStateDocument
 
         foreach (DungeonFloorDto floor in Floors)
         {
-            if (floor?.Collections == null)
+            if (floor == null)
                 continue;
 
-            foreach (DungeonEntityDto entity in floor.Collections)
+            // A valid floor can contain no entities (for example, an empty generated
+            // room). Its floor hash must still cover map/scalar/tile data.
+            if (floor.Collections != null)
             {
-                if (entity == null || entity.Payload == null)
-                    continue;
+                foreach (DungeonEntityDto entity in floor.Collections)
+                {
+                    if (entity == null || entity.Payload == null)
+                        continue;
 
-                entity.PayloadSha256 = ComputePayloadSha256(entity.Payload);
+                    entity.PayloadSha256 = ComputePayloadSha256(entity.Payload);
+                }
             }
+
             floor.FloorSha256 = ComputeFloorSha256(floor);
         }
     }
