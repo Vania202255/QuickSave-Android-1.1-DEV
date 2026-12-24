@@ -1877,6 +1877,17 @@ internal static class Program
             DungeonRandomStateAdapter.CaptureCore(xoshiro, typeof(FakeXoshiroRandom));
         Assert(xoshiroState.State64.SequenceEqual(xoshiroRestored.State64),
             "all Xoshiro state words must be restored exactly");
+        Assert(xoshiro.Snapshot().SequenceEqual(xoshiroState.State64),
+            "fake Xoshiro fields must be directly observable after restore");
+
+        var runtimeRandom = new Random();
+        DungeonRandomStateDto runtimeState = DungeonRandomStateAdapter.Capture(runtimeRandom);
+        int expectedNext = runtimeRandom.Next();
+        DungeonRandomStateAdapter.Restore(runtimeRandom, runtimeState);
+        AssertEqual(expectedNext, runtimeRandom.Next(),
+            "actual .NET runtime Random must resume at the exact next value");
+        Assert(DungeonRandomStateAdapter.Verify(runtimeRandom, runtimeState),
+            "actual .NET runtime Random state must verify after restoration");
 
         DungeonRandomStateDto invalid = new DungeonRandomStateDto
         {
@@ -1902,6 +1913,8 @@ internal static class Program
             inextp = 2;
             SeedArray = Enumerable.Repeat(123, 56).ToArray();
         }
+
+        public int[] Snapshot() => new[] { inext, inextp }.Concat(SeedArray).ToArray();
     }
 
     private sealed class FakeXoshiroRandom
@@ -1909,6 +1922,7 @@ internal static class Program
         private readonly FakeXoshiroImplementation _impl = new FakeXoshiroImplementation();
 
         public void Mutate() => _impl.Mutate();
+        public ulong[] Snapshot() => _impl.Snapshot();
     }
 
     private sealed class FakeXoshiroImplementation
@@ -1925,6 +1939,8 @@ internal static class Program
             _s2 = 30;
             _s3 = 40;
         }
+
+        public ulong[] Snapshot() => new[] { _s0, _s1, _s2, _s3 };
     }
 
     private static void TestDungeonMapCompatibility()
