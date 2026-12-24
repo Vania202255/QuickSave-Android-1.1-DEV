@@ -103,6 +103,11 @@ internal sealed class DungeonWarpRestoreAdapter : IDungeonEntityRestoreAdapter
             || !int.TryParse(saved.Key.Substring(identityPrefix.Length), NumberStyles.None,
                 CultureInfo.InvariantCulture, out int duplicateOrdinal) || duplicateOrdinal < 0)
             throw new NotSupportedException("Warp source-tile identity mismatch.");
+        float expectedX = warp.X * 64f;
+        float expectedY = warp.Y * 64f;
+        if (saved.TileX != warp.X || saved.TileY != warp.Y
+            || saved.PositionX != expectedX || saved.PositionY != expectedY)
+            throw new NotSupportedException("Warp DTO coordinates do not match the factory-created source tile.");
 
         return warp;
     }
