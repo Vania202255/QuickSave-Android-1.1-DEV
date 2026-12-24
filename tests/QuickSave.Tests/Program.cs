@@ -37,6 +37,7 @@ internal static class Program
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
         Run("HoeDirt payload gate permits only state and fertilizer changes", TestDungeonHoeDirtPayloadDelta);
+        Run("DwarfGate pass-through rejects pending network events", TestDungeonDwarfGateEventSafety);
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
@@ -1758,6 +1759,24 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonHoeDirtPayloadDelta.Preflight(negative, negative, "8,9#0"),
             "negative HoeDirt state must be rejected");
+    }
+
+    private static void TestDungeonDwarfGateEventSafety()
+    {
+        DungeonDwarfGateEventSafety.Validate(null, null, 0, 0);
+        DungeonDwarfGateEventSafety.Validate(4, 4, 0, 0);
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 3, 0, 0),
+            "unprocessed open event counters must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(null, 3, 0, 0),
+            "incomplete open event counters must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 4, 1, 0),
+            "incoming press events must block pass-through");
+        AssertThrows<NotSupportedException>(() =>
+            DungeonDwarfGateEventSafety.Validate(4, 4, 0, 1),
+            "outgoing press events must block pass-through");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
