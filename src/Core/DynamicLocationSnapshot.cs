@@ -134,7 +134,8 @@ internal static class DynamicLocationSnapshot
                 new DungeonExactPassThroughEntityAdapter("warps", typeof(StardewValley.Warp)),
                 new DungeonExactPassThroughEntityAdapter("resourceClumps", typeof(StardewValley.TerrainFeatures.ResourceClump)),
                 new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Grass)),
-                new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring))
+                new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
+                new DungeonDwarfGatePassThroughAdapter()
             });
             var entityPlans = new Dictionary<string, IReadOnlyList<DungeonEntityRestoreOperation>>(StringComparer.Ordinal);
             foreach (var target in targets)
