@@ -42,6 +42,7 @@ internal static class DungeonXTileRestoreAdapter
         public int Y { get; init; }
         public object? Before { get; init; }
         public object? After { get; init; }
+        public DungeonTileDeltaDto Expected { get; init; } = null!;
     }
 
     public static void Apply(StardewValley.GameLocation location, DungeonFloorDto saved)
@@ -78,7 +79,7 @@ internal static class DungeonXTileRestoreAdapter
             changes.Add(new CellChange
             {
                 Layer = layer, Tiles = tiles, Indexer = indexer,
-                X = delta.X, Y = delta.Y, Before = before, After = after
+                X = delta.X, Y = delta.Y, Before = before, After = after, Expected = delta
             });
         }
 
@@ -93,9 +94,7 @@ internal static class DungeonXTileRestoreAdapter
 
             foreach (CellChange change in changes)
             {
-                DungeonTileDeltaDto expected = saved.TileDeltas.First(
-                    item => item.Layer == ReadId(change.Layer)
-                        && item.X == change.X && item.Y == change.Y);
+                DungeonTileDeltaDto expected = change.Expected;
                 object? actual = change.Indexer.GetValue(change.Tiles, new object[] { change.X, change.Y });
                 if (!VerifyTile(actual, expected))
                     throw new InvalidOperationException("xTile cell verification failed at "
