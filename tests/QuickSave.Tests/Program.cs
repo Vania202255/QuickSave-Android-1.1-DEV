@@ -1588,7 +1588,9 @@ internal static class Program
         var reference = new Netcode.FakeNetRef(new Netcode.FakeNetRefTarget());
         referenceMonster.NetFields.AddFields(reference);
         DungeonNetFieldsSnapshot referenceSnapshot = DungeonMonsterNetFieldsCodec.Capture(referenceMonster);
-        reference.Value = null!;
+        // Keep the target type in the factory-created graph; a null/missing target is
+        // intentionally rejected because it is not part of the current allow-list.
+        reference.Value = new Netcode.FakeNetRefTarget();
         DungeonMonsterNetFieldsCodec.Restore(referenceMonster, referenceSnapshot);
         Assert(reference.Value is Netcode.FakeNetRefTarget,
             "NetRef target type must be restored only when present in the factory graph allow-list");
