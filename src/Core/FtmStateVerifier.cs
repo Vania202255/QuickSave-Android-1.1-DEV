@@ -39,6 +39,11 @@ internal static class FtmStateVerifier
         bool hasFtmOwners = currentOwnerPaths.Count > 0 || savedOwnerCount > 0;
         bool hasFtmSidecars = expectedSidecarCount > 0;
 
+        if (ftmRuntimeLoaded && modsRootAvailable && currentOwnerPaths.Count == 0)
+        {
+            reasons.Add("Farm Type Manager is loaded, but no FTM owner manifests were discovered.");
+        }
+
         if (hasFtmOwners && !ftmRuntimeLoaded)
         {
             reasons.Add("FTM owner manifests exist, but Farm Type Manager is not loaded in the current session.");
