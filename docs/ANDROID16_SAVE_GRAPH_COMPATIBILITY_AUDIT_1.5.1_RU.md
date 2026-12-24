@@ -251,8 +251,8 @@ QuickSave 1.5.1 уже реализует QuickSave API и exact-owner sidecar c
 
 ## 8. Повторная проверка текущего QuickSave 1.5.1 DTO
 
-На HEAD `44b2d31925bc111c46623bb5a9170a3fc35ddfe5`:
-- GitHub Actions: сборка успешна, 0 warnings / 0 errors, 93 offline tests PASS.
+На HEAD `95c474e9a7fe014cc35c9517ae88130fefdaf04a`:
+- GitHub Actions: сборка успешна, 0 warnings / 0 errors, 94 offline tests PASS.
 - Это offline compile/test, не Android runtime verification.
 - DTO остаётся чистой границей без Stardew/xTile/Netcode runtime objects.
 - SerializeSidecar всё ещё fail-closed; apply/rollback уже частично реализованы, но полный coverage gate не пройден.
