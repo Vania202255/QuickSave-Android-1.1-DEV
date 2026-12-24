@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using StardewValley;
+using StardewValley.Locations;
+
+namespace QuickSave.Core;
+
+/// <summary>
+/// Runs generated-floor factories with an isolated shared game RNG. On failure it restores
+/// location registration and both generated-floor caches; on every exit it restores the
+/// original RNG object and current-location reference.
+/// </summary>
+internal static class DungeonFactoryTransaction
+{
+    public static T Execute<T>(int deterministicSeed, Func<T> create)
+    {
+        if (create == null) throw new ArgumentNullException(nameof(create));
+
+        GameLocation? originalCurrentLocation = Game1.currentLocation;
+        Random originalRandom = Game1.random;
+        GameLocation[] originalLocations = Game1.locations.ToArray();
+        MineShaft[] originalMines = MineShaft.activeMines.ToArray();
+        VolcanoDungeon[] originalVolcanoLevels = VolcanoDungeon.activeLevels.ToArray();
+
+        try
+        {
+            // Factory calls may consume Game1.random. Give them a deterministic private
+            // stream so the live world's random sequence remains untouched.
+            Game1.random = new Random(deterministicSeed);
+            try
+            {
+                return create();
+            }
+            catch (Exception factoryError)
+            {
+                var rollbackErrors = new List<Exception>();
+                TryRestore(() => Replace(Game1.locations, originalLocations), rollbackErrors);
+                TryRestore(() => Replace(MineShaft.activeMines, originalMines), rollbackErrors);
+                TryRestore(() => Replace(VolcanoDungeon.activeLevels, originalVolcanoLevels), rollbackErrors);
+                if (rollbackErrors.Count > 0)
+                    throw new AggregateException("Dungeon factory failed and global cache rollback was incomplete.",
+                        new[] { factoryError }.Concat(rollbackErrors));
+                throw;
+            }
+        }
+        finally
+        {
+            Game1.random = originalRandom;
+            Game1.currentLocation = originalCurrentLocation;
+        }
+    }
+
+    private static void Replace<T>(IList<T> target, IReadOnlyList<T> snapshot)
+    {
+        target.Clear();
+        for (int i = 0; i < snapshot.Count; i++)
+            target.Add(snapshot[i]);
+    }
+
+    private static void TryRestore(Action restore, List<Exception> errors)
+    {
+        try { restore(); }
+        catch (Exception ex) { errors.Add(ex); }
+    }
+}
