@@ -31,6 +31,7 @@ internal static class Program
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
+        Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
@@ -1569,6 +1570,37 @@ internal static class Program
         AssertEqual(null, XTilePropertyValueCodec.Unwrap(null), "null values pass through");
         AssertThrows<InvalidOperationException>(() => XTilePropertyValueCodec.Unwrap(new PropertyValue((object)1.5d)), "unsupported native xTile type is rejected");
     }
+    private static void TestDungeonNetFieldsPayloadContract()
+    {
+        byte[] bytes = { 1, 2, 3, 4, 5 };
+        string payload = Convert.ToBase64String(bytes);
+        string hash = DungeonNetFieldsPayloadContract.ComputeSha256(bytes);
+        string schema = DungeonNetFieldsPayloadContract.ComputeSha256(System.Text.Encoding.UTF8.GetBytes("NetFields-v1|NetInt|NetVector2"));
+
+        byte[] decoded = DungeonNetFieldsPayloadContract.Validate(
+            DungeonNetFieldsPayloadContract.CurrentFormat, schema, payload, hash, "netfields test");
+        Assert(decoded.SequenceEqual(bytes), "valid NetFields payload is preserved exactly");
+
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate("xml", schema, payload, hash, "bad format"),
+            "unknown NetFields formats are rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate(DungeonNetFieldsPayloadContract.CurrentFormat, "bad-schema", payload, hash, "bad schema"),
+            "invalid NetFields schema fingerprints are rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate(DungeonNetFieldsPayloadContract.CurrentFormat, schema, "not-base64", hash, "bad base64"),
+            "malformed NetFields bytes are rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate(DungeonNetFieldsPayloadContract.CurrentFormat, schema, payload, new string('0', 64), "bad hash"),
+            "tampered NetFields payloads are rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate(DungeonNetFieldsPayloadContract.CurrentFormat, schema,
+                Convert.ToBase64String(new byte[DungeonNetFieldsPayloadContract.MaximumPayloadBytes + 1]),
+                DungeonNetFieldsPayloadContract.ComputeSha256(new byte[DungeonNetFieldsPayloadContract.MaximumPayloadBytes + 1]),
+                "oversized payload"),
+            "oversized NetFields payloads are rejected");
+    }
+
     private static void TestDungeonCurrentFloorContract()
     {
         DungeonCurrentFloorContract.ValidateSingleFloor(
