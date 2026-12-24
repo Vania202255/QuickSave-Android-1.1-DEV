@@ -31,6 +31,7 @@ internal static class Program
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
+        Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
         Run("xTile tile-index property keys are decoded safely", TestDungeonTileIndexPropertyKey);
@@ -1491,6 +1492,61 @@ internal static class Program
             "empty property names must be rejected");
         Assert(!DungeonTileIndexPropertyKey.TryParse("OrdinarySheetProperty", out _, out _),
             "ordinary sheet properties must not be mistaken for tile-index properties");
+    }
+
+    private static void TestDungeonRestoreTransactionCore()
+    {
+        var world = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["mine1"] = "before-1",
+            ["mine2"] = "before-2",
+            ["volcano1"] = "before-3"
+        };
+        var applied = new List<string>();
+        var steps = new List<DungeonRestoreStep<Dictionary<string, string>, string>>
+        {
+            new DungeonRestoreStep<Dictionary<string, string>, string>(
+                "mine1", world, target => target["mine1"],
+                (target, _) => { target["mine1"] = "after-1"; applied.Add("mine1"); },
+                target => target["mine1"] == "after-1",
+                (target, state) => target["mine1"] = state),
+            new DungeonRestoreStep<Dictionary<string, string>, string>(
+                "mine2", world, target => target["mine2"],
+                (target, _) => { target["mine2"] = "after-2"; applied.Add("mine2"); },
+                target => target["mine2"] == "after-2",
+                (target, state) => target["mine2"] = state),
+            new DungeonRestoreStep<Dictionary<string, string>, string>(
+                "volcano1", world, target => target["volcano1"],
+                (target, _) => { target["volcano1"] = "corrupt"; throw new InvalidOperationException("injected apply failure"); },
+                target => target["volcano1"] == "after-3",
+                (target, state) => target["volcano1"] = state)
+        };
+
+        DungeonRestoreTransactionException failure = AssertThrows<DungeonRestoreTransactionException>(
+            () => DungeonRestoreTransaction.Execute(steps),
+            "failed floor apply must abort the entire restore transaction");
+        AssertEqual("volcano1", failure.FailedStep, "transaction reports the failing floor");
+        AssertEqual("before-1", world["mine1"], "first floor is rolled back");
+        AssertEqual("before-2", world["mine2"], "second floor is rolled back");
+        AssertEqual("before-3", world["volcano1"], "partially-mutated failing floor is rolled back");
+        AssertEqual(0, failure.RollbackFailures.Count, "successful rollback has no rollback failures");
+
+        var captureCount = 0;
+        var captureFailureSteps = new List<DungeonRestoreStep<Dictionary<string, string>, string>>
+        {
+            new DungeonRestoreStep<Dictionary<string, string>, string>(
+                "mine1", world, target => { captureCount++; return target["mine1"]; },
+                (target, _) => target["mine1"] = "should-not-apply",
+                target => true, (target, state) => target["mine1"] = state),
+            new DungeonRestoreStep<Dictionary<string, string>, string>(
+                "mine2", world, _ => throw new InvalidOperationException("rollback snapshot unavailable"),
+                (target, _) => target["mine2"] = "should-not-apply",
+                target => true, (target, state) => target["mine2"] = state)
+        };
+        AssertThrows<InvalidOperationException>(() => DungeonRestoreTransaction.Execute(captureFailureSteps),
+            "rollback snapshots must be captured before any mutation");
+        AssertEqual(1, captureCount, "all rollback captures run before apply begins");
+        AssertEqual("before-1", world["mine1"], "capture failure leaves world untouched");
     }
 
     private static void TestDungeonDtoEmptyFloorHash()
