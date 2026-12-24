@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using StardewValley;
 using StardewValley.Locations;
 
@@ -119,11 +120,47 @@ internal static class DynamicLocationSnapshot
     {
         Game1.locations.RemoveAll(IsGeneratedLocation);
         MineShaft.clearActiveMines();
-        VolcanoDungeon.ClearAllLevels();
+        ClearVolcanoLevelsWithoutGameplayCleanup();
         // Game1.getLocationFromName caches dynamic locations; flush disposed instances so
         // the vanilla factories create fresh instances for this load.
         Game1.flushLocationLookup();
         ModLog.Info("Generated dungeon caches cleared before QuickLoad; generated-floor restoration is unavailable until the DTO runtime adapter is implemented.");
+    }
+
+    private static void ClearVolcanoLevelsWithoutGameplayCleanup()
+    {
+        // VolcanoDungeon.ClearAllLevels() calls CleanUp() before removing each level.
+        // On the host, CleanUp() collects essential-item debris into the live farmer
+        // inventory. QuickLoad must never grant/duplicate those items while discarding
+        // the old runtime cache, so dispose only the per-level content manager here.
+        FieldInfo? contentField = typeof(VolcanoDungeon).GetField(
+            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        foreach (VolcanoDungeon level in VolcanoDungeon.activeLevels.ToArray())
+        {
+            try
+            {
+                object? content = contentField?.GetValue(level);
+                if (content is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+                else if (content != null)
+                {
+                    MethodInfo? dispose = content.GetType().GetMethod(
+                        "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                        binder: null, types: Type.EmptyTypes, modifiers: null);
+                    dispose?.Invoke(content, null);
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warn("Unable to dispose a cached VolcanoDungeon content manager without gameplay cleanup: "
+                    + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        VolcanoDungeon.activeLevels.Clear();
     }
 
     public static DynamicLocationRestoreResult CaptureCurrentGeneratedLocations()
