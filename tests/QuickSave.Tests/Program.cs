@@ -1162,6 +1162,31 @@ internal static class Program
         AssertEqual(3, captured.Entries.Count, "FTM plus SVE and Grandpa's Farm sidecars are captured");
         Assert(captured.Entries.Any(entry => entry.Owner == "Stardew Valley Expanded/[FTM] SVE"), "SVE sidecar is included");
         Assert(captured.Entries.Any(entry => entry.Owner == "Stardew Valley Expanded/[FTM] Grandpa's Farm"), "Grandpa's Farm sidecar is included");
+
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+        CommitResult commit = store.Commit(Slot, Build(Slot, "three-owner", "three-owner-tx", ftm: captured), "three-owner-tx", "three-owner", false);
+        Assert(commit.Ok, "three-owner FTM generation commit: " + commit.Error);
+        GenerationVerifyResult verified = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
+        Assert(verified.Ok, "three-owner FTM generation verifies: " + verified.Code + " " + verified.Error);
+        AssertEqual(3, verified.FtmEntries.Count, "all three owner sidecars are stored in the generation");
+
+        string ftmFile = Path.Combine(mods, "FarmTypeManager", "data", Slot + FtmSidecarStore.Suffix);
+        string sveFile = Path.Combine(sve, "data", Slot + FtmSidecarStore.Suffix);
+        string farmFile = Path.Combine(grandpasFarm, "data", Slot + FtmSidecarStore.Suffix);
+        File.WriteAllText(ftmFile, "live FTM mutation");
+        File.WriteAllText(sveFile, "live SVE mutation");
+        File.WriteAllText(farmFile, "live Grandpa's Farm mutation");
+
+        FtmRestoreTransaction restored = FtmSidecarStore.PrepareRestore(
+            store.ActiveDir(Slot), mods, Path.Combine(dir, "quarantine"), Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(3, restored.RestoredCount, "FTM, SVE, and Grandpa's Farm sidecars restore together");
+        AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmFile), "FTM sidecar bytes restored");
+        AssertEqual("{\"sve\":\"saved\"}", File.ReadAllText(sveFile), "SVE sidecar bytes restored");
+        AssertEqual("{\"grandpasFarm\":\"saved\"}", File.ReadAllText(farmFile), "Grandpa's Farm sidecar bytes restored");
+        Assert(restored.Rollback(), "three-owner sidecar transaction can roll back");
+        AssertEqual("live FTM mutation", File.ReadAllText(ftmFile), "FTM rollback restores live bytes");
+        AssertEqual("live SVE mutation", File.ReadAllText(sveFile), "SVE rollback restores live bytes");
+        AssertEqual("live Grandpa's Farm mutation", File.ReadAllText(farmFile), "Grandpa's Farm rollback restores live bytes");
     }
 
 
