@@ -43,6 +43,7 @@ internal static class DungeonStateCapture
         "Health", "MaxHealth", "health", "StunTime", "FacingDirection", "facingDirection",
         "isSpawnedObject", "MinutesUntilReady", "minutesUntilReady", "readyForHarvest",
         "growthStage", "daysUntilMature", "daysOfGrowth", "flipped", "showNextIndex",
+        "size", "datePlanted", "tileSheetOffset", "townBush", "inPot", "drawShadow",
         "whichFloor", "netName", "triggeredOpen", "opened", "pressedSwitches", "gateIndex",
         "tilePosition", "localOpened", "localPressedSwitches", "isGlowing", "glowingColor",
         "isHardModeMonster", "isPrismatic", "wasKilled", "isInvincible", "resilience",
