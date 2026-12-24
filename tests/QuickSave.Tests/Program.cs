@@ -2108,6 +2108,25 @@ internal static class Program
             DungeonEntityRestorePlanner.CreatePlan(new[] { saved }, new[] { runtime },
                 new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
             "unknown entity types must fail closed even when their payloads match");
+
+        var listSaved = new DungeonEntityDto
+        {
+            Collection = "characters", Key = "list-index:0", TypeId = adapter.RuntimeTypeId,
+            PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+            PayloadFormat = "json", Payload = "{\\"health\\":10}"
+        };
+        var listCurrent = new DungeonEntityDto
+        {
+            Collection = listSaved.Collection, Key = listSaved.Key, TypeId = listSaved.TypeId,
+            PositionX = listSaved.PositionX, PositionY = listSaved.PositionY, TileX = listSaved.TileX, TileY = listSaved.TileY,
+            PayloadFormat = listSaved.PayloadFormat, Payload = "{\\"health\\":5}"
+        };
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityRestorePlanner.CreatePlan(
+                new[] { listSaved },
+                new[] { new DungeonEntityRuntimeRecord(listCurrent, new object()) },
+                registry),
+            "runtime restore planner must reject changed payloads for list-index identities");
     }
 
     private static void TestDungeonObjectPayloadDelta()
