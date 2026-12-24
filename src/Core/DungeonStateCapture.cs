@@ -72,6 +72,7 @@ internal static class DungeonStateCapture
     {
         "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
         "lightSource", "customBuff", "internalSound", "_machineAnimation", "crop", "queuedActions",
+        "pressedSwitches", "localPressedSwitches",
         "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
     };
 
