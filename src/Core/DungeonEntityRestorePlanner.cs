@@ -71,20 +71,25 @@ internal static class DungeonEntityRestorePlanner
             DungeonEntityDto expected = savedEntity!;
             if (!string.Equals(expected.TypeId, current.TypeId, StringComparison.Ordinal))
                 throw new InvalidOperationException("Dungeon entity runtime type changed at " + key);
-            if (expected.PositionX != current.PositionX || expected.PositionY != current.PositionY
-                || expected.TileX != current.TileX || expected.TileY != current.TileY)
-                throw new InvalidOperationException("Dungeon entity position changed at " + key);
-            if (DungeonEntityStableIdentity.IsListIndex(expected.Key)
-                && !string.Equals(expected.Collection, "characters", StringComparison.Ordinal)
-                && !string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal))
-                throw new NotSupportedException("List-backed dungeon entity payload changed without a stable identity: " + key);
             if (!string.Equals(expected.PayloadFormat, current.PayloadFormat, StringComparison.Ordinal))
                 throw new InvalidOperationException("Dungeon entity payload format changed at " + key);
 
             IDungeonEntityRestoreAdapter adapter = registry.GetRequired(expected);
-            adapter.Preflight(generatedRecord.Target, expected);
+            bool positionChanged = expected.PositionX != current.PositionX || expected.PositionY != current.PositionY
+                || expected.TileX != current.TileX || expected.TileY != current.TileY;
+            bool payloadChanged = !string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal);
+            bool networkStateChanged = !string.Equals(expected.NetworkStateFormat, current.NetworkStateFormat, StringComparison.Ordinal)
+                || !string.Equals(expected.NetworkStateSchema, current.NetworkStateSchema, StringComparison.Ordinal)
+                || !string.Equals(expected.NetworkStateSha256, current.NetworkStateSha256, StringComparison.Ordinal);
+            if (positionChanged && !adapter.AllowsPositionDelta)
+                throw new InvalidOperationException("Dungeon entity position changed at " + key);
+            if (DungeonEntityStableIdentity.IsListIndex(expected.Key)
+                && (payloadChanged || positionChanged || networkStateChanged)
+                && !adapter.AllowsListIndexPayloadDelta)
+                throw new NotSupportedException("List-backed dungeon entity payload changed without a stable identity: " + key);
 
-            if (!string.Equals(expected.Payload, current.Payload, StringComparison.Ordinal))
+            adapter.Preflight(generatedRecord.Target, expected);
+            if (payloadChanged || positionChanged || networkStateChanged)
                 operations.Add(new DungeonEntityRestoreOperation(adapter, generatedRecord.Target, expected));
         }
 
