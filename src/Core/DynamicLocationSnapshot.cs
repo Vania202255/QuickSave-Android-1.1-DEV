@@ -171,22 +171,26 @@ internal static class DynamicLocationSnapshot
                     DungeonEntityCollectionDeltaPlanner.CreatePlan(target.Saved.Collections, records));
                 allSavedEntities.AddRange(target.Saved.Collections);
             }
-            foreach (DungeonEntityDto entity in allSavedEntities)
+            foreach (var target in targets)
             {
-                if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal))
-                    continue;
-                Type? runtimeType = Type.GetType(entity.TypeId, throwOnError: false, ignoreCase: false);
-                if (runtimeType == null
-                    || !typeof(StardewValley.Monsters.Monster).IsAssignableFrom(runtimeType)
-                    || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
-                    continue;
-                string typeId = runtimeType.AssemblyQualifiedName
-                    ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
-                if (registeredMonsterTypes.Add(typeId)
-                    && string.Equals(entity.NetworkStateFormat,
-                        DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal))
+                foreach (DungeonEntityDto entity in target.Saved.Collections)
                 {
-                    entityAdapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType));
+                    if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal))
+                        continue;
+                    Type? runtimeType = Type.GetType(entity.TypeId, throwOnError: false, ignoreCase: false);
+                    if (runtimeType == null
+                        || !typeof(StardewValley.Monsters.Monster).IsAssignableFrom(runtimeType)
+                        || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
+                        continue;
+                    string typeId = runtimeType.AssemblyQualifiedName
+                        ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
+                    string registrationKey = target.Saved.Name + "|" + typeId;
+                    if (registeredMonsterTypes.Add(registrationKey)
+                        && string.Equals(entity.NetworkStateFormat,
+                            DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal))
+                    {
+                        entityAdapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType, target.Saved.Name));
+                    }
                 }
             }
             var entityRegistry = new DungeonEntityAdapterRegistry(entityAdapters);

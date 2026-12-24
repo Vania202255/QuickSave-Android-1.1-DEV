@@ -31,6 +31,9 @@ internal static class DungeonNetFieldsPayloadContract
             throw new InvalidDataException("NetFields schema or payload hash is invalid at " + context);
         if (string.IsNullOrWhiteSpace(payload))
             throw new InvalidDataException("NetFields payload is empty at " + context);
+        long maximumBase64Length = ((MaximumPayloadBytes + 2L) / 3L) * 4L;
+        if (payload.Length > maximumBase64Length)
+            throw new InvalidDataException("NetFields base64 payload exceeds the supported size before decoding at " + context);
 
         byte[] bytes;
         try { bytes = Convert.FromBase64String(payload); }

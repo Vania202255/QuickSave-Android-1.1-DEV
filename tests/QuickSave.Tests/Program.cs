@@ -1687,6 +1687,12 @@ internal static class Program
                 DungeonNetFieldsPayloadContract.ComputeSha256(new byte[DungeonNetFieldsPayloadContract.MaximumPayloadBytes + 1]),
                 "oversized payload"),
             "oversized NetFields payloads are rejected");
+
+        long maxEncodedLength = ((DungeonNetFieldsPayloadContract.MaximumPayloadBytes + 2L) / 3L) * 4L;
+        AssertThrows<InvalidDataException>(() =>
+            DungeonNetFieldsPayloadContract.Validate(DungeonNetFieldsPayloadContract.CurrentFormat, schema,
+                new string('A', checked((int)maxEncodedLength + 4)), hash, "oversized base64"),
+            "oversized base64 strings are rejected before decoding and allocating the byte array");
     }
 
     private static void TestDungeonCurrentFloorContract()
