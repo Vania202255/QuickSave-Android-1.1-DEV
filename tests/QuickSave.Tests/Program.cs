@@ -49,6 +49,7 @@ internal static class Program
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
         Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
         Run("volcano mutable-state codec validates water and cooled-lava payloads", TestDungeonVolcanoMutableStateCodec);
+        Run("mine mutable-state codec validates counters and tile pointers", TestDungeonMineMutableStateCodec);
         Run("mine Random state adapters preserve supported internal streams", TestDungeonRandomStateAdapter);
         Run("dungeon map compatibility preflight is fail-closed and read-only", TestDungeonMapCompatibility);
         Run("dungeon document preflight detects missing and unexpected floors", TestDungeonDocumentCompatibility);
@@ -2294,6 +2295,31 @@ internal static class Program
                 """{"width":2,"height":2,"cells":[{"isWater":"true","isVisible":true},{"isWater":true,"isVisible":true},{"isWater":true,"isVisible":true},{"isWater":true,"isVisible":true}]}""",
                 cooled, 2, 2),
             "non-boolean water cell values must be rejected");
+    }
+
+    private static void TestDungeonMineMutableStateCodec()
+    {
+        DungeonMineMutableStateData parsed = DungeonMineMutableStateCodec.Parse(
+            "17", "12,24", "0,0", 64, 64);
+        AssertEqual(17, parsed.StonesLeft, "mine stones-left counter");
+        AssertEqual((12, 24), parsed.Ladder, "mine ladder pointer");
+        AssertEqual((0, 0), parsed.Elevator, "unset elevator pointer sentinel");
+
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("-1", "12,24", "0,0", 64, 64),
+            "negative stones-left counter must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("4097", "12,24", "0,0", 64, 64),
+            "stones-left counter above map capacity must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "64,24", "0,0", 64, 64),
+            "ladder pointer outside the map must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", 64, 64),
+            "malformed ladder pointer must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", 64, 64),
+            "negative elevator pointer must be rejected");
     }
 
     private static void TestDungeonRandomStateAdapter()
