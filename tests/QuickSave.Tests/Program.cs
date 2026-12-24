@@ -32,6 +32,7 @@ internal static class Program
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
+        Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
         Run("dungeon entity adapter registry rejects unknown and duplicate types", TestDungeonEntityAdapterRegistry);
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
@@ -1578,6 +1579,31 @@ internal static class Program
         public void Apply(object existing, DungeonEntityDto saved) { }
         public bool Verify(object existing, DungeonEntityDto saved) => true;
         public void Rollback(object existing, object snapshot) { }
+    }
+
+    private static void TestDungeonEntityStableIdentity()
+    {
+        string listIdentity = DungeonEntityStableIdentity.Create(null, 4, 0);
+        AssertEqual("list-index:4", listIdentity,
+            "list-backed identity must use the stable collection slot");
+
+        string afterPayloadMutation = DungeonEntityStableIdentity.Create(null, 4, 99);
+        AssertEqual(listIdentity, afterPayloadMutation,
+            "mutable payload and duplicate ordinals must not affect list identity");
+
+        string movedEntry = DungeonEntityStableIdentity.Create(null, 5, 0);
+        Assert(listIdentity != movedEntry,
+            "a different list slot must have a different identity");
+
+        AssertEqual("12,18#0", DungeonEntityStableIdentity.Create("12,18", 0, 0),
+            "dictionary-backed identity must preserve its stable key");
+        AssertEqual("12,18#1", DungeonEntityStableIdentity.Create("12,18", 1, 1),
+            "duplicate dictionary keys must retain deterministic ordinals");
+
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.Create(null, -1, 0),
+            "negative list indices must be rejected");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.Create("key", 0, -1),
+            "negative duplicate ordinals must be rejected");
     }
 
     private static void TestDungeonEntityAdapterRegistry()
