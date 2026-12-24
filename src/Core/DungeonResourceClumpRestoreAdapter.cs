@@ -63,7 +63,16 @@ internal sealed class DungeonResourceClumpRestoreAdapter : IDungeonEntityRestore
             || !string.Equals(saved.TypeId, RuntimeTypeId, StringComparison.Ordinal)
             || saved.PayloadFormat != "json")
             throw new NotSupportedException("ResourceClump adapter identity or payload format mismatch.");
-        return (StardewValley.TerrainFeatures.ResourceClump)existing;
+
+        StardewValley.TerrainFeatures.ResourceClump clump =
+            (StardewValley.TerrainFeatures.ResourceClump)existing;
+        float tileX = clump.tile.Value.X;
+        float tileY = clump.tile.Value.Y;
+        if (tileX < 0 || tileY < 0 || tileX != MathF.Floor(tileX) || tileY != MathF.Floor(tileY)
+            || saved.TileX != (int)tileX || saved.TileY != (int)tileY
+            || saved.PositionX != tileX * 64f || saved.PositionY != tileY * 64f)
+            throw new NotSupportedException("ResourceClump DTO coordinates do not match its runtime tile.");
+        return clump;
     }
 
     private sealed class ResourceClumpMutableSnapshot
