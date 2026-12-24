@@ -354,17 +354,22 @@ internal static class DynamicLocationSnapshot
 
     private static void DisposeOnlyTargetContent(object location, FieldInfo? contentField, string targetFloorName)
     {
+        if (contentField == null)
+            throw new NotSupportedException("Exact mapContent field is unavailable for target floor " + targetFloorName + ".");
+        object content = contentField.GetValue(location)
+            ?? throw new NotSupportedException("Target floor mapContent is null: " + targetFloorName + ".");
         try
         {
-            object? content = contentField?.GetValue(location);
             if (content is IDisposable disposable)
                 disposable.Dispose();
-            else if (content != null)
+            else
             {
                 MethodInfo? dispose = content.GetType().GetMethod(
                     "Dispose", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                     binder: null, types: Type.EmptyTypes, modifiers: null);
-                dispose?.Invoke(content, null);
+                if (dispose == null)
+                    throw new NotSupportedException("Target floor mapContent has no exact parameterless Dispose method: " + targetFloorName + ".");
+                dispose.Invoke(content, null);
             }
         }
         catch (Exception ex)
@@ -384,30 +389,33 @@ internal static class DynamicLocationSnapshot
         if (string.IsNullOrWhiteSpace(targetFloorName) || !IsGeneratedLocationName(targetFloorName))
             throw new ArgumentException("A generated current-floor name is required.", nameof(targetFloorName));
 
+        MineShaft[] removedMineLevels = MineShaft.activeMines
+            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
+            .ToArray();
+        VolcanoDungeon[] removedVolcanoLevels = VolcanoDungeon.activeLevels
+            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
+            .ToArray();
+
+        // Resolve and dispose only the target instance's map content before unlinking it.
+        // If the exact runtime field or Dispose method is unavailable, abort without
+        // clearing any cache entry or removing the location from Game1.locations.
+        FieldInfo? mineContentField = removedMineLevels.Length == 0 ? null
+            : typeof(MineShaft).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo? volcanoContentField = removedVolcanoLevels.Length == 0 ? null
+            : typeof(VolcanoDungeon).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (MineShaft level in removedMineLevels)
+            DisposeOnlyTargetContent(level, mineContentField, targetFloorName);
+        foreach (VolcanoDungeon level in removedVolcanoLevels)
+            DisposeOnlyTargetContent(level, volcanoContentField, targetFloorName);
+
         GameLocation[] matches = Game1.locations
             .Where(location => IsGeneratedLocation(location)
                 && string.Equals(location.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
             .ToArray();
         foreach (GameLocation location in matches)
             Game1.locations.Remove(location);
-
-        MineShaft[] removedMineLevels = MineShaft.activeMines
-            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
-            .ToArray();
-        FieldInfo? mineContentField = typeof(MineShaft).GetField(
-            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-        foreach (MineShaft level in removedMineLevels)
-            DisposeOnlyTargetContent(level, mineContentField, targetFloorName);
         foreach (MineShaft level in removedMineLevels)
             MineShaft.activeMines.Remove(level);
-
-        VolcanoDungeon[] removedVolcanoLevels = VolcanoDungeon.activeLevels
-            .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
-            .ToArray();
-        FieldInfo? volcanoContentField = typeof(VolcanoDungeon).GetField(
-            "mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-        foreach (VolcanoDungeon level in removedVolcanoLevels)
-            DisposeOnlyTargetContent(level, volcanoContentField, targetFloorName);
         foreach (VolcanoDungeon level in removedVolcanoLevels)
             VolcanoDungeon.activeLevels.Remove(level);
 
