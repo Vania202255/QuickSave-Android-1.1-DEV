@@ -22,15 +22,17 @@ internal sealed class FailureTraceRecorder
 
     private readonly IModHelper helper;
     private readonly IMonitor monitor;
+    private readonly Func<string>? quickSaveEvidence;
     private readonly object gate = new();
     private readonly List<string> trace = new();
     private bool written;
     private readonly DateTime startedUtc = DateTime.UtcNow;
 
-    public FailureTraceRecorder(IModHelper helper, IMonitor monitor)
+    public FailureTraceRecorder(IModHelper helper, IMonitor monitor, Func<string>? quickSaveEvidence = null)
     {
         this.helper = helper;
         this.monitor = monitor;
+        this.quickSaveEvidence = quickSaveEvidence;
     }
 
     public void Start()
@@ -134,7 +136,7 @@ internal sealed class FailureTraceRecorder
             lock (this.gate) snapshot = new List<string>(this.trace);
 
             StringBuilder output = new();
-            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.3.2 — ADAPTIVE FAILURE TRACE");
+            output.AppendLine("STARDEW MOD DIAGNOSTICS 1.4.0 — ADAPTIVE FAILURE TRACE");
             output.AppendLine("Trigger: " + reason);
             output.AppendLine("Started UTC: " + this.startedUtc.ToString("O"));
             output.AppendLine("Generated UTC: " + DateTime.UtcNow.ToString("O"));
@@ -206,6 +208,9 @@ internal sealed class FailureTraceRecorder
             {
                 output.AppendLine("SMAPI-latest.txt could not be read by this mod.");
             }
+
+            output.AppendLine();
+            output.AppendLine(this.quickSaveEvidence?.Invoke() ?? "QuickSave forensic evidence collector unavailable.");
 
             output.AppendLine();
             output.AppendLine("=== LIMITS ===");
