@@ -17,6 +17,8 @@ internal interface IDungeonEntityRestoreAdapter
     void Apply(object existing, DungeonEntityDto saved);
     bool Verify(object existing, DungeonEntityDto saved);
     void Rollback(object existing, object snapshot);
+    bool AllowsPositionDelta => false;
+    bool AllowsListIndexPayloadDelta => false;
 }
 
 /// <summary>
