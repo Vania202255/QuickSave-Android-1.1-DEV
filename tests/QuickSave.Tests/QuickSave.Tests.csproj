@@ -31,6 +31,7 @@
     <Compile Include="../../src/Core/DungeonRandomStateAdapter.cs" Link="Core/DungeonRandomStateAdapter.cs" />
     <Compile Include="../../src/Core/DungeonEntityRestorePlanner.cs" Link="Core/DungeonEntityRestorePlanner.cs" />
     <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
+    <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
