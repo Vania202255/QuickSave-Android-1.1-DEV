@@ -32,6 +32,22 @@ internal static class DungeonEntityStableIdentity
             + "," + tileY.ToString(CultureInfo.InvariantCulture), 0, duplicateOrdinal);
     }
 
+    public static string CreateResourceClump(
+        int tileX, int tileY, int parentSheetIndex, int width, int height, int duplicateOrdinal)
+    {
+        if (tileX < 0) throw new ArgumentOutOfRangeException(nameof(tileX));
+        if (tileY < 0) throw new ArgumentOutOfRangeException(nameof(tileY));
+        if (parentSheetIndex < 0) throw new ArgumentOutOfRangeException(nameof(parentSheetIndex));
+        if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+        if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height));
+        string key = "resourceClump:" + tileX.ToString(CultureInfo.InvariantCulture)
+            + "," + tileY.ToString(CultureInfo.InvariantCulture) + ":"
+            + parentSheetIndex.ToString(CultureInfo.InvariantCulture) + ":"
+            + width.ToString(CultureInfo.InvariantCulture) + "x"
+            + height.ToString(CultureInfo.InvariantCulture);
+        return Create(key, 0, duplicateOrdinal);
+    }
+
     public static string Create(string? dictionaryKey, int collectionIndex, int duplicateOrdinal)
     {
         if (collectionIndex < 0)
