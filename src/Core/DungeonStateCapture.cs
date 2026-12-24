@@ -51,13 +51,22 @@ internal static class DungeonStateCapture
         "fertilizer", "wateringCan", "isFertilized", "soilType", "preserve", "preservedType",
         "preservedParentSheetIndex", "preservedItemId", "preservedStack", "furniture_type",
         "rotation", "currentRotation", "x", "y", "X", "Y", "TargetName", "TargetX",
-        "TargetY", "npcOnly", "flipFarmer", "locked", "open", "width", "height"
+        "TargetY", "npcOnly", "flipFarmer", "locked", "open", "width", "height",
+        "type", "isRecipe", "category", "itemId", "isLostItem", "specialVariable",
+        "hasBeenInInventory", "specialItem", "SetFlagOnPickup", "modData", "tempData",
+        "owner", "questItem", "questId", "isOn", "fragility", "edibility", "setOutdoors",
+        "setIndoors", "isLamp", "lastOutputRuleId", "uses", "signText", "orderData",
+        "canBeSetDown", "canBeGrabbed", "boundingBox", "destroyOvernight",
+        "isTemporarilyInvisible", "shouldShowSign", "_destroyOvernight",
+        "_machineAnimationLoop", "_machineAnimationIndex", "_machineAnimationFrame",
+        "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
+        "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering"
     };
 
     private static readonly string[] NestedEntityMembers =
     {
-        "Items", "items", "heldObject", "heldItems", "inventory", "attachments", "boots", "rings",
-        "item", "Item", "chunks", "Chunks"
+        "Items", "items", "heldObject", "heldItems", "lastInputItem", "netLightSource",
+        "inventory", "attachments", "boots", "rings", "item", "Item", "chunks", "Chunks"
     };
 
     private static readonly string[] CollectionNames =
@@ -533,7 +542,14 @@ internal static class DungeonStateCapture
         object? b = ReadMember(value, "B");
         object? a = ReadMember(value, "A");
         if (x != null && y != null)
+        {
+            object? width = ReadMember(value, "Width");
+            object? height = ReadMember(value, "Height");
+            if (width != null && height != null)
+                return string.Join(",", new[] { x, y, width, height }
+                    .Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
             return Convert.ToString(x, CultureInfo.InvariantCulture) + "," + Convert.ToString(y, CultureInfo.InvariantCulture);
+        }
         if (r != null && g != null && b != null && a != null)
             return string.Join(",", new[] { r, g, b, a }.Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
 
