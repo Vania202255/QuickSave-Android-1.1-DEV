@@ -28,7 +28,7 @@ internal sealed class QuickSaveForensics
     private readonly IMonitor monitor;
     private readonly Action<string> record;
     private readonly Action<string> requestReport;
-    private readonly List<(EventInfo Event, Delegate Handler)> subscriptions = new();
+    private readonly List<Delegate> subscriptions = new();
     private object? api;
     private string apiStatus = "not checked";
     private string apiSubscriptionStatus = "not attempted";
@@ -178,7 +178,7 @@ internal sealed class QuickSaveForensics
                 try
                 {
                     eventInfo.AddEventHandler(this.api, handler);
-                    this.subscriptions.Add((eventInfo, handler));
+                    this.subscriptions.Add(handler);
                     attached++;
                 }
                 catch (Exception ex)
@@ -381,32 +381,47 @@ internal sealed class QuickSaveForensics
         int count = 0;
         try
         {
-            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            var pending = new Stack<(string Directory, int Depth)>();
+            pending.Push((root, 0));
+            while (pending.Count > 0 && count < MaxTreeEntries)
             {
-                if (count >= MaxTreeEntries)
+                (string directory, int depth) = pending.Pop();
+                if (depth >= MaxTreeDepth)
+                    continue;
+
+                foreach (string file in SafeFiles(directory))
                 {
-                    b.AppendLine("[file inventory truncated at " + MaxTreeEntries + " entries]");
-                    break;
+                    if (count >= MaxTreeEntries)
+                        break;
+                    try
+                    {
+                        FileAttributes attributes = File.GetAttributes(file);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+                        string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+                        var info = new FileInfo(file);
+                        b.AppendLine("FILE | " + relative + " | bytes=" + info.Length + " | modifiedUtc=" + info.LastWriteTimeUtc.ToString("O"));
+                        count++;
+                    }
+                    catch (Exception ex)
+                    {
+                        b.AppendLine("FILE | inaccessible | " + Clean(ex.GetType().Name + ": " + ex.Message));
+                    }
                 }
 
-                try
+                foreach (string child in SafeDirectories(directory))
                 {
-                    FileAttributes attributes = File.GetAttributes(file);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0)
-                        continue;
-                    string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                    int depth = relative.Count(c => c == '/') + 1;
-                    if (depth > MaxTreeDepth)
-                        continue;
-                    var info = new FileInfo(file);
-                    b.AppendLine("FILE | " + relative + " | bytes=" + info.Length + " | modifiedUtc=" + info.LastWriteTimeUtc.ToString("O"));
-                    count++;
-                }
-                catch (Exception ex)
-                {
-                    b.AppendLine("FILE | inaccessible | " + Clean(ex.GetType().Name + ": " + ex.Message));
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                            pending.Push((child, depth + 1));
+                    }
+                    catch { }
                 }
             }
+
+            if (count >= MaxTreeEntries)
+                b.AppendLine("[file inventory truncated at " + MaxTreeEntries + " entries]");
         }
         catch (Exception ex)
         {
@@ -458,7 +473,13 @@ internal sealed class QuickSaveForensics
         {
             Dictionary<string, string> ftm = ReadKeyValues(ftmManifest);
             foreach (var item in ftm.OrderBy(p => p.Key, StringComparer.Ordinal).Take(1200))
-                b.AppendLine("FTM_META | " + item.Key + "=" + Clean(item.Value));
+            {
+                string value = item.Key.EndsWith(".file", StringComparison.Ordinal)
+                    && item.Value.EndsWith("_QuickSave_SaveData.save", StringComparison.Ordinal)
+                    ? "<save-name-redacted>_QuickSave_SaveData.save"
+                    : item.Value;
+                b.AppendLine("FTM_META | " + item.Key + "=" + Clean(value));
+            }
         }
     }
 
@@ -468,6 +489,13 @@ internal sealed class QuickSaveForensics
             return;
 
         string? expectedSize = meta.TryGetValue(sizeKey, out string? size) ? size : null;
+        if (!string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal)
+            || fileName == "." || fileName == ".." || fileName.IndexOfAny(new[] { '/', '\\', '\0' }) >= 0)
+        {
+            b.AppendLine("PAYLOAD_STAMP | invalid metadata file name rejected: " + Clean(fileName));
+            return;
+        }
+
         string path = Path.Combine(generationDirectory, fileName);
         try
         {
