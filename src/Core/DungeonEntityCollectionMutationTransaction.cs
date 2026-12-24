@@ -82,7 +82,8 @@ internal static class DungeonEntityCollectionMutationTransaction
             steps.Add(new DungeonRestoreStep<IDungeonEntityCollectionMutationAdapter, object>(
                 "collection:" + group.Key,
                 adapter,
-                target => target.CaptureRollback(changes),
+                target => target.CaptureRollback(changes)
+                    ?? throw new InvalidOperationException("Collection adapter returned a null rollback snapshot for " + group.Key),
                 (target, _) => target.Apply(changes),
                 target => target.Verify(changes),
                 (target, snapshot) => target.RestoreRollback(snapshot)));
