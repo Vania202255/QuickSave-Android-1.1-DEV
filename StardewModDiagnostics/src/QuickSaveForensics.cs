@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using StardewModdingAPI;
@@ -467,6 +468,7 @@ internal sealed class QuickSaveForensics
         CheckExpectedFile(b, slotDirectory, meta, "dataFile", "dataSize");
         CheckExpectedFile(b, slotDirectory, meta, "infoFile", "infoSize");
         CheckExpectedFile(b, slotDirectory, meta, "dynamicLocationsFile", "dynamicLocationsSize");
+        this.AppendDungeonDtoSummary(b, slotDirectory, meta);
 
         string ftmManifest = Path.Combine(slotDirectory, "ftm", "sidecars.kv");
         b.AppendLine("FTM sidecar manifest exists: " + File.Exists(ftmManifest));
@@ -518,6 +520,230 @@ internal sealed class QuickSaveForensics
                 }
             }
         }
+    }
+
+    private void AppendDungeonDtoSummary(StringBuilder b, string generationDirectory, Dictionary<string, string> meta)
+    {
+        if (!meta.TryGetValue("dynamicLocationsFile", out string? fileName) || string.IsNullOrWhiteSpace(fileName))
+            return;
+
+        b.AppendLine("DUNGEON_DTO | structural summary (payload bodies omitted)");
+        if (!string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal)
+            || fileName == "." || fileName == ".." || fileName.IndexOfAny(new[] { '/', '\\', '\0' }) >= 0)
+        {
+            b.AppendLine("DUNGEON_DTO | unsafe file name rejected");
+            return;
+        }
+
+        string path = Path.Combine(generationDirectory, fileName);
+        try
+        {
+            var info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                b.AppendLine("DUNGEON_DTO | file missing");
+                return;
+            }
+            b.AppendLine("DUNGEON_DTO | fileBytes=" + info.Length);
+            if (info.Length > 32L * 1024L * 1024L)
+            {
+                b.AppendLine("DUNGEON_DTO | parse skipped: file exceeds 32 MiB safety limit");
+                return;
+            }
+
+            string actualHash;
+            using (SHA256 sha = SHA256.Create())
+            using (FileStream hashStream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                actualHash = BitConverter.ToString(sha.ComputeHash(hashStream)).Replace("-", string.Empty).ToLowerInvariant();
+            string expectedHash = meta.TryGetValue("dynamicLocationsSha256", out string? expected) ? expected : "unknown";
+            b.AppendLine("DUNGEON_DTO | expectedSha256=" + expectedHash + " | actualSha256=" + actualHash
+                + " | hashMatches=" + string.Equals(expectedHash, actualHash, StringComparison.Ordinal));
+
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using JsonDocument document = JsonDocument.Parse(stream);
+            JsonElement root = document.RootElement;
+            b.AppendLine("DUNGEON_DTO | schemaVersion=" + JsonInt(root, "schemaVersion", -1)
+                + " | gameVersion=" + JsonText(root, "gameVersion")
+                + " | capturedUtc=" + JsonText(root, "capturedUtc")
+                + " | saveUniqueId=redacted");
+
+            if (!root.TryGetProperty("floors", out JsonElement floors) || floors.ValueKind != JsonValueKind.Array)
+            {
+                b.AppendLine("DUNGEON_DTO | floors array missing or invalid");
+                return;
+            }
+
+            b.AppendLine("DUNGEON_DTO | floorCount=" + floors.GetArrayLength());
+            int floorIndex = 0;
+            foreach (JsonElement floor in floors.EnumerateArray())
+            {
+                if (floorIndex >= 80)
+                {
+                    b.AppendLine("DUNGEON_DTO | floor details truncated at 80");
+                    break;
+                }
+
+                string floorName = JsonText(floor, "name");
+                b.AppendLine("DUNGEON_FLOOR | " + floorName
+                    + " | kind=" + JsonText(floor, "kind")
+                    + " | level=" + JsonInt(floor, "level", -1)
+                    + " | map=" + JsonText(floor, "mapPath")
+                    + " | mapSize=" + JsonInt(floor, "mapWidth", -1) + "x" + JsonInt(floor, "mapHeight", -1)
+                    + " | floorSha256=" + JsonText(floor, "floorSha256"));
+
+                AppendJsonArraySummary(b, floor, "layers", "LAYER", 40,
+                    item => JsonText(item, "id") + " size=" + JsonInt(item, "width", -1) + "x" + JsonInt(item, "height", -1)
+                        + " tile=" + JsonInt(item, "tileWidth", -1) + "x" + JsonInt(item, "tileHeight", -1)
+                        + " visible=" + JsonBool(item, "visible"));
+                AppendJsonArraySummary(b, floor, "tilesheets", "TILESHEET", 40,
+                    item => JsonText(item, "id") + " image=" + JsonText(item, "imageSource")
+                        + " sheet=" + JsonInt(item, "sheetWidth", -1) + "x" + JsonInt(item, "sheetHeight", -1)
+                        + " tile=" + JsonInt(item, "tileWidth", -1) + "x" + JsonInt(item, "tileHeight", -1)
+                        + " margin=" + JsonInt(item, "marginWidth", -1) + "x" + JsonInt(item, "marginHeight", -1)
+                        + " spacing=" + JsonInt(item, "spacingWidth", -1) + "x" + JsonInt(item, "spacingHeight", -1));
+
+                AppendJsonObjectProperties(b, floor, "scalars", "SCALAR", 100);
+                AppendJsonObjectProperties(b, floor, "mapProperties", "MAP_PROPERTY", 100);
+
+                if (floor.TryGetProperty("collections", out JsonElement collections) && collections.ValueKind == JsonValueKind.Array)
+                {
+                    b.AppendLine("DUNGEON_ENTITIES | count=" + collections.GetArrayLength());
+                    int entityIndex = 0;
+                    foreach (JsonElement entity in collections.EnumerateArray())
+                    {
+                        if (entityIndex >= 240)
+                        {
+                            b.AppendLine("DUNGEON_ENTITIES | details truncated at 240 per floor");
+                            break;
+                        }
+
+                        string payload = JsonText(entity, "payload");
+                        string payloadHash = JsonText(entity, "payloadSha256");
+                        string actualPayloadHash = HashText(payload);
+                        b.AppendLine("ENTITY | collection=" + JsonText(entity, "collection")
+                            + " | type=" + JsonText(entity, "typeId")
+                            + " | key=" + JsonText(entity, "key")
+                            + " | tile=(" + JsonInt(entity, "tileX", -1) + "," + JsonInt(entity, "tileY", -1) + ")"
+                            + " | pixel=(" + JsonFloat(entity, "positionX") + "," + JsonFloat(entity, "positionY") + ")"
+                            + " | payloadFormat=" + JsonText(entity, "payloadFormat")
+                            + " | payloadChars=" + payload.Length
+                            + " | payloadHashMatches=" + string.Equals(payloadHash, actualPayloadHash, StringComparison.Ordinal));
+                        entityIndex++;
+                    }
+                }
+                else
+                {
+                    b.AppendLine("DUNGEON_ENTITIES | collection missing");
+                }
+
+                if (floor.TryGetProperty("tileDeltas", out JsonElement tileDeltas) && tileDeltas.ValueKind == JsonValueKind.Array)
+                {
+                    b.AppendLine("DUNGEON_TILE_DELTAS | count=" + tileDeltas.GetArrayLength());
+                    int tileIndex = 0;
+                    foreach (JsonElement tile in tileDeltas.EnumerateArray())
+                    {
+                        if (tileIndex >= 160)
+                        {
+                            b.AppendLine("DUNGEON_TILE_DELTAS | details truncated at 160 per floor");
+                            break;
+                        }
+
+                        int frames = tile.TryGetProperty("frames", out JsonElement frameArray) && frameArray.ValueKind == JsonValueKind.Array
+                            ? frameArray.GetArrayLength() : -1;
+                        b.AppendLine("TILE_DELTA | layer=" + JsonText(tile, "layer")
+                            + " | xy=(" + JsonInt(tile, "x", -1) + "," + JsonInt(tile, "y", -1) + ")"
+                            + " | removed=" + JsonBool(tile, "removed")
+                            + " | sheet=" + JsonText(tile, "tileSheetId")
+                            + " | index=" + JsonInt(tile, "tileIndex", -1)
+                            + " | type=" + JsonText(tile, "tileType")
+                            + " | blend=" + JsonText(tile, "blendMode")
+                            + " | frames=" + frames
+                            + " | frameInterval=" + JsonLong(tile, "frameInterval", -1)
+                            + " | properties=" + JsonPropertyCount(tile, "properties")
+                            + " | propertyTypes=" + JsonPropertyCount(tile, "propertyTypes"));
+                        tileIndex++;
+                    }
+                }
+                else
+                {
+                    b.AppendLine("DUNGEON_TILE_DELTAS | array missing");
+                }
+
+                floorIndex++;
+            }
+        }
+        catch (Exception ex)
+        {
+            b.AppendLine("DUNGEON_DTO | parse/summary failed: " + ex.GetType().Name + ": " + Clean(ex.Message));
+        }
+    }
+
+    private static void AppendJsonArraySummary(StringBuilder b, JsonElement parent, string property, string label, int limit, Func<JsonElement, string> describe)
+    {
+        if (!parent.TryGetProperty(property, out JsonElement array) || array.ValueKind != JsonValueKind.Array)
+        {
+            b.AppendLine(label + " | array missing");
+            return;
+        }
+
+        b.AppendLine(label + " | count=" + array.GetArrayLength());
+        int count = 0;
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (count++ >= limit)
+            {
+                b.AppendLine(label + " | details truncated at " + limit);
+                break;
+            }
+            b.AppendLine(label + " | " + Clean(describe(item)));
+        }
+    }
+
+    private static void AppendJsonObjectProperties(StringBuilder b, JsonElement parent, string property, string label, int limit)
+    {
+        if (!parent.TryGetProperty(property, out JsonElement values) || values.ValueKind != JsonValueKind.Object)
+            return;
+
+        int count = 0;
+        foreach (JsonProperty item in values.EnumerateObject())
+        {
+            if (count++ >= limit)
+            {
+                b.AppendLine(label + " | properties truncated at " + limit);
+                break;
+            }
+            string value = item.Value.ValueKind == JsonValueKind.String ? item.Value.GetString() ?? "<null>" : item.Value.ToString();
+            b.AppendLine(label + " | " + Clean(item.Name) + "=" + Clean(value));
+        }
+    }
+
+    private static int JsonPropertyCount(JsonElement parent, string property)
+        => parent.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.Object ? value.EnumerateObject().Count() : 0;
+
+    private static string JsonText(JsonElement parent, string property)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value)
+            ? (value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : value.ToString())
+            : "";
+
+    private static int JsonInt(JsonElement parent, string property, int fallback)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value) && value.TryGetInt32(out int result) ? result : fallback;
+
+    private static long JsonLong(JsonElement parent, string property, long fallback)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value) && value.TryGetInt64(out long result) ? result : fallback;
+
+    private static bool JsonBool(JsonElement parent, string property)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value)
+            && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False) && value.GetBoolean();
+
+    private static string JsonFloat(JsonElement parent, string property)
+        => parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out JsonElement value) && value.TryGetSingle(out float result)
+            ? result.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "?";
+
+    private static string HashText(string value)
+    {
+        using SHA256 sha = SHA256.Create();
+        byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(value));
+        return BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
     }
 
     private static void CheckExpectedFile(StringBuilder b, string generationDirectory, Dictionary<string, string> meta, string fileKey, string sizeKey)
