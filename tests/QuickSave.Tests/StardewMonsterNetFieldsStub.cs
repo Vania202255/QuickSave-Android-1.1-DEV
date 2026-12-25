@@ -135,9 +135,12 @@ namespace StardewValley.Monsters
 {
     internal class Monster : StardewValley.NPC
     {
-        public Netcode.NetFields NetFields { get; } = new Netcode.NetFields();
         public Netcode.NetInt health = new Netcode.NetInt(10);
-        public Monster() => NetFields.AddFields(health);
+        public Monster()
+        {
+            NetFields.AddField(health, "health");
+            sprite.Value = new StardewValley.AnimatedSprite();
+        }
     }
 }
 

@@ -51,7 +51,7 @@ namespace StardewValley
         public string Name { get; set; } = "Character";
         public Microsoft.Xna.Framework.Vector2 DefaultPosition { get; set; }
         public Netcode.NetFields NetFields { get; }
-        public Netcode.NetRef<AnimatedSprite> sprite = new Netcode.NetRef<AnimatedSprite>(new AnimatedSprite());
+        public Netcode.NetRef<AnimatedSprite> sprite = new Netcode.NetRef<AnimatedSprite>();
         public int ClearCachedPositionCalls { get; private set; }
 
         public Character()
