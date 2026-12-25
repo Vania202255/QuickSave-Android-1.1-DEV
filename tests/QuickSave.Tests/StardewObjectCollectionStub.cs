@@ -15,6 +15,11 @@ namespace Microsoft.Xna.Framework
     }
 }
 
+namespace StardewValley.Objects
+{
+    internal class Chest : StardewValley.Object { }
+}
+
 namespace StardewValley.TerrainFeatures
 {
     internal class TerrainFeature
