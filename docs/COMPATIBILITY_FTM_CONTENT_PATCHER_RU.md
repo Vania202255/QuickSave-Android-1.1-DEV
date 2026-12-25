@@ -15,7 +15,7 @@ Official FTM v1.26.1 source reviewed (release targets Stardew Valley 1.6.15):
 1. FTM obtains `DLX.QuickSave` through SMAPI's mod registry during `GameLaunched`.
 2. FTM subscribes to QuickSave's `SavingEvent` and `SavedEvent`.
 3. While `IsSaving` or `IsLoading` is true, FTM adds the `_QuickSave` suffix to its own save-data filename.
-4. `SavingEvent` calls FTM's pre-save routine. It clears transient spawn/monster tracking, processes protected-spawn expiration, writes its own JSON sidecar, and removes managed objects from the live world for the vanilla XML snapshot.
+4. `SavingEvent` calls FTM's pre-save routine. It clears transient spawn/monster tracking, processes protected-spawn expiration, writes sidecars for the entries in its active `FarmDataList`, and removes managed objects from the live world for the vanilla XML snapshot.
 5. `SavedEvent` calls FTM's post-save routine and respawns protected objects.
 6. On load, FTM selects the QuickSave sidecar through `IsLoading`; its `DayStarted` handler loads data and restores protected spawns. It intentionally avoids the normal 6:00 AM timed-spawn pass during QuickLoad.
 7. FTM runs `DayStarted` at low event priority so Content Patcher token updates and other earlier handlers can complete first.
@@ -24,15 +24,16 @@ Official FTM v1.26.1 source reviewed (release targets Stardew Valley 1.6.15):
 ### QuickSave requirements
 
 - Raise the FTM save event before extracting/serializing the vanilla world.
-- Capture each exact current-save `*_QuickSave_SaveData.save` file after FTM's pre-save callback has written it, and verify that the number of captured sidecars matches the discovered FTM owner count. A missing sidecar for even one owner makes the FTM assessment partial.
+- Treat installed FTM manifests as candidate owners, not as proof that every content pack is active for this farm. Capture only exact current-save `*_QuickSave_SaveData.save` files freshly written during `SavingEvent`; the captured owner set is the active `FarmDataList` set. A missing or unchanged sidecar for an active owner makes the save fail closed.
 - Do not mix stale files from previous staging names or another save slot.
 - Restore the sidecar bytes before starting the vanilla load and keep `IsLoading` true through SMAPI's load stages and `DayStarted`.
 - When FTM is loaded and sidecar snapshots are enabled, abort the save if the Mods root or FTM owner manifests cannot be discovered, if FTM is not actually loaded despite FTM manifests being present, or if no `SavingEvent` subscriber is registered.
-- Do not claim FTM completeness when FTM owners exist but the FTM runtime is not loaded, expected sidecars are absent, incomplete, or fail hash verification.
+- On load, keep the installed-manifest set for stale-file quarantine, but verify completeness against the active runtime owner set after FTM's low-priority `DayStarted` handler has reloaded `FarmDataList` (after Content Patcher token updates). The version-aware resolver reads `FarmTypeManager.ModEntry+Utility.FarmDataList` and maps each `FarmData.Pack.Manifest.UniqueID` to its installed manifest path; `Pack == null` maps to the FTM mod's own manifest folder. If the runtime shape, manifest mapping, or active owner set cannot be resolved, report partial rather than guessing.
+- Do not claim FTM completeness when FTM is not loaded, active-owner resolution fails, expected sidecars are absent/incomplete, or restored bytes fail hash verification.
 - FTM sidecars describe FTM-managed protected spawns and related trackers. They are not a complete serialization of every monster's live AI, health, or every world object.
 - FTM-assembly entities are excluded from the independent dungeon DTO/fingerprint because FTM removes and restores them through its own `_QuickSave` sidecar. The dungeon audit is repeated after FTM's low-priority `DayStarted` handler; FTM completeness is still assessed separately from the dungeon DTO.
 
-The current QuickSave implementation parses only the root `UniqueID` and direct `ContentPackFor.UniqueID` fields from each manifest (not arbitrary dependency fields), captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. Offline regression coverage now models the user's three-owner layout (FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM]), stores all three sidecars in one generation, restores them together, and verifies rollback. It also confirms that an unrelated mod mentioning FTM in `Dependencies` and a Content Patcher pack are not classified as FTM owners. This fixture is not a substitute for the Android in-game test.
+The current QuickSave implementation parses only the root `UniqueID` and direct `ContentPackFor.UniqueID` fields from each manifest (not arbitrary dependency fields), captures only the exact expected sidecar filename, stores bytes with size/SHA-256 metadata, and verifies restoration. The active-owner resolver is read-only reflection against FTM 1.26.1; any unrecognized runtime shape fails closed. All installed candidate folders remain eligible for safe stale-sidecar quarantine, while only active owners participate in the completeness comparison. Offline regression coverage now models the user's three-owner layout (FarmTypeManager, SVE [FTM], and Grandpa's Farm [FTM]), stores all three sidecars in one generation, restores them together, and verifies rollback. It also confirms that an unrelated mod mentioning FTM in `Dependencies` and a Content Patcher pack are not classified as FTM owners. Offline regression tests cover the distinction between installed-but-inactive packs and newly active unsaved packs. This fixture is not a substitute for the Android in-game test.
 
 ## Content Patcher
 
