@@ -1564,6 +1564,7 @@ internal static class Program
     private static void TestUnwrapXTilePropertyValue()
     {
         object? text = XTilePropertyValueCodec.Unwrap(new PropertyValue("Stone"));
+        object? nullString = XTilePropertyValueCodec.Unwrap(new PropertyValue((string)null!));
         object? boolean = XTilePropertyValueCodec.Unwrap(new PropertyValue(true));
         object? integer = XTilePropertyValueCodec.Unwrap(new PropertyValue(42));
         object? single = XTilePropertyValueCodec.Unwrap(new PropertyValue(1.25f));
@@ -1572,6 +1573,7 @@ internal static class Program
         AssertEqual(typeof(int), integer?.GetType(), "xTile int native type");
         AssertEqual(typeof(float), single?.GetType(), "xTile float native type");
         AssertEqual("Stone", text, "xTile string value");
+        AssertEqual(null, nullString, "xTile nullable string value is preserved");
         AssertEqual(true, boolean, "xTile bool value");
         AssertEqual(42, integer, "xTile int value");
         AssertEqual(1.25f, single, "xTile float value");
