@@ -84,6 +84,21 @@ internal static class DungeonDebrisCollectionRestoreAdapter
             .Where(entry => entry.Change == DungeonEntityMembershipChange.Matched)
             .ToArray();
 
+        // Validate every saved Debris hover reference, including matched Debris that need no
+        // collection mutation. A referenced NPC must survive in the saved character collection.
+        var hoverTargets = new Dictionary<string, Character>(StringComparer.Ordinal);
+        foreach (DungeonEntityDto savedDebris in debrisEntries
+            .Where(entry => entry.Saved != null)
+            .Select(entry => entry.Saved!))
+        {
+            if (!string.Equals(savedDebris.PayloadFormat, "json", StringComparison.Ordinal))
+                throw new NotSupportedException("Saved Debris CLR payload format is not supported.");
+            DungeonDebrisClrState hoverState = DungeonDebrisClrStateCodec.Deserialize(savedDebris.Payload);
+            if (hoverState.HoverReference != null && !hoverTargets.ContainsKey(hoverState.HoverReference))
+                hoverTargets.Add(hoverState.HoverReference,
+                    DungeonDebrisHoverReference.Resolve(hoverState.HoverReference, factoryRecords, membership));
+        }
+
         if (removals.Length > 0)
             throw new NotSupportedException("Factory-generated Debris removal is not supported.");
         if (additions.Length == 0)
@@ -122,19 +137,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         }
 
         (FieldInfo elementsField, object elements, MethodInfo addMethod) = ResolveAddWithGuid(location.debris);
-        var hoverTargets = new Dictionary<string, Character>(StringComparer.Ordinal);
         var prepared = new List<PreparedEntry>(parsed.Count);
         foreach ((int order, Guid guid, DungeonEntityDto saved) in parsed)
         {
             var debris = new Debris();
             DungeonDebrisNetFieldsCodec.ValidateFor(debris, saved);
             DungeonDebrisClrState clrState = DungeonDebrisClrStateCodec.Deserialize(saved.Payload);
-            if (clrState.HoverReference != null
-                && !hoverTargets.ContainsKey(clrState.HoverReference))
-            {
-                hoverTargets.Add(clrState.HoverReference,
-                    DungeonDebrisHoverReference.Resolve(clrState.HoverReference, factoryRecords, membership));
-            }
 
             DungeonDebrisNetFieldsCodec.Restore(debris, DungeonDebrisNetFieldsCodec.FromDto(saved));
             DungeonDebrisClrStateCodec.Restore(
