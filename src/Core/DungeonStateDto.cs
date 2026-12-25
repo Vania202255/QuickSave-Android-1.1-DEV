@@ -18,7 +18,8 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int CurrentSchemaVersion = 16;
+    public const int LegacySchemaVersion = 16;
+    public const int CurrentSchemaVersion = 17;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -154,7 +155,7 @@ internal sealed class DungeonStateDocument
 
     public void Validate()
     {
-        if (SchemaVersion != CurrentSchemaVersion)
+        if (SchemaVersion != CurrentSchemaVersion && SchemaVersion != LegacySchemaVersion)
             throw new InvalidDataException("unsupported dungeon DTO schema version: " + SchemaVersion.ToString(CultureInfo.InvariantCulture));
         if (string.IsNullOrWhiteSpace(GameVersion))
             throw new InvalidDataException("dungeon DTO game version is missing");
