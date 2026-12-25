@@ -314,7 +314,8 @@ internal static class DungeonChestNetFieldsCodec
             bool allowed = owner == typeof(Chest)
                 && callback.Method.Name.StartsWith("<initNetFields>", StringComparison.Ordinal);
             if (!allowed)
-                throw new NotSupportedException("Chest NetFields contains an unreviewed callback: "
+                throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
+                    + node.GetType().FullName + "." + fieldName + ": "
                     + (owner?.FullName ?? "unknown") + "." + callback.Method.Name);
         }
     }
