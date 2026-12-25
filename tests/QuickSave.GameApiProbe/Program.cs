@@ -544,11 +544,15 @@ static void ProbeDebrisChunkNetFieldsGraph()
     object debris = debrisCtor.Invoke(new[] { (object)0, 2, origin, playerPosition, 1f });
     FieldInfo toHover = debrisType.GetField("toHover", BindingFlags.Instance | BindingFlags.Public
         | BindingFlags.NonPublic) ?? throw new MissingFieldException(debrisType.FullName, "toHover");
-    if (Game1.player == null)
-        throw new InvalidOperationException("Debris reference audit requires an initialized local player.");
-    toHover.SetValue(debris, Game1.player);
-    Require(ReferenceEquals(toHover.GetValue(debris), Game1.player),
-        "Debris.toHover did not retain the supplied live Character reference.");
+    if (typeof(StardewValley.NPC).IsAbstract)
+        throw new InvalidOperationException("NPC must remain concrete for the isolated Debris reference probe.");
+    object hoverCharacter = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(
+        typeof(StardewValley.NPC));
+    Require(toHover.FieldType.IsInstanceOfType(hoverCharacter),
+        "The isolated hover reference is not assignable to Debris.toHover.");
+    toHover.SetValue(debris, hoverCharacter);
+    Require(ReferenceEquals(toHover.GetValue(debris), hoverCharacter),
+        "Debris.toHover did not retain the supplied Character reference.");
 
     object chunk = Activator.CreateInstance(chunkType)!;
     PropertyInfo netFields = debrisType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
@@ -559,7 +563,7 @@ static void ProbeDebrisChunkNetFieldsGraph()
     Require(chunkCount == 2,
         "Debris constructor did not materialize the expected two nested Chunk objects; observed " + chunkCount);
     Console.WriteLine("NETGRAPH_REFERENCE Debris.toHover target="
-        + Game1.player.GetType().AssemblyQualifiedName);
+        + hoverCharacter.GetType().AssemblyQualifiedName);
     Console.WriteLine("NETGRAPH_CHUNKS Debris count=" + chunkCount);
     Audit(netFields.GetValue(debris)!, "Debris", serializableType);
     Audit(chunkNetFields.GetValue(chunk)!, "Chunk", serializableType);
