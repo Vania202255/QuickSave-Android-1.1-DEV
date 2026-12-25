@@ -547,7 +547,7 @@ internal static class DungeonStateCapture
                     try
                     {
                         DungeonChestNetFieldsSnapshot network =
-                            DungeonChestNetFieldsCodec.Capture((StardewValley.Objects.Chest)target);
+                            DungeonChestRestoreAdapter.CaptureForSave((StardewValley.Objects.Chest)target);
                         state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
                         state.NetworkStateSchema = network.Schema;
                         state.NetworkStatePayload = network.Payload;
