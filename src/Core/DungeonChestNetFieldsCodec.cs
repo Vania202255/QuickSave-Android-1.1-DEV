@@ -119,13 +119,17 @@ internal static class DungeonChestNetFieldsCodec
         var builder = new StringBuilder();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         allowedTypeNames = new HashSet<string>(StringComparer.Ordinal);
-        Visit(fields, builder, visited, allowedTypeNames, 0);
+        foreach (Type vanillaType in typeof(Chest).Assembly.GetTypes())
+            AddAllowedType(vanillaType, builder, allowedTypeNames, includeInSchema: false);
+        foreach (Type netcodeType in typeof(NetFields).Assembly.GetTypes())
+            AddAllowedType(netcodeType, builder, allowedTypeNames, includeInSchema: false);
+        Visit(fields, builder, visited, allowedTypeNames, 0, includeInSchema: true);
         return DungeonNetFieldsPayloadContract.ComputeSha256(Encoding.UTF8.GetBytes(builder.ToString()));
     }
 
     private static void Visit(
         INetSerializable node, StringBuilder builder, HashSet<object> visited,
-        HashSet<string> allowedTypeNames, int depth)
+        HashSet<string> allowedTypeNames, int depth, bool includeInSchema)
     {
         if (node == null) throw new NotSupportedException("Chest NetFields graph contains a null child.");
         if (depth > 64)
@@ -138,23 +142,25 @@ internal static class DungeonChestNetFieldsCodec
             && nodeType.Assembly != typeof(NetFields).Assembly)
             throw new NotSupportedException("Chest NetFields graph contains a non-vanilla runtime node: "
                 + (nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name));
-        AddAllowedType(nodeType, builder, allowedTypeNames);
+        AddAllowedType(nodeType, builder, allowedTypeNames, includeInSchema);
         if (IsNetRefBase(nodeType))
         {
             PropertyInfo? valueProperty = nodeType.GetProperty("Value", BindingFlags.Instance | BindingFlags.Public);
             object? targetValue = valueProperty?.GetValue(node);
             if (targetValue != null)
-                AddAllowedType(targetValue.GetType(), builder, allowedTypeNames);
+                AddAllowedType(targetValue.GetType(), builder, allowedTypeNames, includeInSchema);
         }
-        builder.Append(depth.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .Append(':').Append(nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name)
-            .Append(';');
+        if (includeInSchema)
+            builder.Append(depth.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append(':').Append(nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name)
+                .Append(';');
         ValidateFieldCallbacks(node);
 
         MethodInfo? forEachChild = FindForEachChild(nodeType);
         if (forEachChild == null)
         {
-            builder.Append("[]");
+            if (includeInSchema)
+                builder.Append("[]");
             return;
         }
 
@@ -167,18 +173,42 @@ internal static class DungeonChestNetFieldsCodec
         {
             throw new NotSupportedException("Unable to inspect Chest NetFields child graph.", ex.InnerException ?? ex);
         }
-        builder.Append('[').Append(children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(']');
+
+        // A Chest's NetObjectList<Item> is variable in count and item type. Keep the collection
+        // contract in the schema, but validate nested item graphs without hashing their contents.
+        if (IsItemCollectionNode(nodeType))
+        {
+            if (includeInSchema)
+                builder.Append("[item-collection]");
+            foreach (INetSerializable child in children)
+                Visit(child, builder, visited, allowedTypeNames, depth + 1, includeInSchema: false);
+            return;
+        }
+
+        if (includeInSchema)
+            builder.Append('[').Append(children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(']');
         foreach (INetSerializable child in children)
-            Visit(child, builder, visited, allowedTypeNames, depth + 1);
+            Visit(child, builder, visited, allowedTypeNames, depth + 1, includeInSchema);
     }
 
-    private static void AddAllowedType(Type type, StringBuilder builder, HashSet<string> allowedTypeNames)
+    private static bool IsItemCollectionNode(Type type)
+    {
+        if (!type.IsGenericType
+            || !type.GetGenericTypeDefinition().Name.StartsWith("NetObjectList", StringComparison.Ordinal))
+            return false;
+        Type[] arguments = type.GetGenericArguments();
+        return arguments.Length == 1 && typeof(Item).IsAssignableFrom(arguments[0]);
+    }
+
+    private static void AddAllowedType(
+        Type type, StringBuilder builder, HashSet<string> allowedTypeNames, bool includeInSchema)
     {
         string? fullName = type.FullName;
         if (!string.IsNullOrEmpty(fullName))
         {
             allowedTypeNames.Add(fullName);
-            builder.Append("type:").Append(fullName).Append(';');
+            if (includeInSchema)
+                builder.Append("type:").Append(fullName).Append(';');
         }
         if (type.IsGenericType)
         {
@@ -187,10 +217,11 @@ internal static class DungeonChestNetFieldsCodec
             if (!string.IsNullOrEmpty(definitionName))
             {
                 allowedTypeNames.Add(definitionName);
-                builder.Append("generic-definition:").Append(definitionName).Append(';');
+                if (includeInSchema)
+                    builder.Append("generic-definition:").Append(definitionName).Append(';');
             }
             foreach (Type argument in type.GetGenericArguments())
-                AddAllowedType(argument, builder, allowedTypeNames);
+                AddAllowedType(argument, builder, allowedTypeNames, includeInSchema);
         }
     }
 
