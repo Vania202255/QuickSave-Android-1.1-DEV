@@ -105,9 +105,16 @@ Production-порядок: во время preflight валидировать в
 - `DungeonDebrisNetFieldsCodec` подключён к capture/restore: dynamic Item NetRef, Chunk shrink-list, callback/type allow-list, full read/write equality, appendPosition normalization и сохранение `Game1.random` + `Game1.recentMultiplayerRandom`.
 - `DungeonDebrisHoverReference` формирует stable Farmer/NPC tokens; capture отвергает NPC, отсутствующего в той же floor character collection. Restore preflight проверяет saved membership, factory identity и exact object reference для matched Debris.
 - `DungeonDebrisRestoreAdapter` принимает только неизменённые matched Debris; in-place mutation fail-closed.
-- `DungeonDebrisCollectionRestoreAdapter` поддерживает только saved additions в пустую facto## Следующие технические шаги
+- `DungeonDebrisCollectionRestoreAdapter` поддерживает только saved additions в пустую factory collection: точный GUID/order, preflight private NetCollection elements/Add/Count metadata, post-apply count/reference/GUID verification и reverse GUID rollback. Removals, replacements и mixed membership остаются запрещены.
+- Game API probe содержит Android-only проверки CLR DTO для resource/item Debris, Debris NetFields round-trip для resource/item Debris, обоих RNG streams, Chunk append cursor и NetCollection GUID/order/rollback. Linux runner компилирует probe, но пропускает live Stardew execution. В SMAPI добавлены log markers: `Generated-floor Debris capture validated`, `Generated-floor Debris preflight passed`, `Generated-floor Debris collection applied`.
+- Последняя source/test/package CI проверка: commit `adc340ed933728f87334721d1dc0e9d2fb4f4b75`, [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737964674) — **SUCCESS**, build 0 warnings / 0 errors, `PASSED=116`, `FAILED=0`; тестовый ZIP собран и загружен как artifact `17829957578`.
+- Installable TEST_ONLY ZIP: `QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip`. SHA-256: `a0afac3ea18b13772b7e998c5378ba62d3cc4962f13178af367833de66a37025`. ZIP structure verified: `Mods/QuickSave/manifest.json`, `QuickSave.dll`, `i18n/default.json`, `i18n/ru.json`, `TEST_ONLY_README_RU.txt`.
+- Пакет создан только для сбора Android evidence по явному запросу пользователя; это не production release. Android runtime proof всё ещё отсутствует, production release gate закрыт.
 
-1. Выполнить R8 на Android 16 / Stardew Valley 1.6.15.3 / SMAPI Android 4.3.2.5: resource Debris, item Debris с несколькими Chunk, Item NetRef, `toHover`, оба RNG streams, append cursor и GUID/order/rollback.
+## Следующие технические шаги
+
+1. Установить TEST_ONLY build на Android 16 / Stardew Valley 1.6.15.3 / SMAPI Android 4.3.2.5 и выполнить R8: resource Debris, item Debris с несколькими Chunk, Item NetRef, `toHover`, оба RNG streams, append cursor и GUID/order/rollback.
 2. Если live graph выявит callback/type layout, которого нет в allow-list, исправить codec fail-closed и повторить CI до нового теста на устройстве.
-3. Проверить повторный save/load того же generated floor и штатный vanilla save после QuickLoad; обычный мир остаётся на vanilla save path, sidecar содержит ровно один текущий generated floor.
-4. Не снимать Android release gate и не создавать installable ZIP, пока обязательные device checks не имеют PASS evidence.
+3. Проверить повторный QuickSave/QuickLoad того же generated floor и штатный vanilla save/reload исходного слота; обычный мир остаётся на vanilla save path, sidecar содержит ровно один текущий generated floor.
+4. Проверить Android private-storage read/write/move/export, Chest/Monster live restore и FTM 1.26.1 sidecar coverage каждого активного owner.
+5. Не снимать Android production release gate и не публиковать release/tag до PASS evidence по обязательным device checks. TEST_ONLY ZIP существует только для выполнения этих проверок.
