@@ -310,7 +310,7 @@ internal static class DungeonChestNetFieldsCodec
 
         object? nodeName = node.GetType().GetProperty("Name",
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node);
-        Type? itemClosure = typeof(Item).GetNestedType("<>c", BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        Type? itemClosure = typeof(Item).GetNestedType("<>c", BindingFlags.Public | BindingFlags.NonPublic);
         foreach (Delegate callback in callbacks.GetInvocationList())
         {
             Type? owner = callback.Method.DeclaringType;
