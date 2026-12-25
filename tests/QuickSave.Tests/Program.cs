@@ -63,6 +63,7 @@ internal static class Program
         Run("vanilla monster removals preserve stable identity and exact list order", TestDungeonCharactersCollectionRestoreAdapter);
         Run("factory characters bind to their owning floor before NetFields capture", TestDungeonCharacterLocationBinding);
         Run("vanilla Bush removals preserve lifecycle callbacks and original list order", TestDungeonLargeTerrainFeaturesCollectionRestoreAdapter);
+        Run("vanilla ResourceClump removals preserve exact instances and original list order", TestDungeonResourceClumpsCollectionRestoreAdapter);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2959,6 +2960,71 @@ internal static class Program
     }
 
     private sealed class DerivedTestBush : StardewValley.TerrainFeatures.Bush { }
+
+    private static void TestDungeonResourceClumpsCollectionRestoreAdapter()
+    {
+        string clumpType = typeof(StardewValley.TerrainFeatures.ResourceClump).AssemblyQualifiedName!;
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter("resourceClumps", clumpType)
+        });
+        var location = new StardewValley.GameLocation();
+        var removed = new StardewValley.TerrainFeatures.ResourceClump();
+        var retained = new StardewValley.TerrainFeatures.ResourceClump();
+        location.resourceClumps.Add(removed);
+        location.resourceClumps.Add(retained);
+
+        DungeonEntityDto removedState = ResourceClumpDto(clumpType, "resourceClump:4,5:622:2x2#0");
+        DungeonEntityDto retainedState = ResourceClumpDto(clumpType, "resourceClump:8,5:622:2x2#0");
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { retainedState },
+            new[]
+            {
+                new DungeonEntityRuntimeRecord(removedState, removed),
+                new DungeonEntityRuntimeRecord(retainedState, retained)
+            });
+        var prepared = DungeonResourceClumpsCollectionRestoreAdapter.Prepare(location, plan, registry);
+        AssertEqual(1, DungeonResourceClumpsCollectionRestoreAdapter.CountRemovals(prepared),
+            "one exact vanilla ResourceClump removal is planned");
+        DungeonResourceClumpsCollectionRestoreAdapter.Apply(prepared);
+        Assert(DungeonResourceClumpsCollectionRestoreAdapter.Verify(prepared),
+            "removed ResourceClump is absent");
+        Assert(location.resourceClumps.Count == 1 && ReferenceEquals(retained, location.resourceClumps[0]),
+            "retained clump remains unchanged");
+        DungeonResourceClumpsCollectionRestoreAdapter.RestoreRollback(prepared);
+        Assert(location.resourceClumps.Count == 2
+            && ReferenceEquals(removed, location.resourceClumps[0])
+            && ReferenceEquals(retained, location.resourceClumps[1]),
+            "rollback restores exact clump references and original ordering");
+
+        var additionPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { removedState }, Array.Empty<DungeonEntityRuntimeRecord>());
+        AssertThrows<NotSupportedException>(
+            () => DungeonResourceClumpsCollectionRestoreAdapter.Prepare(location, additionPlan, registry),
+            "ResourceClump additions remain fail-closed");
+
+        var derived = new DerivedTestResourceClump();
+        DungeonEntityDto derivedState = ResourceClumpDto(
+            typeof(DerivedTestResourceClump).AssemblyQualifiedName!,
+            "resourceClump:4,5:622:2x2#0");
+        var derivedPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(derivedState, derived) });
+        AssertThrows<NotSupportedException>(
+            () => DungeonResourceClumpsCollectionRestoreAdapter.Prepare(location, derivedPlan, registry),
+            "derived and modded ResourceClump types remain fail-closed");
+    }
+
+    private static DungeonEntityDto ResourceClumpDto(string typeId, string key)
+    {
+        return new DungeonEntityDto
+        {
+            Collection = "resourceClumps", Key = key, TypeId = typeId,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+    }
+
+    private sealed class DerivedTestResourceClump : StardewValley.TerrainFeatures.ResourceClump { }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
