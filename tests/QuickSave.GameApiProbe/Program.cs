@@ -40,7 +40,7 @@ FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | B
 DumpMembers(openEventField.GetValue(chest)!, "openChestEvent");
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
-foreach (Type? current = mutex.GetType(); current != null; current = current.BaseType)
+for (Type? current = mutex.GetType(); current != null; current = current.BaseType)
 {
     FieldInfo? requestField = current.GetField("lockRequest", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
     if (requestField != null && requestField.GetValue(mutex) is object request)
