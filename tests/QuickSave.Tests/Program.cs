@@ -1347,8 +1347,8 @@ internal static class Program
         string sveData = Path.Combine(mods, sveOwner, "data");
         Directory.CreateDirectory(sveData);
         File.WriteAllText(Path.Combine(mods, sveOwner, "manifest.json"),
-            "{\\"Name\\":\\"SVE FTM Pack\\",\\"UniqueID\\":\\"tester.SVE\\",\\"ContentPackFor\\":{\\"UniqueID\\":\\"Esca.FarmTypeManager\\"}}");
-        File.WriteAllText(Path.Combine(sveData, Slot + FtmSidecarStore.Suffix), "{\\"sve\\":\\"saved\\"}");
+            @"{""Name"":""SVE FTM Pack"",""UniqueID"":""tester.SVE"",""ContentPackFor"":{""UniqueID"":""Esca.FarmTypeManager""}}");
+        File.WriteAllText(Path.Combine(sveData, Slot + FtmSidecarStore.Suffix), @"{""sve"":""saved""}");
 
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
         AssertEqual(3, owners.Count, "FTM, Grandpa-style content pack and SVE content pack owners are discovered");
