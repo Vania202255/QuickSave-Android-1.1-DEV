@@ -1,0 +1,24 @@
+# Индекс документации QuickSave Android 1.5.1
+
+## Начать работу
+- ../AGENTS.md - правила работы, ограничения Git и критерии доказательств.
+- ../.state/PROJECT_STATUS.md - актуальный статус ветки и проверок.
+- KNOWN_LIMITATIONS.md - известные ограничения и блокеры.
+- ANDROID_RUNTIME_TEST_CHECKLIST.md - Android acceptance R1-R12.
+- BUILD_AND_TEST_RU.md - reference DLL, сборка и тестирование.
+
+## Текущая техническая документация
+- DUNGEON_STATE_DTO_DESIGN_1.5.1.md - формат и архитектура DTO текущего этажа.
+- DUNGEON_RUNTIME_FIELD_MATRIX_1.5.1.md - инвентаризация полей generated floors.
+- ANDROID16_SAVE_GRAPH_COMPATIBILITY_AUDIT_1.5.1_RU.md - Android 16 / SMAPI storage и save graph audit.
+- SAVE_GRAPH_FIELD_MATRIX.md - карта vanilla SaveGame graph с version caveats.
+- COMPATIBILITY_FTM_CONTENT_PATCHER_RU.md - FTM/Content Patcher совместимость и ограничения.
+- REPOSITORY_STRUCTURE_RU.md - каталоги и классификация материалов.
+- ARCHIVE_INVENTORY_RU.md - сохранённые сторонние бинарные материалы.
+- BRANCH_MAP_RU.md - рабочие, защищённые и исторические ветки.
+
+## Исторические материалы
+Документы 1.0, 1.1, 1.4 и 1.5.0 перемещены в ../archive/. Они остаются доступными для расследования и аудита, но не являются текущей спецификацией. Исторические логи, отчёты и handoff-записи также лежат в архиве.
+
+## Правило источника истины
+Если исторический документ противоречит текущим исходникам, тестам, KNOWN_LIMITATIONS.md или этому индексу, не переносить старое утверждение в текущую разработку без повторной проверки.

@@ -1,0 +1,60 @@
+name: QuickSave Android 1.5.1 DEV - build and tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/dungeon-entity-stable-identity
+    paths:
+      - 'QuickSave.csproj'
+      - 'global.json'
+      - 'src/**'
+      - 'tests/**'
+      - 'lib/**'
+      - 'manifest.json'
+      - 'i18n/**'
+      - 'tools/build_and_test.sh'
+      - '.github/workflows/quicksave-1.5.1-ci.yml'
+
+concurrency:
+  group: quicksave-1.5.1-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout build inputs
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /QuickSave.csproj
+            /global.json
+            /manifest.json
+            /src/
+            /tests/
+            /lib/
+            /i18n/
+            /tools/
+            /.github/
+
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Verify references, compile, run offline tests and Game API probe
+        shell: bash
+        run: bash tools/build_and_test.sh
+
+      - name: Verify patch whitespace
+        run: git diff --check
