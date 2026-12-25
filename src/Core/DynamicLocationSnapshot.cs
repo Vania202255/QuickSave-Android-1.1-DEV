@@ -155,6 +155,9 @@ internal static class DynamicLocationSnapshot
             }
         }
 
+        adapters.AddRange(DungeonVanillaPassThroughAdapterFactory.Create(
+            document.Floors.SelectMany(floor => floor.Collections)));
+
         return new DungeonEntityAdapterRegistry(adapters);
     }
 
@@ -280,6 +283,10 @@ internal static class DynamicLocationSnapshot
                     }
                 }
             }
+            entityAdapters.AddRange(DungeonVanillaPassThroughAdapterFactory.Create(
+                allSavedEntities.Concat(runtimeEntitiesByFloor.Values
+                    .SelectMany(records => records.Select(record => record.State)))));
+
             var entityRegistry = new DungeonEntityAdapterRegistry(entityAdapters);
 
             // Report the complete unsupported type surface in one pass instead of
