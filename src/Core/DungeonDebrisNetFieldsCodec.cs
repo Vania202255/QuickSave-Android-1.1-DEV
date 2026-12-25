@@ -18,7 +18,7 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DungeonDebrisNetFieldsCodec
 {
-        public static DungeonNetFieldsSnapshot Capture(Debris debris)
+    public static DungeonNetFieldsSnapshot Capture(Debris debris)
     {
         if (debris == null) throw new ArgumentNullException(nameof(debris));
         if (debris.GetType() != typeof(Debris))
@@ -195,7 +195,7 @@ internal static class DungeonDebrisNetFieldsCodec
             throw new NotSupportedException("Unable to inspect Debris NetFields child graph.", ex.InnerException ?? ex);
         }
 
-        // A Debris's NetObjectList<Item> is variable in count and item type. Keep the collection
+        // A referenced Item's NetObjectList<Item> is variable in count and item type. Keep the collection
         // contract in the schema, but validate nested item graphs without hashing their contents.
         if (IsItemCollectionNode(nodeType))
         {
@@ -435,7 +435,7 @@ internal static class DungeonDebrisNetFieldsCodec
         foreach (Delegate callback in callbacks.GetInvocationList())
         {
             Type? owner = callback.Method.DeclaringType;
-            bool allowedChestCallback = owner == typeof(StardewValley.Objects.Chest)
+            bool allowedDebrisCallback = owner == typeof(Debris)
                 && callback.Method.Name.StartsWith("<initNetFields>", StringComparison.Ordinal);
             // Stardew's Item.initNetFields attaches this exact fallback to Item.netName:
             // if the incoming value is null, it changes it to "Error Item"; otherwise it
@@ -523,7 +523,7 @@ internal static class DungeonDebrisNetFieldsCodec
                 && string.IsNullOrEmpty(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture))
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
-            if (!allowedChestCallback && !allowedNullNameFallback
+            if (!allowedDebrisCallback && !allowedNullNameFallback
                 && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
                 && !allowedBigCraftableCacheInvalidation && !allowedHeldObjectPresenceCache
                 && !allowedLightSourcePresenceCache && !allowedPreserveTagInvalidation
