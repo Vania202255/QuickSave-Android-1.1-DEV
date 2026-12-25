@@ -7,22 +7,26 @@
 - Установочный ZIP для текущей линии не создавался.
 - Рабочая структура и CI приведены в порядок; код QuickSave в организационных коммитах не менялся.
 
-## Последняя подтверждённая проверка кода
+## Последняя подтверждённая проверка кода и инструментов
 
-Проверенный code/test commit: `6a49f68358251e9c87663095d9524bd82032ffd0`.
+Проверенный source/test commit: `6a49f68358251e9c87663095d9524bd82032ffd0`.
+Последний tooling/CI commit: `f0c9235d04c81b0002d9bccfce9ebba20f0da31b`.
 Workflow: QuickSave Android 1.5.1 DEV - build and tests.
-Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51728274394
+Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51729813060
 Результат: **SUCCESS**.
 
 - .NET SDK: 9.0.321.
 - Build: 0 warnings, 0 errors.
 - Offline tests: `PASSED=115`, `FAILED=0`.
 - Game API probe завершился успешно.
-- Linux пропустил Android-only проверки: private-storage FileOps, живой Debris/Chunk NetFields graph, Chest NetFields restore callback.
-- Регрессионный тест FTM теперь воспроизводит архивную форму с тремя owners и 21/18 кандидатными sidecar-файлами; в поколение должны попадать ровно три sidecar текущего сохранения.
-- Первый тестовый commit `0fd73fdf` остановился на ошибке экранирования JSON в тестовой фикстуре; исправление внесено в `6a49f683`. Производственный код QuickSave в этих двух коммитах не менялся.
+- Python helper `tools/extract_android_runtime_assembly.py`: `py_compile` прошёл; встроенный self-test прошёл (локальные ZIP-заголовки, DEFLATE, размер и CRC32 на синтетическом архиве).
+- `git diff --check` прошёл.
+- Linux пропустил Android-only проверки: private-storage FileOps, live Debris/Chunk NetFields graph, Chest NetFields restore callback.
+- FTM regression test воспроизводит три owners с 21/18 кандидатными sidecar-файлами и оставляет ровно три точных файла текущего сохранения.
 
-После проверенного code/test commit выполнено только документирование результатов; `src/`, `tests/`, references и build configuration не менялись. Отчёт по сохранениям и архивам: `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
+Реальный `part_000` пока не извлекался в этой среде: helper готов и проверен на синтетическом ZIP, но проверка CRC настоящей DLL произойдёт при запуске на локальной копии архива. После source/test commit `6a49f683` менялись только tooling/workflow и документация; production QuickSave source не менялся.
+
+Отчёт: `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
 
 ## Обязательные блокеры Android runtime
 

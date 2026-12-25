@@ -58,11 +58,11 @@
   - SHA-256: `bf6925a99abc5bdc0c8f2b032904829c6d9c0f92e8c14f1cdbb3f53731301d73`.
 - `StardewModDiagnostics_1.4.1-alpha.1_INSTALL.zip` сохранён как диагностический инструмент, а не как часть QuickSave.
   - SHA-256: `0c02d036f6d24fb395d13302578697ba70d6d3d4f60b662eb536a05cc31cc0e0`.
-- 18 частей `abc.smapi.gameloader.part_000…017` имеют общий размер 444,863,013 байт. Первый фрагмент подтверждён как начало ZIP-архива с деревом Android app-data; в первых 25 MiB обнаружены runtime entries `StardewValley.dll` (2,617,635 сжатых / 9,285,120 распакованных байт) и `StardewModdingAPI.dll` (465,552 / 1,243,136 байт). Полный ZIP не объединялся, CRC/central directory и внутренние версии assemblies не проверялись. Это потенциальный источник runtime IL для последующего аудита, но пока не заменяет reference assemblies в `lib/`. Фрагменты не изменялись и не извлекались.
+- 18 частей `abc.smapi.gameloader.part_000…017` имеют общий размер 444,863,013 байт. Первый фрагмент подтверждён как начало ZIP-архива с деревом Android app-data; в первых 25 MiB обнаружены runtime entries `StardewValley.dll` (2,617,635 сжатых / 9,285,120 распакованных байт) и `StardewModdingAPI.dll` (465,552 / 1,243,136 байт). Полный ZIP не объединялся, CRC/central directory и внутренние версии assemblies не проверялись. Добавлен `tools/extract_android_runtime_assembly.py`: он извлекает `StardewValley.dll` из одного `part_000` и проверяет размер/CRC, не затрагивая исходные части. CI run 51729813060 подтвердил синтаксис и self-test на синтетическом ZIP; настоящий runtime DLL пока не извлекался. Этот архив потенциально позволит изучить runtime IL, но пока не заменяет reference assemblies в `lib/`.
 
 ## 7. Проверка текущего code/test commit
 
-Workflow: [51728274394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51728274394).
+Source/test workflow: [51728274394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51728274394); tooling/helper workflow: [51729813060](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51729813060). Последний включает Python syntax/self-test extractor и `git diff --check`.
 
 - Commit: `6a49f68358251e9c87663095d9524bd82032ffd0`.
 - .NET SDK: 9.0.321.
