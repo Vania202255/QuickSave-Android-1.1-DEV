@@ -182,6 +182,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeAndroidStorageCompatibility(quickSave);
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisAndChunkShape();
@@ -256,6 +257,68 @@ static void ProbeNpcRuntimeShape()
         { "_followTarget", "foundGrass", "netHomeInterior", "pauseTimer", "hopOffset", "nextRipple" })
         RequirePlainField(farmAnimalType, name);
     Console.WriteLine("PASS: Stardew 1.6.15.3 NPC/Character/FarmAnimal state includes non-NetField references and runtime fields");
+}
+
+static void ProbeAndroidStorageCompatibility(Assembly quickSave)
+{
+    if (!OperatingSystem.IsAndroid())
+    {
+        Console.WriteLine("SKIP: Android private-storage FileOps probe requires an Android runtime");
+        return;
+    }
+
+    Type storageResolver = quickSave.GetType("QuickSave.Core.StorageResolver", throwOnError: true)!;
+    Type fileOps = quickSave.GetType("QuickSave.Core.FileOps", throwOnError: true)!;
+    MethodInfo resolve = storageResolver.GetMethod("Resolve", BindingFlags.Static | BindingFlags.Public)!;
+    MethodInfo writeDurable = fileOps.GetMethod("WriteAllBytesDurable", BindingFlags.Static | BindingFlags.Public)!;
+    MethodInfo moveDirectory = fileOps.GetMethod("MoveDirectory", BindingFlags.Static | BindingFlags.Public)!;
+    string root = Path.Combine(Path.GetTempPath(), "QuickSave-AndroidProbe-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    try
+    {
+        string modDirectory = Path.Combine(root, "mod");
+        string savesRoot = Path.Combine(root, "saves");
+        Directory.CreateDirectory(modDirectory);
+        Directory.CreateDirectory(savesRoot);
+        object primary = resolve.Invoke(null, new object[] { modDirectory, savesRoot })!;
+        string primaryRoot = (string)primary.GetType().GetProperty("Root")!.GetValue(primary)!;
+        bool primaryFallback = (bool)primary.GetType().GetProperty("IsFallback")!.GetValue(primary)!;
+        Require(!primaryFallback && primaryRoot == Path.Combine(modDirectory, "QuickSaveData"),
+            "Android StorageResolver did not select writable mod-private storage.");
+
+        string target = Path.Combine(primaryRoot, "durable.bin");
+        byte[] first = new byte[] { 1, 2, 3, 4 };
+        byte[] second = new byte[] { 9, 8, 7, 6, 5 };
+        writeDurable.Invoke(null, new object[] { target, first });
+        writeDurable.Invoke(null, new object[] { target, second });
+        Require(File.ReadAllBytes(target).SequenceEqual(second),
+            "Android durable write/overwrite did not preserve the replacement bytes.");
+
+        string moveSource = Path.Combine(root, "move-source");
+        string moveTarget = Path.Combine(root, "move-target");
+        Directory.CreateDirectory(moveSource);
+        File.WriteAllBytes(Path.Combine(moveSource, "marker.bin"), second);
+        moveDirectory.Invoke(null, new object[] { moveSource, moveTarget });
+        Require(!Directory.Exists(moveSource)
+            && File.ReadAllBytes(Path.Combine(moveTarget, "marker.bin")).SequenceEqual(second),
+            "Android same-volume directory move did not preserve its contents.");
+
+        string blockedModDirectory = Path.Combine(root, "blocked-mod");
+        Directory.CreateDirectory(blockedModDirectory);
+        File.WriteAllBytes(Path.Combine(blockedModDirectory, "QuickSaveData"), first);
+        string fallbackSavesRoot = Path.Combine(root, "fallback-saves");
+        object fallback = resolve.Invoke(null, new object[] { blockedModDirectory, fallbackSavesRoot })!;
+        string fallbackRoot = (string)fallback.GetType().GetProperty("Root")!.GetValue(fallback)!;
+        bool usedFallback = (bool)fallback.GetType().GetProperty("IsFallback")!.GetValue(fallback)!;
+        Require(usedFallback && fallbackRoot == Path.Combine(fallbackSavesRoot, "QuickSaveAndroidData"),
+            "Android StorageResolver did not use its dedicated saves-root fallback.");
+        Console.WriteLine("PASS: Android private storage, durable overwrite, directory move, and fallback APIs");
+    }
+    finally
+    {
+        try { Directory.Delete(root, recursive: true); }
+        catch (Exception ex) { Console.WriteLine("WARN: Android storage probe cleanup failed: " + ex.Message); }
+    }
 }
 
 static void ProbeLargeTerrainRuntimeShape()
