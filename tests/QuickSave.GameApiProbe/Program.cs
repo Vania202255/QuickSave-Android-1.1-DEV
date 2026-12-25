@@ -601,6 +601,17 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
         Audit(chunkNetFields.GetValue(chunk)!, "Debris.Chunk[" + i + "]", serializableType);
     }
 
+    Type captureType = quickSave.GetType("QuickSave.Core.DungeonStateCapture", throwOnError: true)!;
+    MethodInfo captureClrPayload = captureType.GetMethod("CaptureEntityPayloadJson",
+        BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(captureType.FullName, "CaptureEntityPayloadJson");
+    string clrPayload = (string)captureClrPayload.Invoke(null, new[] { debris })!;
+    Type clrCodec = quickSave.GetType("QuickSave.Core.DungeonDebrisClrStateCodec", throwOnError: true)!;
+    MethodInfo deserializeClr = clrCodec.GetMethod("Deserialize", BindingFlags.Static | BindingFlags.Public)!;
+    _ = deserializeClr.Invoke(null, new object[] { clrPayload })
+        ?? throw new InvalidOperationException("Debris CLR payload could not be deserialized.");
+    Console.WriteLine("PASS: Debris versioned CLR DTO capture and toHover token validation");
+
     Type debrisCodec = quickSave.GetType("QuickSave.Core.DungeonDebrisNetFieldsCodec", throwOnError: true)!;
     MethodInfo captureDebris = debrisCodec.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)
         ?? throw new MissingMethodException(debrisCodec.FullName, "Capture");
