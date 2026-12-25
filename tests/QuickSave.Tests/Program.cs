@@ -2159,6 +2159,18 @@ internal static class Program
             "negative list indices must be rejected");
         AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.Create("key", 0, -1),
             "negative duplicate ordinals must be rejected");
+
+        string character = DungeonEntityStableIdentity.CreateCharacter(
+            "StardewValley.Monsters.GreenSlime, Stardew Valley", "Green Slime", 128f, 192f);
+        AssertEqual(character, DungeonEntityStableIdentity.CreateCharacter(
+            "StardewValley.Monsters.GreenSlime, Stardew Valley", "Green Slime", 128f, 192f),
+            "character identity is stable across mutable position and list-index changes");
+        Assert(character != DungeonEntityStableIdentity.CreateCharacter(
+            "StardewValley.Monsters.GreenSlime, Stardew Valley", "Green Slime", 192f, 192f),
+            "different spawn anchors must produce different character identities");
+        Assert(character != DungeonEntityStableIdentity.CreateCharacter(
+            "StardewValley.Monsters.GreenSlime, Stardew Valley", "Blue Slime", 128f, 192f),
+            "different character names must produce different identities");
     }
 
     private static void TestDungeonEntityInventory()
@@ -3974,6 +3986,19 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             new DungeonStateDocument { SchemaVersion = 11 }.Validate(),
             "pre-stable-identity DTO schema must be rejected rather than misread with the new identity rules");
+
+        var legacyCharacterSchema = new DungeonStateDocument
+        {
+            SchemaVersion = DungeonStateDocument.LegacySchemaVersion,
+            GameVersion = "1.6.15.3",
+            SaveUniqueId = 1,
+            CapturedUtc = "2026-12-25T00:00:00Z",
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto { Name = "UndergroundMine90", Kind = "mine", Level = 90 }
+            }
+        };
+        legacyCharacterSchema.Validate();
 
         var duplicate = new DungeonStateDocument
         {
