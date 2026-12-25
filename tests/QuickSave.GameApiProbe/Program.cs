@@ -612,11 +612,11 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
 
     void RoundTripDebrisNetFields(object source, string label)
     {
-        object savedRandom = captureRandom.Invoke(null, new object[] { Game1.random })!;
         object savedNetFields = captureDebris.Invoke(null, new[] { source })
             ?? throw new InvalidOperationException(label + " NetFields capture returned null.");
         object target = Activator.CreateInstance(debrisType)
             ?? throw new InvalidOperationException("Default Debris constructor returned null.");
+        object savedRandom = captureRandom.Invoke(null, new object[] { Game1.random })!;
         restoreDebris.Invoke(null, new[] { target, savedNetFields });
         Require((bool)verifyRandom.Invoke(null, new[] { Game1.random, savedRandom })!,
             label + " NetFields restore changed Game1.random.");
@@ -641,10 +641,10 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
             label + " NetArray appendPosition was not normalized to the physical slot count.");
 
         object firstChunk = ((IEnumerable)restoredChunkList).Cast<object>().First();
-        object extraChunk = Activator.CreateInstance(chunkType)!;
         object randomBeforeAppend = captureRandom.Invoke(null, new object[] { Game1.random })!;
         try
         {
+            object extraChunk = Activator.CreateInstance(chunkType)!;
             MethodInfo addChunk = restoredChunkList.GetType().GetMethod("Add",
                 BindingFlags.Instance | BindingFlags.Public, null, new[] { chunkType }, null)
                 ?? throw new MissingMethodException(restoredChunkList.GetType().FullName, "Add(Chunk)");
