@@ -220,9 +220,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         for (int i = lastAttempted; i >= 0; i--)
         {
             Guid guid = prepared.Entries[i].Guid;
-            if (prepared.Location.debris.ContainsGuid(guid)
-                && !prepared.Location.debris.Remove(guid))
-                throw new InvalidOperationException("Debris NetCollection rollback could not remove GUID " + guid.ToString("N"));
+            if (prepared.Location.debris.ContainsGuid(guid))
+            {
+                prepared.Location.debris.Remove(guid);
+                if (prepared.Location.debris.ContainsGuid(guid))
+                    throw new InvalidOperationException("Debris NetCollection rollback could not remove GUID " + guid.ToString("N"));
+            }
         }
 
         if (prepared.Location.debris.Count != 0)
