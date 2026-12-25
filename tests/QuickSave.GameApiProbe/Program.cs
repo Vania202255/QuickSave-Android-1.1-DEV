@@ -175,7 +175,8 @@ static void ProbeXTileTileRestore(Assembly quickSave)
     Type rollbackType = adapter.GetNestedType("RollbackSnapshot", BindingFlags.NonPublic)!;
     MethodInfo restoreRollback = adapter.GetMethod("RestoreRollback",
         BindingFlags.Static | BindingFlags.Public, null, new[] { rollbackType }, null)!;
-    restoreRollback.Invoke(null, new[] { rollback });    Require(ReferenceEquals(layer.Tiles[0, 0], originalA),
+    restoreRollback.Invoke(null, new[] { rollback });
+    Require(ReferenceEquals(layer.Tiles[0, 0], originalA),
         "xTile explicit rollback did not restore the exact original cell reference.");
     Console.WriteLine("PASS: xTile successful apply and explicit rollback preserve exact cell references");
 }
