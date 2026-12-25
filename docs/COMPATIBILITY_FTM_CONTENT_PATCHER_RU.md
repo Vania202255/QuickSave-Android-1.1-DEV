@@ -55,7 +55,7 @@ FTM's low-priority `DayStarted` ordering is intentional: Content Patcher and oth
 1. Regular Mines: save/load on the same floor; verify player tile, ladders, objects, stones, monsters, and map state.
 2. Skull Cavern: test floors 1, 10, 50, 100, and 120; verify the internal generated-level name and the actual floor are consistent.
 3. Volcano Dungeon: test ordinary floors and Caldera; verify map tilesheets and doors/switches after load.
-4. FTM: verify all detected owners produce their own expected sidecar, and that sidecar count, size, and SHA-256 match after restore.
+4. FTM: verify every active `FarmDataList` owner produces its own expected sidecar, and that sidecar count, size, and SHA-256 match after restore; also verify installed-but-inactive packs do not force a partial result.
 5. Content Patcher: run with the user's installed SVE/Grandpa's Farm content packs; verify no manual asset reload or map reinitialization is performed by QuickSave.
 6. Debris: separately verify dropped items on the ground. Vanilla `GameLocation.debris` is not part of the normal XML save graph, so a successful vanilla XML round-trip alone does not prove debris persistence.
 
