@@ -182,6 +182,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeNpcRuntimeShape();
 ProbeDebrisAndChunkShape();
 ProbeVanillaFurniturePassThrough(quickSave);
 ProbeXTileTileRestore(quickSave);
@@ -221,6 +222,32 @@ for (Type? current = mutex.GetType(); current != null && lockRequest == null; cu
         lockRequest = requestField.GetValue(mutex);
 }
 if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullName, "lockRequest");
+
+static void ProbeNpcRuntimeShape()
+{
+    foreach (string typeName in new[]
+        { "StardewValley.Character", "StardewValley.NPC", "StardewValley.Horse",
+          "StardewValley.Pet", "StardewValley.FarmAnimal" })
+    {
+        Type? type = typeof(Game1).Assembly.GetType(typeName, throwOnError: false);
+        if (type == null)
+        {
+            Console.WriteLine("NPC AUDIT TYPE MISSING: " + typeName);
+            continue;
+        }
+        Console.WriteLine("NPC AUDIT TYPE: " + type.FullName);
+        for (Type? current = type; current != null; current = current.BaseType)
+        {
+            foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
+                Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
+            foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
+                if (property.DeclaringType == current)
+                    Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
+        }
+    }
+}
 
 static void ProbeDebrisAndChunkShape()
 {
