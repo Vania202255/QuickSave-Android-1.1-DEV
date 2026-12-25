@@ -67,7 +67,7 @@ internal static class FtmRuntimeOwnerResolver
                 string manifestPath = Path.Combine(directory, "manifest.json");
                 if (!File.Exists(manifestPath))
                     throw new InvalidDataException("FTM owner manifest disappeared: " + owner);
-                using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                using JsonDocument manifest = FtmSidecarStore.ReadManifest(manifestPath);
                 if (!manifest.RootElement.TryGetProperty("UniqueID", out JsonElement idElement)
                     || idElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(idElement.GetString()))
                     throw new InvalidDataException("FTM owner manifest has no valid UniqueID: " + owner);
