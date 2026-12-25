@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <SdvRefsPath>$(MSBuildThisFileDirectory)../../lib</SdvRefsPath>
+    <SdvRefsPath Condition="'$(SdvRefsPath)' == ''">$(MSBuildThisFileDirectory)../../lib</SdvRefsPath>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../QuickSave.csproj" />
