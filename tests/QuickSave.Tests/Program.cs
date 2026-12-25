@@ -2238,6 +2238,7 @@ internal static class Program
         public bool FailAfterFirstMutation { get; set; }
         public bool FailVerification { get; set; }
         public bool ReturnNullSnapshot { get; set; }
+        public bool FailCapture { get; set; }
         public int CaptureCalls { get; private set; }
         public int ApplyCalls { get; private set; }
 
@@ -2272,6 +2273,8 @@ internal static class Program
         public object CaptureRollback(IReadOnlyList<DungeonEntityMembershipEntry> plannedChanges)
         {
             CaptureCalls++;
+            if (FailCapture)
+                throw new IOException("injected rollback snapshot capture failure");
             if (ReturnNullSnapshot)
                 return null!;
             return members.ToArray();
@@ -2667,6 +2670,29 @@ internal static class Program
             "the earlier collection rollback snapshot is captured before any apply");
         AssertEqual(1, terrainAdapter.CaptureCalls,
             "the failing collection rollback snapshot is captured before any apply");
+
+        var captureObjectMembers = new List<string> { "object-keep", "object-remove" };
+        var captureTerrainMembers = new List<string> { "terrain-keep", "terrain-remove" };
+        var captureObjectAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", captureObjectMembers);
+        var captureTerrainAdapter = new FakeDungeonEntityCollectionMutationAdapter("terrainFeatures", captureTerrainMembers)
+        {
+            FailCapture = true
+        };
+        AssertThrows<IOException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(multiCollectionPlan,
+                new IDungeonEntityCollectionMutationAdapter[] { captureObjectAdapter, captureTerrainAdapter }),
+            "a later collection snapshot failure aborts before the first mutation");
+        AssertEqual(1, captureObjectAdapter.CaptureCalls,
+            "the earlier collection snapshot may be captured before a later snapshot fails");
+        AssertEqual(1, captureTerrainAdapter.CaptureCalls,
+            "the failing collection snapshot is attempted exactly once");
+        AssertEqual(0, captureObjectAdapter.ApplyCalls,
+            "no earlier collection is applied when a later rollback snapshot fails");
+        AssertEqual(0, captureTerrainAdapter.ApplyCalls,
+            "the failing collection is never applied");
+        Assert(captureObjectMembers.SequenceEqual(new[] { "object-keep", "object-remove" })
+            && captureTerrainMembers.SequenceEqual(new[] { "terrain-keep", "terrain-remove" }),
+            "snapshot capture failure leaves every collection unchanged");
     }
 
     private static void TestDungeonCollectionEntryEnumerator()
