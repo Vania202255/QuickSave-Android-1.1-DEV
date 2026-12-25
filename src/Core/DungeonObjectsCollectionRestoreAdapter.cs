@@ -78,14 +78,20 @@ internal static class DungeonObjectsCollectionRestoreAdapter
 
             DungeonEntityRuntimeRecord generated = entry.Generated;
             DungeonEntityDto state = generated.State;
-            if (generated.Target.GetType() != typeof(StardewValley.Object)
-                || !string.Equals(state.TypeId, BaseObjectTypeId, StringComparison.Ordinal))
+            bool exactBaseObject = generated.Target.GetType() == typeof(StardewValley.Object)
+                && string.Equals(state.TypeId, BaseObjectTypeId, StringComparison.Ordinal);
+            bool exactChest = generated.Target.GetType() == typeof(StardewValley.Objects.Chest)
+                && generated.Target.GetType().Assembly == typeof(StardewValley.Objects.Chest).Assembly
+                && string.Equals(state.TypeId, typeof(StardewValley.Objects.Chest).AssemblyQualifiedName, StringComparison.Ordinal);
+            if (!exactBaseObject && !exactChest)
                 throw new NotSupportedException(
-                    "Object membership removal is limited to the exact vanilla StardewValley.Object type: " + entry.Identity);
+                    "Object membership removal is limited to exact vanilla Object or Chest types: " + entry.Identity);
 
             // A removal is allowed only when the same exact runtime type has a registered
             // payload adapter. This prevents membership support from bypassing type coverage.
             _ = registry.GetRequired(state);
+            if (exactChest)
+                DungeonChestRestoreAdapter.ValidateForRemoval((StardewValley.Objects.Chest)generated.Target);
 
             if (state.TileX < 0 || state.TileY < 0)
                 throw new InvalidDataException("Object removal has invalid tile coordinates: " + entry.Identity);
