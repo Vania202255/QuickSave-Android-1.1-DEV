@@ -1404,7 +1404,7 @@ internal static class Program
         AssertEqual("{\"normal\":true}", File.ReadAllText(normal), "normal file untouched by rollback");
 
         // Apply again and keep it (successful load).
-        FtmRestoreTransaction tx2 = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
+        FtmRestoreTransaction tx2 = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "second restore ftm");
         AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "second restore pack");
         AssertEqual(2, tx2.RestoredCount, "second restore count");
@@ -1436,7 +1436,7 @@ internal static class Program
 
         string quarantine = Path.Combine(dir, "quarantine");
         FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(
-            store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
+            store.ActiveDir(Slot), mods, quarantine, owners, Slot + FtmSidecarStore.Suffix, false);
 
         AssertEqual(2, tx.ExpectedCount, "only current-save entries count as expected");
         AssertEqual(1, tx.IgnoredLegacyCount, "legacy temp entry ignored");
