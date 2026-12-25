@@ -1196,7 +1196,10 @@ internal static class Program
         string mods = Path.Combine(dir, "Mods");
         Directory.CreateDirectory(mods);
         MakeFtmTree(mods, Slot);
-        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        string malformedMod = Path.Combine(mods, "MalformedManifestMod");
+        Directory.CreateDirectory(malformedMod);
+        File.WriteAllText(Path.Combine(malformedMod, "manifest.json"), "{not-json");
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, true);
         AssertEqual(2, owners.Count, "two FTM owners found");
         AssertEqual("FarmTypeManager", owners[0], "FTM mod owner");
         AssertEqual("Packs/MyPack", owners[1], "content pack owner");
