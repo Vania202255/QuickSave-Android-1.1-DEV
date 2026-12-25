@@ -734,15 +734,16 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
     Guid secondGuid = Guid.ParseExact("22222222222242228222222222222222", "N");
     object firstDebris = Activator.CreateInstance(debrisType)!;
     object secondDebris = Activator.CreateInstance(debrisType)!;
-    PropertyInfo dictionaryCount = elements.GetType().GetProperty("Count",
-        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-        ?? throw new MissingMemberException(elements.GetType().FullName, "Count");
-    Require(dictionaryCount.PropertyType == typeof(int)
-        && (int)dictionaryCount.GetValue(elements)! == 0,
-        "NetGuidDictionary must expose an integer Count and start empty.");
+    MethodInfo dictionaryCount = elements.GetType().GetMethod("Count",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+        null, Type.EmptyTypes, null)
+        ?? throw new MissingMethodException(elements.GetType().FullName, "Count()");
+    Require(dictionaryCount.ReturnType == typeof(int)
+        && (int)dictionaryCount.Invoke(elements, null)! == 0,
+        "NetGuidDictionary must expose an integer Count() method and start empty.");
     addWithGuid.Invoke(elements, new[] { (object)firstGuid, firstDebris });
     addWithGuid.Invoke(elements, new[] { (object)secondGuid, secondDebris });
-    Require((int)dictionaryCount.GetValue(elements)! == 2,
+    Require((int)dictionaryCount.Invoke(elements, null)! == 2,
         "NetGuidDictionary.Count must track GUID-keyed additions.");
     Require(guidCollection.Count == 2
         && ReferenceEquals(guidCollection[0], firstDebris)
@@ -753,7 +754,7 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
     guidCollection.Remove(secondGuid);
     guidCollection.Remove(firstGuid);
     Require(guidCollection.Count == 0
-        && (int)dictionaryCount.GetValue(elements)! == 0
+        && (int)dictionaryCount.Invoke(elements, null)! == 0
         && !guidCollection.ContainsGuid(firstGuid)
         && !guidCollection.ContainsGuid(secondGuid),
         "NetCollection rollback by GUID must restore the original empty membership.");
