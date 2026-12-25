@@ -44,7 +44,8 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         ValidateSafeChestState(chest);
         return new ChestMutableSnapshot(
             DungeonChestNetFieldsCodec.Capture(chest),
-            ReadCurrentLidFrame(chest));
+            ReadCurrentLidFrame(chest),
+            DungeonStateCapture.CaptureEntityPayloadJson(chest));
     }
 
     public void Apply(object existing, DungeonEntityDto saved)
@@ -90,7 +91,9 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         if (!string.Equals(verified.Schema, state.Network.Schema, StringComparison.Ordinal)
             || !string.Equals(verified.Payload, state.Network.Payload, StringComparison.Ordinal)
             || !string.Equals(verified.Sha256, state.Network.Sha256, StringComparison.Ordinal)
-            || ReadCurrentLidFrame(chest) != state.CurrentLidFrame)
+            || ReadCurrentLidFrame(chest) != state.CurrentLidFrame
+            || !string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(chest),
+                state.Payload, StringComparison.Ordinal))
             throw new InvalidOperationException("Chest rollback verification failed.");
     }
 
@@ -201,13 +204,15 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
 
     private sealed class ChestMutableSnapshot
     {
-        public ChestMutableSnapshot(DungeonChestNetFieldsSnapshot network, int currentLidFrame)
+        public ChestMutableSnapshot(DungeonChestNetFieldsSnapshot network, int currentLidFrame, string payload)
         {
             Network = network;
             CurrentLidFrame = currentLidFrame;
+            Payload = payload;
         }
 
         public DungeonChestNetFieldsSnapshot Network { get; }
         public int CurrentLidFrame { get; }
+        public string Payload { get; }
     }
 }
