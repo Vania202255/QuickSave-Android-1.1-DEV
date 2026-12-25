@@ -15,11 +15,6 @@ namespace Microsoft.Xna.Framework
     }
 }
 
-namespace StardewValley.Monsters
-{
-    internal class Monster : StardewValley.NPC { }
-}
-
 namespace StardewValley.TerrainFeatures
 {
     internal class TerrainFeature
