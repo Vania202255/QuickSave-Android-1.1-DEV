@@ -59,6 +59,7 @@ internal static class Program
         Run("dungeon entity restore planner is identity-safe and preflighted", TestDungeonEntityRestorePlanner);
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
         Run("vanilla object removals preserve backing store and rollback exact references", TestDungeonObjectsCollectionRestoreAdapter);
+        Run("vanilla terrain feature removals preserve callbacks and rollback exact references", TestDungeonTerrainFeaturesCollectionRestoreAdapter);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2689,6 +2690,67 @@ internal static class Program
     }
 
     private sealed class DerivedTestStardewObject : StardewValley.Object { }
+
+    private static void TestDungeonTerrainFeaturesCollectionRestoreAdapter()
+    {
+        string typeId = typeof(StardewValley.TerrainFeatures.TerrainFeature).AssemblyQualifiedName!;
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter("terrainFeatures", typeId)
+        });
+        var location = new StardewValley.GameLocation();
+        var key = new Microsoft.Xna.Framework.Vector2(4, 5);
+        var feature = new StardewValley.TerrainFeatures.TerrainFeature();
+        location.terrainFeatures.Add(key, feature);
+        var saved = new DungeonEntityDto
+        {
+            Collection = "terrainFeatures", Key = "4,5#0", TypeId = typeId,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(saved, feature) });
+        var prepared = DungeonTerrainFeaturesCollectionRestoreAdapter.Prepare(location, plan, registry);
+        AssertEqual(1, DungeonTerrainFeaturesCollectionRestoreAdapter.CountRemovals(prepared),
+            "one exact vanilla terrain feature removal is planned");
+        DungeonTerrainFeaturesCollectionRestoreAdapter.Apply(prepared);
+        Assert(DungeonTerrainFeaturesCollectionRestoreAdapter.Verify(prepared),
+            "removed terrain feature is absent");
+        Assert(feature.currentLocation == null, "remove callback clears current location");
+        AssertEqual(1, feature.RemovedCallbacks, "remove callback ran exactly once");
+        DungeonTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(prepared);
+        Assert(location.terrainFeatures.TryGetValue(key, out StardewValley.TerrainFeatures.TerrainFeature restored)
+            && ReferenceEquals(feature, restored), "rollback restores the same terrain feature reference");
+        Assert(ReferenceEquals(location, feature.currentLocation), "add callback restores current location");
+        AssertEqual(2, feature.AddedCallbacks, "initial add and rollback add callbacks ran");
+
+        var addition = new DungeonEntityDto
+        {
+            Collection = "terrainFeatures", Key = "4,5#0", TypeId = typeId,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan additionPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { addition }, Array.Empty<DungeonEntityRuntimeRecord>());
+        AssertThrows<NotSupportedException>(
+            () => DungeonTerrainFeaturesCollectionRestoreAdapter.Prepare(location, additionPlan, registry),
+            "terrain feature additions remain fail-closed");
+
+        var wrongType = new DerivedTestTerrainFeature();
+        var wrongDto = new DungeonEntityDto
+        {
+            Collection = "terrainFeatures", Key = "4,5#0",
+            TypeId = typeof(DerivedTestTerrainFeature).AssemblyQualifiedName!,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+        var wrongPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(wrongDto, wrongType) });
+        AssertThrows<NotSupportedException>(
+            () => DungeonTerrainFeaturesCollectionRestoreAdapter.Prepare(location, wrongPlan, registry),
+            "unregistered derived terrain features remain fail-closed");
+    }
+
+    private sealed class DerivedTestTerrainFeature : StardewValley.TerrainFeatures.TerrainFeature { }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
