@@ -225,26 +225,26 @@ if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullNam
 
 static void ProbeNpcRuntimeShape()
 {
-    foreach (string typeName in new[]
-        { "StardewValley.Character", "StardewValley.NPC", "StardewValley.Horse",
-          "StardewValley.Pet", "StardewValley.FarmAnimal" })
+    Assembly gameAssembly = typeof(Game1).Assembly;
+    Type characterType = gameAssembly.GetType("StardewValley.Character", throwOnError: true)!;
+    Type monsterType = gameAssembly.GetType("StardewValley.Monsters.Monster", throwOnError: true)!;
+    Type farmerType = gameAssembly.GetType("StardewValley.Farmer", throwOnError: true)!;
+    foreach (Type type in gameAssembly.GetTypes()
+        .Where(type => characterType.IsAssignableFrom(type)
+            && !monsterType.IsAssignableFrom(type)
+            && !farmerType.IsAssignableFrom(type))
+        .OrderBy(type => type.FullName, StringComparer.Ordinal))
     {
-        Type? type = typeof(Game1).Assembly.GetType(typeName, throwOnError: false);
-        if (type == null)
-        {
-            Console.WriteLine("NPC AUDIT TYPE MISSING: " + typeName);
-            continue;
-        }
         Console.WriteLine("NPC AUDIT TYPE: " + type.FullName);
-        for (Type? current = type; current != null; current = current.BaseType)
+        for (Type? current = type; current != null && current != typeof(object); current = current.BaseType)
         {
             foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
                 | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
-                Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
-            foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
-                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
-                if (property.DeclaringType == current)
-                    Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
+            {
+                string? fieldType = field.FieldType.FullName;
+                if (fieldType == null || !fieldType.StartsWith("Netcode.", StringComparison.Ordinal))
+                    Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
+            }
         }
     }
 }
