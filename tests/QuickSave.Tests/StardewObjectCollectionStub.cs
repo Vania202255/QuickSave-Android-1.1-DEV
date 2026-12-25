@@ -39,10 +39,40 @@ namespace StardewValley.TerrainFeatures
 
 namespace StardewValley
 {
-    internal class NPC
+    internal class Character
+    {
+        public string Name { get; set; } = "Character";
+        public Microsoft.Xna.Framework.Vector2 DefaultPosition { get; set; }
+    }
+
+    internal class NPC : Character
     {
         public GameLocation? currentLocation { get; set; }
         public virtual void Removed() { }
+    }
+
+    // Exact CLR field shape used by DungeonDebrisClrStateCodec tests. NetFields are
+    // deliberately tested by the separate runtime probe and are not represented here.
+    internal class Debris
+    {
+        private float relativeXPosition;
+        private float timeSinceDoneBouncing;
+        private bool movingUp;
+        public bool isFishable;
+        public bool movingFinalYLevel;
+        private float animationTimer;
+        private int timeBeforeReturnToDroppingPlayer = 1200;
+        public Character? toHover;
+        public List<Chunk> Chunks { get; } = new List<Chunk>();
+    }
+
+    internal class Chunk
+    {
+        public int bounces;
+        public float bob;
+        public bool hitWall;
+        public float rotation;
+        public float rotationVelocity;
     }
 
     internal class Object { }
