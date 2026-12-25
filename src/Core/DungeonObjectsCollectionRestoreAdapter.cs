@@ -100,12 +100,12 @@ internal static class DungeonObjectsCollectionRestoreAdapter
             if (!seenKeys.Add(key))
                 throw new InvalidOperationException("Multiple object removals resolve to the same tile: " + entry.Identity);
 
-            bool inNet = location.netObjects.TryGetValue(key, out StardewValley.Object netValue);
-            bool inOverlay = location.overlayObjects.TryGetValue(key, out StardewValley.Object overlayValue);
+            bool inNet = location.netObjects.TryGetValue(key, out StardewValley.Object? netValue);
+            bool inOverlay = location.overlayObjects.TryGetValue(key, out StardewValley.Object? overlayValue);
             if (inNet == inOverlay)
                 throw new InvalidOperationException(
                     "Object backing-store identity is ambiguous or missing at " + state.TileX + "," + state.TileY);
-            StardewValley.Object actual = inNet ? netValue : overlayValue;
+            StardewValley.Object actual = inNet ? netValue! : overlayValue!;
             if (!ReferenceEquals(actual, generated.Target))
                 throw new InvalidOperationException(
                     "Object backing-store reference differs from the factory capture at " + state.TileX + "," + state.TileY);
@@ -176,8 +176,8 @@ internal static class DungeonObjectsCollectionRestoreAdapter
             else
                 prepared.Location.overlayObjects.Add(removal.Key, removal.Entity);
 
-            bool restoredInNet = prepared.Location.netObjects.TryGetValue(removal.Key, out StardewValley.Object restoredNet);
-            bool restoredInOverlay = prepared.Location.overlayObjects.TryGetValue(removal.Key, out StardewValley.Object restoredOverlay);
+            bool restoredInNet = prepared.Location.netObjects.TryGetValue(removal.Key, out StardewValley.Object? restoredNet);
+            bool restoredInOverlay = prepared.Location.overlayObjects.TryGetValue(removal.Key, out StardewValley.Object? restoredOverlay);
             bool exact = removal.Store == BackingStore.NetObjects
                 ? restoredInNet && !restoredInOverlay && ReferenceEquals(restoredNet, removal.Entity)
                 : restoredInOverlay && !restoredInNet && ReferenceEquals(restoredOverlay, removal.Entity);
