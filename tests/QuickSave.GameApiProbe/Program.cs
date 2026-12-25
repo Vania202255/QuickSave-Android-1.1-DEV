@@ -19,7 +19,7 @@ static void DumpXTileType(Type type)
                 .Select(property => property.Name + ":" + property.PropertyType.FullName)));
         Console.WriteLine("XTILE FIELDS: " + string.Join(", ",
             current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Select(field => field.Name + ":" + field.FieldType.FullName)));
+                .Select(field => field.Name)));
         Console.WriteLine("XTILE CTORS: " + string.Join(" | ",
             current.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .Select(ctor => ctor.ToString())));
