@@ -123,6 +123,7 @@ static void DumpCallbacks(INetSerializable node, HashSet<object> visited)
                     Console.WriteLine("NETFIELD CALLBACK: " + node.GetType().FullName + "["
                         + nodeName + "]." + field.Name + " -> " + callback.Method.DeclaringType?.FullName
                         + "." + callback.Method.Name);
+                    DumpCallbackIl(callback.Method);
             }
         }
     }
