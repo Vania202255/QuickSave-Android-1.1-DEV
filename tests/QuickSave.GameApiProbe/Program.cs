@@ -131,6 +131,10 @@ MethodInfo? qualityCallback = typeof(Item).GetMethod("<initNetFields>b__56_2",
     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 if (qualityCallback != null)
     DumpCallbackIl(qualityCallback);
+foreach (MethodInfo callback in typeof(StardewValley.Object).GetMethods(
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+    .Where(method => method.Name.StartsWith("<initNetFields>b__246_", StringComparison.Ordinal)))
+    DumpCallbackIl(callback);
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
 object? lockRequest = null;
