@@ -2841,7 +2841,7 @@ internal static class Program
         Assert(DungeonObjectsCollectionRestoreAdapter.Verify(overlayPrepared),
             "overlay removal leaves no hidden base entry");
         DungeonObjectsCollectionRestoreAdapter.RestoreRollback(overlayPrepared);
-        Assert(overlayLocation.overlayObjects.TryGetValue(key, out StardewValley.Object restoredOverlay)
+        Assert(overlayLocation.overlayObjects.TryGetValue(key, out StardewValley.Object? restoredOverlay)
             && ReferenceEquals(overlayItem, restoredOverlay), "rollback restores the original overlay backing store");
 
         var ambiguousLocation = new StardewValley.GameLocation();
