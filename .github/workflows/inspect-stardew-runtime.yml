@@ -71,7 +71,9 @@ jobs:
           "$ILSPY" --referencepath lib --type 'Netcode.NetRef`1' "$DLL" > "$OUT/NetRef.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetExtendableRef`2' "$DLL" > "$OUT/NetExtendableRef.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetField`2' "$DLL" > "$OUT/NetField.cs"
-          "$ILSPY" --referencepath lib --type 'Netcode.NetObjectList`1' "$DLL" > "$OUT/NetObjectList.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetObjectList`1' "$DLL" > "$OUT/NetObjectList.cs" "$OUT/NetCollection.cs" "$OUT/NetList.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetCollection`1' "$DLL" > "$OUT/NetCollection.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetList`2' "$DLL" > "$OUT/NetList.cs"
 
           {
             echo "Target: Stardew Valley Android runtime assembly"
@@ -106,6 +108,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/NetExtendableRef.cs
             ${{ runner.temp }}/runtime-inspection/NetField.cs
             ${{ runner.temp }}/runtime-inspection/NetObjectList.cs
+            ${{ runner.temp }}/runtime-inspection/NetCollection.cs
+            ${{ runner.temp }}/runtime-inspection/NetList.cs
             ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
           if-no-files-found: error
           retention-days: 7
