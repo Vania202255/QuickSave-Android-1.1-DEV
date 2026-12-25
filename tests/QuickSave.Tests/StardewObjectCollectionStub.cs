@@ -20,9 +20,15 @@ namespace StardewValley.TerrainFeatures
     internal class TerrainFeature
     {
         public StardewValley.GameLocation? currentLocation;
+        public Microsoft.Xna.Framework.Vector2 currentTileLocation;
         public int AddedCallbacks { get; set; }
         public int RemovedCallbacks { get; set; }
+        public virtual void OnAddedToLocation(StardewValley.GameLocation location, Microsoft.Xna.Framework.Vector2 tile) { }
     }
+
+    internal abstract class LargeTerrainFeature : TerrainFeature { }
+
+    internal class Bush : LargeTerrainFeature { }
 }
 
 namespace StardewValley
@@ -109,6 +115,45 @@ namespace StardewValley
         }
     }
 
+    internal sealed class TestLargeTerrainFeatureCollection : IList<StardewValley.TerrainFeatures.LargeTerrainFeature>
+    {
+        private readonly GameLocation location;
+        private readonly List<StardewValley.TerrainFeatures.LargeTerrainFeature> values = new();
+        public TestLargeTerrainFeatureCollection(GameLocation location) => this.location = location;
+        public StardewValley.TerrainFeatures.LargeTerrainFeature this[int index] { get => values[index]; set => values[index] = value; }
+        public int Count => values.Count;
+        public bool IsReadOnly => false;
+        public void Add(StardewValley.TerrainFeatures.LargeTerrainFeature item)
+        {
+            values.Add(item);
+            location.OnTerrainFeatureAdded(item, item.currentTileLocation);
+        }
+        public void Clear() => values.Clear();
+        public bool Contains(StardewValley.TerrainFeatures.LargeTerrainFeature item) => values.Contains(item);
+        public void CopyTo(StardewValley.TerrainFeatures.LargeTerrainFeature[] array, int arrayIndex) => values.CopyTo(array, arrayIndex);
+        public IEnumerator<StardewValley.TerrainFeatures.LargeTerrainFeature> GetEnumerator() => values.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public int IndexOf(StardewValley.TerrainFeatures.LargeTerrainFeature item) => values.IndexOf(item);
+        public void Insert(int index, StardewValley.TerrainFeatures.LargeTerrainFeature item)
+        {
+            values.Insert(index, item);
+            location.OnTerrainFeatureAdded(item, item.currentTileLocation);
+        }
+        public bool Remove(StardewValley.TerrainFeatures.LargeTerrainFeature item)
+        {
+            int index = values.IndexOf(item);
+            if (index < 0) return false;
+            RemoveAt(index);
+            return true;
+        }
+        public void RemoveAt(int index)
+        {
+            var item = values[index];
+            values.RemoveAt(index);
+            location.OnTerrainFeatureRemoved(item);
+        }
+    }
+
     internal sealed class GameLocation
     {
         public readonly TestNetObjectDictionary netObjects = new();
@@ -116,10 +161,24 @@ namespace StardewValley
         public TestOverlaidDictionary Objects { get; }
         public TestTerrainFeatureDictionary terrainFeatures { get; }
         public TestCharacterCollection characters { get; } = new();
+        public TestLargeTerrainFeatureCollection largeTerrainFeatures { get; }
         public GameLocation()
         {
             Objects = new TestOverlaidDictionary(this);
             terrainFeatures = new TestTerrainFeatureDictionary(this);
+            largeTerrainFeatures = new TestLargeTerrainFeatureCollection(this);
+        }
+        public virtual void OnTerrainFeatureAdded(StardewValley.TerrainFeatures.TerrainFeature feature, Microsoft.Xna.Framework.Vector2 tile)
+        {
+            feature.currentLocation = this;
+            feature.currentTileLocation = tile;
+            feature.AddedCallbacks++;
+            feature.OnAddedToLocation(this, tile);
+        }
+        public virtual void OnTerrainFeatureRemoved(StardewValley.TerrainFeatures.TerrainFeature feature)
+        {
+            feature.currentLocation = null;
+            feature.RemovedCallbacks++;
         }
     }
 }
