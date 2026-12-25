@@ -1,3 +1,4 @@
+#pragma warning disable CS0649 // Runtime-shaped test fields are intentionally set through reflection.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -220,3 +221,5 @@ namespace StardewValley
         }
     }
 }
+
+#pragma warning restore CS0649
