@@ -399,8 +399,8 @@ internal static class DungeonChestNetFieldsCodec
                 && owner.Name.StartsWith("NetList", StringComparison.Ordinal)
                 && string.Equals(callback.Method.Name, "<.ctor>b__21_0", StringComparison.Ordinal)
                 && node.GetType().Name.StartsWith("NetRef", StringComparison.Ordinal)
-                && string.Equals(Convert.ToString(nodeName,
-                    System.Globalization.CultureInfo.InvariantCulture), "[]", StringComparison.Ordinal)
+                && string.IsNullOrEmpty(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture))
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
             bool allowedNetListElementHook = owner != null
                 && owner.Assembly == typeof(NetFields).Assembly
@@ -408,8 +408,8 @@ internal static class DungeonChestNetFieldsCodec
                 && owner.DeclaringType?.Name.StartsWith("NetList", StringComparison.Ordinal) == true
                 && string.Equals(callback.Method.Name, "<hookField>b__0", StringComparison.Ordinal)
                 && node.GetType().Name.StartsWith("NetRef", StringComparison.Ordinal)
-                && string.Equals(Convert.ToString(nodeName,
-                    System.Globalization.CultureInfo.InvariantCulture), "[]", StringComparison.Ordinal)
+                && string.IsNullOrEmpty(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture))
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
             if (!allowedChestCallback && !allowedNullNameFallback
                 && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
