@@ -92,6 +92,13 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
             throw new InvalidOperationException("Chest rollback verification failed.");
     }
 
+    internal static DungeonChestNetFieldsSnapshot CaptureForSave(Chest chest)
+    {
+        if (chest == null) throw new ArgumentNullException(nameof(chest));
+        ValidateSafeChestState(chest);
+        return DungeonChestNetFieldsCodec.Capture(chest);
+    }
+
     internal static void ValidateForRemoval(Chest chest)
     {
         if (chest == null) throw new ArgumentNullException(nameof(chest));
