@@ -228,8 +228,10 @@ internal static class DynamicLocationSnapshot
             var allSavedEntities = new List<DungeonEntityDto>();
             foreach (var target in targets)
             {
+                bool legacyCharacterIdentity =
+                    document.SchemaVersion == DungeonStateDocument.LegacySchemaVersion;
                 IReadOnlyList<DungeonEntityRuntimeRecord> records =
-                    DungeonStateCapture.CaptureEntityRecords(target.Location);
+                    DungeonStateCapture.CaptureEntityRecords(target.Location, legacyCharacterIdentity);
                 runtimeEntitiesByFloor.Add(target.Saved.Name, records);
                 membershipPlans.Add(target.Saved.Name,
                     DungeonEntityCollectionDeltaPlanner.CreatePlan(target.Saved.Collections, records));
@@ -305,10 +307,25 @@ internal static class DynamicLocationSnapshot
                 if (doorTileConflicts.Count > 0)
                     throw new NotSupportedException("Generated dungeon restore would detach a retained InteriorDoor tile reference: "
                         + string.Join("; ", doorTileConflicts.Take(12)));
-                entityPlans.Add(target.Saved.Name,
+                IReadOnlyList<DungeonEntityRestoreOperation> floorEntityPlan =
                     DungeonEntityRestorePlanner.CreatePlan(target.Saved.Collections,
                         runtimeEntitiesByFloor[target.Saved.Name], entityRegistry,
-                        allowMembershipChanges: true));
+                        allowMembershipChanges: true);
+                entityPlans.Add(target.Saved.Name, floorEntityPlan);
+
+                if (document.SchemaVersion == DungeonStateDocument.LegacySchemaVersion)
+                {
+                    bool legacyCharacterMembershipChanged = membershipPlans[target.Saved.Name].Entries.Any(entry =>
+                        entry.Change != DungeonEntityMembershipChange.Matched
+                        && string.Equals(entry.Saved?.Collection ?? entry.Generated?.State.Collection,
+                            "characters", StringComparison.Ordinal));
+                    bool legacyCharacterPayloadChanged = floorEntityPlan.Any(operation =>
+                        string.Equals(operation.Saved.Collection, "characters", StringComparison.Ordinal));
+                    if (legacyCharacterMembershipChanged || legacyCharacterPayloadChanged)
+                        throw new NotSupportedException(
+                            "Schema 16 character list identities cannot safely restore monster membership or state deltas; "
+                            + "the vanilla save can still load, but the generated dungeon sidecar is partial.");
+                }
             }
 
             // Prepare Warp membership and ordering in the exact order persisted by the snapshot.
