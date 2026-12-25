@@ -72,7 +72,7 @@ jobs:
           "$ILSPY" --referencepath lib --type 'Netcode.NetExtendableRef`2' "$DLL" > "$OUT/NetExtendableRef.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetField`2' "$DLL" > "$OUT/NetField.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetObjectList`1' "$DLL" > "$OUT/NetObjectList.cs" "$OUT/NetCollection.cs" "$OUT/NetList.cs"
-          "$ILSPY" --referencepath lib --type 'Netcode.NetCollection`1' "$DLL" > "$OUT/NetCollection.cs"
+          "$ILSPY" --referencepath lib --type 'StardewValley.Network.NetCollection`1' "$DLL" > "$OUT/NetCollection.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetList`2' "$DLL" > "$OUT/NetList.cs"
 
           {
