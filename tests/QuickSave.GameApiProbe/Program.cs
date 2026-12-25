@@ -260,22 +260,46 @@ static void ProbeNpcRuntimeShape()
 
 static void ProbeLargeTerrainRuntimeShape()
 {
-    foreach (string typeName in new[]
-        { "StardewValley.TerrainFeatures.FruitTree", "StardewValley.TerrainFeatures.GiantCrop" })
+    Assembly gameAssembly = typeof(Game1).Assembly;
+    Type fruitTreeType = gameAssembly.GetType("StardewValley.TerrainFeatures.FruitTree", throwOnError: true)!;
+    Type giantCropType = gameAssembly.GetType("StardewValley.TerrainFeatures.GiantCrop", throwOnError: true)!;
+    Type resourceClumpType = gameAssembly.GetType("StardewValley.TerrainFeatures.ResourceClump", throwOnError: true)!;
+    Type terrainFeatureType = gameAssembly.GetType("StardewValley.TerrainFeatures.TerrainFeature", throwOnError: true)!;
+    Require(resourceClumpType.IsAssignableFrom(giantCropType), "GiantCrop must retain its ResourceClump inheritance.");
+
+    static FieldInfo RequireField(Type type, string name)
     {
-        Type type = typeof(Game1).Assembly.GetType(typeName, throwOnError: true)!;
-        Console.WriteLine("LARGE TERRAIN AUDIT TYPE: " + type.FullName);
-        for (Type? current = type; current != null && current != typeof(object); current = current.BaseType)
-        {
-            foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
-                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
-                Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
-            foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
-                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
-                if (property.DeclaringType == current)
-                    Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
-        }
+        FieldInfo? field = null;
+        for (Type? current = type; current != null && field == null; current = current.BaseType)
+            field = current.GetField(name, BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        return field ?? throw new MissingFieldException(type.FullName, name);
     }
+    static void RequirePlainField(Type type, string name)
+    {
+        FieldInfo field = RequireField(type, name);
+        Require(field.FieldType.FullName != null
+            && !field.FieldType.FullName.StartsWith("Netcode.", StringComparison.Ordinal),
+            type.FullName + "." + name + " unexpectedly resolves to a NetField.");
+    }
+    static void RequireNetField(Type type, string name)
+    {
+        FieldInfo field = RequireField(type, name);
+        Require(field.FieldType.FullName != null
+            && field.FieldType.FullName.StartsWith("Netcode.", StringComparison.Ordinal),
+            type.FullName + "." + name + " was expected to be a NetField.");
+    }
+
+    foreach (string name in new[]
+        { "alpha", "destroy", "leaves", "maxShake", "shakeRotation", "shakeTimer", "texture" })
+        RequirePlainField(fruitTreeType, name);
+    RequirePlainField(terrainFeatureType, "_needsUpdate");
+    RequirePlainField(terrainFeatureType, "isTemporarilyInvisible");
+    RequirePlainField(resourceClumpType, "lastToolHitTicker");
+    RequirePlainField(resourceClumpType, "shakeTimer");
+    RequirePlainField(resourceClumpType, "texture");
+    RequireNetField(giantCropType, "netId");
+    Console.WriteLine("PASS: Stardew 1.6.15.3 FruitTree/GiantCrop audit confirms non-NetField state and GiantCrop inheritance");
 }
 
 static void ProbeDebrisAndChunkShape()
