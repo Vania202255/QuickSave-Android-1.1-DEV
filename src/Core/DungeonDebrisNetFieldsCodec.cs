@@ -14,15 +14,15 @@ namespace QuickSave.Core;
 /// <summary>
 /// Full-state snapshot for exact vanilla Debris NetFields. It fingerprints the ordered
 /// NetFields object graph, rejects unknown field-change callbacks, and applies only to an
-/// existing factory-created object of the exact same runtime type.
+/// fresh object of the exact vanilla runtime type during preflight.
 /// </summary>
 internal static class DungeonDebrisNetFieldsCodec
 {
         public static DungeonNetFieldsSnapshot Capture(Debris debris)
     {
         if (debris == null) throw new ArgumentNullException(nameof(debris));
-        if (debris.GetType().Assembly != typeof(Debris).Assembly)
-            throw new NotSupportedException("NetFields snapshots are restricted to vanilla Debris types.");
+        if (debris.GetType() != typeof(Debris))
+            throw new NotSupportedException("NetFields snapshots are restricted to the exact vanilla Debris type.");
 
         string schema = ComputeSchema(debris.NetFields, out HashSet<string> allowedTypes);
         using var stream = new MemoryStream();
@@ -36,7 +36,7 @@ internal static class DungeonDebrisNetFieldsCodec
         if (bytes.Length == 0 || bytes.Length > DungeonNetFieldsPayloadContract.MaximumPayloadBytes)
             throw new NotSupportedException("Debris NetFields payload size is outside the supported bounds.");
 
-        return new DungeonChestNetFieldsSnapshot(
+        return new DungeonNetFieldsSnapshot(
             schema,
             Convert.ToBase64String(bytes),
             DungeonNetFieldsPayloadContract.ComputeSha256(bytes));
@@ -49,7 +49,7 @@ internal static class DungeonDebrisNetFieldsCodec
         if (debris.GetType() != typeof(Debris)
             || !string.Equals(saved.Collection, "debris", StringComparison.Ordinal)
             || !string.Equals(saved.TypeId, debris.GetType().AssemblyQualifiedName, StringComparison.Ordinal))
-            throw new NotSupportedException("Debris NetFields restore requires the exact vanilla runtime type and objects collection.");
+            throw new NotSupportedException("Debris NetFields restore requires the exact vanilla runtime type and debris collection.");
 
         byte[] bytes = DungeonNetFieldsPayloadContract.Validate(
             saved.NetworkStateFormat, saved.NetworkStateSchema,
@@ -63,11 +63,11 @@ internal static class DungeonDebrisNetFieldsCodec
             throw new InvalidDataException("Debris NetFields payload is empty at " + saved.Key + ".");
     }
 
-    public static void Restore(Debris debris, DungeonChestNetFieldsSnapshot snapshot)
+    public static void Restore(Debris debris, DungeonNetFieldsSnapshot snapshot)
     {
         if (debris == null) throw new ArgumentNullException(nameof(debris));
         if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
-        if (debris.GetType().Assembly != typeof(Debris).Assembly)
+        if (debris.GetType() != typeof(Debris))
             throw new NotSupportedException("Debris NetFields restore is restricted to vanilla runtime types.");
 
         string runtimeSchema = ComputeSchema(debris.NetFields, out HashSet<string> allowedTypes);
@@ -76,11 +76,9 @@ internal static class DungeonDebrisNetFieldsCodec
 
         byte[] bytes = DungeonNetFieldsPayloadContract.Validate(
             DungeonNetFieldsPayloadContract.CurrentFormat, snapshot.Schema,
-            snapshot.Payload, snapshot.Sha256, debris.GetType().FullName ?? "Chest");
+            snapshot.Payload, snapshot.Sha256, debris.GetType().FullName ?? "Debris");
         DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(bytes, allowedTypes);
 
-        using var stream = new MemoryStream(bytes, writable: false);
-        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         ReadFullPreservingGlobalRandom(debris, bytes);
         NormalizeChunkAppendPosition(debris);
         debris.NetFields.MarkClean();
@@ -92,14 +90,14 @@ internal static class DungeonDebrisNetFieldsCodec
             throw new InvalidDataException("Debris NetFields full-state round-trip changed the saved payload.");
     }
 
-    public static DungeonChestNetFieldsSnapshot FromDto(DungeonEntityDto saved)
+    public static DungeonNetFieldsSnapshot FromDto(DungeonEntityDto saved)
     {
         if (saved == null) throw new ArgumentNullException(nameof(saved));
         _ = DungeonNetFieldsPayloadContract.Validate(
             saved.NetworkStateFormat, saved.NetworkStateSchema,
             saved.NetworkStatePayload, saved.NetworkStateSha256,
             saved.Collection + "/" + saved.Key);
-        return new DungeonChestNetFieldsSnapshot(
+        return new DungeonNetFieldsSnapshot(
             saved.NetworkStateSchema, saved.NetworkStatePayload, saved.NetworkStateSha256);
     }
 
