@@ -4,22 +4,26 @@
 - Рабочая ветка: feat/dungeon-entity-stable-identity.
 - Состояние: активная разработка; PROJECT_COMPLETE: NO.
 - Текущая ветка не является release-ready.
-- Установочный ZIP для текущего HEAD не создавался.
-- Текущая уборка касается документации, структуры, правил работы и CI; код QuickSave не менялся.
+- Установочный ZIP для текущей линии не создавался.
+- Рабочая структура и CI приведены в порядок; код QuickSave в организационных коммитах не менялся.
 
 ## Последняя подтверждённая проверка кода
 
-Source commit: 46021cc9c2403e8e8990ba719d95d2339e43a1ce.
+Проверенный commit: 84012eb2ff27f18b729ef6dd5c084a0c845bfb09.
+Workflow: QuickSave Android 1.5.1 DEV - build and tests.
+Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51726868952
+Результат: SUCCESS.
 
-- GitHub Actions build: success.
-- DTO validation: success.
-- Offline tests: PASSED=115, FAILED=0.
+- .NET SDK: 9.0.321.
 - Build: 0 warnings, 0 errors.
-- Android-only probes были пропущены на Linux; это не Android runtime proof.
+- Offline tests: PASSED=115, FAILED=0.
+- Game API probe завершился успешно.
+- Linux пропустил Android-only проверки: private-storage FileOps, живой Debris/Chunk NetFields graph, Chest NetFields restore callback.
+- Установочный ZIP и release artifact не создавались.
 
-После указанного source commit были сделаны последующие source/doc/repository commits. Текущий HEAD должен пройти CI заново; старые результаты нельзя приписывать новому SHA.
+Текущий HEAD включает только последующие документационные изменения относительно проверенного commit 84012eb; исходники, тесты, references и сборочная конфигурация не менялись после этого CI run. Полный отчёт: reports/CI_20261225_0446_84012.md.
 
-## Обязательные блокеры
+## Обязательные блокеры Android runtime
 
 1. Android private-storage read/write/move/export.
 2. Обычный мир: QuickSave/QuickLoad, затем штатный vanilla save и reload исходного слота.

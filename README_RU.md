@@ -32,17 +32,6 @@
 
 ## Статус проверки
 
-Последняя подтверждённая source/CI проверка: commit 46021cc9c2403e8e8990ba719d95d2339e43a1ce; build и DTO validation прошли, PASSED=115, FAILED=0, 0 warnings / 0 errors. Последующие изменения включают документацию и структуру репозитория; для актуального HEAD требуется новый CI run.
+CI run 51726868952 проверил commit 84012eb2ff27f18b729ef6dd5c084a0c845bfb09: build successful, 0 warnings, 0 errors, PASSED=115, FAILED=0. Game API probe completed successfully. Linux пропустил Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. После этого commit изменялись только README и документация, не исходники или тесты.
 
-Android runtime для текущей ветки не подтверждён. Сборка и offline tests не заменяют проверки на устройстве. Не устанавливать и не публиковать текущий исходник как готовый мод.
-
-## Каталоги
-
-- src/ - исходники.
-- tests/ - автономные тесты и Game API probe.
-- lib/ - проверяемые reference assemblies.
-- docs/ - актуальная документация линии 1.5.1.
-- logs/, reports/ - новые результаты текущей линии.
-- handoffs/ - только актуальные handoff-записи, если они понадобятся.
-- archive/ - исторические документы, логи, отчёты и старые workflow.
-- reference/ - большие вспомогательные бинарные материалы, не нужные для обычной сборки.
+Подробный отчёт: reports/CI_20261225_0446_84012.md. Android runtime для текущей ветки не подтверждён. Не устанавливать и не публиковать текущий исходник как готовый мод.
