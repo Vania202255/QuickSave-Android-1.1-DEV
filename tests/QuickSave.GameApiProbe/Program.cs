@@ -182,6 +182,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisAndChunkShape();
 ProbeVanillaFurniturePassThrough(quickSave);
@@ -255,6 +256,26 @@ static void ProbeNpcRuntimeShape()
         { "_followTarget", "foundGrass", "netHomeInterior", "pauseTimer", "hopOffset", "nextRipple" })
         RequirePlainField(farmAnimalType, name);
     Console.WriteLine("PASS: Stardew 1.6.15.3 NPC/Character/FarmAnimal state includes non-NetField references and runtime fields");
+}
+
+static void ProbeLargeTerrainRuntimeShape()
+{
+    foreach (string typeName in new[]
+        { "StardewValley.TerrainFeatures.FruitTree", "StardewValley.TerrainFeatures.GiantCrop" })
+    {
+        Type type = typeof(Game1).Assembly.GetType(typeName, throwOnError: true)!;
+        Console.WriteLine("LARGE TERRAIN AUDIT TYPE: " + type.FullName);
+        for (Type? current = type; current != null && current != typeof(object); current = current.BaseType)
+        {
+            foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
+                Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
+            foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
+                if (property.DeclaringType == current)
+                    Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
+        }
+    }
 }
 
 static void ProbeDebrisAndChunkShape()
