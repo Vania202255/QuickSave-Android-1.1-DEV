@@ -61,6 +61,7 @@ internal static class Program
         Run("vanilla object removals preserve backing store and rollback exact references", TestDungeonObjectsCollectionRestoreAdapter);
         Run("vanilla terrain feature removals preserve callbacks and rollback exact references", TestDungeonTerrainFeaturesCollectionRestoreAdapter);
         Run("vanilla monster removals preserve stable identity and exact list order", TestDungeonCharactersCollectionRestoreAdapter);
+        Run("factory characters bind to their owning floor before NetFields capture", TestDungeonCharacterLocationBinding);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2866,6 +2867,31 @@ internal static class Program
     private sealed class TestUnsafeMonster : StardewValley.Monsters.Monster
     {
         public override void Removed() { }
+    }
+
+    private static void TestDungeonCharacterLocationBinding()
+    {
+        var location = new StardewValley.GameLocation();
+        var unbound = new StardewValley.NPC();
+        var alreadyBound = new StardewValley.NPC { currentLocation = location };
+        location.characters.Add(unbound);
+        location.characters.Add(alreadyBound);
+        DungeonCharacterLocationContext.BindFactoryCharacters(location);
+        Assert(ReferenceEquals(location, unbound.currentLocation),
+            "unbound factory character is assigned to its owning floor");
+        Assert(ReferenceEquals(location, alreadyBound.currentLocation),
+            "already-correct character location is preserved");
+
+        var otherLocation = new StardewValley.GameLocation();
+        var foreign = new StardewValley.NPC { currentLocation = otherLocation };
+        location.characters.Add(foreign);
+        var notYetBound = new StardewValley.NPC();
+        location.characters.Add(notYetBound);
+        AssertThrows<NotSupportedException>(
+            () => DungeonCharacterLocationContext.BindFactoryCharacters(location),
+            "cross-floor character references are rejected");
+        Assert(notYetBound.currentLocation == null,
+            "preflight rejects cross-floor references before binding any new character");
     }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
