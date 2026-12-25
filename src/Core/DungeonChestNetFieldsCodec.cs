@@ -299,6 +299,15 @@ internal static class DungeonChestNetFieldsCodec
         }
     }
 
+    private static bool IsNetRefTo(INetSerializable node, Type targetType)
+    {
+        Type nodeType = node.GetType();
+        return IsNetRefBase(nodeType)
+            && nodeType.IsGenericType
+            && nodeType.GetGenericArguments().Length == 1
+            && nodeType.GetGenericArguments()[0] == targetType;
+    }
+
     private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName)
     {
         FieldInfo? field = declaringType.GetField(
@@ -347,9 +356,50 @@ internal static class DungeonChestNetFieldsCodec
                 && string.Equals(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture), "Item: bigCraftable", StringComparison.Ordinal)
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            // These Object callbacks maintain only derived presence flags/caches.
+            bool allowedHeldObjectPresenceCache = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_0", StringComparison.Ordinal)
+                && IsNetRefTo(node, typeof(StardewValley.Object))
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: heldObject", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            bool allowedLightSourcePresenceCache = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_1", StringComparison.Ordinal)
+                && IsNetRefTo(node, typeof(StardewValley.LightSource))
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: netLightSource", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            bool allowedPreserveTagInvalidation = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_4", StringComparison.Ordinal)
+                && node.GetType().Name.StartsWith("NetNullableEnum", StringComparison.Ordinal)
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: preserve", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            // Netcode.NetList uses these two callbacks to re-hook its backing NetArray and
+            // forward element changes to its own collection events. They are required
+            // collection bookkeeping, not gameplay callbacks.
+            bool allowedNetListArrayHook = owner != null
+                && owner.Assembly == typeof(NetFields).Assembly
+                && owner.Name.StartsWith("NetList", StringComparison.Ordinal)
+                && string.Equals(callback.Method.Name, "<.ctor>b__21_0", StringComparison.Ordinal)
+                && node.GetType().Name.StartsWith("NetRef", StringComparison.Ordinal)
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "[]", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            bool allowedNetListElementHook = owner != null
+                && owner.Assembly == typeof(NetFields).Assembly
+                && owner.Name == "<>c__DisplayClass24_0"
+                && owner.DeclaringType?.Name.StartsWith("NetList", StringComparison.Ordinal) == true
+                && string.Equals(callback.Method.Name, "<hookField>b__0", StringComparison.Ordinal)
+                && node.GetType().Name.StartsWith("NetRef", StringComparison.Ordinal)
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "[]", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
             if (!allowedChestCallback && !allowedNullNameFallback
                 && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
-                && !allowedBigCraftableCacheInvalidation)
+                && !allowedBigCraftableCacheInvalidation && !allowedHeldObjectPresenceCache
+                && !allowedLightSourcePresenceCache && !allowedPreserveTagInvalidation
+                && !allowedNetListArrayHook && !allowedNetListElementHook)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
                         System.Globalization.CultureInfo.InvariantCulture) + "]." + fieldName + ": "
