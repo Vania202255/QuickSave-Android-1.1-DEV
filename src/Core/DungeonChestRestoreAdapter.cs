@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -176,18 +177,57 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
     {
         if (netEvent == null)
             throw new NotSupportedException("Chest NetEvent metadata is unavailable.");
+
+        bool isNetEvent1 = false;
+        for (Type? current = netEvent.GetType(); current != null; current = current.BaseType)
+        {
+            if (current.Name.StartsWith("AbstractNetEvent1", StringComparison.Ordinal))
+            {
+                isNetEvent1 = true;
+                break;
+            }
+        }
+
+        if (isNetEvent1)
+        {
+            object? outgoing = ReadMemberNormalized(netEvent, "outgoingEvents");
+            object? incoming = ReadMemberNormalized(netEvent, "incomingEvents");
+            if (outgoing == null || incoming == null)
+                throw new NotSupportedException("Chest mutex event queue metadata is unavailable.");
+            return GetCollectionCount(outgoing) > 0 || GetCollectionCount(incoming) > 0;
+        }
+
         object? counter = ReadMemberNormalized(netEvent, "counter");
         object? counterValue = counter == null ? null : ReadMemberNormalized(counter, "value");
         if (counterValue == null && counter is IConvertible)
             counterValue = counter;
         FieldInfo? currentCountField = FindFieldNormalized(netEvent.GetType(), "currentCount");
         if (counterValue == null || currentCountField == null)
-            throw new NotSupportedException("Chest NetEvent pending-state metadata is unavailable.");
+            throw new NotSupportedException("Chest NetEvent pending-state metadata is unavailable: counter="
+                + (counter != null).ToString() + ", value=" + (counterValue != null).ToString()
+                + ", currentCount=" + (currentCountField != null).ToString() + ".");
 
         long currentCount = Convert.ToInt64(currentCountField.GetValue(netEvent),
             System.Globalization.CultureInfo.InvariantCulture);
         long value = Convert.ToInt64(counterValue, System.Globalization.CultureInfo.InvariantCulture);
         return currentCount != value;
+    }
+
+    private static int GetCollectionCount(object collection)
+    {
+        if (collection is ICollection nonGeneric)
+            return nonGeneric.Count;
+        object? count = ReadMemberNormalized(collection, "Count");
+        if (count != null)
+            return Convert.ToInt32(count, System.Globalization.CultureInfo.InvariantCulture);
+        if (collection is IEnumerable enumerable)
+        {
+            int result = 0;
+            foreach (object? _ in enumerable)
+                result++;
+            return result;
+        }
+        throw new NotSupportedException("Chest NetEvent queue does not expose a verifiable count.");
     }
 
     private static object? ReadMemberNormalized(object target, string name)
