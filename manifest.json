@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.1-dev.6",
-  "Description": "TEST-ONLY dev build. Ordinary world data uses the standard Stardew save; the extra DTO stores only the single current generated MineShaft, Skull Cavern, or VolcanoDungeon floor. FTM capture distinguishes sidecars freshly written during SavingEvent from stale files using a pre-event baseline. Debris/Chunk capture is implemented; restore currently supports exact vanilla Debris additions into an empty factory collection with saved GUID/order and Chunk state. Matched Debris changes, removals, replacements, and mixed additions fail closed. Android pause backup writes a one-shot marker to a verified generation; title recovery validates generation nonce and vanilla-save freshness, then loads through isolated staging. Android runtime is unverified. Use only with a disposable save copy; not a backup replacement or production release.",
+  "Version": "1.5.1-dev.8",
+  "Description": "TEST-ONLY dev.8 build. Adds a passive, bounded DungeonCaptureEvent stream for current-floor snapshot stages, entity identities and payload hashes, restore coverage and serialization checks. Ordinary world data remains in the standard Stardew save; dungeon DTO remains limited to the single current generated floor. Unsupported states remain fail-closed. Android runtime is unverified. Use only with a disposable save copy; not a backup replacement or production release.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",

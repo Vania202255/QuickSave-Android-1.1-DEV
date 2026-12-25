@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using QuickSave.API;
 using System.IO;
 using System.Globalization;
 using System.Linq;
@@ -47,8 +48,10 @@ internal sealed class SnapshotPayload
 /// </summary>
 internal static class SnapshotBuilder
 {
-    public static SnapshotPayload Build(bool verifyRoundTrip, bool diagnostics)
+    public static SnapshotPayload Build(bool verifyRoundTrip, bool diagnostics, QuickSaveApi? api = null)
     {
+        DungeonCaptureTrace? trace = api == null ? null : new DungeonCaptureTrace(api);
+        trace?.Emit("SNAPSHOT_BUILD_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED");
         Farmer player = Game1.player ?? throw new InvalidOperationException("live player is missing");
         FarmerTeam team = player.team ?? throw new InvalidOperationException("live farmer team is missing");
 
@@ -64,7 +67,11 @@ internal static class SnapshotBuilder
 
             List<GameLocation> liveLocations = DynamicLocationSnapshot.BuildLiveLocations();
             List<GameLocation> serializedLocations = DynamicLocationSnapshot.BuildVanillaSaveLocations();
+            trace?.Emit("LOCATION_SCOPE_CAPTURED", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS",
+                entityCount: liveLocations.Count, reason: "Generated-floor DTO is current-only; ordinary world remains in vanilla SaveGame graph. vanillaLocations=" + serializedLocations.Count);
+            trace?.Emit("DUNGEON_AUDIT_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED");
             List<DungeonLocationState> dungeonState = DungeonLocationState.Capture(liveLocations);
+            trace?.Emit("DUNGEON_AUDIT_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS", entityCount: dungeonState.Count);
             foreach (DungeonLocationState state in dungeonState)
             {
                 ModLog.Info("Dungeon audit captured (read-only): " + state.LocationName + " type=" + state.RuntimeType
@@ -86,12 +93,20 @@ internal static class SnapshotBuilder
                 .ToArray();
             int dynamicMineCount = dynamicMineNames.Length;
             int dynamicVolcanoCount = dynamicVolcanoNames.Length;
-            byte[] dynamicLocationsBytes = DynamicLocationSnapshot.SerializeSidecar(liveLocations);
+            trace?.Emit("DUNGEON_SIDECAR_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED", entityCount: dynamicMineCount + dynamicVolcanoCount);
+            byte[] dynamicLocationsBytes = DynamicLocationSnapshot.SerializeSidecar(liveLocations, trace);
+            trace?.Emit("DUNGEON_SIDECAR_RESULT", floorName: Game1.currentLocation?.NameOrUniqueName,
+                outcome: dynamicLocationsBytes.Length > 0 ? "SUCCESS" : "NOT_APPLICABLE", payloadFormat: "json",
+                payloadLength: dynamicLocationsBytes.Length, payloadSha256: dynamicLocationsBytes.Length > 0 ? DungeonCaptureTrace.Sha256(dynamicLocationsBytes) : string.Empty);
             SaveGame snapshot = BuildSaveGame(team, serializedLocations);
-
+            trace?.Emit("VANILLA_XML_SERIALIZATION_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED");
             byte[] dataBytes = Serialize(snapshot);
+            trace?.Emit("VANILLA_XML_SERIALIZATION_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS",
+                payloadFormat: "xml", payloadLength: dataBytes.Length, payloadSha256: DungeonCaptureTrace.Sha256(dataBytes));
             byte[] infoBytes = Serialize(player);
-
+            trace?.Emit("SAVE_INFO_XML_SERIALIZATION_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS",
+                payloadFormat: "xml", payloadLength: infoBytes.Length, payloadSha256: DungeonCaptureTrace.Sha256(infoBytes));
+            trace?.Emit("XML_ROOT_VALIDATION_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED");
             XmlProbeResult dataProbe = XmlRootProbe.Probe(dataBytes);
             if (!dataProbe.Ok || dataProbe.RootName != GenerationFiles.DataRootName)
             {
@@ -104,6 +119,9 @@ internal static class SnapshotBuilder
                 throw new InvalidOperationException("serialized SaveGameInfo failed the XML check: " + (infoProbe.Ok ? "root is " + infoProbe.RootName : infoProbe.Error));
             }
 
+            trace?.Emit("XML_ROOT_VALIDATION_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS",
+                reason: "SaveGame root=" + dataProbe.RootName + "; SaveGameInfo root=" + infoProbe.RootName);
+
             // Generated MineShaft/VolcanoDungeon instances are the highest-risk part of
             // mid-day snapshots. Their isolated world-graph deserialization needs vanilla
             // map/tilesheet initialization, so VerifyRoundTrip performs XML + farmer checks
@@ -112,7 +130,20 @@ internal static class SnapshotBuilder
             bool verifyThisSnapshot = verifyRoundTrip || hasGeneratedLocations;
             if (verifyThisSnapshot)
             {
-                VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<DungeonLocationState>());
+                trace?.Emit("ROUNDTRIP_VALIDATION_BEGIN", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "STARTED");
+                try
+                {
+                    VerifyRoundTrip(dataBytes, infoBytes, dataProbe, infoProbe, Array.Empty<string>(), Array.Empty<string>(), Array.Empty<DungeonLocationState>());
+                    trace?.Emit("ROUNDTRIP_VALIDATION_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName,
+                        outcome: hasGeneratedLocations ? "PARTIAL" : "SUCCESS",
+                        reason: hasGeneratedLocations ? "PARTIAL_XML_AND_FARMER_ONLY" : "FULL_WORLD_GRAPH_VERIFIED");
+                }
+                catch (Exception ex)
+                {
+                    trace?.Emit("ROUNDTRIP_VALIDATION_FAILED", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "FAILED",
+                        reason: ex.GetType().Name + ": " + ex.Message);
+                    throw;
+                }
                 ModLog.Info("Snapshot validation status="
                     + (hasGeneratedLocations ? "PARTIAL_XML_AND_FARMER_ONLY" : "FULL_WORLD_GRAPH_VERIFIED")
                     + " (reason=" + (hasGeneratedLocations ? "generated dynamic locations" : "config")
@@ -120,6 +151,10 @@ internal static class SnapshotBuilder
                     + ", volcanoLevels=" + dynamicVolcanoCount.ToString(CultureInfo.InvariantCulture) + ").");
             }
 
+            trace?.Emit("SNAPSHOT_BUILD_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "SUCCESS",
+                payloadFormat: "xml+json", payloadLength: dataBytes.Length + infoBytes.Length + dynamicLocationsBytes.Length,
+                payloadSha256: DungeonCaptureTrace.Sha256(dataBytes) + ";" + DungeonCaptureTrace.Sha256(infoBytes) + ";" + (dynamicLocationsBytes.Length > 0 ? DungeonCaptureTrace.Sha256(dynamicLocationsBytes) : "none"),
+                reason: "dataXml=" + dataBytes.Length + "; infoXml=" + infoBytes.Length + "; dungeonJson=" + dynamicLocationsBytes.Length);
             return new SnapshotPayload
             {
                 DataBytes = dataBytes,
@@ -156,6 +191,12 @@ internal static class SnapshotBuilder
                     InfoProbe = infoProbe,
                 },
             };
+        }
+        catch (Exception ex)
+        {
+            trace?.Emit("SNAPSHOT_BUILD_FAILED", floorName: Game1.currentLocation?.NameOrUniqueName, outcome: "FAILED",
+                reason: ex.GetType().Name + ": " + ex.Message);
+            throw;
         }
         finally
         {

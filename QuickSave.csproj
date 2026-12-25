@@ -7,10 +7,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.5.1-dev.6</Version>
+    <Version>1.5.1-dev.8</Version>
     <AssemblyVersion>1.5.1.0</AssemblyVersion>
     <FileVersion>1.5.1.0</FileVersion>
-    <InformationalVersion>1.5.1-dev.6</InformationalVersion>
+    <InformationalVersion>1.5.1-dev.8</InformationalVersion>
     <Product>QuickSave Android 1.5.1 Android pause/emergency recovery test build</Product>
     <Description>TEST-ONLY development build. Android pause backup and title-screen emergency recovery bridge are implemented; Android runtime validation remains pending. Use only with a disposable save copy.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

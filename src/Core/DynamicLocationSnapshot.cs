@@ -64,50 +64,68 @@ internal static class DynamicLocationSnapshot
     /// Unsupported state is reported as LOAD PARTIAL before any dungeon mutation, never treated
     /// as successfully restored.
     /// </summary>
-    public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations)
+    public static byte[] SerializeSidecar(IEnumerable<GameLocation> liveLocations, DungeonCaptureTrace? trace = null)
     {
         if (liveLocations == null)
             throw new ArgumentNullException(nameof(liveLocations));
 
+        string floorName = Game1.currentLocation?.NameOrUniqueName ?? "unknown";
         List<GameLocation> generated = liveLocations.Where(IsGeneratedLocation).ToList();
         if (generated.Count == 0)
+        {
+            trace?.Emit("CAPTURE_SKIPPED", floorName: floorName, outcome: "SKIPPED",
+                reason: "Player is not on a generated MineShaft or VolcanoDungeon floor.");
             return Array.Empty<byte>();
-        if (generated.Count != 1 || Game1.currentLocation == null
-            || !ReferenceEquals(generated[0], Game1.currentLocation))
-            throw new InvalidOperationException("QuickSave dungeon sidecar must contain exactly the player's current generated floor.");
-
-        DungeonStateDocument document = DungeonStateCapture.Capture(generated);
-        DungeonCurrentFloorContract.ValidateSingleFloor(
-            document.Floors.Select(floor => floor.Name).ToArray(),
-            Game1.currentLocation.NameOrUniqueName,
-            "captured dungeon DTO");
-
-        // Do not commit a generation whose current-floor sidecar contains entity types
-        // that the exact restore allow-list cannot safely apply. Without this save-time
-        // gate, the save could succeed and only discover the missing adapter on QuickLoad,
-        // after the generated floor has already been excluded from vanilla XML.
-        DungeonEntityAdapterRegistry captureRegistry = CreateCaptureEntityAdapterRegistry(document);
-        IReadOnlyList<DungeonEntityDto> capturedEntities = document.Floors
-            .SelectMany(floor => floor.Collections).ToArray();
-        IReadOnlyList<string> unsupportedCaptureTypes =
-            DungeonEntityCoverageReport.FindUnsupported(capturedEntities, captureRegistry);
-        if (unsupportedCaptureTypes.Count > 0)
-            throw new NotSupportedException("QuickSave refused to snapshot the current generated floor because restore coverage is incomplete: "
-                + DungeonEntityCoverageReport.Format(unsupportedCaptureTypes));
-
-        byte[] dtoBytes = document.Serialize();
-        int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
-        int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
-        string entityTypes = DungeonEntityCoverageReport.DescribeEntityTypes(
-            document.Floors.SelectMany(floor => floor.Collections));
-        ModLog.Info("Generated dungeon DTO sidecar serialized: floors="
-            + document.Floors.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", tiles=" + tileRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", entities=" + entityRecords.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", entityTypes=[" + entityTypes + "]"
-            + ", bytes=" + dtoBytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + ", restore=TRANSACTIONAL_PREFLIGHT_ON_LOAD.");
-        return dtoBytes;
+        }
+        try
+        {
+            if (generated.Count != 1 || Game1.currentLocation == null || !ReferenceEquals(generated[0], Game1.currentLocation))
+            {
+                trace?.Emit("FLOOR_SCOPE_REJECTED", floorName: floorName, outcome: "REJECTED",
+                    entityCount: generated.Count, reason: "Sidecar must contain exactly the player's current generated floor.");
+                throw new InvalidOperationException("QuickSave dungeon sidecar must contain exactly the player's current generated floor.");
+            }
+            trace?.Emit("FLOOR_SCOPE_VALIDATED", floorName: floorName,
+                runtimeType: Game1.currentLocation.GetType().AssemblyQualifiedName, outcome: "SUCCESS", entityCount: 1);
+            DungeonStateDocument document = DungeonStateCapture.Capture(generated, trace);
+            DungeonCurrentFloorContract.ValidateSingleFloor(document.Floors.Select(floor => floor.Name).ToArray(),
+                Game1.currentLocation.NameOrUniqueName, "captured dungeon DTO");
+            trace?.Emit("FLOOR_IDENTITY_VALIDATED", floorName: floorName, outcome: "SUCCESS", entityCount: document.Floors.Count);
+            DungeonEntityAdapterRegistry captureRegistry = CreateCaptureEntityAdapterRegistry(document);
+            IReadOnlyList<DungeonEntityDto> capturedEntities = document.Floors.SelectMany(floor => floor.Collections).ToArray();
+            trace?.Emit("RESTORE_COVERAGE_BEGIN", floorName: floorName, outcome: "STARTED", entityCount: capturedEntities.Count);
+            IReadOnlyList<string> unsupportedCaptureTypes = DungeonEntityCoverageReport.FindUnsupported(capturedEntities, captureRegistry);
+            if (unsupportedCaptureTypes.Count > 0)
+            {
+                string reason = DungeonEntityCoverageReport.Format(unsupportedCaptureTypes);
+                trace?.Emit("RESTORE_COVERAGE_REJECTED", floorName: floorName, outcome: "REJECTED",
+                    entityCount: unsupportedCaptureTypes.Count, reason: reason);
+                throw new NotSupportedException("QuickSave refused to snapshot the current generated floor because restore coverage is incomplete: " + reason);
+            }
+            trace?.Emit("RESTORE_COVERAGE_PASSED", floorName: floorName, outcome: "SUCCESS", entityCount: capturedEntities.Count);
+            trace?.Emit("DTO_SERIALIZATION_BEGIN", floorName: floorName, outcome: "STARTED", entityCount: capturedEntities.Count, payloadFormat: "json");
+            byte[] dtoBytes = document.Serialize();
+            trace?.Emit("DTO_SERIALIZATION_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: capturedEntities.Count, payloadFormat: "json", payloadLength: dtoBytes.Length,
+                payloadSha256: DungeonCaptureTrace.Sha256(dtoBytes),
+                reason: "schemaVersion=" + document.SchemaVersion + "; floors=" + document.Floors.Count);
+            int tileRecords = document.Floors.Sum(floor => floor.TileDeltas.Count);
+            int entityRecords = document.Floors.Sum(floor => floor.Collections.Count);
+            string entityTypes = DungeonEntityCoverageReport.DescribeEntityTypes(document.Floors.SelectMany(floor => floor.Collections));
+            ModLog.Info("Generated dungeon DTO sidecar serialized: floors=" + document.Floors.Count
+                + ", tiles=" + tileRecords + ", entities=" + entityRecords + ", entityTypes=[" + entityTypes
+                + "], bytes=" + dtoBytes.Length + ", restore=TRANSACTIONAL_PREFLIGHT_ON_LOAD.");
+            trace?.Emit("DUNGEON_SIDECAR_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: entityRecords, payloadFormat: "json", payloadLength: dtoBytes.Length,
+                payloadSha256: DungeonCaptureTrace.Sha256(dtoBytes), reason: "floors=1; tiles=" + tileRecords + "; entityTypes=" + entityTypes);
+            return dtoBytes;
+        }
+        catch (Exception ex)
+        {
+            trace?.Emit("DUNGEON_SIDECAR_FAILED", floorName: floorName, outcome: "FAILED",
+                reason: ex.GetType().Name + ": " + ex.Message);
+            throw;
+        }
     }
 
     /// <summary>

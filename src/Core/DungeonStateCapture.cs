@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using StardewValley;
 using StardewValley.Locations;
@@ -86,25 +87,30 @@ internal static class DungeonStateCapture
         "characters", "furniture", "debris", "doors", "interiorDoors", "warps", "dwarfGates"
     };
 
-    public static DungeonStateDocument Capture(IEnumerable<GameLocation> locations)
+    public static DungeonStateDocument Capture(IEnumerable<GameLocation> locations, DungeonCaptureTrace? trace = null)
     {
+        if (locations == null) throw new ArgumentNullException(nameof(locations));
+        GameLocation[] selected = locations.Where(IsGenerated).ToArray();
+        trace?.Emit("FLOOR_SELECTION_COMPLETE", floorName: Game1.currentLocation?.NameOrUniqueName,
+            outcome: selected.Length == 1 ? "SUCCESS" : "INFO", entityCount: selected.Length,
+            reason: "Only locations supplied by the current-floor contract are eligible.");
         var document = new DungeonStateDocument
         {
             GameVersion = Game1.version ?? "unknown",
             SaveUniqueId = (long)Game1.uniqueIDForThisGame,
             CapturedUtc = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
         };
-
-        foreach (GameLocation location in locations.Where(IsGenerated))
-            document.Floors.Add(CaptureFloor(location));
-
-        // Preserve the dependency order required to recreate factory-generated floors:
-        // lower levels must be active before higher levels choose layouts/maps.
+        foreach (GameLocation location in selected)
+            document.Floors.Add(CaptureFloor(location, trace));
         document.Floors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
-
+        trace?.Emit("FLOOR_ORDERING_COMPLETE", outcome: "SUCCESS", entityCount: document.Floors.Count);
         if (document.Floors.Count == 0)
+        {
+            trace?.Emit("DOCUMENT_CAPTURE_FAILED", outcome: "FAILED", reason: "No generated dungeon floors were available.");
             throw new InvalidOperationException("No generated dungeon floors were available for DTO capture.");
-
+        }
+        trace?.Emit("DOCUMENT_CAPTURE_COMPLETE", outcome: "SUCCESS", entityCount: document.Floors.Count,
+            reason: "gameVersion=" + document.GameVersion + "; schemaVersion=" + document.SchemaVersion);
         return document;
     }
 
@@ -114,28 +120,53 @@ internal static class DungeonStateCapture
             || location is VolcanoDungeon && VolcanoDungeon.IsGeneratedLevel(location.NameOrUniqueName);
     }
 
-    private static DungeonFloorDto CaptureFloor(GameLocation location)
+    private static DungeonFloorDto CaptureFloor(GameLocation location, DungeonCaptureTrace? trace = null)
     {
-        object? map = ReadMember(location, "Map") ?? ReadMember(location, "map");
-        if (map == null)
-            throw new InvalidOperationException("Generated floor has no initialized xTile map: " + location.NameOrUniqueName);
-
-        var floor = new DungeonFloorDto
+        string floorName = location.NameOrUniqueName;
+        trace?.Emit("FLOOR_CAPTURE_BEGIN", floorName: floorName, runtimeType: location.GetType().AssemblyQualifiedName,
+            outcome: "STARTED", reason: "kind=" + (location is MineShaft ? "mine" : "volcano")
+                + "; level=" + ReadInt(location, location is MineShaft ? "mineLevel" : "level")
+                + "; mapPath=" + (ReadString(location, "mapPath") ?? string.Empty));
+        try
         {
-            Name = location.NameOrUniqueName,
-            Kind = location is MineShaft ? "mine" : "volcano",
-            Level = ReadInt(location, location is MineShaft ? "mineLevel" : "level"),
-            MapPath = ReadString(location, "mapPath") ?? string.Empty,
-            MineRandomState = location is MineShaft
-                ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "mineRandom")
-                    ?? throw new InvalidOperationException("Generated mine has no accessible mineRandom state.")))
-                : null
-        };
-
-        CaptureScalars(location, floor);
-        CaptureMap(map, floor, includeTileCells: true);
-        CaptureCollections(location, floor);
-        return floor;
+            object? map = ReadMember(location, "Map") ?? ReadMember(location, "map");
+            if (map == null) throw new InvalidOperationException("Generated floor has no initialized xTile map: " + floorName);
+            var floor = new DungeonFloorDto
+            {
+                Name = floorName, Kind = location is MineShaft ? "mine" : "volcano",
+                Level = ReadInt(location, location is MineShaft ? "mineLevel" : "level"),
+                MapPath = ReadString(location, "mapPath") ?? string.Empty,
+                MineRandomState = location is MineShaft
+                    ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "mineRandom")
+                        ?? throw new InvalidOperationException("Generated mine has no accessible mineRandom state.")))
+                    : null
+            };
+            trace?.Emit("SCALAR_CAPTURE_BEGIN", floorName: floorName, outcome: "STARTED");
+            CaptureScalars(location, floor);
+            trace?.Emit("SCALAR_CAPTURE_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: floor.Scalars.Count, reason: "fields=" + string.Join(",", floor.Scalars.Keys.OrderBy(x => x, StringComparer.Ordinal)));
+            trace?.Emit("MAP_CAPTURE_BEGIN", floorName: floorName, outcome: "STARTED");
+            CaptureMap(map, floor, includeTileCells: true);
+            trace?.Emit("MAP_CAPTURE_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: floor.TileDeltas.Count, reason: "map=" + floor.MapWidth + "x" + floor.MapHeight
+                    + "; layers=" + floor.Layers.Count + "; tilesheets=" + floor.Tilesheets.Count
+                    + "; tileDeltas=" + floor.TileDeltas.Count + "; mapProperties=" + floor.MapProperties.Count);
+            trace?.Emit("COLLECTIONS_CAPTURE_BEGIN", floorName: floorName, outcome: "STARTED");
+            CaptureCollections(location, floor, trace);
+            trace?.Emit("COLLECTIONS_CAPTURE_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: floor.Collections.Count);
+            trace?.Emit("FLOOR_CAPTURE_COMPLETE", floorName: floorName, outcome: "SUCCESS",
+                entityCount: floor.Collections.Count, reason: "scalars=" + floor.Scalars.Count
+                    + "; layers=" + floor.Layers.Count + "; tilesheets=" + floor.Tilesheets.Count
+                    + "; tileDeltas=" + floor.TileDeltas.Count + "; entities=" + floor.Collections.Count);
+            return floor;
+        }
+        catch (Exception ex)
+        {
+            trace?.Emit("FLOOR_CAPTURE_FAILED", floorName: floorName, outcome: "FAILED",
+                reason: ex.GetType().Name + ": " + ex.Message);
+            throw;
+        }
     }
 
     internal static IReadOnlyList<string> CompareScalarsWithRuntime(DungeonFloorDto saved, GameLocation runtimeLocation)
@@ -372,16 +403,16 @@ internal static class DungeonStateCapture
             throw new NotSupportedException("Modded Debris runtime subclasses are not supported by the exact vanilla Debris codec.");
     }
 
-    private static void CaptureCollections(object location, DungeonFloorDto floor)
+    private static void CaptureCollections(object location, DungeonFloorDto floor, DungeonCaptureTrace? trace = null)
     {
         if (location is not GameLocation gameLocation)
             throw new InvalidOperationException("Dungeon entity capture requires a GameLocation.");
-        foreach (DungeonEntityRuntimeRecord record in CaptureEntityRecords(gameLocation))
+        foreach (DungeonEntityRuntimeRecord record in CaptureEntityRecords(gameLocation, legacyCharacterIdentity: false, trace: trace))
             floor.Collections.Add(record.State);
     }
 
     internal static IReadOnlyList<DungeonEntityRuntimeRecord> CaptureEntityRecords(
-        GameLocation location, bool legacyCharacterIdentity = false)
+        GameLocation location, bool legacyCharacterIdentity = false, DungeonCaptureTrace? trace = null)
     {
         if (location == null) throw new ArgumentNullException(nameof(location));
         string locationName = location.NameOrUniqueName;
@@ -389,11 +420,21 @@ internal static class DungeonStateCapture
 
         foreach (string collectionName in CollectionNames)
         {
+            int recordsBeforeCollection = records.Count;
+            trace?.Emit("COLLECTION_CAPTURE_BEGIN", floorName: locationName, collectionName: collectionName, outcome: "STARTED");
             object? collection = ReadMember(location, collectionName);
             if (collection == null && collectionName == "dwarfGates" && location is not VolcanoDungeon)
+            {
+                trace?.Emit("COLLECTION_SKIPPED", floorName: locationName, collectionName: collectionName,
+                    outcome: "SKIPPED", reason: "Not applicable to MineShaft floors.");
                 continue;
+            }
             if (collection == null)
-                throw new InvalidOperationException("Dungeon collection is unavailable: " + locationName + "." + collectionName);
+            {
+                string reason = "Dungeon collection is unavailable: " + locationName + "." + collectionName;
+                trace?.Emit("COLLECTION_CAPTURE_FAILED", floorName: locationName, collectionName: collectionName, outcome: "FAILED", reason: reason);
+                throw new InvalidOperationException(reason);
+            }
             IEnumerable entries;
             if (string.Equals(collectionName, "interiorDoors", StringComparison.Ordinal))
             {
@@ -413,7 +454,12 @@ internal static class DungeonStateCapture
             {
                 int currentIndex = collectionIndex++;
                 if (entry == null)
-                    throw new InvalidOperationException("Null entry in " + locationName + "." + collectionName);
+                {
+                    string reason = "Null entry in " + locationName + "." + collectionName;
+                    trace?.Emit("ENTITY_CAPTURE_FAILED", floorName: locationName, collectionName: collectionName,
+                        outcome: "FAILED", reason: reason, entityIndex: currentIndex);
+                    throw new InvalidOperationException(reason);
+                }
 
                 object? key = ReadMember(entry, "Key");
                 // InteriorDoor is itself a NetField<bool>; retain the exact field object
@@ -424,11 +470,23 @@ internal static class DungeonStateCapture
                 if (key != null && value == null)
                     throw new InvalidOperationException("Null dictionary value in " + locationName + "." + collectionName);
                 object target = value ?? entry;
+                string runtimeType = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name;
                 // FTM entities are captured/restored by their own versioned sidecars.
                 if (SaveGraphInspector.IsFtmType(target))
+                {
+                    trace?.Emit("ENTITY_SKIPPED", floorName: locationName, collectionName: collectionName,
+                        runtimeType: runtimeType, outcome: "SIDECAR_OWNED",
+                        reason: "Farm Type Manager state is captured by its dedicated versioned sidecar.", entityIndex: currentIndex);
                     continue;
-                // Debris is captured through its exact vanilla CLR DTO and a separate full NetFields payload.
-                EnsureEntityCaptureSupported(target);
+                }
+                try { EnsureEntityCaptureSupported(target); }
+                catch (Exception ex)
+                {
+                    trace?.Emit("ENTITY_REJECTED", floorName: locationName, collectionName: collectionName,
+                        runtimeType: runtimeType, outcome: "REJECTED", reason: ex.GetType().Name + ": " + ex.Message,
+                        entityIndex: currentIndex);
+                    throw;
+                }
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
                 bool positionIsTile = target.GetType() == typeof(StardewValley.InteriorDoor);
                 if (position == null)
@@ -521,7 +579,14 @@ internal static class DungeonStateCapture
                         + spawnX.ToString("R", CultureInfo.InvariantCulture)
                         + "," + spawnY.ToString("R", CultureInfo.InvariantCulture);
                 }
-                string payloadJson = CaptureEntityPayloadJson(target);
+                string payloadJson;
+                try { payloadJson = CaptureEntityPayloadJson(target); }
+                catch (Exception ex)
+                {
+                    trace?.Emit("ENTITY_PAYLOAD_CAPTURE_FAILED", floorName: locationName, collectionName: collectionName,
+                        runtimeType: runtimeType, outcome: "FAILED", reason: ex.GetType().Name + ": " + ex.Message, entityIndex: currentIndex);
+                    throw;
+                }
                 int duplicateOrdinal = 0;
                 if (keyText != null)
                 {
@@ -529,8 +594,12 @@ internal static class DungeonStateCapture
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
                     if ((isSemanticCharacter || isSemanticBush || isSemanticResourceClump || isSemanticDebris)
                         && duplicateOrdinal > 0)
-                        throw new InvalidOperationException("Ambiguous semantic entity identity at "
-                            + locationName + ": " + keyText);
+                    {
+                        string reason = "Ambiguous semantic entity identity at " + locationName + ": " + keyText;
+                        trace?.Emit("ENTITY_IDENTITY_REJECTED", floorName: locationName, collectionName: collectionName,
+                            runtimeType: runtimeType, stableKey: keyText, outcome: "REJECTED", reason: reason, entityIndex: currentIndex);
+                        throw new InvalidOperationException(reason);
+                    }
                 }
                 string stableIdentity = isSemanticWarp
                     ? DungeonEntityStableIdentity.CreateWarp(tileX, tileY, duplicateOrdinal)
@@ -610,7 +679,19 @@ internal static class DungeonStateCapture
                     state.NetworkStateSha256 = network.Sha256;
                 }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
+                trace?.Emit("ENTITY_CAPTURED", floorName: locationName, collectionName: collectionName,
+                    runtimeType: state.TypeId, stableKey: stableIdentity, outcome: "CAPTURED",
+                    payloadFormat: state.PayloadFormat, payloadLength: Encoding.UTF8.GetByteCount(state.Payload),
+                    payloadSha256: DungeonCaptureTrace.Sha256(state.Payload), entityIndex: currentIndex);
+                if (!string.IsNullOrEmpty(state.NetworkStatePayload))
+                    trace?.Emit("ENTITY_NETWORK_STATE_CAPTURED", floorName: locationName, collectionName: collectionName,
+                        runtimeType: state.TypeId, stableKey: stableIdentity, outcome: "CAPTURED",
+                        payloadFormat: state.NetworkStateFormat,
+                        payloadLength: Encoding.UTF8.GetByteCount(state.NetworkStatePayload),
+                        payloadSha256: state.NetworkStateSha256, entityIndex: currentIndex);
             }
+            trace?.Emit("COLLECTION_CAPTURE_COMPLETE", floorName: locationName, collectionName: collectionName,
+                outcome: "SUCCESS", entityIndex: collectionIndex, entityCount: records.Count - recordsBeforeCollection);
         }
 
         HashSet<string> characterIdentities = records
@@ -626,14 +707,21 @@ internal static class DungeonStateCapture
             if (hoverReference != null
                 && hoverReference.StartsWith("character:", StringComparison.Ordinal)
                 && !characterIdentities.Contains(hoverReference))
-                throw new NotSupportedException(
-                    "Debris.toHover references a Character that is not captured in the same generated floor: "
-                    + hoverReference);
+            {
+                string reason = "Debris.toHover references a Character that is not captured in the same generated floor: " + hoverReference;
+                trace?.Emit("ENTITY_REFERENCE_REJECTED", floorName: locationName, collectionName: "debris",
+                    runtimeType: debrisRecord.State.TypeId, stableKey: debrisRecord.State.Key,
+                    outcome: "REJECTED", reason: reason);
+                throw new NotSupportedException(reason);
+            }
         }
         if (debrisRecords.Length > 0)
             ModLog.Info("Generated-floor Debris capture validated: location=" + locationName
                 + ", count=" + debrisRecords.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 + ", CLR DTO + full NetFields + hover references.");
+        trace?.Emit("ENTITY_REFERENCE_VALIDATION_COMPLETE", floorName: locationName, collectionName: "debris",
+            outcome: "SUCCESS", entityCount: debrisRecords.Length,
+            reason: "Debris hover references were checked against captured same-floor character identities.");
 
         return records;
     }
