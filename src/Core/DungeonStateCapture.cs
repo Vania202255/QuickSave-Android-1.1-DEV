@@ -617,8 +617,9 @@ internal static class DungeonStateCapture
             .Where(record => string.Equals(record.State.Collection, "characters", StringComparison.Ordinal))
             .Select(record => record.State.Key)
             .ToHashSet(StringComparer.Ordinal);
-        foreach (DungeonEntityRuntimeRecord debrisRecord in records.Where(record =>
-            string.Equals(record.State.Collection, "debris", StringComparison.Ordinal)))
+        DungeonEntityRuntimeRecord[] debrisRecords = records.Where(record =>
+            string.Equals(record.State.Collection, "debris", StringComparison.Ordinal)).ToArray();
+        foreach (DungeonEntityRuntimeRecord debrisRecord in debrisRecords)
         {
             DungeonDebrisClrState debrisState = DungeonDebrisClrStateCodec.Deserialize(debrisRecord.State.Payload);
             string? hoverReference = debrisState.HoverReference;
@@ -629,6 +630,10 @@ internal static class DungeonStateCapture
                     "Debris.toHover references a Character that is not captured in the same generated floor: "
                     + hoverReference);
         }
+        if (debrisRecords.Length > 0)
+            ModLog.Info("Generated-floor Debris capture validated: location=" + locationName
+                + ", count=" + debrisRecords.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + ", CLR DTO + full NetFields + hover references.");
 
         return records;
     }
