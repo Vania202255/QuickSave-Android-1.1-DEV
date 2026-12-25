@@ -22,11 +22,12 @@ def should_skip(path: Path) -> bool:
     name = path.name.lower()
     return name in IGNORE_FILES or name in SECRET_NAMES or name.startswith(".env.") or path.suffix.lower() in SECRET_SUFFIXES
 
-def build(source: Path, output: Path, prefix: str) -> int:
+def build(source: Path, output: Path, prefix: str, force: bool = False) -> int:
     source = source.resolve(strict=True); output = output.resolve()
     if not source.is_dir(): raise ValueError("source must be a directory")
     manifest_check(source)
     if output == source or source in output.parents: raise ValueError("output ZIP must be outside the source directory")
+    if output.exists() and not force: raise ValueError(f"output already exists; pass --force to replace: {output}")
     archive_prefix = PurePosixPath(prefix)
     if archive_prefix.is_absolute() or ".." in archive_prefix.parts: raise ValueError("archive prefix must be a safe relative path")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -35,9 +36,9 @@ def build(source: Path, output: Path, prefix: str) -> int:
     try:
         with zipfile.ZipFile(temp_name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             for path in sorted(source.rglob("*")):
+                if path.is_symlink(): raise ValueError(f"symlinks are not allowed: {path}")
                 relative = path.relative_to(source)
                 if should_skip(relative) or not path.is_file(): continue
-                if path.is_symlink(): raise ValueError(f"symlinks are not allowed: {path}")
                 zf.write(path, str(archive_prefix / PurePosixPath(relative.as_posix()))); count += 1
         with zipfile.ZipFile(temp_name, "r") as zf:
             bad = zf.testzip()
@@ -56,8 +57,9 @@ def main() -> int:
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--prefix", default=None)
+    parser.add_argument("--force", action="store_true", help="replace an existing output ZIP")
     args = parser.parse_args()
-    try: count = build(args.source, args.output, args.prefix or args.source.name)
+    try: count = build(args.source, args.output, args.prefix or args.source.name, args.force)
     except (OSError, ValueError, json.JSONDecodeError, zipfile.BadZipFile) as exc: parser.exit(2, f"[ERROR] {exc}\n")
     print(f"[OK] Packaged {count} files: {args.output}")
     return 0
