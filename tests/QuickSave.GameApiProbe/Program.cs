@@ -450,6 +450,11 @@ static void ProbeDebrisAndChunkShape()
 
 static void ProbeDebrisChunkNetFieldsGraph()
 {
+    if (!OperatingSystem.IsAndroid())
+    {
+        Console.WriteLine("SKIP: Debris/Chunk live NetFields graph requires the Android game runtime");
+        return;
+    }
     Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
     Type chunkType = typeof(Game1).Assembly.GetType("StardewValley.Chunk", throwOnError: true)!;
     Type serializableType = typeof(Game1).Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!;
