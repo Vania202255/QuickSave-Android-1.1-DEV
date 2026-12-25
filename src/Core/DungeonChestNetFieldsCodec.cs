@@ -381,6 +381,16 @@ internal static class DungeonChestNetFieldsCodec
                 && string.Equals(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture), "Item: preservedParentSheetIndex", StringComparison.Ordinal)
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            object? signTextValue = node.GetType().GetProperty("Value",
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node);
+            bool allowedEmptySignTextSanitizer = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_3", StringComparison.Ordinal)
+                && node is NetString
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: signText", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal)
+                && (signTextValue == null || string.IsNullOrEmpty(Convert.ToString(signTextValue,
+                    System.Globalization.CultureInfo.InvariantCulture)));
             // Netcode.NetList uses these two callbacks to re-hook its backing NetArray and
             // forward element changes to its own collection events. They are required
             // collection bookkeeping, not gameplay callbacks.
@@ -405,7 +415,7 @@ internal static class DungeonChestNetFieldsCodec
                 && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
                 && !allowedBigCraftableCacheInvalidation && !allowedHeldObjectPresenceCache
                 && !allowedLightSourcePresenceCache && !allowedPreserveTagInvalidation
-                && !allowedPreservedParentTagInvalidation
+                && !allowedPreservedParentTagInvalidation && !allowedEmptySignTextSanitizer
                 && !allowedNetListArrayHook && !allowedNetListElementHook)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
