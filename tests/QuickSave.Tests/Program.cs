@@ -476,18 +476,36 @@ internal static class Program
         Directory.CreateDirectory(mod);
         Directory.CreateDirectory(saves);
 
+        string primaryRoot = Path.Combine(mod, StorageResolver.DataFolderName);
+        Directory.CreateDirectory(primaryRoot);
+        string primarySentinel = Path.Combine(primaryRoot, "existing-generation-marker.txt");
+        File.WriteAllText(primarySentinel, "preserve existing QuickSave data");
         StorageResolution primary = StorageResolver.Resolve(mod, saves);
         Assert(!primary.IsFallback, "writable mod folder should be selected");
-        AssertEqual(Path.Combine(mod, StorageResolver.DataFolderName), primary.Root, "primary root");
+        AssertEqual(primaryRoot, primary.Root, "primary root");
         Assert(Directory.Exists(primary.Root), "primary storage created");
+        AssertEqual("preserve existing QuickSave data", File.ReadAllText(primarySentinel),
+            "storage probe must not alter existing QuickSave data");
+        Assert(!Directory.GetDirectories(primary.Root).Any(path =>
+            Path.GetFileName(path).StartsWith(".quicksave-storage-probe-", StringComparison.Ordinal)),
+            "primary storage probe leaves no temporary directories");
 
         string blockedMod = Path.Combine(root, "BlockedMods", "QuickSaveAndroid");
         Directory.CreateDirectory(blockedMod);
         File.WriteAllText(Path.Combine(blockedMod, StorageResolver.DataFolderName), "not a directory");
+        string fallbackRoot = Path.Combine(saves, StorageResolver.FallbackFolderName);
+        Directory.CreateDirectory(fallbackRoot);
+        string fallbackSentinel = Path.Combine(fallbackRoot, "existing-generation-marker.txt");
+        File.WriteAllText(fallbackSentinel, "preserve fallback data");
         StorageResolution fallback = StorageResolver.Resolve(blockedMod, saves);
         Assert(fallback.IsFallback, "blocked primary should select fallback");
-        AssertEqual(Path.Combine(saves, StorageResolver.FallbackFolderName), fallback.Root, "fallback root");
+        AssertEqual(fallbackRoot, fallback.Root, "fallback root");
         Assert(Directory.Exists(fallback.Root), "fallback storage created");
+        AssertEqual("preserve fallback data", File.ReadAllText(fallbackSentinel),
+            "fallback storage probe must not alter existing data");
+        Assert(!Directory.GetDirectories(fallback.Root).Any(path =>
+            Path.GetFileName(path).StartsWith(".quicksave-storage-probe-", StringComparison.Ordinal)),
+            "fallback storage probe leaves no temporary directories");
         Assert(File.Exists(Path.Combine(blockedMod, StorageResolver.DataFolderName)), "blocked primary marker remains untouched");
     }
 
