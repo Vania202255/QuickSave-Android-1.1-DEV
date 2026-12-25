@@ -46,7 +46,7 @@ jobs:
           dotnet tool install ilspycmd --tool-path "$RUNNER_TEMP/ilspy"
           "$RUNNER_TEMP/ilspy/ilspycmd" --version
 
-      - name: Decompile Debris and Chunk source plus IL
+      - name: Decompile dungeon generation, monster callbacks, Debris and Chunk
         shell: bash
         run: |
           set -euo pipefail
@@ -54,14 +54,26 @@ jobs:
           OUT="$RUNNER_TEMP/runtime-inspection"
           ILSPY="$RUNNER_TEMP/ilspy/ilspycmd"
 
+          # Exact target-build floor factories and monster inheritance/callback code.
+          "$ILSPY" --referencepath lib --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Character "$DLL" > "$OUT/Character.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Monsters.Monster "$DLL" > "$OUT/Monster.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Monsters.GreenSlime "$DLL" > "$OUT/GreenSlime.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Monsters.RockCrab "$DLL" > "$OUT/RockCrab.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Monsters.ShadowBrute "$DLL" > "$OUT/ShadowBrute.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Character "$DLL" > "$OUT/Character.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Monsters.Monster "$DLL" > "$OUT/Monster.il"
+
+          # Debris/Chunk and Netcode graph details: collection identity, callbacks and ReadFull/WriteFull.
           "$ILSPY" --referencepath lib --type StardewValley.Debris "$DLL" > "$OUT/Debris.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.cs"
           "$ILSPY" --referencepath lib --type StardewValley.GameLocation "$DLL" > "$OUT/GameLocation.cs"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Debris "$DLL" > "$OUT/Debris.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.il"
 
-          # These Netcode primitives define dynamic chunk membership, NetRef serialization,
-          # callback wiring, and the exact ReadFull/WriteFull behavior used by Debris.
           "$ILSPY" --referencepath lib --type 'Netcode.NetObjectShrinkList`1' "$DLL" > "$OUT/NetObjectShrinkList.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Network.NetFarmerRef "$DLL" > "$OUT/NetFarmerRef.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetRefBase`2' "$DLL" > "$OUT/NetRefBase.cs"
@@ -86,9 +98,15 @@ jobs:
             sha256sum "$DLL"
             echo
             echo "Decompiled type files:"
-            wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
+            wc -l "$OUT/MineShaft.cs" "$OUT/VolcanoDungeon.cs" "$OUT/Character.cs" "$OUT/Monster.cs" \
+              "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" \
+              "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/Monster.il" \
+              "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
-              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" "$OUT/NetExtendableRef.cs" "$OUT/NetField.cs" "$OUT/NetObjectList.cs" "$OUT/NetCollectionTypeIndex.txt" "$OUT/NetCollection.cs" "$OUT/NetList.cs" "$OUT/NetGuidDictionary.cs"
+              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" \
+              "$OUT/NetExtendableRef.cs" "$OUT/NetField.cs" "$OUT/NetObjectList.cs" \
+              "$OUT/NetCollectionTypeIndex.txt" "$OUT/NetCollection.cs" "$OUT/NetList.cs" \
+              "$OUT/NetGuidDictionary.cs" "$OUT/NetFieldDictionary.cs" "$OUT/NetDictionary.cs"
           } > "$OUT/INSPECTION.txt"
           cat "$OUT/INSPECTION.txt"
 
@@ -97,6 +115,17 @@ jobs:
         with:
           name: stardew-runtime-debris-chunk-inspection
           path: |
+            ${{ runner.temp }}/runtime-inspection/MineShaft.cs
+            ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.cs
+            ${{ runner.temp }}/runtime-inspection/Character.cs
+            ${{ runner.temp }}/runtime-inspection/Monster.cs
+            ${{ runner.temp }}/runtime-inspection/GreenSlime.cs
+            ${{ runner.temp }}/runtime-inspection/RockCrab.cs
+            ${{ runner.temp }}/runtime-inspection/ShadowBrute.cs
+            ${{ runner.temp }}/runtime-inspection/MineShaft.il
+            ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.il
+            ${{ runner.temp }}/runtime-inspection/Character.il
+            ${{ runner.temp }}/runtime-inspection/Monster.il
             ${{ runner.temp }}/runtime-inspection/Debris.cs
             ${{ runner.temp }}/runtime-inspection/Chunk.cs
             ${{ runner.temp }}/runtime-inspection/GameLocation.cs
