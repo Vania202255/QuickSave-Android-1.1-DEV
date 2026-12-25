@@ -1,0 +1,96 @@
+name: Stardew Mod Diagnostics build
+on:
+  push:
+    branches: [stardew-mod-diagnostics, stardew-mod-diagnostics-v1.1, stardew-mod-diagnostics-v1.2, stardew-mod-diagnostics-v1.3, stardew-mod-diagnostics-v1.3.1, stardew-mod-diagnostics-v1.3.2, stardew-mod-diagnostics-v1.4-quicksave-forensics, stardew-mod-diagnostics-v1.4.1-terminal-correlation, feat/diagnostics-2.0-dungeon-capture]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            StardewModDiagnostics
+          sparse-checkout-cone-mode: true
+      - uses: actions/checkout@v4
+        with:
+          repository: Vania202255/QuickSave-Android-1.1-DEV
+          ref: main
+          path: reference
+          fetch-depth: 1
+          sparse-checkout: |
+            lib
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Compile
+        run: dotnet build StardewModDiagnostics/StardewModDiagnostics.csproj -c Release -p:SdvRefsPath=${{ github.workspace }}/reference/lib
+      - name: Package installable ZIP
+        run: |
+          set -euo pipefail
+          test -s StardewModDiagnostics/bin/Release/StardewModDiagnostics.dll
+          mkdir -p out/StardewModDiagnostics
+          cp StardewModDiagnostics/bin/Release/StardewModDiagnostics.dll out/StardewModDiagnostics/
+          cp StardewModDiagnostics/manifest.json out/StardewModDiagnostics/
+          cp StardewModDiagnostics/README_RU.md out/StardewModDiagnostics/
+          (cd out && zip -qr StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip StardewModDiagnostics)
+          sha256sum out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip > out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip.sha256
+      - name: Verify installable ZIP
+        run: |
+          set -euo pipefail
+          unzip -t out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip
+          python3 - <<'PY'
+          import json, zipfile
+          path = "out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip"
+          with zipfile.ZipFile(path) as archive:
+              manifest = json.loads(archive.read("StardewModDiagnostics/manifest.json"))
+              assert manifest["Version"] == "2.0.0-alpha.1", manifest
+              assert manifest["UniqueID"] == "DLX.StardewModDiagnostics", manifest
+              assert "StardewModDiagnostics/StardewModDiagnostics.dll" in archive.namelist()
+              assert len(archive.read("StardewModDiagnostics/StardewModDiagnostics.dll")) > 10000
+          PY
+          sha256sum -c out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          entry = Path("StardewModDiagnostics/src/ModEntry.cs").read_text()
+          snapshots = Path("StardewModDiagnostics/src/LocationStateRecorder.cs").read_text()
+          assert "ChestInventoryChanged += this.OnChestInventoryChanged" in entry
+          assert "ChestInventoryChanged += this.OnChestInventoryChanged" in snapshots
+          assert "OldSize" in entry and "NewSize" in entry and "quantity=" in entry
+          assert "SafeCount(e.Added)" in snapshots
+          print("Diagnostics event coverage checks passed")
+          quicksave = Path("StardewModDiagnostics/src/QuickSaveForensics.cs").read_text()
+          entry = Path("StardewModDiagnostics/src/ModEntry.cs").read_text()
+          trace = Path("StardewModDiagnostics/src/FailureTraceRecorder.cs").read_text()
+          for marker in ["DLX.QuickSave", "SavingEvent", "SavedEvent", "LoadingEvent", "LoadedEvent", "QuickSave.log", "QuickSave.meta", "QuickSaveAndroidData", "dynamicLocations"]:
+              assert marker in quicksave, marker
+          assert "CaptureSection" in entry and "OnOneSecondUpdateTicked" in entry
+          assert "quickSaveEvidence" in trace
+          assert "stardewdiag_report" in entry
+          assert "pendingReportOperation" in quicksave
+          assert "DungeonCaptureEvent" in quicksave
+          assert "OnDungeonCaptureEvent" in quicksave
+          assert "QUICKSAVE GENERATED-DUNGEON SNAPSHOT PIPELINE TRACE" in quicksave
+          assert "HasTerminalQuickSaveLogEntry(DateTime afterUtc, string operation)" in quicksave
+          assert 'new[] { "SAVE OK", "SAVE FAILED" }' in quicksave
+          assert 'new[] { "LOAD OK", "LOAD PARTIAL", "LOAD FAILED", "load attempt finished" }' in quicksave
+          for marker in ["DUNGEON_DTO", "DUNGEON_FLOOR", "ENTITY |", "TILE_DELTA |", "HashText", "FTM_PAYLOAD", "16 MiB safety limit"]:
+              assert marker in quicksave, marker
+          print("QuickSave forensic integration checks passed")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StardewModDiagnostics_2.0.0-alpha.1_INSTALL
+          path: |
+            out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip
+            out/StardewModDiagnostics_2.0.0-alpha.1_INSTALL.zip.sha256
+          retention-days: 14
+          if-no-files-found: error

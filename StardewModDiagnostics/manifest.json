@@ -1,0 +1,10 @@
+{
+  "Name": "Stardew Mod Diagnostics",
+  "Author": "Stardew Mod Diagnostics Project",
+  "Version": "2.0.0-alpha.1",
+  "Description": "Passive QuickSave forensics with full current-floor dungeon snapshot pipeline telemetry, entity identity and payload integrity evidence, plus bounded world snapshots.",
+  "UniqueID": "DLX.StardewModDiagnostics",
+  "EntryDll": "StardewModDiagnostics.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": []
+}
