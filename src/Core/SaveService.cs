@@ -134,6 +134,9 @@ internal sealed class SaveService
         bool savingFlag = false;
         bool savedEventRaised = false;
         FtmExtraction? extraction = null;
+        FtmSidecarBaseline? ftmBaseline = null;
+        string expectedFtmSidecarName = string.Empty;
+        string[] ftmActiveOwners = Array.Empty<string>();
         try
         {
             ModLog.Info("[" + attempt + "] save requested (source=" + source + ")");
@@ -152,6 +155,12 @@ internal sealed class SaveService
                 ? FtmSidecarStore.FindFtmOwners(modsRoot, this.Diagnostics)
                 : new List<string>();
             bool ftmRuntimeLoaded = this.IsFtmRuntimeLoaded();
+            string currentSaveNameForFtm = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
+            expectedFtmSidecarName = currentSaveNameForFtm + "_" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + FtmSidecarStore.Suffix;
+            if (this.config.EnableFtmSidecarSnapshots && ftmRuntimeLoaded && !string.IsNullOrWhiteSpace(modsRoot) && ftmOwners.Count > 0)
+            {
+                ftmBaseline = FtmSidecarStore.CaptureBaseline(modsRoot, ftmOwners, expectedFtmSidecarName, this.Diagnostics);
+            }
             if (this.config.EnableFtmSidecarSnapshots && ftmRuntimeLoaded && string.IsNullOrWhiteSpace(modsRoot))
                 throw new SaveAbortedException("Farm Type Manager is loaded, but the Mods root is unavailable; refusing to create a generation without its sidecars.");
             if (this.config.EnableFtmSidecarSnapshots && ftmRuntimeLoaded && ftmOwners.Count == 0)
@@ -209,20 +218,27 @@ internal sealed class SaveService
             var ftmSet = new FtmSidecarSet();
             if (this.config.EnableFtmSidecarSnapshots && modsRoot != null && ftmOwners.Count > 0)
             {
-                string currentSaveName = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
-                string expectedSidecarName = currentSaveName + "_" + Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + FtmSidecarStore.Suffix;
-                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, expectedSidecarName, this.Diagnostics);
+                ftmSet = FtmSidecarStore.CaptureLive(modsRoot, ftmOwners, expectedFtmSidecarName, ftmBaseline, this.Diagnostics);
+                ftmActiveOwners = ftmSet.Entries
+                    .Select(entry => entry.Owner)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(owner => owner, StringComparer.Ordinal)
+                    .ToArray();
+                ModLog.Info("[" + attempt + "] FTM active-owner sidecar writes: discoveredManifests=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture)
+                    + ", freshlyWrittenOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture)
+                    + " [" + string.Join(",", ftmActiveOwners) + "]"
+                    + ", unchangedOrInactive=[" + string.Join(",", ftmSet.UnchangedOwners) + "]"
+                    + ", missing=[" + string.Join(",", ftmSet.MissingOwners) + "].");
+                if (ftmRuntimeLoaded && ftmActiveOwners.Length == 0)
+                    throw new SaveAbortedException("Farm Type Manager is loaded, but no current-save sidecar was freshly written during SavingEvent; refusing to commit an unverifiable FTM snapshot.");
             }
 
             if (modsRoot != null)
             {
-                ModLog.Info("[" + attempt + "] FTM sidecars captured for snapshot: " + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " file(s).");
-                if (ftmOwners.Count > 0 && ftmSet.Entries.Count != ftmOwners.Count)
-                {
-                    ModLog.Warn("[" + attempt + "] FTM sidecar coverage is incomplete: owners=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture)
-                        + ", captured=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture)
-                        + ". QuickLoad will report FTM state as partial unless every installed FTM owner has its current-save sidecar.");
-                }
+                ModLog.Info("[" + attempt + "] FTM sidecars captured for snapshot: activeOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture)
+                    + ", files=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture)
+                    + ", unchangedOrInactiveCandidates=" + ftmSet.UnchangedOwners.Count.ToString(CultureInfo.InvariantCulture)
+                    + ", missingCandidates=" + ftmSet.MissingOwners.Count.ToString(CultureInfo.InvariantCulture) + ".");
             }
 
             // 6. Put the extracted FTM objects back before SavedEvent runs, and verify each one.
@@ -249,8 +265,8 @@ internal sealed class SaveService
             // 8. Seal the generation through the crash-safe store.
             string txId = this.NextTxId("save");
             string nonce = Guid.NewGuid().ToString("N");
-            payload.Summary.FtmOwnerCount = ftmOwners.Count;
-            payload.Summary.FtmOwnerPaths = ftmOwners.ToArray();
+            payload.Summary.FtmOwnerCount = ftmActiveOwners.Length;
+            payload.Summary.FtmOwnerPaths = ftmActiveOwners;
             GenerationBuild build = GenerationFiles.Build(slot, nonce, txId, payload.DataBytes, payload.InfoBytes, payload.DynamicLocationsBytes, ftmSet, payload.Summary);
             ModLog.Info("[" + attempt + "] committing generation to slot '" + slot + "' (tx=" + txId + ", nonce=" + nonce + ").");
             CommitResult commit = store.Commit(slot, build, txId, nonce, this.Diagnostics);
@@ -260,7 +276,7 @@ internal sealed class SaveService
             }
 
             string saveName = payload.Summary.SaveName.Length > 0 ? payload.Summary.SaveName : slot;
-            ModLog.Info("[" + attempt + "] SAVE OK slot='" + slot + "' action=" + commit.Action + " nonce=" + nonce + " dataSha256=" + Hashing.Sha256Hex(payload.DataBytes) + " infoSha256=" + Hashing.Sha256Hex(payload.InfoBytes) + " ftmOwners=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + " ftmFiles=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " durationMs=" + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
+            ModLog.Info("[" + attempt + "] SAVE OK slot='" + slot + "' action=" + commit.Action + " nonce=" + nonce + " dataSha256=" + Hashing.Sha256Hex(payload.DataBytes) + " infoSha256=" + Hashing.Sha256Hex(payload.InfoBytes) + " ftmManifestCandidates=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + " ftmActiveOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture) + " ftmFiles=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " durationMs=" + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
             this.Show("button.save.done", false, new { save = saveName });
             if (this.recoveryNotifyPending)
             {
