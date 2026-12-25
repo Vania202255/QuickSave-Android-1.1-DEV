@@ -2783,6 +2783,7 @@ internal static class Program
         location.characters.Add(firstNpc);
         location.characters.Add(removedMonster);
         location.characters.Add(secondNpc);
+        DungeonCharacterLocationContext.BindFactoryCharacters(location);
 
         DungeonEntityDto firstSaved = CharacterDto(npcType, "character:first#0");
         DungeonEntityDto secondSaved = CharacterDto(npcType, "character:second#0");
