@@ -617,9 +617,18 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
         object target = Activator.CreateInstance(debrisType)
             ?? throw new InvalidOperationException("Default Debris constructor returned null.");
         object savedRandom = captureRandom.Invoke(null, new object[] { Game1.random })!;
+        Random? recentRandom = Game1.recentMultiplayerRandom;
+        object? savedRecentRandom = recentRandom == null
+            ? null
+            : captureRandom.Invoke(null, new object[] { recentRandom });
         restoreDebris.Invoke(null, new[] { target, savedNetFields });
         Require((bool)verifyRandom.Invoke(null, new[] { Game1.random, savedRandom })!,
             label + " NetFields restore changed Game1.random.");
+        Require(ReferenceEquals(Game1.recentMultiplayerRandom, recentRandom),
+            label + " NetFields restore changed Game1.recentMultiplayerRandom reference.");
+        if (recentRandom != null)
+            Require((bool)verifyRandom.Invoke(null, new[] { recentRandom, savedRecentRandom })!,
+                label + " NetFields restore changed Game1.recentMultiplayerRandom state.");
 
         object roundTrip = captureDebris.Invoke(null, new[] { target })
             ?? throw new InvalidOperationException(label + " round-trip capture returned null.");
@@ -662,7 +671,7 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
             MethodInfo restoreRandom = randomAdapter.GetMethod("Restore", BindingFlags.Static | BindingFlags.Public)!;
             restoreRandom.Invoke(null, new[] { Game1.random, randomBeforeAppend });
         }
-        Console.WriteLine("PASS: " + label + " Debris NetFields full round-trip, RNG preservation, and Chunk append cursor");
+        Console.WriteLine("PASS: " + label + " Debris NetFields full round-trip, both RNG streams, and Chunk append cursor");
     }
 
     RoundTripDebrisNetFields(debris, "resource-debris");
