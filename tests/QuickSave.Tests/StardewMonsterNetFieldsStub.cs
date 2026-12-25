@@ -95,7 +95,7 @@ namespace Netcode
 
 namespace StardewValley.Monsters
 {
-    internal class Monster
+    internal class Monster : StardewValley.NPC
     {
         public Netcode.NetFields NetFields { get; } = new Netcode.NetFields();
         public Netcode.NetInt health = new Netcode.NetInt(10);
