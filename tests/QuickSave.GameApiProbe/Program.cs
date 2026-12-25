@@ -52,7 +52,7 @@ static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
         ?? throw new InvalidOperationException("Character sprite callback has no IL body.");
     byte[] il = body.GetILAsByteArray()
         ?? throw new InvalidOperationException("Character sprite callback IL is unavailable.");
-    string ilDiagnostic = "length=" + il.Length.ToString(CultureInfo.InvariantCulture)
+    string ilDiagnostic = "length=" + il.Length.ToString()
         + "; locals=" + body.LocalVariables.Count.ToString(CultureInfo.InvariantCulture)
         + "; exceptionClauses=" + body.ExceptionHandlingClauses.Count.ToString(CultureInfo.InvariantCulture)
         + "; bytes=" + Convert.ToHexString(il);
