@@ -1,5 +1,9 @@
 using System;
 using System.IO;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using StardewValley.Locations;
 
@@ -16,7 +20,8 @@ internal static class DungeonMineMutableStateRestoreAdapter
     {
         internal PreparedRestore(MineShaft location, DungeonMineMutableStateData saved,
             int originalStones, Vector2 originalLadder, Vector2 originalElevator,
-            bool originalLadderHasSpawned, bool originalGhostAdded, bool originalLoadedDarkArea)
+            bool originalLadderHasSpawned, bool originalGhostAdded, bool originalLoadedDarkArea,
+            Vector2[] originalBrownSpots)
         {
             Location = location;
             Saved = saved;
@@ -26,6 +31,7 @@ internal static class DungeonMineMutableStateRestoreAdapter
             OriginalLadderHasSpawned = originalLadderHasSpawned;
             OriginalGhostAdded = originalGhostAdded;
             OriginalLoadedDarkArea = originalLoadedDarkArea;
+            OriginalBrownSpots = originalBrownSpots ?? throw new ArgumentNullException(nameof(originalBrownSpots));
         }
 
         internal MineShaft Location { get; }
@@ -36,6 +42,7 @@ internal static class DungeonMineMutableStateRestoreAdapter
         internal bool OriginalLadderHasSpawned { get; }
         internal bool OriginalGhostAdded { get; }
         internal bool OriginalLoadedDarkArea { get; }
+        internal Vector2[] OriginalBrownSpots { get; }
     }
 
     public static bool HandlesScalar(string name)
@@ -45,7 +52,8 @@ internal static class DungeonMineMutableStateRestoreAdapter
             || name == "netTileBeneathElevator"
             || name == "ladderHasSpawned"
             || name == "ghostAdded"
-            || name == "loadedDarkArea";
+            || name == "loadedDarkArea"
+            || name == "brownSpots";
     }
 
     public static PreparedRestore Prepare(MineShaft location, DungeonFloorDto saved)
@@ -60,15 +68,52 @@ internal static class DungeonMineMutableStateRestoreAdapter
             || !saved.Scalars.TryGetValue("netTileBeneathElevator", out string? elevator)
             || !saved.Scalars.TryGetValue("ladderHasSpawned", out string? ladderHasSpawned)
             || !saved.Scalars.TryGetValue("ghostAdded", out string? ghostAdded)
-            || !saved.Scalars.TryGetValue("loadedDarkArea", out string? loadedDarkArea))
+            || !saved.Scalars.TryGetValue("loadedDarkArea", out string? loadedDarkArea)
+            || !saved.Scalars.TryGetValue("brownSpots", out string? brownSpots))
             throw new InvalidDataException("Mine DTO is missing mutable stone, ladder, elevator or spawn state.");
 
         DungeonMineMutableStateData parsed = DungeonMineMutableStateCodec.Parse(
             stones, ladder, elevator, ladderHasSpawned, ghostAdded, loadedDarkArea,
-            saved.MapWidth, saved.MapHeight);
+            brownSpots, saved.MapWidth, saved.MapHeight);
         return new PreparedRestore(location, parsed,
             location.stonesLeftOnThisLevel, location.tileBeneathLadder, location.tileBeneathElevator,
-            location.ladderHasSpawned, location.ghostAdded, location.loadedDarkArea);
+            location.ladderHasSpawned, location.ghostAdded, location.loadedDarkArea,
+            ReadBrownSpots(location));
+    }
+
+    private static Vector2[] ReadBrownSpots(MineShaft location)
+    {
+        FieldInfo field = typeof(MineShaft).GetField("brownSpots",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(MineShaft).FullName, "brownSpots");
+        if (field.GetValue(location) is not IEnumerable entries)
+            throw new NotSupportedException("Mine brownSpots field is not enumerable.");
+        var result = new List<Vector2>();
+        foreach (object? entry in entries)
+        {
+            if (entry is not Vector2 point || float.IsNaN(point.X) || float.IsInfinity(point.X)
+                || float.IsNaN(point.Y) || float.IsInfinity(point.Y))
+                throw new InvalidDataException("Mine brownSpots contains an invalid runtime coordinate.");
+            result.Add(point);
+        }
+        return result.ToArray();
+    }
+
+    private static void WriteBrownSpots(MineShaft location, IEnumerable<(int X, int Y)> points)
+    {
+        WriteBrownSpots(location, points.Select(point => new Vector2(point.X, point.Y)).ToArray());
+    }
+
+    private static void WriteBrownSpots(MineShaft location, IEnumerable<Vector2> points)
+    {
+        FieldInfo field = typeof(MineShaft).GetField("brownSpots",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(MineShaft).FullName, "brownSpots");
+        if (field.GetValue(location) is not IList list)
+            throw new NotSupportedException("Mine brownSpots field is not a mutable IList.");
+        list.Clear();
+        foreach (Vector2 point in points)
+            list.Add(point);
     }
 
     public static void Apply(PreparedRestore prepared)
@@ -82,6 +127,7 @@ internal static class DungeonMineMutableStateRestoreAdapter
             prepared.Location.ladderHasSpawned = prepared.Saved.LadderHasSpawned;
             prepared.Location.ghostAdded = prepared.Saved.GhostAdded;
             prepared.Location.loadedDarkArea = prepared.Saved.LoadedDarkArea;
+            WriteBrownSpots(prepared.Location, prepared.Saved.BrownSpots);
             if (!Verify(prepared))
                 throw new InvalidOperationException("Mine mutable scalar verification failed at "
                     + prepared.Location.NameOrUniqueName);
@@ -106,7 +152,9 @@ internal static class DungeonMineMutableStateRestoreAdapter
             && prepared.Location.tileBeneathElevator == new Vector2(prepared.Saved.Elevator.X, prepared.Saved.Elevator.Y)
             && prepared.Location.ladderHasSpawned == prepared.Saved.LadderHasSpawned
             && prepared.Location.ghostAdded == prepared.Saved.GhostAdded
-            && prepared.Location.loadedDarkArea == prepared.Saved.LoadedDarkArea;
+            && prepared.Location.loadedDarkArea == prepared.Saved.LoadedDarkArea
+            && ReadBrownSpots(prepared.Location).SequenceEqual(
+                prepared.Saved.BrownSpots.Select(point => new Vector2(point.X, point.Y)));
     }
 
     public static void RestoreRollback(PreparedRestore prepared)
@@ -118,12 +166,14 @@ internal static class DungeonMineMutableStateRestoreAdapter
         prepared.Location.ladderHasSpawned = prepared.OriginalLadderHasSpawned;
         prepared.Location.ghostAdded = prepared.OriginalGhostAdded;
         prepared.Location.loadedDarkArea = prepared.OriginalLoadedDarkArea;
+        WriteBrownSpots(prepared.Location, prepared.OriginalBrownSpots);
         if (prepared.Location.stonesLeftOnThisLevel != prepared.OriginalStones
             || prepared.Location.tileBeneathLadder != prepared.OriginalLadder
             || prepared.Location.tileBeneathElevator != prepared.OriginalElevator
             || prepared.Location.ladderHasSpawned != prepared.OriginalLadderHasSpawned
             || prepared.Location.ghostAdded != prepared.OriginalGhostAdded
-            || prepared.Location.loadedDarkArea != prepared.OriginalLoadedDarkArea)
+            || prepared.Location.loadedDarkArea != prepared.OriginalLoadedDarkArea
+            || !ReadBrownSpots(prepared.Location).SequenceEqual(prepared.OriginalBrownSpots))
             throw new InvalidOperationException("Mine mutable scalar rollback verification failed at "
                 + prepared.Location.NameOrUniqueName);
     }

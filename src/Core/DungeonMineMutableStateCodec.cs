@@ -1,13 +1,16 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Collections.Generic;
+using System.Text.Json;
 
 namespace QuickSave.Core;
 
 internal sealed class DungeonMineMutableStateData
 {
     public DungeonMineMutableStateData(int stonesLeft, (int X, int Y) ladder, (int X, int Y) elevator,
-        bool ladderHasSpawned, bool ghostAdded, bool loadedDarkArea)
+        bool ladderHasSpawned, bool ghostAdded, bool loadedDarkArea,
+        IReadOnlyList<(int X, int Y)> brownSpots)
     {
         StonesLeft = stonesLeft;
         Ladder = ladder;
@@ -15,6 +18,7 @@ internal sealed class DungeonMineMutableStateData
         LadderHasSpawned = ladderHasSpawned;
         GhostAdded = ghostAdded;
         LoadedDarkArea = loadedDarkArea;
+        BrownSpots = brownSpots ?? throw new ArgumentNullException(nameof(brownSpots));
     }
 
     public int StonesLeft { get; }
@@ -23,6 +27,7 @@ internal sealed class DungeonMineMutableStateData
     public bool LadderHasSpawned { get; }
     public bool GhostAdded { get; }
     public bool LoadedDarkArea { get; }
+    public IReadOnlyList<(int X, int Y)> BrownSpots { get; }
 }
 
 /// <summary>
@@ -35,7 +40,7 @@ internal static class DungeonMineMutableStateCodec
     public static DungeonMineMutableStateData Parse(
         string stonesLeft, string ladderTile, string elevatorTile,
         string ladderHasSpawned, string ghostAdded, string loadedDarkArea,
-        int mapWidth, int mapHeight)
+        string brownSpotsJson, int mapWidth, int mapHeight)
     {
         if (stonesLeft == null) throw new ArgumentNullException(nameof(stonesLeft));
         if (ladderTile == null) throw new ArgumentNullException(nameof(ladderTile));
@@ -43,6 +48,7 @@ internal static class DungeonMineMutableStateCodec
         if (ladderHasSpawned == null) throw new ArgumentNullException(nameof(ladderHasSpawned));
         if (ghostAdded == null) throw new ArgumentNullException(nameof(ghostAdded));
         if (loadedDarkArea == null) throw new ArgumentNullException(nameof(loadedDarkArea));
+        if (brownSpotsJson == null) throw new ArgumentNullException(nameof(brownSpotsJson));
         if (mapWidth <= 0 || mapHeight <= 0)
             throw new ArgumentOutOfRangeException(nameof(mapWidth), "Mine map dimensions must be positive.");
 
@@ -58,7 +64,43 @@ internal static class DungeonMineMutableStateCodec
             ParseTile(elevatorTile, mapWidth, mapHeight, "elevator"),
             ParseBool(ladderHasSpawned, "ladderHasSpawned"),
             ParseBool(ghostAdded, "ghostAdded"),
-            ParseBool(loadedDarkArea, "loadedDarkArea"));
+            ParseBool(loadedDarkArea, "loadedDarkArea"),
+            ParseBrownSpots(brownSpotsJson, mapWidth, mapHeight));
+    }
+
+    private static IReadOnlyList<(int X, int Y)> ParseBrownSpots(string json, int width, int height)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Mine brownSpots payload must be an array.");
+
+            var points = new List<(int X, int Y)>();
+            foreach (JsonElement item in document.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("Mine brownSpots entries must be coordinate strings.");
+                points.Add(ParseCoordinate(item.GetString() ?? string.Empty, width, height, "brown spot"));
+            }
+            return points.AsReadOnly();
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("Mine brownSpots JSON is malformed.", ex);
+        }
+    }
+
+    private static (int X, int Y) ParseCoordinate(string value, int width, int height, string name)
+    {
+        string[] parts = value.Split(',');
+        if (parts.Length != 2
+            || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int x)
+            || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int y))
+            throw new InvalidDataException("Mine " + name + " coordinate is malformed.");
+        if (x < 0 || y < 0 || x >= width || y >= height)
+            throw new InvalidDataException("Mine " + name + " coordinate is outside the saved map.");
+        return (x, y);
     }
 
     private static bool ParseBool(string value, string name)

@@ -4671,35 +4671,51 @@ internal static class Program
     private static void TestDungeonMineMutableStateCodec()
     {
         DungeonMineMutableStateData parsed = DungeonMineMutableStateCodec.Parse(
-            "17", "12,24", "0,0", "True", "False", "True", 64, 64);
+            "17", "12,24", "0,0", "True", "False", "True", """["1,2","3,4","1,2"]""", 64, 64);
         AssertEqual(17, parsed.StonesLeft, "mine stones-left counter");
         AssertEqual((12, 24), parsed.Ladder, "mine ladder pointer");
         AssertEqual((0, 0), parsed.Elevator, "unset elevator pointer sentinel");
         Assert(parsed.LadderHasSpawned, "ladder spawn guard is restored");
         Assert(!parsed.GhostAdded, "ghost spawn guard is restored");
         Assert(parsed.LoadedDarkArea, "dark-area runtime flag is restored");
+        AssertEqual(3, parsed.BrownSpots.Count, "brown spots preserve exact count and order");
+        AssertEqual((1, 2), parsed.BrownSpots[0], "first brown spot coordinate");
+        AssertEqual((3, 4), parsed.BrownSpots[1], "second brown spot coordinate");
+        AssertEqual((1, 2), parsed.BrownSpots[2], "duplicate brown spots are preserved rather than silently deduplicated");
 
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("-1", "12,24", "0,0", "True", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("-1", "12,24", "0,0", "True", "False", "False", "[]", 64, 64),
             "negative stones-left counter must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("4097", "12,24", "0,0", "True", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("4097", "12,24", "0,0", "True", "False", "False", "[]", 64, 64),
             "stones-left counter above map capacity must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "64,24", "0,0", "True", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "64,24", "0,0", "True", "False", "False", "[]", 64, 64),
             "ladder pointer outside the map must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", "True", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "12;24", "0,0", "True", "False", "False", "[]", 64, 64),
             "malformed ladder pointer must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("0", "0,0", "0,0", "True", "False", "False", int.MaxValue, int.MaxValue),
+            DungeonMineMutableStateCodec.Parse("0", "0,0", "0,0", "True", "False", "False", "[]", int.MaxValue, int.MaxValue),
             "overflowing mine map capacity must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", "True", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", "True", "False", "False", "[]", 64, 64),
             "negative elevator pointer must be rejected");
         AssertThrows<InvalidDataException>(() =>
             DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "maybe", "False", "False", 64, 64),
             "invalid ladderHasSpawned flag must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "True", "False", "False", "{\"0\":\"1,2\"}", 64, 64),
+            "brownSpots must be a JSON array");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "True", "False", "False", """["64,2"]""", 64, 64),
+            "brownSpots outside the map must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "True", "False", "False", """["1;2"]""", 64, 64),
+            "malformed brownSpots coordinate must be rejected");
+        AssertThrows<InvalidDataException>(() =>
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "True", "False", "False", """[1]""", 64, 64),
+            "non-string brownSpots entry must be rejected");
     }
 
     private static void TestDungeonRandomStateAdapter()
