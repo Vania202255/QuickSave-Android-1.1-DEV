@@ -520,7 +520,7 @@ internal sealed class SaveService
             if (this.config.EnableFtmSidecarSnapshots)
             {
                 string quarantine = Path.Combine(this.GetStore().QuarantineRoot, "ftm-load-" + txId + "-" + Timestamp());
-                ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, expectedCurrentFtmFileName, this.Diagnostics);
+                ftm = FtmSidecarStore.PrepareRestore(selection.Generation.Dir, modsRoot ?? string.Empty, quarantine, currentFtmOwnerPaths, expectedCurrentFtmFileName, this.Diagnostics);
                 load.Ftm = ftm;
             }
 
