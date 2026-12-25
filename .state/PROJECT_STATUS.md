@@ -9,24 +9,38 @@
 
 ## Последняя подтверждённая проверка кода и инструментов
 
-Проверенный source/test commit: `6a49f68358251e9c87663095d9524bd82032ffd0`.
-Последний tooling/CI commit: `f0c9235d04c81b0002d9bccfce9ebba20f0da31b`.
-Workflow: QuickSave Android 1.5.1 DEV - build and tests.
-Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51729813060
+Текущий HEAD активной ветки: `387a35587b4b80b69b41d3b4ca65cab157514ca0`.
+Защищённые ветки не менялись.
+
+### Source/test CI
+
+Source/test commit с исправлением Game API probe: `1cb4a992c1f3081fef25207db6248152ff2ef29b`.
+Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731154305
 Результат: **SUCCESS**.
 
-- .NET SDK: 9.0.321.
+- .NET SDK 9.0.321.
 - Build: 0 warnings, 0 errors.
 - Offline tests: `PASSED=115`, `FAILED=0`.
 - Game API probe завершился успешно.
-- Python helper `tools/extract_android_runtime_assembly.py`: `py_compile` прошёл; встроенный self-test прошёл (локальные ZIP-заголовки, DEFLATE, размер и CRC32 на синтетическом архиве).
-- `git diff --check` прошёл.
-- Linux пропустил Android-only проверки: private-storage FileOps, live Debris/Chunk NetFields graph, Chest NetFields restore callback.
-- FTM regression test воспроизводит три owners с 21/18 кандидатными sidecar-файлами и оставляет ровно три точных файла текущего сохранения.
+- Probe теперь проверяет NetFields именно двух фактических вложенных Chunk из `Debris.chunks`, а не отдельного искусственно созданного Chunk.
+- Linux по-прежнему пропускает Android-only live graph/callback и Chest restore callback проверки.
 
-Реальный `part_000` пока не извлекался в этой среде: helper готов и проверен на синтетическом ZIP, но проверка CRC настоящей DLL произойдёт при запуске на локальной копии архива. После source/test commit `6a49f683` менялись только tooling/workflow и документация; production QuickSave source не менялся.
+### Реальная runtime DLL
 
-Отчёт: `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
+Добавлен отдельный workflow: `.github/workflows/inspect-stardew-runtime.yml`.
+Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731255263
+Результат: **SUCCESS**.
+
+- Реальный `part_000` извлечён в CI; проверены ожидаемые размер и CRC32.
+- Декомпилированы точные `Debris.cs`, `Chunk.cs` и IL-код из Stardew Valley Android 1.6.15.3 Build 26177.
+- Runtime DLL SHA-256: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`.
+- Artifact: `stardew-runtime-debris-chunk-inspection`, доступен до 2027-01-01.
+
+Точный inventory NetFields/CLR и план безопасного Debris restore: `reports/DEBRIS_RUNTIME_AUDIT_20261225_RU.md`. Общий архивный отчёт: `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
+
+### Текущее ограничение
+
+Реальный runtime assembly теперь извлечён и изучен, но Android-only live graph/callback и NetFields read/write round-trip ещё не выполнены. Производственный Debris adapter, транзакция membership для `GameLocation.debris` и `toHover` rebinding пока не реализованы; Debris остаётся fail-closed. Успешный offline CI не является Android proof.
 
 ## Обязательные блокеры Android runtime
 
