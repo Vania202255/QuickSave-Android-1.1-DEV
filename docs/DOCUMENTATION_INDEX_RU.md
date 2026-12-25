@@ -4,6 +4,7 @@
 - ../CHATGPT_WORKFLOW_RU.md - полный регламент ChatGPT/OpenCode: источники истины, рабочий цикл, Git safety, уровни доказательств и handoff.
 - ../AGENTS.md - обязательные правила проекта.
 - ../.github/copilot-instructions.md - краткие инструкции coding agents.
+- CONNECTED_REPOSITORIES_RU.md - границы и назначение связанных GitHub-репозиториев.
 
 ## Начать работу
 - ../AGENTS.md - правила работы, ограничения Git и критерии доказательств.
