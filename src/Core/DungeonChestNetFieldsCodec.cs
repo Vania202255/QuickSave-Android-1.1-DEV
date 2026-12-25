@@ -375,6 +375,12 @@ internal static class DungeonChestNetFieldsCodec
                 && string.Equals(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture), "Item: preserve", StringComparison.Ordinal)
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            bool allowedPreservedParentTagInvalidation = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_5", StringComparison.Ordinal)
+                && node is NetString
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: preservedParentSheetIndex", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
             // Netcode.NetList uses these two callbacks to re-hook its backing NetArray and
             // forward element changes to its own collection events. They are required
             // collection bookkeeping, not gameplay callbacks.
@@ -399,6 +405,7 @@ internal static class DungeonChestNetFieldsCodec
                 && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
                 && !allowedBigCraftableCacheInvalidation && !allowedHeldObjectPresenceCache
                 && !allowedLightSourcePresenceCache && !allowedPreserveTagInvalidation
+                && !allowedPreservedParentTagInvalidation
                 && !allowedNetListArrayHook && !allowedNetListElementHook)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
