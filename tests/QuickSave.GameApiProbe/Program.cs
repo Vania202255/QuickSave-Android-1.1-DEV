@@ -18,8 +18,13 @@ var chest = new Chest();
 FieldInfo lidFrame = typeof(Chest).GetField("currentLidFrame", BindingFlags.Instance | BindingFlags.NonPublic)
     ?? throw new MissingFieldException(typeof(Chest).FullName, "currentLidFrame");
 lidFrame.SetValue(chest, chest.startingLidFrame.Value);
-FieldInfo itemsField = typeof(Chest).GetField("items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-    ?? throw new MissingFieldException(typeof(Chest).FullName, "items");
+FieldInfo? itemsField = typeof(Chest).GetField("items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+if (itemsField == null)
+{
+    Console.WriteLine("Chest fields: " + string.Join(", ", typeof(Chest).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(field => field.Name)));
+    Console.WriteLine("Chest properties: " + string.Join(", ", typeof(Chest).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(property => property.Name)));
+    throw new MissingFieldException(typeof(Chest).FullName, "items");
+}
 object itemList = itemsField.GetValue(chest) ?? throw new InvalidOperationException("Chest item list is null.");
 MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance | BindingFlags.Public)
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
