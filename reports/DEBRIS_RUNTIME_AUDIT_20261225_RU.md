@@ -79,7 +79,7 @@ Runtime DLL извлечена из сохранённого Android package par
 
 ### GameLocation.debris collection
 
-В точной runtime-сборке `GameLocation.debris` объявлен как `NetCollection<Debris>` и включён в `GameLocation.NetFields` под именем `debris`. Это не обычный `List<Debris>`: добавление/удаление должно проходить через штатный NetCollection API, чтобы сохранить parent/root wiring. GameLocation сам добавляет и удаляет Debris через `debris.Add`, `RemoveAt` и `RemoveWhere`; коллекция участвует в штатном NetFields graph location. Поэтому отдельный collection adapter обязан сохранять точные исходные ссылки и порядок, применять изменения через NetCollection, проверять membership и восстанавливать исходные ссылки при rollback. Точный внутренний контракт NetCollection/NetList проверяется отдельной runtime-декомпиляцией.
+В точной runtime-сборке `GameLocation.debris` объявлен как `Netcode.NetCollection<Debris>` (это подтверждено индексом типов самой runtime DLL) и включён в `GameLocation.NetFields` под именем `debris`. Это не обычный `List<Debris>`: добавление/удаление должно проходить через штатный NetCollection API, чтобы сохранить parent/root wiring. GameLocation сам добавляет и удаляет Debris через `debris.Add`, `RemoveAt` и `RemoveWhere`; коллекция участвует в штатном NetFields graph location. Поэтому отдельный collection adapter обязан сохранять точные исходные ссылки и порядок, применять изменения через NetCollection, проверять membership и восстанавливать исходные ссылки при rollback. Точный внутренний контракт NetCollection/NetList проверяется отдельной runtime-декомпиляцией.
 
 ### Порядок разрешения `toHover`
 
