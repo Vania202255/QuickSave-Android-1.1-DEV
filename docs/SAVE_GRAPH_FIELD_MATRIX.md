@@ -15,7 +15,7 @@ Sources of truth used for this matrix:
 |---:|---|---|---|
 | 1 | `player` | `Game1.player` | mapped |
 | 2 | `farmhands` | `Game1.netWorldState.Value.farmhandData.Values` | mapped |
-| 3 | `locations` | `DynamicLocationSnapshot.BuildSerializedLocations()` = `Game1.locations` + generated `MineShaft.activeMines` + generated `VolcanoDungeon.activeLevels` + generated current location (reference-deduplicated) | mapped in 1.4.1 |
+| 3 | `locations` | `DynamicLocationSnapshot.BuildVanillaSaveLocations()` (all ordinary `Game1.locations`, excluding generated MineShaft/VolcanoDungeon caches) + exactly the current generated player floor from `BuildLiveLocations()` (reference-deduplicated) | mapped in 1.4.1 |
 | 4 | `currentSeason` | `Game1.currentSeason` | mapped |
 | 5 | `samBandName` | `Game1.samBandName` | mapped |
 | 6 | `elliottBookName` | `Game1.elliottBookName` | mapped |
@@ -127,6 +127,8 @@ Not verified at runtime: whether `SaveSerializer.Serialize` completes on a live 
 The historical project's QS-08 finding (confirmed against 1.6.15.2 reference `SaveGame.getSaveEnumerator`) is that `obsolete_mailbox`, `countdownToWedding`, `obsolete_stats` and `junimoChest` are legacy placeholders not populated by the vanilla save initializer; current state lives in `player.mailbox`, `player.stats`, `weddingToday`/`weddingsToday` and `team.globalInventories["JunimoChests"]`. Writing stale values into them could overwrite modern state on load, so they are left as `null` and omitted by the serializer. T7 verifies the resulting save loads with mailbox, stats, Junimo chests and weddings intact.
 
 ## 4. Type-audit / preflight coverage (`SaveGraphInspector`)
+
+**Current implementation note:** the type audit and FTM-object extraction enumerate every ordinary registered world location plus building interiors, and add only the player's current generated floor. They do not enumerate or serialize other cached/generated dungeon floors. `SnapshotBuilder` separately uses `BuildVanillaSaveLocations()` for the vanilla XML graph.
 
 The generated XML serializer recognizes only a closed set of CLR types. A runtime object from another mod assembly in a serialized polymorphic slot would throw mid-serialization. `TypeAudit.cs` scans the slots below before any serialization and aborts (fail-closed, no commit) with `slot -> type [assembly]` findings. Trusted assemblies: `mscorlib`, `netstandard`, `System`, `StardewValley`, `StardewValley.GameData`, `MonoGame.Framework`, `xTile`, `BmFont`, `Lidgren.Network`, and `System.*`.
 
