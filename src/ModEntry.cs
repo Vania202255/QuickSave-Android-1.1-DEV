@@ -390,4 +390,5 @@ public sealed class ModEntry : Mod
         }
 
         return null;
-    }}
+    }
+}
