@@ -166,15 +166,51 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
     {
         if (netEvent == null)
             throw new NotSupportedException("Chest NetEvent metadata is unavailable.");
-        object? counter = DungeonReflection.ReadMember(netEvent, "Counter");
-        object? counterValue = counter == null ? null : DungeonReflection.ReadMember(counter, "Value");
-        FieldInfo? currentCountField = FindField(netEvent.GetType(), "currentCount");
+        object? counter = ReadMemberNormalized(netEvent, "counter");
+        object? counterValue = counter == null ? null : ReadMemberNormalized(counter, "value");
+        if (counterValue == null && counter is IConvertible)
+            counterValue = counter;
+        FieldInfo? currentCountField = FindFieldNormalized(netEvent.GetType(), "currentCount");
         if (counterValue == null || currentCountField == null)
             throw new NotSupportedException("Chest NetEvent pending-state metadata is unavailable.");
-        int currentCount = Convert.ToInt32(currentCountField.GetValue(netEvent),
+
+        long currentCount = Convert.ToInt64(currentCountField.GetValue(netEvent),
             System.Globalization.CultureInfo.InvariantCulture);
-        int value = Convert.ToInt32(counterValue, System.Globalization.CultureInfo.InvariantCulture);
+        long value = Convert.ToInt64(counterValue, System.Globalization.CultureInfo.InvariantCulture);
         return currentCount != value;
+    }
+
+    private static object? ReadMemberNormalized(object target, string name)
+    {
+        string normalized = name.TrimStart('_');
+        for (Type? current = target.GetType(); current != null; current = current.BaseType)
+        {
+            FieldInfo? field = current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .FirstOrDefault(candidate => string.Equals(candidate.Name.TrimStart('_'), normalized,
+                    StringComparison.OrdinalIgnoreCase));
+            if (field != null)
+                return field.GetValue(target);
+            PropertyInfo? property = current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .FirstOrDefault(candidate => string.Equals(candidate.Name.TrimStart('_'), normalized,
+                    StringComparison.OrdinalIgnoreCase));
+            if (property != null && property.GetIndexParameters().Length == 0)
+                return property.GetValue(target);
+        }
+        return null;
+    }
+
+    private static FieldInfo? FindFieldNormalized(Type type, string name)
+    {
+        string normalized = name.TrimStart('_');
+        for (Type? current = type; current != null; current = current.BaseType)
+        {
+            FieldInfo? field = current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .FirstOrDefault(candidate => string.Equals(candidate.Name.TrimStart('_'), normalized,
+                    StringComparison.OrdinalIgnoreCase));
+            if (field != null)
+                return field;
+        }
+        return null;
     }
 
     private static FieldInfo? FindField(Type type, string name)
