@@ -75,6 +75,10 @@ Runtime DLL извлечена из сохранённого Android package par
 
 Это подтверждает, что factory-safe restore должен сначала создать пустой точный vanilla Debris, проверить root schema, embedded type names и callbacks, затем прочитать полный NetFields payload. После этого CLR codec проверяет совпадение количества Chunk и восстанавливает обычные поля. Фактическая способность NetArray восстановить пустую коллекцию из полного payload всё ещё требует live Android round-trip.
 
+### GameLocation.debris collection
+
+В точной runtime-сборке `GameLocation.debris` объявлен как `NetCollection<Debris>` и включён в `GameLocation.NetFields` под именем `debris`. Это не обычный `List<Debris>`: добавление/удаление должно проходить через штатный NetCollection API, чтобы сохранить parent/root wiring. GameLocation сам добавляет и удаляет Debris через `debris.Add`, `RemoveAt` и `RemoveWhere`; коллекция участвует в штатном NetFields graph location. Поэтому отдельный collection adapter обязан сохранять точные исходные ссылки и порядок, применять изменения через NetCollection, проверять membership и восстанавливать исходные ссылки при rollback. Точный внутренний контракт NetCollection/NetList проверяется отдельной runtime-декомпиляцией.
+
 ### Порядок разрешения `toHover`
 
 Ссылка `toHover` должна разрешаться во время preflight по factory-generated character records **до** применения удаления умерших/исчезнувших Monster из `GameLocation.characters`. Тогда можно сохранить точную ссылку на объект, который factory создал, даже если membership plan позднее удалит его из коллекции: Debris продолжит удерживать сам объект. Prepared Debris restore должен сохранить эту уже разрешённую ссылку и назначить её после NetFields/CLR восстановления. Если target отсутствует в factory records и не является известным Farmer по multiplayer ID, preflight отклоняет поколение. Нельзя разрешать token повторным поиском после character-removal phase.
