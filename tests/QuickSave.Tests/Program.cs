@@ -126,6 +126,8 @@ internal static class Program
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
         Run("FTM discovery captures the FTM mod and two content-pack owners", TestFtmThreeOwnerDiscovery);
+        Run("FTM restore quarantines stale sidecars for newly installed owners", TestFtmNewOwnerSidecarQuarantined);
+        Run("FTM empty or missing manifests quarantine all current owner sidecars", TestFtmEmptyOrMissingManifestQuarantinesCurrentOwners);
         Run("FTM capture ignores temporary staging sidecars", TestFtmCaptureIgnoresTempStagingSidecars);
         Run("FTM restore filters legacy temporary staging sidecars", TestFtmLegacyTempSidecarsIgnoredOnRestore);
         Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
@@ -1222,6 +1224,96 @@ internal static class Program
         AssertEqual("live Grandpa's Farm mutation", File.ReadAllText(farmFile), "Grandpa's Farm rollback restores live bytes");
     }
 
+
+    private static void TestFtmNewOwnerSidecarQuarantined()
+    {
+        string dir = NewDir("ftm-new-owner-quarantine");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> savedOwners = FtmSidecarStore.FindFtmOwners(mods, false);
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, savedOwners, Slot + FtmSidecarStore.Suffix, false);
+        var store = new SlotStore(Path.Combine(dir, "saves"));
+        Assert(store.Commit(Slot, Build(Slot, "ftm-new-owner", "ftm-new-owner-tx", ftm: captured),
+            "ftm-new-owner-tx", "ftm-new-owner", false).Ok, "saved-owner generation commit");
+
+        string newOwner = Path.Combine(mods, "Packs", "NewPack");
+        string newData = Path.Combine(newOwner, "data");
+        Directory.CreateDirectory(newData);
+        File.WriteAllText(Path.Combine(newOwner, "manifest.json"),
+            "{\"Name\":\"New FTM pack\",\"UniqueID\":\"tester.New.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        string newOwnerSidecar = Path.Combine(newData, Slot + FtmSidecarStore.Suffix);
+        File.WriteAllText(newOwnerSidecar, "stale state from a different generation");
+        List<string> currentOwners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(savedOwners.Count + 1, currentOwners.Count, "newly installed FTM owner is discovered");
+
+        string ftmFile = Path.Combine(mods, "FarmTypeManager", "data", Slot + FtmSidecarStore.Suffix);
+        File.WriteAllText(ftmFile, "live FTM state");
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods,
+            Path.Combine(dir, "quarantine"), currentOwners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(savedOwners.Count, tx.RestoredCount, "only sidecars from saved owners are restored");
+        Assert(!File.Exists(newOwnerSidecar), "new owner's stale sidecar is removed from the live FTM data folder");
+        AssertEqual(1, tx.Quarantined.Count, "new owner's stale sidecar is quarantined");
+        Assert(File.Exists(tx.Quarantined[0].Quarantined), "quarantined new-owner sidecar is preserved");
+
+        FtmStateAssessment assessment = FtmStateVerifier.Assess(
+            enabled: true, modsRootAvailable: true, savedOwnerPaths: savedOwners,
+            savedOwnerCount: savedOwners.Count, expectedSidecarCount: tx.ExpectedCount,
+            currentOwnerPaths: currentOwners, restoredSidecarCount: tx.RestoredCount,
+            skippedSidecarCount: tx.Skipped.Count);
+        Assert(!assessment.IsComplete, "new owner still correctly marks this generation partial");
+        Assert(assessment.Reason.Contains("owner paths changed", StringComparison.Ordinal),
+            "owner mismatch remains visible after stale state is quarantined");
+
+        Assert(tx.Rollback(), "rollback restores new owner's quarantined sidecar");
+        AssertEqual("stale state from a different generation", File.ReadAllText(newOwnerSidecar),
+            "rollback restores the new owner's original sidecar bytes");
+        AssertEqual("live FTM state", File.ReadAllText(ftmFile),
+            "rollback restores saved owner's pre-restore live bytes");
+    }
+
+    private static void TestFtmEmptyOrMissingManifestQuarantinesCurrentOwners()
+    {
+        string dir = NewDir("ftm-empty-manifest-quarantine");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        string newOwner = Path.Combine(mods, "Packs", "NewPack");
+        string newData = Path.Combine(newOwner, "data");
+        Directory.CreateDirectory(newData);
+        File.WriteAllText(Path.Combine(newOwner, "manifest.json"),
+            "{\"Name\":\"New FTM pack\",\"UniqueID\":\"tester.New.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        List<string> currentOwners = FtmSidecarStore.FindFtmOwners(mods, false);
+        string generation = Path.Combine(dir, "generation");
+        Directory.CreateDirectory(generation);
+        FtmSidecarStore.WriteToGeneration(generation, new FtmSidecarSet(), false);
+
+        foreach (string owner in currentOwners)
+        {
+            string data = Path.Combine(FtmSidecarStore.ResolveOwnerDir(mods, owner), "data");
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(data, Slot + FtmSidecarStore.Suffix), "stale " + owner);
+        }
+
+        string quarantine = Path.Combine(dir, "quarantine-empty");
+        FtmRestoreTransaction emptyManifestTx = FtmSidecarStore.PrepareRestore(generation, mods, quarantine,
+            currentOwners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(0, emptyManifestTx.ExpectedCount, "empty manifest expects no restored sidecars");
+        AssertEqual(currentOwners.Count, emptyManifestTx.Quarantined.Count,
+            "empty manifest quarantines stale sidecars for every current owner");
+        foreach (string owner in currentOwners)
+            Assert(!File.Exists(Path.Combine(FtmSidecarStore.ResolveOwnerDir(mods, owner), "data", Slot + FtmSidecarStore.Suffix)),
+                "empty manifest leaves no stale sidecar for " + owner);
+        Assert(emptyManifestTx.Rollback(), "empty manifest rollback restores quarantined sidecars");
+
+        File.Delete(Path.Combine(generation, FtmSidecarStore.ManifestRelPath.Replace('/', Path.DirectorySeparatorChar)));
+        string missingManifestQuarantine = Path.Combine(dir, "quarantine-missing");
+        FtmRestoreTransaction missingManifestTx = FtmSidecarStore.PrepareRestore(generation, mods, missingManifestQuarantine,
+            currentOwners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(currentOwners.Count, missingManifestTx.Quarantined.Count,
+            "missing manifest also quarantines stale sidecars for every current owner");
+        Assert(missingManifestTx.Rollback(), "missing manifest rollback restores quarantined sidecars");
+    }
 
     private static void TestFtmCaptureIgnoresTempStagingSidecars()
     {
