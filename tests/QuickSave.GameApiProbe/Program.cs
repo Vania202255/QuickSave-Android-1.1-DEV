@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using StardewValley;
 using StardewValley.Objects;
 
@@ -24,6 +25,80 @@ MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance |
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
 addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
 
+static void DumpCallbackIl(MethodInfo method)
+{
+    byte[] il = method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
+    var opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(field => field.FieldType == typeof(OpCode))
+        .Select(field => (OpCode)field.GetValue(null)!)
+        .ToDictionary(opcode => opcode.Value);
+    Console.WriteLine("Callback IL: " + method.DeclaringType?.FullName + "." + method.Name);
+    int position = 0;
+    while (position < il.Length)
+    {
+        int instructionOffset = position;
+        short value = (short)il[position++];
+        if (value == unchecked((short)0xFE00))
+            value = (short)(0xFE00 | il[position++]);
+        OpCode opcode = opcodes[value];
+        string operand = string.Empty;
+        int operandSize = 0;
+        switch (opcode.OperandType)
+        {
+            case OperandType.InlineMethod:
+            case OperandType.InlineField:
+            case OperandType.InlineType:
+            case OperandType.InlineTok:
+            case OperandType.InlineSig:
+            case OperandType.InlineString:
+                int token = BitConverter.ToInt32(il, position);
+                operandSize = 4;
+                try
+                {
+                    if (opcode.OperandType == OperandType.InlineString)
+                        operand = method.Module.ResolveString(token);
+                    else
+                        operand = method.Module.ResolveMember(token,
+                            method.DeclaringType?.GetGenericArguments(),
+                            method.IsGenericMethod ? method.GetGenericArguments() : null)?.ToString() ?? token.ToString("X8");
+                }
+                catch { operand = token.ToString("X8"); }
+                break;
+            case OperandType.InlineI:
+            case OperandType.InlineBrTarget:
+            case OperandType.ShortInlineR:
+                operandSize = 4;
+                operand = BitConverter.ToInt32(il, position).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineI8:
+            case OperandType.InlineR:
+                operandSize = 8;
+                break;
+            case OperandType.ShortInlineI:
+            case OperandType.ShortInlineBrTarget:
+            case OperandType.ShortInlineVar:
+                operandSize = 1;
+                operand = il[position].ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineVar:
+                operandSize = 2;
+                operand = BitConverter.ToUInt16(il, position).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineSwitch:
+                int count = BitConverter.ToInt32(il, position);
+                operandSize = 4 + count * 4;
+                operand = "switch[" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
+                break;
+        }
+        if (opcode == OpCodes.Call || opcode == OpCodes.Callvirt || opcode == OpCodes.Newobj
+            || opcode == OpCodes.Ldstr || opcode == OpCodes.Ldfld || opcode == OpCodes.Stfld
+            || opcode == OpCodes.Ldsfld || opcode == OpCodes.Stsfld)
+            Console.WriteLine(instructionOffset.ToString("X4", System.Globalization.CultureInfo.InvariantCulture)
+                + " " + opcode.Name + " " + operand);
+        position += operandSize;
+    }
+}
+
 static void DumpMembers(object value, string label)
 {
     Console.WriteLine(label + " type: " + value.GetType().FullName);
@@ -38,6 +113,13 @@ static void DumpMembers(object value, string label)
 FieldInfo openEventField = typeof(Chest).GetField("openChestEvent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
 FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
 DumpMembers(openEventField.GetValue(chest)!, "openChestEvent");
+foreach (Type nested in typeof(Item).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+{
+    MethodInfo? callback = nested.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+        .FirstOrDefault(method => method.Name == "<initNetFields>b__56_1");
+    if (callback != null)
+        DumpCallbackIl(callback);
+}
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
 object? lockRequest = null;
