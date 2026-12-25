@@ -210,6 +210,13 @@ static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     Console.WriteLine("=== GENERATED FLOOR FACTORY ROUTER / LIFECYCLE REFERENCES ===");
+    FieldInfo lookupField = typeof(Game1).GetField("_locationLookup", BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingFieldException(typeof(Game1).FullName, "_locationLookup");
+    Require(lookupField.FieldType == typeof(Dictionary<string, GameLocation>),
+        "Game1._locationLookup runtime type changed; targeted cache invalidation must fail closed.");
+    Console.WriteLine("LOCATION_LOOKUP: " + lookupField.FieldType.FullName
+        + "; flushLocationLookup clears this dictionary; QuickSave must remove/restore only target floor entries.");
+
     foreach (MethodInfo method in typeof(Game1).GetMethods(flags)
         .Where(method => method.Name.Contains("LocationFromName", StringComparison.OrdinalIgnoreCase)
             || method.Name.Equals("flushLocationLookup", StringComparison.OrdinalIgnoreCase))
@@ -223,8 +230,8 @@ static void ProbeGeneratedFloorFactoryMethods()
         foreach (ConstructorInfo constructor in type.GetConstructors(flags).OrderBy(item => item.GetParameters().Length))
             Console.WriteLine("  CTOR " + constructor);
         string[] names = type == typeof(MineShaft)
-            ? new[] { "generateContents", "loadLevel", "chooseLevelType", "findLadder", "populateLevel" }
-            : new[] { "GenerateContents", "GenerateLevel" };
+            ? new[] { "GetMine", "generateContents", "loadLevel", "chooseLevelType", "findLadder", "populateLevel" }
+            : new[] { "GetLevel", "GenerateContents", "GenerateLevel" };
         foreach (MethodInfo method in type.GetMethods(flags | BindingFlags.DeclaredOnly)
             .Where(method => names.Contains(method.Name, StringComparer.Ordinal))
             .OrderBy(method => method.Name, StringComparer.Ordinal))
