@@ -4154,7 +4154,7 @@ internal static class Program
             CapturedUtc = "2026-12-25T00:00:00Z",
             Floors = new List<DungeonFloorDto>
             {
-                new DungeonFloorDto { Name = "UndergroundMine90", Kind = "mine", Level = 90 }
+                CreateTestDungeonFloor("UndergroundMine90", "mine", 90)
             }
         };
         legacyCharacterSchema.Validate();
