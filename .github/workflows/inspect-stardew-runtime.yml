@@ -59,6 +59,14 @@ jobs:
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Debris "$DLL" > "$OUT/Debris.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.il"
 
+          # These Netcode primitives define dynamic chunk membership, NetRef serialization,
+          # callback wiring, and the exact ReadFull/WriteFull behavior used by Debris.
+          "$ILSPY" --referencepath lib --type 'Netcode.NetObjectShrinkList`1' "$DLL" > "$OUT/NetObjectShrinkList.cs"
+          "$ILSPY" --referencepath lib --type Netcode.NetFarmerRef "$DLL" > "$OUT/NetFarmerRef.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetRefBase`2' "$DLL" > "$OUT/NetRefBase.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetFieldBase`2' "$DLL" > "$OUT/NetFieldBase.cs"
+          "$ILSPY" --referencepath lib --type Netcode.NetFields "$DLL" > "$OUT/NetFields.cs"
+
           {
             echo "Target: Stardew Valley Android runtime assembly"
             echo "Expected game version: 1.6.15.3 (Build 26177)"
@@ -66,7 +74,9 @@ jobs:
             sha256sum "$DLL"
             echo
             echo "Decompiled type files:"
-            wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/Debris.il" "$OUT/Chunk.il"
+            wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
+              "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
+              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs"
           } > "$OUT/INSPECTION.txt"
           cat "$OUT/INSPECTION.txt"
 
@@ -79,6 +89,11 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/Chunk.cs
             ${{ runner.temp }}/runtime-inspection/Debris.il
             ${{ runner.temp }}/runtime-inspection/Chunk.il
+            ${{ runner.temp }}/runtime-inspection/NetObjectShrinkList.cs
+            ${{ runner.temp }}/runtime-inspection/NetFarmerRef.cs
+            ${{ runner.temp }}/runtime-inspection/NetRefBase.cs
+            ${{ runner.temp }}/runtime-inspection/NetFieldBase.cs
+            ${{ runner.temp }}/runtime-inspection/NetFields.cs
             ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
           if-no-files-found: error
           retention-days: 7
