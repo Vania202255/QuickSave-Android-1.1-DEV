@@ -200,9 +200,11 @@ PropertyInfo netFieldsProperty = typeof(Chest).GetProperty("NetFields", BindingF
 var emptyChest = new Chest();
 lidFrame.SetValue(emptyChest, emptyChest.startingLidFrame.Value);
 Console.WriteLine("PROBE: before empty Chest schema");
-string emptySchema = Convert.ToString(computeSchema.Invoke(null,
-    new[] { netFieldsProperty.GetValue(emptyChest)! }),
+object?[] emptySchemaArgs = { netFieldsProperty.GetValue(emptyChest)!, null };
+string emptySchema = Convert.ToString(computeSchema.Invoke(null, emptySchemaArgs),
     System.Globalization.CultureInfo.InvariantCulture)!;
+Require(emptySchemaArgs[1] is HashSet<string>,
+    "Chest schema probe did not receive the allowed NetField type set.");
 Console.WriteLine("PROBE: after empty Chest schema");
 Require(Read(snapshot, "Schema") == emptySchema,
     "Chest NetFields schema depends on variable inventory contents.");
