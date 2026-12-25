@@ -9,38 +9,40 @@
 
 ## Последняя подтверждённая проверка кода и инструментов
 
-Текущий HEAD активной ветки: `387a35587b4b80b69b41d3b4ca65cab157514ca0`.
+Текущий HEAD активной ветки: `0ab24fd5a70f67027b426078044d0a177c5efbd0`.
 Защищённые ветки не менялись.
 
 ### Source/test CI
 
-Source/test commit с исправлением Game API probe: `1cb4a992c1f3081fef25207db6248152ff2ef29b`.
-Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731154305
+Последний source/test commit: `7998e1bd5d069f422e07e2850ebe8eea045c01d2`.
+Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731820432
 Результат: **SUCCESS**.
 
 - .NET SDK 9.0.321.
 - Build: 0 warnings, 0 errors.
-- Offline tests: `PASSED=115`, `FAILED=0`.
+- Offline tests: `PASSED=116`, `FAILED=0` (добавлен тест CLR Debris/Chunk codec).
 - Game API probe завершился успешно.
-- Probe теперь проверяет NetFields именно двух фактических вложенных Chunk из `Debris.chunks`, а не отдельного искусственно созданного Chunk.
-- Linux по-прежнему пропускает Android-only live graph/callback и Chest restore callback проверки.
+- Probe проверяет NetFields фактических вложенных Chunk из `Debris.chunks`, а не отдельного искусственного Chunk.
+- Linux пропускает Android-only live graph/callback, NetFields read/write и Chest restore callback проверки.
 
 ### Реальная runtime DLL
 
-Добавлен отдельный workflow: `.github/workflows/inspect-stardew-runtime.yml`.
-Run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731255263
-Результат: **SUCCESS**.
-
-- Реальный `part_000` извлечён в CI; проверены ожидаемые размер и CRC32.
+Workflow: `.github/workflows/inspect-stardew-runtime.yml`.
+Первый run: https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731255263 — **SUCCESS**.
+- Реальный `part_000` извлечён; проверены ожидаемые размер и CRC32.
 - Декомпилированы точные `Debris.cs`, `Chunk.cs` и IL-код из Stardew Valley Android 1.6.15.3 Build 26177.
 - Runtime DLL SHA-256: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`.
-- Artifact: `stardew-runtime-debris-chunk-inspection`, доступен до 2027-01-01.
+- Artifact: `stardew-runtime-debris-chunk-inspection`.
 
-Точный inventory NetFields/CLR и план безопасного Debris restore: `reports/DEBRIS_RUNTIME_AUDIT_20261225_RU.md`. Общий архивный отчёт: `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
+Повторный workflow run `51731971283` расширен на Netcode primitives (`NetObjectShrinkList`, `NetFarmerRef`, `NetRefBase`, `NetFieldBase`, `NetFields`) и ещё выполняется.
 
-### Текущее ограничение
+### Debris implementation progress
 
-Реальный runtime assembly теперь извлечён и изучен, но Android-only live graph/callback и NetFields read/write round-trip ещё не выполнены. Производственный Debris adapter, транзакция membership для `GameLocation.debris` и `toHover` rebinding пока не реализованы; Debris остаётся fail-closed. Успешный offline CI не является Android proof.
+- Добавлен `src/Core/DungeonDebrisClrStateCodec.cs`: отдельный версионированный DTO для CLR-полей Debris и каждого Chunk, JSON validation, точное совпадение количества Chunk и guarded `toHover` reference resolution.
+- Codec проверен offline тестами, но пока не интегрирован в `DungeonStateCapture` и production restore.
+- NetFields codec, membership transaction для `GameLocation.debris` и production `toHover` resolver ещё не реализованы. Debris остаётся fail-closed.
+
+Отчёты: `reports/DEBRIS_RUNTIME_AUDIT_20261225_RU.md` и `reports/ARCHIVE_FORENSICS_20261225_RU.md`.
 
 ## Обязательные блокеры Android runtime
 
