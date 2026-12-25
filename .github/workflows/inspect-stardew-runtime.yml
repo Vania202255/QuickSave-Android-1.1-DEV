@@ -38,6 +38,39 @@ jobs:
           mkdir -p "$RUNNER_TEMP/runtime-inspection"
           python3 tools/extract_android_runtime_assembly.py \
             --output "$RUNNER_TEMP/runtime-inspection/StardewValley.dll"
+      - name: Inspect packaged Android runtime core library for System.Random layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import pathlib
+          import shutil
+          import zipfile
+
+          package = pathlib.Path("reference/android-runtime-package-parts/abc.smapi.gameloader.part_000")
+          out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "runtime-inspection"
+          report = out / "SystemRandomRuntimeReport.txt"
+          core_out = out / "RuntimeCoreLib.dll"
+          report.write_text("Android runtime core-library inspection\n", encoding="utf-8")
+          if not package.exists():
+              report.write_text(report.read_text(encoding="utf-8") + "PACKAGE_PART_NOT_FOUND\n", encoding="utf-8")
+          else:
+              try:
+                  with zipfile.ZipFile(package) as archive:
+                      names = archive.namelist()
+                      candidates = [name for name in names if name.lower().endswith(("/mscorlib.dll", "/system.private.corelib.dll")) or name.lower() in ("mscorlib.dll", "system.private.corelib.dll")]
+                      report.write_text(report.read_text(encoding="utf-8") + "Candidates:\n" + ("\n".join(candidates) if candidates else "NONE") + "\n", encoding="utf-8")
+                      if candidates:
+                          selected = sorted(candidates, key=lambda name: (0 if name.lower().endswith("/mscorlib.dll") or name.lower() == "mscorlib.dll" else 1, len(name)))[0]
+                          with archive.open(selected) as source, core_out.open("wb") as target:
+                              shutil.copyfileobj(source, target)
+                          digest = hashlib.sha256(core_out.read_bytes()).hexdigest()
+                          report.write_text(report.read_text(encoding="utf-8") + f"Selected: {selected}\nSize: {core_out.stat().st_size}\nSHA256: {digest}\n", encoding="utf-8")
+              except zipfile.BadZipFile:
+                  report.write_text(report.read_text(encoding="utf-8") + "PACKAGE_PART_IS_NOT_A_ZIP\n", encoding="utf-8")
+          PY
 
       - name: Install ILSpy command-line decompiler
         shell: bash
@@ -62,10 +95,29 @@ jobs:
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.GreenSlime "$DLL" > "$OUT/GreenSlime.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.RockCrab "$DLL" > "$OUT/RockCrab.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.ShadowBrute "$DLL" > "$OUT/ShadowBrute.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.NPC "$DLL" > "$OUT/NPC.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Network.NetLocationRef "$DLL" > "$OUT/NetLocationRef.cs"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Character "$DLL" > "$OUT/Character.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.NPC "$DLL" > "$OUT/NPC.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Network.NetLocationRef "$DLL" > "$OUT/NetLocationRef.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Monsters.Monster "$DLL" > "$OUT/Monster.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Monsters.GreenSlime "$DLL" > "$OUT/GreenSlime.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Monsters.RockCrab "$DLL" > "$OUT/RockCrab.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Monsters.ShadowBrute "$DLL" > "$OUT/ShadowBrute.il"
+
+          # Decompile the core library only to extract type/field metadata; do not upload the assembly or method bodies.
+          if [ -f "$OUT/RuntimeCoreLib.dll" ]; then
+            if "$ILSPY" --referencepath lib --type System.Random "$OUT/RuntimeCoreLib.dll" > "$OUT/SystemRandom.full.tmp" 2> "$OUT/SystemRandom.ilspy.err"; then
+              grep -E '(^[[:space:]]*(public|private|protected|internal).*(SeedArray|inextp?|_impl|_s[0-3])[[:space:];{]|class .*Random)' "$OUT/SystemRandom.full.tmp" > "$OUT/SystemRandomMetadata.txt" || true
+            else
+              printf 'SYSTEM_RANDOM_DECOMPILATION_FAILED\n' > "$OUT/SystemRandomMetadata.txt"
+            fi
+            rm -f "$OUT/SystemRandom.full.tmp"
+          else
+            printf 'ANDROID_RUNTIME_CORELIB_NOT_FOUND_IN_PACKAGE_PART\n' > "$OUT/SystemRandomMetadata.txt"
+          fi
 
           # Debris/Chunk and Netcode graph details: collection identity, callbacks and ReadFull/WriteFull.
           "$ILSPY" --referencepath lib --type StardewValley.Debris "$DLL" > "$OUT/Debris.cs"
@@ -99,8 +151,10 @@ jobs:
             echo
             echo "Decompiled type files:"
             wc -l "$OUT/MineShaft.cs" "$OUT/VolcanoDungeon.cs" "$OUT/Character.cs" "$OUT/Monster.cs" \
-              "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" \
-              "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/Monster.il" \
+              "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" \
+              "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
+              "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" \
+              "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" \
               "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
               "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" \
@@ -122,6 +176,15 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/GreenSlime.cs
             ${{ runner.temp }}/runtime-inspection/RockCrab.cs
             ${{ runner.temp }}/runtime-inspection/ShadowBrute.cs
+            ${{ runner.temp }}/runtime-inspection/NPC.cs
+            ${{ runner.temp }}/runtime-inspection/NetLocationRef.cs
+            ${{ runner.temp }}/runtime-inspection/NPC.il
+            ${{ runner.temp }}/runtime-inspection/NetLocationRef.il
+            ${{ runner.temp }}/runtime-inspection/GreenSlime.il
+            ${{ runner.temp }}/runtime-inspection/RockCrab.il
+            ${{ runner.temp }}/runtime-inspection/ShadowBrute.il
+            ${{ runner.temp }}/runtime-inspection/SystemRandomRuntimeReport.txt
+            ${{ runner.temp }}/runtime-inspection/SystemRandomMetadata.txt
             ${{ runner.temp }}/runtime-inspection/MineShaft.il
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.il
             ${{ runner.temp }}/runtime-inspection/Character.il
