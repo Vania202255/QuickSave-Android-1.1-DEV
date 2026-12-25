@@ -86,7 +86,7 @@ internal static class FtmSidecarStore
         string manifestPath = Path.Combine(directory, "manifest.json");
         if (File.Exists(manifestPath))
         {
-            string? owner = ClassifyModDirectory(modsRoot, directory, manifestPath);
+            string? owner = ClassifyModDirectory(modsRoot, directory, manifestPath, diagnostics);
             if (owner != null)
             {
                 owners.Add(owner);
@@ -130,14 +130,17 @@ internal static class FtmSidecarStore
         }
     }
 
-    private static string? ClassifyModDirectory(string modsRoot, string directory, string manifestPath)
+    private static string? ClassifyModDirectory(string modsRoot, string directory, string manifestPath, bool diagnostics)
     {
         try
         {
             using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath, Encoding.UTF8));
             JsonElement root = manifest.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
+            {
+                ModLog.Debug(diagnostics, "FTM manifest ignored (root is not a JSON object): " + manifestPath);
                 return null;
+            }
 
             // Only the manifest's own UniqueID and its direct ContentPackFor target
             // identify an FTM owner. A dependency or arbitrary nested JSON property
@@ -157,7 +160,20 @@ internal static class FtmSidecarStore
             }
 
             if (!isFtmItself && !isFtmContentPack)
+            {
+                string uniqueIdValue = root.TryGetProperty("UniqueID", out JsonElement ownId) && ownId.ValueKind == JsonValueKind.String
+                    ? ownId.GetString() ?? "<empty>"
+                    : "<missing-or-invalid>";
+                string contentPackTarget = root.TryGetProperty("ContentPackFor", out JsonElement packFor)
+                    && packFor.ValueKind == JsonValueKind.Object
+                    && packFor.TryGetProperty("UniqueID", out JsonElement packId)
+                    && packId.ValueKind == JsonValueKind.String
+                    ? packId.GetString() ?? "<empty>"
+                    : "<missing-or-invalid>";
+                ModLog.Debug(diagnostics, "FTM manifest ignored (not an FTM owner): " + manifestPath
+                    + " [UniqueID=" + uniqueIdValue + ", ContentPackFor.UniqueID=" + contentPackTarget + "]");
                 return null;
+            }
 
             string relative = Path.GetRelativePath(modsRoot, directory);
             if (relative == ".")
@@ -169,9 +185,13 @@ internal static class FtmSidecarStore
 
             return manifestRelative;
         }
-        catch
+        catch (Exception ex)
         {
-            // A malformed or unreadable manifest cannot establish ownership.
+            // A malformed or unreadable manifest cannot establish ownership. Keep the
+            // scan fail-closed, but preserve the exact failure in diagnostics so an
+            // inaccessible root is not indistinguishable from a valid non-owner tree.
+            ModLog.Debug(diagnostics, "FTM manifest could not be classified: " + manifestPath
+                + " (" + ex.GetType().Name + ": " + ex.Message + ")");
             return null;
         }
     }
