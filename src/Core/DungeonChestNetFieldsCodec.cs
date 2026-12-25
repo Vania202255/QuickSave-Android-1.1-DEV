@@ -9,7 +9,7 @@ using StardewValley.Objects;
 
 namespace QuickSave.Core;
 
-internal sealed class DungeonNetFieldsSnapshot
+internal sealed class DungeonChestNetFieldsSnapshot
 {
     public DungeonNetFieldsSnapshot(string schema, string payload, string sha256)
     {
@@ -30,9 +30,7 @@ internal sealed class DungeonNetFieldsSnapshot
 /// </summary>
 internal static class DungeonChestNetFieldsCodec
 {
-    private static readonly string[] AllowedFieldChangeHandlers = Array.Empty<string>();
-
-    public static DungeonNetFieldsSnapshot Capture(Chest chest)
+        public static DungeonNetFieldsSnapshot Capture(Chest chest)
     {
         if (chest == null) throw new ArgumentNullException(nameof(chest));
         if (chest.GetType().Assembly != typeof(Chest).Assembly)
@@ -63,7 +61,7 @@ internal static class DungeonChestNetFieldsCodec
         if (chest.GetType().Assembly != typeof(Chest).Assembly
             || !string.Equals(saved.Collection, "objects", StringComparison.Ordinal)
             || !string.Equals(saved.TypeId, chest.GetType().AssemblyQualifiedName, StringComparison.Ordinal))
-            throw new NotSupportedException("Chest NetFields restore requires the exact vanilla runtime type and characters collection.");
+            throw new NotSupportedException("Chest NetFields restore requires the exact vanilla runtime type and objects collection.");
 
         byte[] bytes = DungeonNetFieldsPayloadContract.Validate(
             saved.NetworkStateFormat, saved.NetworkStateSchema,
