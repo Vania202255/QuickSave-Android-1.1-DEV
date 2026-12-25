@@ -1,0 +1,200 @@
+2026-12-19T21:04:16.733Z [INFO] File logging enabled: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/logs/QuickSave.log
+2026-12-19T21:04:16.735Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:04:16.739Z [INFO] Startup recovery completed (changed=False).
+2026-12-19T21:05:38.917Z [INFO] [save-20261219T210538914Z-1] save requested (source=SMAPI Android QuickSave button)
+2026-12-19T21:05:38.920Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-19T21:05:38.921Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:05:38.925Z [ERROR] [save-20261219T210538914Z-1] SAVE FAILED: computed slot name is not usable: 'Иваньки_434910128' | System.InvalidOperationException: computed slot name is not usable: 'Иваньки_434910128'
+   at QuickSave.Core.SaveService.ResolveSlot()
+   at QuickSave.Core.SaveService.TryManualSave(String source)
+2026-12-19T21:05:38.927Z [INFO] notify [button.save.failed]: Быстрое сохранение не удалось: computed slot name is not usable: 'Иваньки_434910128'
+2026-12-19T21:05:38.927Z [INFO] [save-20261219T210538914Z-1] save attempt finished in 10 ms.
+2026-12-19T21:05:49.958Z [INFO] [save-20261219T210549958Z-2] save requested (source=SMAPI Android QuickSave button)
+2026-12-19T21:05:49.959Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-19T21:05:49.959Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:05:49.959Z [ERROR] [save-20261219T210549958Z-2] SAVE FAILED: computed slot name is not usable: 'Иваньки_434910128' | System.InvalidOperationException: computed slot name is not usable: 'Иваньки_434910128'
+   at QuickSave.Core.SaveService.ResolveSlot()
+   at QuickSave.Core.SaveService.TryManualSave(String source)
+2026-12-19T21:05:49.960Z [INFO] notify [button.save.failed]: Быстрое сохранение не удалось: computed slot name is not usable: 'Иваньки_434910128'
+2026-12-19T21:05:49.960Z [INFO] [save-20261219T210549958Z-2] save attempt finished in 1 ms.
+2026-12-19T21:29:33.505Z [INFO] File logging enabled: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/logs/QuickSave.log
+2026-12-19T21:29:33.511Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:29:33.515Z [INFO] Startup recovery completed (changed=False).
+2026-12-19T21:31:02.203Z [INFO] [save-20261219T213102200Z-1] save requested (source=SMAPI Android QuickSave button)
+2026-12-19T21:31:02.209Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-19T21:31:02.209Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:31:02.215Z [INFO] FTM owner detected: .
+2026-12-19T21:31:02.216Z [INFO] [save-20261219T213102200Z-1] slot=QuickSave_434910128, modsRoot=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Mods, FTM owners=[.]
+2026-12-19T21:31:02.216Z [INFO] [save-20261219T213102200Z-1] API subscribers: saving=1, saved=1, loading=0, loaded=0
+2026-12-19T21:31:02.401Z [INFO] [save-20261219T213102200Z-1] SavingEvent raised (handlers=1, failures=0).
+2026-12-19T21:31:02.410Z [INFO] [save-20261219T213102200Z-1] temporarily extracted 0 Farm Type Manager object(s).
+2026-12-19T21:31:02.503Z [INFO] Type audit: checked 13103 object(s), findings: 0.
+2026-12-19T21:31:04.432Z [INFO] [save-20261219T213102200Z-1] snapshot serialized: data=9643345 bytes (42722971d5e0cabc9b272c42bda3b4dbd032c7baf67370ffbd47f7696a118134), info=232118 bytes (f79b0158dd740a2f21a8476d7c38575b7eb3f33ba5b967b5fdba3cb817593e7a).
+2026-12-19T21:31:04.437Z [INFO] [save-20261219T213102200Z-1] FTM sidecars captured for snapshot: 0 file(s).
+2026-12-19T21:31:04.438Z [WARN] [save-20261219T213102200Z-1] FTM owners were discovered but no QuickSave sidecar files were captured; verify FTM wrote its _QuickSave_SaveData.save files and the sidecar pattern is supported.
+2026-12-19T21:31:04.706Z [INFO] [save-20261219T213102200Z-1] SavedEvent raised (handlers=1, failures=0).
+2026-12-19T21:31:04.731Z [INFO] [save-20261219T213102200Z-1] committing generation to slot 'QuickSave_434910128' (tx=save-70dc9b53de2b4da2, nonce=de5e3268279e4f25943678911e14c083).
+2026-12-19T21:31:05.203Z [INFO] Commit plan for 'QuickSave_434910128': action=none, oldValid=False, stashPrev=False, nonce=de5e3268279e4f25943678911e14c083
+2026-12-19T21:31:06.327Z [INFO] [save-20261219T213102200Z-1] SAVE OK slot='QuickSave_434910128' action=none nonce=de5e3268279e4f25943678911e14c083 dataSha256=42722971d5e0cabc9b272c42bda3b4dbd032c7baf67370ffbd47f7696a118134 infoSha256=f79b0158dd740a2f21a8476d7c38575b7eb3f33ba5b967b5fdba3cb817593e7a ftmFiles=0 durationMs=4123
+2026-12-19T21:31:06.328Z [INFO] notify [button.save.done]: Быстрое сохранение создано: Иваньки
+2026-12-19T21:31:06.329Z [INFO] [save-20261219T213102200Z-1] save attempt finished in 4126 ms.
+2026-12-19T21:31:16.984Z [INFO] [load-20261219T213116984Z-2] load requested (source=SMAPI Android QuickLoad button)
+2026-12-19T21:31:16.984Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:31:17.344Z [INFO] [load-20261219T213116984Z-2] selected active generation for slot 'QuickSave_434910128' (Иваньки (Сэм, summer 12, Y3), nonce=de5e3268279e4f25943678911e14c083, dir=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/active/QuickSave_434910128).
+2026-12-19T21:31:17.344Z [INFO] notify [notify.loading]: Загрузка быстрого сохранения...
+2026-12-19T21:31:17.344Z [INFO] [load-20261219T213116984Z-2] load scheduled for the next UpdateTicked.
+2026-12-19T21:31:17.351Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:31:17.356Z [INFO] [load-20261219T213116984Z-2] FTM sidecars prepared for load: restored=0, quarantinedStale=0, skipped=0.
+2026-12-19T21:31:17.357Z [INFO] [load-20261219T213116984Z-2] LoadingEvent raised (handlers=0, failures=0).
+2026-12-19T21:31:17.370Z [INFO] [load-20261219T213116984Z-2] load staging prepared: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T21:31:17.370Z [INFO] [load-20261219T213116984Z-2] calling SaveGame.Load('QuickSaveAndroidLoadTemp', emergency=false, backup=false) via staged folder '/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp' (originalSaveName='Иваньки').
+2026-12-19T21:31:17.373Z [INFO] [load-20261219T213116984Z-2] SaveGame.Load returned: gameMode=6, currentLoader=set.
+2026-12-19T21:31:17.374Z [INFO] [load-20261219T213116984Z-2] loading state observed: gameMode=6, currentLoader=set
+2026-12-19T21:31:30.252Z [INFO] [load-20261219T213116984Z-2] SaveLoaded observed (gameMode=3, worldReady=True).
+2026-12-19T21:31:30.263Z [INFO] [load-20261219T213116984Z-2] DayStarted observed while IsLoading=True (gameMode=3).
+2026-12-19T21:31:31.165Z [INFO] [load-20261219T213116984Z-2] LOAD OK slot='QuickSave_434910128' generation=active nonce=de5e3268279e4f25943678911e14c083 durationMs=13812 LoadedEvent(handlers=0, failures=0).
+2026-12-19T21:31:31.165Z [INFO] notify [button.load.done]: Быстрое сохранение загружено: Иваньки
+2026-12-19T21:31:31.166Z [INFO] [load-20261219T213116984Z-2] after load completed: restored original save name ('QuickSaveAndroidLoadTemp' -> 'Иваньки').
+2026-12-19T21:31:31.172Z [INFO] [load-20261219T213116984Z-2] load staging cleaned up (load completed): /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T21:31:31.172Z [INFO] [load-20261219T213116984Z-2] load attempt finished.
+2026-12-19T21:31:50.022Z [INFO] [save-20261219T213150022Z-3] save requested (source=SMAPI Android QuickSave button)
+2026-12-19T21:31:50.023Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-19T21:31:50.023Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:31:50.023Z [INFO] FTM owner detected: .
+2026-12-19T21:31:50.024Z [INFO] [save-20261219T213150022Z-3] slot=QuickSave_434910128, modsRoot=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Mods, FTM owners=[.]
+2026-12-19T21:31:50.024Z [INFO] [save-20261219T213150022Z-3] API subscribers: saving=1, saved=1, loading=0, loaded=0
+2026-12-19T21:31:50.026Z [INFO] [save-20261219T213150022Z-3] SavingEvent raised (handlers=1, failures=0).
+2026-12-19T21:31:50.042Z [INFO] [save-20261219T213150022Z-3] temporarily extracted 0 Farm Type Manager object(s).
+2026-12-19T21:31:50.131Z [INFO] Type audit: checked 13103 object(s), findings: 0.
+2026-12-19T21:31:51.587Z [INFO] [save-20261219T213150022Z-3] snapshot serialized: data=9643587 bytes (a37247ef69841e29a0fea4f88593279ef26698e566f8634049fb9084d558028a), info=232113 bytes (91c531d026feafd275b309bc57631070200c32c000cfa0bd558dbe288bf795ad).
+2026-12-19T21:31:51.588Z [INFO] [save-20261219T213150022Z-3] FTM sidecars captured for snapshot: 0 file(s).
+2026-12-19T21:31:51.588Z [WARN] [save-20261219T213150022Z-3] FTM owners were discovered but no QuickSave sidecar files were captured; verify FTM wrote its _QuickSave_SaveData.save files and the sidecar pattern is supported.
+2026-12-19T21:31:51.589Z [INFO] [save-20261219T213150022Z-3] SavedEvent raised (handlers=1, failures=0).
+2026-12-19T21:31:51.605Z [INFO] [save-20261219T213150022Z-3] committing generation to slot 'QuickSave_434910128' (tx=save-32cfdf1655a14ea4, nonce=bd19944371414ecfa64d53674dc1a5da).
+2026-12-19T21:31:52.406Z [INFO] Commit plan for 'QuickSave_434910128': action=rotate, oldValid=True, stashPrev=False, nonce=bd19944371414ecfa64d53674dc1a5da
+2026-12-19T21:31:53.893Z [INFO] [save-20261219T213150022Z-3] SAVE OK slot='QuickSave_434910128' action=rotate nonce=bd19944371414ecfa64d53674dc1a5da dataSha256=a37247ef69841e29a0fea4f88593279ef26698e566f8634049fb9084d558028a infoSha256=91c531d026feafd275b309bc57631070200c32c000cfa0bd558dbe288bf795ad ftmFiles=0 durationMs=3871
+2026-12-19T21:31:53.894Z [INFO] notify [button.save.done]: Быстрое сохранение создано: Иваньки
+2026-12-19T21:31:53.895Z [INFO] [save-20261219T213150022Z-3] save attempt finished in 3872 ms.
+2026-12-19T21:32:03.685Z [INFO] [load-20261219T213203685Z-4] load requested (source=SMAPI Android QuickLoad button)
+2026-12-19T21:32:03.688Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:32:04.055Z [INFO] [load-20261219T213203685Z-4] selected active generation for slot 'QuickSave_434910128' (Иваньки (Сэм, summer 12, Y3), nonce=bd19944371414ecfa64d53674dc1a5da, dir=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/active/QuickSave_434910128).
+2026-12-19T21:32:04.056Z [INFO] notify [notify.loading]: Загрузка быстрого сохранения...
+2026-12-19T21:32:04.056Z [INFO] [load-20261219T213203685Z-4] load scheduled for the next UpdateTicked.
+2026-12-19T21:32:04.059Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T21:32:04.060Z [INFO] [load-20261219T213203685Z-4] FTM sidecars prepared for load: restored=0, quarantinedStale=0, skipped=0.
+2026-12-19T21:32:04.060Z [INFO] [load-20261219T213203685Z-4] LoadingEvent raised (handlers=0, failures=0).
+2026-12-19T21:32:04.069Z [INFO] [load-20261219T213203685Z-4] load staging prepared: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T21:32:04.070Z [INFO] [load-20261219T213203685Z-4] calling SaveGame.Load('QuickSaveAndroidLoadTemp', emergency=false, backup=false) via staged folder '/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp' (originalSaveName='Иваньки').
+2026-12-19T21:32:04.073Z [INFO] [load-20261219T213203685Z-4] SaveGame.Load returned: gameMode=6, currentLoader=set.
+2026-12-19T21:32:04.073Z [INFO] [load-20261219T213203685Z-4] loading state observed: gameMode=6, currentLoader=set
+2026-12-19T21:32:18.137Z [INFO] [load-20261219T213203685Z-4] SaveLoaded observed (gameMode=3, worldReady=True).
+2026-12-19T21:32:18.149Z [INFO] [load-20261219T213203685Z-4] DayStarted observed while IsLoading=True (gameMode=3).
+2026-12-19T21:32:19.783Z [INFO] [load-20261219T213203685Z-4] LOAD OK slot='QuickSave_434910128' generation=active nonce=bd19944371414ecfa64d53674dc1a5da durationMs=15724 LoadedEvent(handlers=0, failures=0).
+2026-12-19T21:32:19.784Z [INFO] notify [button.load.done]: Быстрое сохранение загружено: Иваньки
+2026-12-19T21:32:19.784Z [INFO] [load-20261219T213203685Z-4] after load completed: restored original save name ('QuickSaveAndroidLoadTemp' -> 'Иваньки').
+2026-12-19T21:32:19.788Z [INFO] [load-20261219T213203685Z-4] load staging cleaned up (load completed): /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T21:32:19.788Z [INFO] [load-20261219T213203685Z-4] load attempt finished.
+2026-12-19T22:59:55.735Z [INFO] File logging enabled: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/logs/QuickSave.log
+2026-12-19T22:59:55.742Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T22:59:55.752Z [INFO] Startup recovery completed (changed=False).
+2026-12-19T23:01:13.757Z [INFO] [save-20261219T230113754Z-1] save requested (source=SMAPI Android QuickSave button)
+2026-12-19T23:01:13.761Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-19T23:01:13.762Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T23:01:13.768Z [INFO] FTM owner detected: .
+2026-12-19T23:01:13.768Z [INFO] [save-20261219T230113754Z-1] slot=QuickSave_434910128, modsRoot=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Mods, FTM owners=[.]
+2026-12-19T23:01:13.769Z [INFO] [save-20261219T230113754Z-1] API subscribers: saving=1, saved=1, loading=0, loaded=0
+2026-12-19T23:01:13.960Z [INFO] [save-20261219T230113754Z-1] SavingEvent raised (handlers=1, failures=0).
+2026-12-19T23:01:13.970Z [INFO] [save-20261219T230113754Z-1] temporarily extracted 0 Farm Type Manager object(s).
+2026-12-19T23:01:14.067Z [INFO] Type audit: checked 13090 object(s), findings: 0.
+2026-12-19T23:01:15.940Z [INFO] [save-20261219T230113754Z-1] snapshot serialized: data=9624992 bytes (f90f4a8214125e5dfc9ec75502fef22b994bc4d88136184a8c8b9d7ca2035524), info=232118 bytes (dc6ecff011e3e89188ec496b98223ac71d57ed15753dc24e2293e196c6567243).
+2026-12-19T23:01:15.944Z [INFO] [save-20261219T230113754Z-1] FTM sidecars captured for snapshot: 0 file(s).
+2026-12-19T23:01:15.945Z [WARN] [save-20261219T230113754Z-1] FTM owners were discovered but no QuickSave sidecar files were captured; verify FTM wrote its _QuickSave_SaveData.save files and the sidecar pattern is supported.
+2026-12-19T23:01:16.218Z [INFO] [save-20261219T230113754Z-1] SavedEvent raised (handlers=1, failures=0).
+2026-12-19T23:01:16.246Z [INFO] [save-20261219T230113754Z-1] committing generation to slot 'QuickSave_434910128' (tx=save-dbdda4e4a70540b5, nonce=655bb656f1a3403a8f14f871399f3496).
+2026-12-19T23:01:17.119Z [INFO] Commit plan for 'QuickSave_434910128': action=rotate, oldValid=True, stashPrev=True, nonce=655bb656f1a3403a8f14f871399f3496
+2026-12-19T23:01:18.631Z [INFO] [save-20261219T230113754Z-1] SAVE OK slot='QuickSave_434910128' action=rotate nonce=655bb656f1a3403a8f14f871399f3496 dataSha256=f90f4a8214125e5dfc9ec75502fef22b994bc4d88136184a8c8b9d7ca2035524 infoSha256=dc6ecff011e3e89188ec496b98223ac71d57ed15753dc24e2293e196c6567243 ftmFiles=0 durationMs=4874
+2026-12-19T23:01:18.633Z [INFO] notify [button.save.done]: Быстрое сохранение создано: Иваньки
+2026-12-19T23:01:18.634Z [INFO] [save-20261219T230113754Z-1] save attempt finished in 4877 ms.
+2026-12-19T23:01:28.048Z [INFO] [load-20261219T230128048Z-2] load requested (source=SMAPI Android QuickLoad button)
+2026-12-19T23:01:28.049Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T23:01:28.413Z [INFO] [load-20261219T230128048Z-2] selected active generation for slot 'QuickSave_434910128' (Иваньки (Сэм, summer 12, Y3), nonce=655bb656f1a3403a8f14f871399f3496, dir=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/active/QuickSave_434910128).
+2026-12-19T23:01:28.413Z [INFO] notify [notify.loading]: Загрузка быстрого сохранения...
+2026-12-19T23:01:28.413Z [INFO] [load-20261219T230128048Z-2] load scheduled for the next UpdateTicked.
+2026-12-19T23:01:28.420Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-19T23:01:28.424Z [INFO] [load-20261219T230128048Z-2] FTM sidecars prepared for load: restored=0, quarantinedStale=0, skipped=0.
+2026-12-19T23:01:28.425Z [INFO] [load-20261219T230128048Z-2] LoadingEvent raised (handlers=0, failures=0).
+2026-12-19T23:01:28.444Z [INFO] [load-20261219T230128048Z-2] load staging prepared: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T23:01:28.444Z [INFO] [load-20261219T230128048Z-2] calling SaveGame.Load('QuickSaveAndroidLoadTemp', emergency=false, backup=false) via staged folder '/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp' (originalSaveName='Иваньки').
+2026-12-19T23:01:28.451Z [INFO] [load-20261219T230128048Z-2] SaveGame.Load returned: gameMode=6, currentLoader=set.
+2026-12-19T23:01:28.452Z [INFO] [load-20261219T230128048Z-2] loading state observed: gameMode=6, currentLoader=set
+2026-12-19T23:01:42.520Z [INFO] [load-20261219T230128048Z-2] SaveLoaded observed (gameMode=3, worldReady=True).
+2026-12-19T23:01:42.541Z [INFO] [load-20261219T230128048Z-2] DayStarted observed while IsLoading=True (gameMode=3).
+2026-12-19T23:01:43.572Z [INFO] [load-20261219T230128048Z-2] LOAD OK slot='QuickSave_434910128' generation=active nonce=655bb656f1a3403a8f14f871399f3496 durationMs=15152 LoadedEvent(handlers=0, failures=0).
+2026-12-19T23:01:43.572Z [INFO] notify [button.load.done]: Быстрое сохранение загружено: Иваньки
+2026-12-19T23:01:43.574Z [INFO] [load-20261219T230128048Z-2] after load completed: restored original save name ('QuickSaveAndroidLoadTemp' -> 'Иваньки').
+2026-12-19T23:01:43.578Z [INFO] [load-20261219T230128048Z-2] load staging cleanup ownership proof: valid QuickSave ownership marker (/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp)
+2026-12-19T23:01:43.582Z [INFO] [load-20261219T230128048Z-2] load staging cleaned up (load completed): /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-19T23:01:43.582Z [INFO] [load-20261219T230128048Z-2] load attempt finished.
+2026-12-20T10:17:07.448Z [INFO] File logging enabled: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/logs/QuickSave.log
+2026-12-20T10:17:07.452Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:17:07.462Z [INFO] Startup recovery completed (changed=False).
+2026-12-20T10:18:40.053Z [INFO] [save-20261220T101840050Z-1] save requested (source=SMAPI Android QuickSave button)
+2026-12-20T10:18:40.058Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-20T10:18:40.059Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:18:40.065Z [INFO] FTM owner detected: .
+2026-12-20T10:18:40.067Z [INFO] [save-20261220T101840050Z-1] FTM scan: slot=QuickSave_434910128, modsRoot=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Mods, owners=1 [.]
+2026-12-20T10:18:40.068Z [INFO] [save-20261220T101840050Z-1] API subscribers: saving=1, saved=1, loading=0, loaded=0
+2026-12-20T10:18:40.266Z [INFO] [save-20261220T101840050Z-1] SavingEvent raised (handlers=1, failures=0).
+2026-12-20T10:18:40.278Z [INFO] [save-20261220T101840050Z-1] temporarily extracted 0 Farm Type Manager object(s).
+2026-12-20T10:18:40.373Z [INFO] Type audit: checked 13068 object(s), findings: 0.
+2026-12-20T10:18:42.379Z [INFO] [save-20261220T101840050Z-1] snapshot serialized: data=9597162 bytes (fd69842d815bb286553a17dfb3887169a7c3c723d91766f8d162546bc49e2f10), info=232118 bytes (cc9c118f756318cdc2119ab21528d3925f260e22d21751f2b1d84b5906e2bfb4).
+2026-12-20T10:18:42.385Z [INFO] [save-20261220T101840050Z-1] FTM sidecars captured for snapshot: 0 file(s).
+2026-12-20T10:18:42.385Z [WARN] [save-20261220T101840050Z-1] FTM_PRESENT_NO_SIDECAR: FTM owners were discovered (1) but no QuickSave sidecar files were captured. Owners=[.]. The snapshot may not include FTM mid-day state. Verify FTM 1.26.1 integration: lifecycle timing, sidecar naming/pattern, and owner/data path.
+2026-12-20T10:18:42.669Z [INFO] [save-20261220T101840050Z-1] SavedEvent raised (handlers=1, failures=0).
+2026-12-20T10:18:42.694Z [INFO] [save-20261220T101840050Z-1] committing generation to slot 'QuickSave_434910128' (tx=save-df715189632d4383, nonce=f1877b7997c34ddbb372aaa85fba935b).
+2026-12-20T10:18:43.539Z [INFO] Commit plan for 'QuickSave_434910128': action=rotate, oldValid=True, stashPrev=True, nonce=f1877b7997c34ddbb372aaa85fba935b
+2026-12-20T10:18:45.816Z [INFO] [save-20261220T101840050Z-1] SAVE OK slot='QuickSave_434910128' action=rotate nonce=f1877b7997c34ddbb372aaa85fba935b dataSha256=fd69842d815bb286553a17dfb3887169a7c3c723d91766f8d162546bc49e2f10 infoSha256=cc9c118f756318cdc2119ab21528d3925f260e22d21751f2b1d84b5906e2bfb4 ftmFiles=0 durationMs=5763
+2026-12-20T10:18:45.818Z [INFO] notify [button.save.done]: Быстрое сохранение создано: Иваньки
+2026-12-20T10:18:45.819Z [INFO] [save-20261220T101840050Z-1] save attempt finished in 5766 ms.
+2026-12-20T10:19:03.583Z [INFO] [save-20261220T101903583Z-2] save requested (source=SMAPI Android QuickSave button)
+2026-12-20T10:19:03.584Z [INFO] notify [notify.saving]: Создание быстрого сохранения...
+2026-12-20T10:19:03.584Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:19:03.586Z [INFO] FTM owner detected: .
+2026-12-20T10:19:03.587Z [INFO] [save-20261220T101903583Z-2] FTM scan: slot=QuickSave_434910128, modsRoot=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Mods, owners=1 [.]
+2026-12-20T10:19:03.587Z [INFO] [save-20261220T101903583Z-2] API subscribers: saving=1, saved=1, loading=0, loaded=0
+2026-12-20T10:19:03.728Z [INFO] [save-20261220T101903583Z-2] SavingEvent raised (handlers=1, failures=0).
+2026-12-20T10:19:03.734Z [INFO] [save-20261220T101903583Z-2] temporarily extracted 0 Farm Type Manager object(s).
+2026-12-20T10:19:03.812Z [INFO] Type audit: checked 13068 object(s), findings: 0.
+2026-12-20T10:19:05.187Z [INFO] [save-20261220T101903583Z-2] snapshot serialized: data=9597611 bytes (198bf0e631670fb37a0745ccaf8be0563398d6e8fd3bc634834e90dd1eb9654f), info=232108 bytes (a9fd6f01512c6961609cdf4f9d4511bb8204b660f2fad1279644ec19def5fd93).
+2026-12-20T10:19:05.208Z [INFO] [save-20261220T101903583Z-2] FTM sidecars captured for snapshot: 0 file(s).
+2026-12-20T10:19:05.209Z [WARN] [save-20261220T101903583Z-2] FTM_PRESENT_NO_SIDECAR: FTM owners were discovered (1) but no QuickSave sidecar files were captured. Owners=[.]. The snapshot may not include FTM mid-day state. Verify FTM 1.26.1 integration: lifecycle timing, sidecar naming/pattern, and owner/data path.
+2026-12-20T10:19:05.484Z [INFO] [save-20261220T101903583Z-2] SavedEvent raised (handlers=1, failures=0).
+2026-12-20T10:19:05.500Z [INFO] [save-20261220T101903583Z-2] committing generation to slot 'QuickSave_434910128' (tx=save-b04b2c86a5014f38, nonce=f31654da82e64766a7d6e524c0e492d1).
+2026-12-20T10:19:06.292Z [INFO] Commit plan for 'QuickSave_434910128': action=rotate, oldValid=True, stashPrev=True, nonce=f31654da82e64766a7d6e524c0e492d1
+2026-12-20T10:19:07.810Z [INFO] [save-20261220T101903583Z-2] SAVE OK slot='QuickSave_434910128' action=rotate nonce=f31654da82e64766a7d6e524c0e492d1 dataSha256=198bf0e631670fb37a0745ccaf8be0563398d6e8fd3bc634834e90dd1eb9654f infoSha256=a9fd6f01512c6961609cdf4f9d4511bb8204b660f2fad1279644ec19def5fd93 ftmFiles=0 durationMs=4226
+2026-12-20T10:19:07.810Z [INFO] notify [button.save.done]: Быстрое сохранение создано: Иваньки
+2026-12-20T10:19:07.811Z [INFO] [save-20261220T101903583Z-2] save attempt finished in 4227 ms.
+2026-12-20T10:19:12.130Z [INFO] [load-20261220T101912130Z-3] load requested (source=SMAPI Android QuickLoad button)
+2026-12-20T10:19:12.130Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:19:12.490Z [INFO] [load-20261220T101912130Z-3] selected active generation for slot 'QuickSave_434910128' (Иваньки (Сэм, summer 12, Y3), nonce=f31654da82e64766a7d6e524c0e492d1, dir=/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/active/QuickSave_434910128).
+2026-12-20T10:19:12.490Z [INFO] notify [notify.loading]: Загрузка быстрого сохранения...
+2026-12-20T10:19:12.490Z [INFO] [load-20261220T101912130Z-3] load scheduled for the next UpdateTicked.
+2026-12-20T10:19:12.496Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:19:12.501Z [INFO] FTM owner detected: .
+2026-12-20T10:19:12.502Z [INFO] [load-20261220T101912130Z-3] FTM sidecars prepared for load: restored=0, quarantinedStale=0, skipped=0.
+2026-12-20T10:19:12.503Z [INFO] [load-20261220T101912130Z-3] LoadingEvent raised (handlers=0, failures=0).
+2026-12-20T10:19:12.519Z [INFO] [load-20261220T101912130Z-3] load staging prepared: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-20T10:19:12.520Z [INFO] [load-20261220T101912130Z-3] calling SaveGame.Load('QuickSaveAndroidLoadTemp', emergency=false, backup=false) via staged folder '/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp' (originalSaveName='Иваньки').
+2026-12-20T10:19:12.523Z [INFO] [load-20261220T101912130Z-3] SaveGame.Load returned: gameMode=6, currentLoader=set.
+2026-12-20T10:19:12.524Z [INFO] [load-20261220T101912130Z-3] loading state observed: gameMode=6, currentLoader=set
+2026-12-20T10:19:26.106Z [INFO] [load-20261220T101912130Z-3] SaveLoaded observed (gameMode=3, worldReady=True).
+2026-12-20T10:19:26.118Z [INFO] [load-20261220T101912130Z-3] DayStarted observed while IsLoading=True (gameMode=3).
+2026-12-20T10:19:27.029Z [INFO] [load-20261220T101912130Z-3] LOAD OK slot='QuickSave_434910128' generation=active nonce=f31654da82e64766a7d6e524c0e492d1 durationMs=14532 LoadedEvent(handlers=0, failures=0).
+2026-12-20T10:19:27.030Z [INFO] notify [button.load.done]: Быстрое сохранение загружено: Иваньки
+2026-12-20T10:19:27.033Z [INFO] [load-20261220T101912130Z-3] after load completed: restored original save name ('QuickSaveAndroidLoadTemp' -> 'Иваньки').
+2026-12-20T10:19:27.036Z [INFO] [load-20261220T101912130Z-3] load staging cleanup ownership proof: valid QuickSave ownership marker (/storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp)
+2026-12-20T10:19:27.041Z [INFO] [load-20261220T101912130Z-3] load staging cleaned up (load completed): /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroidLoadTemp
+2026-12-20T10:19:27.041Z [INFO] [load-20261220T101912130Z-3] load attempt finished.
+2026-12-20T10:59:22.973Z [INFO] File logging enabled: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves/QuickSaveAndroid/logs/QuickSave.log
+2026-12-20T10:59:22.978Z [INFO] saves root: /storage/emulated/0/Android/data/abc.smapi.gameloader/files/Saves
+2026-12-20T10:59:22.988Z [INFO] Startup recovery completed (changed=False).
