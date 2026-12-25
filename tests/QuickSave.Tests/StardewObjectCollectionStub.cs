@@ -155,7 +155,7 @@ namespace StardewValley
         }
     }
 
-    internal sealed class GameLocation
+    internal class GameLocation
     {
         public string NameOrUniqueName { get; set; } = "TestLocation";
         public readonly TestNetObjectDictionary netObjects = new();
