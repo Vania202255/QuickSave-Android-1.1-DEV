@@ -60,6 +60,7 @@ internal static class Program
         Run("dungeon entity collection delta planner classifies membership without mutation", TestDungeonEntityCollectionDeltaPlanner);
         Run("vanilla object removals preserve backing store and rollback exact references", TestDungeonObjectsCollectionRestoreAdapter);
         Run("vanilla terrain feature removals preserve callbacks and rollback exact references", TestDungeonTerrainFeaturesCollectionRestoreAdapter);
+        Run("vanilla monster removals preserve stable identity and exact list order", TestDungeonCharactersCollectionRestoreAdapter);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2751,6 +2752,109 @@ internal static class Program
     }
 
     private sealed class DerivedTestTerrainFeature : StardewValley.TerrainFeatures.TerrainFeature { }
+
+    private static void TestDungeonCharactersCollectionRestoreAdapter()
+    {
+        string npcType = typeof(StardewValley.NPC).AssemblyQualifiedName!;
+        string monsterType = typeof(TestVanillaMonster).AssemblyQualifiedName!;
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter("characters", monsterType)
+        });
+        var location = new StardewValley.GameLocation();
+        var firstNpc = new StardewValley.NPC();
+        var removedMonster = new TestVanillaMonster();
+        var secondNpc = new StardewValley.NPC();
+        location.characters.Add(firstNpc);
+        location.characters.Add(removedMonster);
+        location.characters.Add(secondNpc);
+
+        DungeonEntityDto firstSaved = CharacterDto(npcType, "character:first#0");
+        DungeonEntityDto secondSaved = CharacterDto(npcType, "character:second#0");
+        DungeonEntityDto firstGenerated = CharacterDto(npcType, "character:first#0");
+        DungeonEntityDto monsterGenerated = CharacterDto(monsterType, "character:monster:slime:128,192#0");
+        monsterGenerated.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+        DungeonEntityDto secondGenerated = CharacterDto(npcType, "character:second#0");
+
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { firstSaved, secondSaved },
+            new[]
+            {
+                new DungeonEntityRuntimeRecord(firstGenerated, firstNpc),
+                new DungeonEntityRuntimeRecord(monsterGenerated, removedMonster),
+                new DungeonEntityRuntimeRecord(secondGenerated, secondNpc)
+            });
+        var prepared = DungeonCharactersCollectionRestoreAdapter.Prepare(location, plan, registry);
+        AssertEqual(1, DungeonCharactersCollectionRestoreAdapter.CountRemovals(prepared),
+            "one killed vanilla monster removal is planned");
+        DungeonCharactersCollectionRestoreAdapter.Apply(prepared);
+        Assert(DungeonCharactersCollectionRestoreAdapter.Verify(prepared),
+            "removed monster is absent and character count matches");
+        AssertEqual(2, location.characters.Count, "surviving characters remain");
+        AssertEqual(1, location.characters.RemovalCallbacks, "NPC.Removed lifecycle callback ran once");
+        DungeonCharactersCollectionRestoreAdapter.RestoreRollback(prepared);
+        AssertEqual(3, location.characters.Count, "rollback restores original character count");
+        Assert(ReferenceEquals(firstNpc, location.characters[0])
+            && ReferenceEquals(removedMonster, location.characters[1])
+            && ReferenceEquals(secondNpc, location.characters[2]),
+            "rollback restores the exact monster reference at its original list index");
+
+        var additionPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { monsterGenerated }, Array.Empty<DungeonEntityRuntimeRecord>());
+        AssertThrows<NotSupportedException>(
+            () => DungeonCharactersCollectionRestoreAdapter.Prepare(location, additionPlan, registry),
+            "monster additions remain fail-closed");
+
+        var unsafeMonster = new TestUnsafeMonster();
+        DungeonEntityDto unsafeDto = CharacterDto(typeof(TestUnsafeMonster).AssemblyQualifiedName!,
+            "character:unsafe:128,192#0");
+        unsafeDto.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+        var unsafePlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(unsafeDto, unsafeMonster) });
+        location.characters.Add(unsafeMonster);
+        AssertThrows<NotSupportedException>(
+            () => DungeonCharactersCollectionRestoreAdapter.Prepare(location, unsafePlan,
+                new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+                {
+                    new FakeDungeonEntityAdapter("characters", typeof(TestUnsafeMonster).AssemblyQualifiedName!)
+                })),
+            "monsters overriding NPC.Removed are rejected");
+
+        DungeonEntityDto unstableSaved = CharacterDto(npcType, "list-index:0");
+        DungeonEntityDto unstableGenerated = CharacterDto(npcType, "list-index:0");
+        var unstablePlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { unstableSaved },
+            new[]
+            {
+                new DungeonEntityRuntimeRecord(unstableGenerated, firstNpc),
+                new DungeonEntityRuntimeRecord(monsterGenerated, removedMonster)
+            });
+        AssertThrows<NotSupportedException>(
+            () => DungeonCharactersCollectionRestoreAdapter.Prepare(location, unstablePlan, registry),
+            "list-index identities are rejected when character membership changes");
+    }
+
+    private static DungeonEntityDto CharacterDto(string typeId, string key)
+    {
+        return new DungeonEntityDto
+        {
+            Collection = "characters",
+            Key = key,
+            TypeId = typeId,
+            TileX = 0,
+            TileY = 0,
+            PayloadFormat = "json",
+            Payload = "{}"
+        };
+    }
+
+    private sealed class TestVanillaMonster : StardewValley.Monsters.Monster { }
+
+    private sealed class TestUnsafeMonster : StardewValley.Monsters.Monster
+    {
+        public override void Removed() { }
+    }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
