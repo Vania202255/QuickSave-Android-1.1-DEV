@@ -1,18 +1,20 @@
 # Текущее состояние QuickSave Android
 
-- Версия: 1.5.1-dev.2.
+- Версия: 1.5.1-dev.3 (TEST_ONLY).
 - Рабочая ветка: `feat/dungeon-entity-stable-identity`.
 - Состояние: активная разработка; `PROJECT_COMPLETE: NO`.
 - Ветка не является release-ready.
-- Установочный ZIP текущей линии не создавался; Android device gate остаётся закрытым.
+- Собран test-only installable ZIP для Android gate evidence по явному запросу пользователя. Production/release gate остаётся закрытым.
 - Защищённые ветки не изменялись.
 
 ## Последняя проверка source/test
 
-- Последний проверенный source/test commit: `a889789d11cb0ca1149316474677df4b0c02e51b`.
-- CI: [run 51737528360](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737528360) — **SUCCESS**.
-- .NET SDK 9.0.321; build: 0 warnings, 0 errors; offline tests: `PASSED=116`, `FAILED=0`.
+- Последний проверенный source/test commit: `adc340ed933728f87334721d1dc0e9d2fb4f4b75`.
+- CI: [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737528360) — **SUCCESS**.
+- .NET SDK 9.0.321; build: 0 warnings, 0 errors; offline tests: `PASSED=116`, `FAILED=0`. CI также собрал и загрузил test-only ZIP artifact.
 - Game API probe собран. Linux runner пропускает Android-only live Stardew object checks, включая Debris/Chunk NetFields graph, Item NetRef, CLR DTO для resource/item Debris, оба RNG streams, append cursor и NetCollection runtime behavior. В SMAPI добавлены log markers успешного Debris capture/preflight/apply.
+- Test-only ZIP: `QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip`; artifact [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737964674), artifact ID `17829957578`, срок хранения до 2027-01-08.
+- SHA-256 installable ZIP: `a0afac3ea18b13772b7e998c5378ba62d3cc4962f13178af367833de66a37025`. ZIP structure verified: `Mods/QuickSave/manifest.json`, `QuickSave.dll`, `i18n/default.json`, `i18n/ru.json`, `TEST_ONLY_README_RU.txt`.
 - После source/test commit сделаны только дополнительные документационные и runtime-inspection workflow commits; исходники этого проверенного кода не менялись.
 
 ## Реальная Android runtime DLL
