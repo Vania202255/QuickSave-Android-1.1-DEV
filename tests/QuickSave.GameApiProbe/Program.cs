@@ -49,6 +49,16 @@ for (Type? current = mutex.GetType(); current != null; current = current.BaseTyp
 
 object snapshot = captureForSave.Invoke(null, new object[] { chest })
     ?? throw new InvalidOperationException("Chest save capture returned null.");
+MethodInfo computeSchema = codec.GetMethod("ComputeSchema", BindingFlags.Static | BindingFlags.NonPublic)!;
+PropertyInfo netFieldsProperty = typeof(Chest).GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+    ?? throw new MissingMemberException(typeof(Chest).FullName, "NetFields");
+var emptyChest = new Chest();
+lidFrame.SetValue(emptyChest, emptyChest.startingLidFrame.Value);
+string emptySchema = Convert.ToString(computeSchema.Invoke(null,
+    new[] { netFieldsProperty.GetValue(emptyChest)! }),
+    System.Globalization.CultureInfo.InvariantCulture)!;
+Require(Read(snapshot, "Schema") == emptySchema,
+    "Chest NetFields schema depends on variable inventory contents.");
 var copy = new Chest();
 restore.Invoke(null, new[] { copy, snapshot });
 lidFrame.SetValue(copy, lidFrame.GetValue(chest));
