@@ -43,6 +43,34 @@ public static class Main
         }
     }
 
+    /// <summary>Android game-worker-thread pause callback.</summary>
+    public static bool TrySaveForAndroidPause()
+    {
+        try { return service?.TrySaveForAndroidPause() == true; }
+        catch (Exception ex) { Core.ModLog.Error("Android pause backup bridge threw: " + ex); return false; }
+    }
+
+    /// <summary>Queried by SMAPI Android before displaying emergency recovery.</summary>
+    public static bool HasValidEmergencyBackup()
+    {
+        try { return service?.HasValidEmergencyBackup() == true; }
+        catch (Exception ex) { Core.ModLog.Warn("Emergency marker validation threw: " + ex.Message); return false; }
+    }
+
+    /// <summary>Dismisses the emergency prompt without deleting either generation.</summary>
+    public static void DiscardEmergencyBackup()
+    {
+        try { service?.DiscardEmergencyBackup(); }
+        catch (Exception ex) { Core.ModLog.Warn("Emergency marker discard threw: " + ex.Message); }
+    }
+
+    /// <summary>Queues staged emergency recovery from the Android title screen.</summary>
+    public static bool TryLoadFromTitle()
+    {
+        try { return service?.TryLoadFromTitle() == true; }
+        catch (Exception ex) { Core.ModLog.Error("Title emergency restore bridge threw: " + ex); return false; }
+    }
+
     /// <summary>Invoked by the SMAPI Android touch button "Quick Save".</summary>
     public static void TrySave()
     {

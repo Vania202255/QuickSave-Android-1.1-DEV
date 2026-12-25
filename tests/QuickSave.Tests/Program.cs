@@ -97,6 +97,7 @@ internal static class Program
         Run("QuickSave storage selects private primary and safe fallback", TestStorageResolver);
         Run("durable write", TestDurableWrite);
         Run("key-value escaping and parsing", TestKeyValue);
+        Run("Android emergency marker validates exact generation identity", TestEmergencyBackupMarker);
         Run("busy guard single flight", TestBusyGuard);
         Run("XML root probe", TestXmlProbe);
         Run("load staging deletion requires exact ownership marker", TestLoadStagingOwnership);
@@ -543,6 +544,31 @@ internal static class Program
         AssertEqual(1, files.Length, "no temp file left behind");
         Assert(FileOps.TryDeleteDirectory(Path.Combine(dir, "sub")), "delete dir");
         Assert(!Directory.Exists(Path.Combine(dir, "sub")), "dir removed");
+    }
+
+    private static void TestEmergencyBackupMarker()
+    {
+        var marker = new EmergencyBackupMarkerData
+        {
+            Slot = Slot, Nonce = "0123456789abcdef0123456789abcdef", SaveName = "TestFarm",
+            UniqueId = 1234567890, CreatedUtcTicks = DateTime.UtcNow.Ticks,
+            Day = 12, Season = "summer", Year = 3, TimeOfDay = 1430, LocationName = "UndergroundMine95",
+        };
+        byte[] bytes = EmergencyBackupMarker.Serialize(marker);
+        Assert(EmergencyBackupMarker.TryParse(bytes, out EmergencyBackupMarkerData? parsed, out string error), "valid marker rejected: " + error);
+        Assert(parsed != null, "parsed marker is null");
+        AssertEqual(marker.Slot, parsed!.Slot, "slot changed");
+        AssertEqual(marker.Nonce, parsed.Nonce, "nonce changed");
+        AssertEqual(marker.SaveName, parsed.SaveName, "save name changed");
+        AssertEqual(marker.UniqueId, parsed.UniqueId, "unique ID changed");
+        AssertEqual(marker.LocationName, parsed.LocationName, "location changed");
+        var invalid = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["format"] = "1", ["slot"] = Slot, ["nonce"] = "../unsafe", ["saveName"] = "TestFarm",
+            ["uniqueId"] = "1234567890", ["createdUtcTicks"] = marker.CreatedUtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        Assert(!EmergencyBackupMarker.TryParse(KeyValueFile.SerializeToBytes(invalid), out _, out _), "unsafe nonce was accepted");
+        Assert(!EmergencyBackupMarker.TryParse(Encoding.UTF8.GetBytes("format=1\nformat=1\n"), out _, out _), "duplicate key was accepted");
     }
 
     private static void TestKeyValue()

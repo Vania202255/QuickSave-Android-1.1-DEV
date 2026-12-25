@@ -128,3 +128,16 @@ For each run, record:
 - Debris/Chunk capture and transactional collection restore are implemented in source, but Android NetFields/CLR/Item NetRef/toHover/RNG/NetCollection runtime round-trip remains unexecuted and is a release blocker.
 - Chest/Monster live restore, FTM/SVE/Grandpa's Farm integration, current-floor isolation, and vanilla-save preservation still require the Android acceptance run.
 - A successful Linux build and 116 offline tests do not satisfy these device gates.
+
+
+## Android emergency backup bridge (dev.6)
+
+1. В отдельной копии слота включить Stardew auto-save и войти в обычный мир.
+2. Увести приложение в фон через Home/Recents; дождаться строки `ANDROID_PAUSE_BACKUP_READY` в QuickSave log.
+3. Вернуться в игру и проверить, что игровой цикл возобновился, игрок и текущая локация не повреждены.
+4. Повторный pause без изменения мира в течение 10 секунд не должен создавать дубликат поколения.
+5. Для проверки title recovery использовать отдельную копию: создать emergency marker, завершить процесс без штатного Saved event, запустить игру и подтвердить native Continue prompt. Ожидать staged load и восстановление исходного save name.
+6. Проверить отрицательный сценарий: если vanilla save новее marker более чем на 2 секунды, prompt отсутствует; если nonce/поколение повреждены, marker отклоняется.
+7. Выполнить обычный end-of-day save. Marker должен быть удалён, а vanilla save оставаться единственным штатным сохранением.
+8. Отклонить prompt: удаляется только marker, active/previous generation остаются.
+9. Если title load не завершается, marker уже consumed (crash-loop protection); проверить, что ручной QuickLoad всё ещё видит active/previous generations.

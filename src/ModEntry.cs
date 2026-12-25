@@ -58,11 +58,12 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
+        helper.Events.GameLoop.Saved += this.OnSaved;
         helper.Events.GameLoop.DayStarted += this.OnDayStarted;
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
 
-        this.Monitor.Log("QuickSave Android 1.5.1-dev.5 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+        this.Monitor.Log("QuickSave Android 1.5.1-dev.6 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
     }
 
     /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>
@@ -146,6 +147,12 @@ public sealed class ModEntry : Mod
         {
             ModLog.Error("SaveLoaded handling failed: " + ex);
         }
+    }
+
+    private void OnSaved(object? sender, SavedEventArgs e)
+    {
+        try { this.service?.OnVanillaSaved(); }
+        catch (Exception ex) { ModLog.Error("Vanilla Saved event handling failed: " + ex); }
     }
 
     private void OnDayStarted(object? sender, DayStartedEventArgs e)

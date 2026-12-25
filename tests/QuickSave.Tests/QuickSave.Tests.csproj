@@ -69,6 +69,7 @@
     <Compile Include="../../src/Core/DungeonMapCompatibility.cs" Link="Core/DungeonMapCompatibility.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Core/Hashing.cs" />
     <Compile Include="../../src/Core/KeyValueFile.cs" Link="Core/KeyValueFile.cs" />
+    <Compile Include="../../src/Core/AndroidEmergencyBackupMarker.cs" Link="Core/AndroidEmergencyBackupMarker.cs" />
     <Compile Include="../../src/Core/FileOps.cs" Link="Core/FileOps.cs" />
     <Compile Include="../../src/Core/LoadStagingOwnership.cs" Link="Core/LoadStagingOwnership.cs" />
     <Compile Include="../../src/Core/BusyGuard.cs" Link="Core/BusyGuard.cs" />

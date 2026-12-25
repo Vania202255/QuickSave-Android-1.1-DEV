@@ -46,3 +46,14 @@ GitHub Actions запускает эти проверки до сборки, а 
 Последний подтверждённый commit: `d501e1d0d29d2e47215f516b08d9ff5484fddbcb`; [CI run 51749547903](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51749547903) прошёл: mod build 0 warnings / 0 errors, PASSED=116, FAILED=0, JSON 3/0, package-tool tests 2/2, TEST_ONLY ZIP успешно собран и загружен. Linux пропускает Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. Android runtime для текущей ветки не подтверждён.
 
 Подробный отчёт: reports/CI_20261225_0446_84012.md. Не устанавливать и не публиковать текущий исходник как готовый мод.
+
+
+## Android pause backup и аварийное восстановление (dev.6)
+
+- SMAPI Android вызывает `Main.TrySaveForAndroidPause()` через `OnWorkerThreadPausing`; полный QuickSave выполняется синхронно на игровом потоке и уважает настройку autoSave.
+- После успешного commit создаётся атомарный marker с точными slot + generation nonce + save identity. Marker не содержит данных мира и не изменяет vanilla save.
+- Титульный экран принимает восстановление только если marker цел, nonce совпадает с проверенным active/previous generation, исходный vanilla save существует и не новее emergency snapshot.
+- Подтверждение восстановления потребляет marker до запуска загрузчика (защита от crash-loop), затем использует обычный QuickSave staging loader. Ошибка не удаляет active/previous generation.
+- Штатное событие SMAPI `Saved` очищает marker после обычного сохранения нового дня. Ручной QuickSave также инвалидирует предыдущий emergency marker.
+- `DiscardEmergencyBackup` удаляет только marker, не generation.
+- CI не доказывает Android callback/lifecycle. Обязательны device tests: pause/resume, background, title prompt, успешная/отклонённая загрузка, normal overnight save, отсутствие изменения vanilla save.
