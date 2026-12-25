@@ -533,19 +533,31 @@ internal static class DynamicLocationSnapshot
                     object? randomValue = DungeonReflection.ReadMember(target.Location, "mineRandom");
                     if (randomValue is not Random random)
                         throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
-                    return (Random: random, State: DungeonRandomStateAdapter.Capture(random));
+                    return (Target: target, Random: random, State: DungeonRandomStateAdapter.Capture(random));
                 }).ToArray();
 
+            // Only enlist rollback for a mutation immediately before it starts. This avoids
+            // running callbacks for untouched collections when an earlier step fails.
+            var rollbackJournal = new DungeonRollbackJournal();
             try
             {
-                foreach (DungeonXTileRestoreAdapter.PreparedRestore preparedMap in preparedMaps)
+                for (int i = 0; i < preparedMaps.Length; i++)
+                {
+                    DungeonXTileRestoreAdapter.PreparedRestore preparedMap = preparedMaps[i];
+                    var mapRollback = rollback[i];
+                    rollbackJournal.Enlist("map cells[" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]",
+                        () => DungeonXTileRestoreAdapter.RestoreRollback(mapRollback));
                     DungeonXTileRestoreAdapter.Apply(preparedMap);
+                }
 
                 // Remove missing terrain features before restoring retained feature payloads.
                 // Flooring/HoeDirt removal callbacks update neighboring draw masks; applying
                 // saved payloads afterwards re-establishes the exact snapshot state.
                 foreach (DungeonTerrainFeaturesCollectionRestoreAdapter.PreparedRestore terrainFeatureCollection in preparedTerrainFeatureCollections)
                 {
+                    var prepared = terrainFeatureCollection;
+                    rollbackJournal.Enlist("terrain feature collection", () =>
+                        DungeonTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonTerrainFeaturesCollectionRestoreAdapter.Apply(terrainFeatureCollection);
                     if (!DungeonTerrainFeaturesCollectionRestoreAdapter.Verify(terrainFeatureCollection))
                         throw new InvalidOperationException("Dungeon TerrainFeature collection membership verification failed.");
@@ -553,6 +565,9 @@ internal static class DynamicLocationSnapshot
 
                 foreach (DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore largeTerrainFeatureCollection in preparedLargeTerrainFeatureCollections)
                 {
+                    var prepared = largeTerrainFeatureCollection;
+                    rollbackJournal.Enlist("large terrain feature collection", () =>
+                        DungeonLargeTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Apply(largeTerrainFeatureCollection);
                     if (!DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Verify(largeTerrainFeatureCollection))
                         throw new InvalidOperationException("Dungeon large terrain feature membership verification failed.");
@@ -560,6 +575,9 @@ internal static class DynamicLocationSnapshot
 
                 foreach (DungeonResourceClumpsCollectionRestoreAdapter.PreparedRestore resourceClumpCollection in preparedResourceClumpCollections)
                 {
+                    var prepared = resourceClumpCollection;
+                    rollbackJournal.Enlist("resource clump collection", () =>
+                        DungeonResourceClumpsCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonResourceClumpsCollectionRestoreAdapter.Apply(resourceClumpCollection);
                     if (!DungeonResourceClumpsCollectionRestoreAdapter.Verify(resourceClumpCollection))
                         throw new InvalidOperationException("Dungeon ResourceClump collection membership verification failed.");
@@ -567,6 +585,9 @@ internal static class DynamicLocationSnapshot
 
                 foreach (DungeonCharactersCollectionRestoreAdapter.PreparedRestore characterCollection in preparedCharacterCollections)
                 {
+                    var prepared = characterCollection;
+                    rollbackJournal.Enlist("character collection", () =>
+                        DungeonCharactersCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonCharactersCollectionRestoreAdapter.Apply(characterCollection);
                     if (!DungeonCharactersCollectionRestoreAdapter.Verify(characterCollection))
                         throw new InvalidOperationException("Dungeon Character collection membership verification failed.");
@@ -574,6 +595,9 @@ internal static class DynamicLocationSnapshot
 
                 foreach (var entry in entityRollback)
                 {
+                    var rollbackEntry = entry;
+                    rollbackJournal.Enlist("entity " + entry.Operation.Saved.Collection + "/" + entry.Operation.Saved.Key, () =>
+                        rollbackEntry.Operation.Adapter.Rollback(rollbackEntry.Operation.Target, rollbackEntry.Snapshot));
                     entry.Operation.Adapter.Apply(entry.Operation.Target, entry.Operation.Saved);
                     if (!entry.Operation.Adapter.Verify(entry.Operation.Target, entry.Operation.Saved))
                         throw new InvalidOperationException("Dungeon entity restore verification failed at "
@@ -583,28 +607,39 @@ internal static class DynamicLocationSnapshot
                 // Restore the saved per-floor mine RNG stream after the vanilla factory
                 // has consumed its own generation draws. Future mining/spawn decisions
                 // must continue from the exact snapshot state, not the factory's new stream.
-                foreach (var target in targets)
+                foreach (var randomSnapshot in mineRandomRollback)
                 {
-                    if (target.Location is not MineShaft mine)
-                        continue;
-                    DungeonRandomStateDto savedRandom = target.Saved.MineRandomState
-                        ?? throw new InvalidDataException("Saved mine Random state is missing: " + target.Saved.Name);
-                    object? randomValue = DungeonReflection.ReadMember(mine, "mineRandom");
-                    if (randomValue is not Random random)
-                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
-                    DungeonRandomStateAdapter.Restore(random, savedRandom);
-                    if (!DungeonRandomStateAdapter.Verify(random, savedRandom))
-                        throw new InvalidOperationException("Mine Random state verification failed: " + target.Saved.Name);
+                    DungeonRandomStateDto savedRandom = randomSnapshot.Target.Saved.MineRandomState
+                        ?? throw new InvalidDataException("Saved mine Random state is missing: " + randomSnapshot.Target.Saved.Name);
+                    var captured = randomSnapshot;
+                    rollbackJournal.Enlist("mine Random " + randomSnapshot.Target.Saved.Name, () =>
+                        DungeonRandomStateAdapter.Restore(captured.Random, captured.State));
+                    DungeonRandomStateAdapter.Restore(randomSnapshot.Random, savedRandom);
+                    if (!DungeonRandomStateAdapter.Verify(randomSnapshot.Random, savedRandom))
+                        throw new InvalidOperationException("Mine Random state verification failed: " + randomSnapshot.Target.Saved.Name);
                 }
 
                 foreach (DungeonMineMutableStateRestoreAdapter.PreparedRestore mineState in mineStatePlans)
+                {
+                    var prepared = mineState;
+                    rollbackJournal.Enlist("mine mutable state", () =>
+                        DungeonMineMutableStateRestoreAdapter.RestoreRollback(prepared));
                     DungeonMineMutableStateRestoreAdapter.Apply(mineState);
+                }
 
                 foreach (DungeonVolcanoMutableStateRestoreAdapter.PreparedRestore volcanoState in volcanoStatePlans)
+                {
+                    var prepared = volcanoState;
+                    rollbackJournal.Enlist("volcano mutable state", () =>
+                        DungeonVolcanoMutableStateRestoreAdapter.RestoreRollback(prepared));
                     DungeonVolcanoMutableStateRestoreAdapter.Apply(volcanoState);
+                }
 
                 foreach (DungeonWarpCollectionRestoreAdapter.PreparedRestore warpCollection in preparedWarpCollections)
                 {
+                    var prepared = warpCollection;
+                    rollbackJournal.Enlist("warp collection", () =>
+                        DungeonWarpCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonWarpCollectionRestoreAdapter.Apply(warpCollection);
                     if (!DungeonWarpCollectionRestoreAdapter.Verify(warpCollection))
                         throw new InvalidOperationException("Dungeon Warp collection membership/order verification failed.");
@@ -612,6 +647,9 @@ internal static class DynamicLocationSnapshot
 
                 foreach (DungeonObjectsCollectionRestoreAdapter.PreparedRestore objectCollection in preparedObjectCollections)
                 {
+                    var prepared = objectCollection;
+                    rollbackJournal.Enlist("object collection", () =>
+                        DungeonObjectsCollectionRestoreAdapter.RestoreRollback(prepared));
                     DungeonObjectsCollectionRestoreAdapter.Apply(objectCollection);
                     if (!DungeonObjectsCollectionRestoreAdapter.Verify(objectCollection))
                         throw new InvalidOperationException("Dungeon Object collection membership verification failed.");
@@ -638,68 +676,7 @@ internal static class DynamicLocationSnapshot
             }
             catch (Exception applyError)
             {
-                var rollbackErrors = new List<Exception>();
-                // Reverse the mutation order: object collections, Warp collection, volcano grids,
-                // mine counters/pointers, mine RNG, entity payloads, characters, ResourceClumps, Bushes, TerrainFeatures, then map cells.
-                for (int i = preparedObjectCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonObjectsCollectionRestoreAdapter.RestoreRollback(preparedObjectCollections[i]); }
-                    catch (Exception objectRollbackError) { rollbackErrors.Add(objectRollbackError); }
-                }
-                for (int i = preparedWarpCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonWarpCollectionRestoreAdapter.RestoreRollback(preparedWarpCollections[i]); }
-                    catch (Exception warpRollbackError) { rollbackErrors.Add(warpRollbackError); }
-                }
-                for (int i = volcanoStatePlans.Length - 1; i >= 0; i--)
-                {
-                    try { DungeonVolcanoMutableStateRestoreAdapter.RestoreRollback(volcanoStatePlans[i]); }
-                    catch (Exception volcanoRollbackError) { rollbackErrors.Add(volcanoRollbackError); }
-                }
-                for (int i = mineStatePlans.Length - 1; i >= 0; i--)
-                {
-                    try { DungeonMineMutableStateRestoreAdapter.RestoreRollback(mineStatePlans[i]); }
-                    catch (Exception mineStateRollbackError) { rollbackErrors.Add(mineStateRollbackError); }
-                }
-                for (int i = mineRandomRollback.Length - 1; i >= 0; i--)
-                {
-                    try { DungeonRandomStateAdapter.Restore(mineRandomRollback[i].Random, mineRandomRollback[i].State); }
-                    catch (Exception randomRollbackError) { rollbackErrors.Add(randomRollbackError); }
-                }
-                for (int i = entityRollback.Length - 1; i >= 0; i--)
-                {
-                    try
-                    {
-                        entityRollback[i].Operation.Adapter.Rollback(
-                            entityRollback[i].Operation.Target, entityRollback[i].Snapshot);
-                    }
-                    catch (Exception entityRollbackError) { rollbackErrors.Add(entityRollbackError); }
-                }
-                for (int i = preparedCharacterCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonCharactersCollectionRestoreAdapter.RestoreRollback(preparedCharacterCollections[i]); }
-                    catch (Exception characterRollbackError) { rollbackErrors.Add(characterRollbackError); }
-                }
-                for (int i = preparedResourceClumpCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonResourceClumpsCollectionRestoreAdapter.RestoreRollback(preparedResourceClumpCollections[i]); }
-                    catch (Exception resourceClumpRollbackError) { rollbackErrors.Add(resourceClumpRollbackError); }
-                }
-                for (int i = preparedLargeTerrainFeatureCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonLargeTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(preparedLargeTerrainFeatureCollections[i]); }
-                    catch (Exception largeTerrainFeatureRollbackError) { rollbackErrors.Add(largeTerrainFeatureRollbackError); }
-                }
-                for (int i = preparedTerrainFeatureCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(preparedTerrainFeatureCollections[i]); }
-                    catch (Exception terrainFeatureRollbackError) { rollbackErrors.Add(terrainFeatureRollbackError); }
-                }
-                for (int i = rollback.Length - 1; i >= 0; i--)
-                {
-                    try { DungeonXTileRestoreAdapter.RestoreRollback(rollback[i]); }
-                    catch (Exception rollbackError) { rollbackErrors.Add(rollbackError); }
-                }
+                IReadOnlyList<Exception> rollbackErrors = rollbackJournal.Rollback();
                 if (rollbackErrors.Count > 0)
                     throw new AggregateException("Dungeon map restore failed and global map rollback was incomplete.",
                         new[] { applyError }.Concat(rollbackErrors));
