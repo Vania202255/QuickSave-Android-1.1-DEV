@@ -229,7 +229,18 @@ static void ProbeNpcRuntimeShape()
     Type characterType = gameAssembly.GetType("StardewValley.Character", throwOnError: true)!;
     Type monsterType = gameAssembly.GetType("StardewValley.Monsters.Monster", throwOnError: true)!;
     Type farmerType = gameAssembly.GetType("StardewValley.Farmer", throwOnError: true)!;
-    foreach (Type type in gameAssembly.GetTypes()
+    Type[] gameTypes;
+    try
+    {
+        gameTypes = gameAssembly.GetTypes();
+    }
+    catch (ReflectionTypeLoadException ex)
+    {
+        gameTypes = ex.Types.OfType<Type>().ToArray();
+        Console.WriteLine("NPC AUDIT PARTIAL TYPE LOAD: " + ex.LoaderExceptions.Length
+            + " runtime types require unavailable platform assemblies.");
+    }
+    foreach (Type type in gameTypes
         .Where(type => characterType.IsAssignableFrom(type)
             && !monsterType.IsAssignableFrom(type)
             && !farmerType.IsAssignableFrom(type))
