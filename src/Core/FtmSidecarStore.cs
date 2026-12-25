@@ -24,12 +24,38 @@ internal sealed class FtmManifestEntry
     public string Sha256 { get; set; } = string.Empty;
 }
 
+internal sealed class FtmSidecarBaselineEntry
+{
+    public bool Exists { get; }
+    public long LastWriteUtcTicks { get; }
+    public long Size { get; }
+    public string Sha256 { get; }
+
+    public FtmSidecarBaselineEntry(bool exists, long lastWriteUtcTicks, long size, string sha256)
+    {
+        this.Exists = exists;
+        this.LastWriteUtcTicks = lastWriteUtcTicks;
+        this.Size = size;
+        this.Sha256 = sha256 ?? string.Empty;
+    }
+}
+
+internal sealed class FtmSidecarBaseline
+{
+    public Dictionary<string, FtmSidecarBaselineEntry> Entries { get; } =
+        new Dictionary<string, FtmSidecarBaselineEntry>(StringComparer.Ordinal);
+}
+
 internal sealed class FtmSidecarSet
 {
     public List<FtmManifestEntry> Entries { get; } = new List<FtmManifestEntry>();
 
     /// <summary>Raw bytes for each entry, parallel to <see cref="Entries"/>.</summary>
     public List<byte[]> Payloads { get; } = new List<byte[]>();
+
+    public List<string> MissingOwners { get; } = new List<string>();
+
+    public List<string> UnchangedOwners { get; } = new List<string>();
 
     public bool IsEmpty => this.Entries.Count == 0;
 
@@ -204,70 +230,131 @@ internal static class FtmSidecarStore
     /// <summary>
     /// Reads every live <c>*_QuickSave_SaveData.save</c> file from each owner's <c>data</c> folder.
     /// </summary>
+    /// <summary>
+    /// Records the exact current-save sidecar state before FTM's SavingEvent. FTM's
+    /// documented QuickSave handler rewrites each active FarmData sidecar via
+    /// File.WriteAllText; a later timestamp/hash comparison distinguishes a fresh
+    /// active-owner write from a stale file left by an inactive content pack.
+    /// </summary>
+    public static FtmSidecarBaseline CaptureBaseline(string modsRoot, IEnumerable<string> owners, string expectedFileName, bool diagnostics)
+    {
+        if (string.IsNullOrWhiteSpace(modsRoot))
+            throw new InvalidOperationException("the Mods root is unavailable for FTM sidecar baseline capture");
+        if (!IsValidSidecarFileName(expectedFileName))
+            throw new InvalidOperationException("the expected current-save FTM sidecar filename is invalid");
+
+        var baseline = new FtmSidecarBaseline();
+        foreach (string owner in owners.Distinct(StringComparer.Ordinal).OrderBy(o => o, StringComparer.Ordinal))
+        {
+            string file = Path.Combine(ResolveOwnerDir(modsRoot, owner), "data", expectedFileName);
+            if (!File.Exists(file))
+            {
+                baseline.Entries.Add(owner, new FtmSidecarBaselineEntry(false, 0, 0, string.Empty));
+                ModLog.Debug(diagnostics, "FTM sidecar baseline: owner='" + owner + "' current-save file is absent.");
+                continue;
+            }
+
+            FileAttributes attributes = File.GetAttributes(file);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM current-save sidecar is a symlink/reparse point: " + file);
+
+            byte[] bytes = File.ReadAllBytes(file);
+            baseline.Entries.Add(owner, new FtmSidecarBaselineEntry(
+                true,
+                File.GetLastWriteTimeUtc(file).Ticks,
+                bytes.LongLength,
+                Hashing.Sha256Hex(bytes)));
+            ModLog.Debug(diagnostics, "FTM sidecar baseline: owner='" + owner + "' exists=true size="
+                + bytes.LongLength.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + " lastWriteUtcTicks=" + File.GetLastWriteTimeUtc(file).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+        }
+
+        return baseline;
+    }
+
     public static FtmSidecarSet CaptureLive(string modsRoot, IEnumerable<string> owners, string expectedFileName, bool diagnostics)
+    {
+        return CaptureLive(modsRoot, owners, expectedFileName, null, diagnostics);
+    }
+
+    /// <summary>
+    /// Captures only sidecars that FTM actually rewrote during the current SavingEvent.
+    /// A sidecar unchanged from the pre-event baseline is treated as an inactive/stale
+    /// owner file, not as proof that the active FarmData entry was captured.
+    /// </summary>
+    public static FtmSidecarSet CaptureLive(
+        string modsRoot,
+        IEnumerable<string> owners,
+        string expectedFileName,
+        FtmSidecarBaseline? baseline,
+        bool diagnostics)
     {
         var set = new FtmSidecarSet();
         if (string.IsNullOrWhiteSpace(modsRoot))
-        {
             return set;
-        }
-
         if (!IsValidSidecarFileName(expectedFileName))
-        {
             throw new InvalidOperationException("the expected current-save FTM sidecar filename is invalid");
-        }
 
         foreach (string owner in owners.Distinct(StringComparer.Ordinal).OrderBy(o => o, StringComparer.Ordinal))
         {
+            FtmSidecarBaselineEntry? before = null;
+            if (baseline != null && !baseline.Entries.TryGetValue(owner, out before))
+                throw new InvalidOperationException("FTM sidecar baseline is missing owner '" + owner + "'.");
+
             string ownerDir = ResolveOwnerDir(modsRoot, owner);
             string dataDir = Path.Combine(ownerDir, "data");
             if (!Directory.Exists(dataDir))
             {
+                set.MissingOwners.Add(owner);
                 ModLog.Debug(diagnostics, "FTM sidecar data folder is missing for owner '" + owner + "': " + dataDir);
                 continue;
             }
 
-            string[] files;
-            try
+            string file = Path.Combine(dataDir, expectedFileName);
+            if (!File.Exists(file))
             {
-                files = Directory.GetFiles(dataDir, "*" + Suffix, SearchOption.TopDirectoryOnly);
-            }
-            catch (Exception ex)
-            {
-                throw new IOException("cannot enumerate FTM sidecar folder '" + dataDir + "': " + ex.Message, ex);
+                set.MissingOwners.Add(owner);
+                ModLog.Debug(diagnostics, "FTM current-save sidecar was not written for owner '" + owner + "': " + file);
+                continue;
             }
 
-            Array.Sort(files, StringComparer.Ordinal);
-            ModLog.Debug(diagnostics, "FTM sidecar scan owner='" + owner + "' dataDir='" + dataDir + "' matchingFiles=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ", expectedCurrentSave='" + expectedFileName + "', candidates=" + files.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            foreach (string file in files)
+            FileAttributes attributes = File.GetAttributes(file);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM current-save sidecar is a symlink/reparse point: " + file);
+
+            byte[] bytes = File.ReadAllBytes(file);
+            long lastWriteTicks = File.GetLastWriteTimeUtc(file).Ticks;
+            string sha256 = Hashing.Sha256Hex(bytes);
+
+            if (baseline != null && before != null && before.Exists
+                && before.LastWriteUtcTicks == lastWriteTicks
+                && before.Size == bytes.LongLength
+                && string.Equals(before.Sha256, sha256, StringComparison.Ordinal))
             {
-                string name = Path.GetFileName(file);
-                if (!IsValidSidecarFileName(name))
-                {
-                    continue;
-                }
-
-                // FTM may leave sidecars for temporary staging names from previous QuickLoad
-                // attempts. Only the exact current farm + unique-ID sidecar belongs to this
-                // snapshot; importing every suffix match mixes unrelated generations.
-                if (!string.Equals(name, expectedFileName, StringComparison.Ordinal))
-                {
-                    ModLog.Debug(diagnostics, "FTM sidecar ignored (not the current save): " + owner + " data/" + name);
-                    continue;
-                }
-
-                var attributes = File.GetAttributes(file);
-                if ((attributes & FileAttributes.ReparsePoint) != 0)
-                {
-                    ModLog.Warn("Skipped symlinked FTM sidecar: " + file);
-                    continue;
-                }
-
-                byte[] bytes = File.ReadAllBytes(file);
-                set.Add(owner, name, bytes);
-                ModLog.Debug(diagnostics, "FTM sidecar captured: " + owner + " data/" + name + " (" + bytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes)");
+                set.UnchangedOwners.Add(owner);
+                ModLog.Debug(diagnostics, "FTM sidecar unchanged during SavingEvent; treated as inactive/stale owner: " + owner);
+                continue;
             }
+
+            if (baseline != null)
+            {
+                if (bytes.Length == 0)
+                    throw new InvalidDataException("FTM wrote an empty current-save sidecar for owner '" + owner + "'.");
+                try
+                {
+                    using JsonDocument document = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
+                    if (document.RootElement.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException("FTM current-save sidecar root is not a JSON object for owner '" + owner + "'.");
+                }
+                catch (JsonException ex)
+                {
+                    throw new InvalidDataException("FTM wrote malformed JSON for owner '" + owner + "'.", ex);
+                }
+            }
+
+            set.Add(owner, expectedFileName, bytes);
+            ModLog.Debug(diagnostics, "FTM sidecar captured as freshly written: " + owner + " data/" + expectedFileName
+                + " (" + bytes.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes).");
         }
 
         return set;
