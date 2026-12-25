@@ -2,16 +2,18 @@
 
 Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT_COMPLETE: NO. TEST_ONLY artifacts may be built for disposable Android validation; this is not release approval.
 
-## Current verified blockers (2026-12-26, dev.8)
+## Current verified source status (2026-12-26, branch source HEAD 163a6aade)
 
-- Latest successful CI [run 51862247524](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51862247524): build succeeded; 127 offline tests passed; 0 failed; exact target Character.sprite and NetLocationRef callback probes passed; TEST_ONLY dev.8 package uploaded.
-- Install ZIP SHA-256: `c17564d26f15382426c5b286b8b60687dea53ec9e799053ebe273c744658931e`.
-- Character composite type/name/DefaultPosition keys are diagnostic only. The restore planner rejects them until a floor adapter proves deterministic identity; character list-index payload/position mutations are also rejected. Coverage marks these identities PARTIAL even if a NetFields adapter is registered.
-- The NetLocationRef callbacks in target 1.6.15.3 are compiler-generated methods that only set the owning instance's `_dirty` flag. QuickSave validates same-instance ownership, exact `locationName`/`isStructure` NetField, signature and IL; no callback-name-only allowlist remains.
-- Startup's isolated `System.Random` probe is implemented but still needs a real Android SMAPI log. It never accesses `Game1.random`. Android RNG compatibility is UNKNOWN until the marker is observed.
-- `MineShaft.mineRandom` generation stream is not reproduced by the current factory. `VolcanoDungeon.GenerateContents` recomputes layout selection using `activeLevels`; current-floor-only restoration must use a specialized factory path.
-- Snapshot-only monsters cannot yet be created; Debris/Chunk restore remains additions-only into an empty factory collection.
-- No Android device round-trip or R1–R12 acceptance has been completed. Linux CI is not Android verification.
+- CI [run 51863619133](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51863619133): build succeeded; 128 offline tests passed; 0 failed; exact target Game API probe and TEST_ONLY packaging passed.
+- Target runtime Game1._locationLookup is Dictionary<string,GameLocation>; global flushLocationLookup clears it. QuickSave now snapshots/restores this exact dictionary during factory rollback and removes only target-floor name/reference entries during load.
+- ClearGeneratedCachesForLoad now detaches a stale Game1.currentLocation reference to the target floor, then removes only that floor from Game1.locations, MineShaft.activeMines, VolcanoDungeon.activeLevels and lookup dictionary. Other floors remain.
+- Exact factory router: Game1.getLocationFromNameInLocationsList calls MineShaft.GetMine or VolcanoDungeon.GetLevel. MineShaft.GetMine calls generateContents; VolcanoDungeon.GetLevel calls GenerateContents(Boolean). These normal paths regenerate floor contents and cannot be used unchanged for deterministic current-floor restore.
+- Character identity remains fail-closed; no monster membership restore claimed. Target Character.sprite and NetLocationRef callbacks pass structural IL guards.
+- Startup isolated System.Random probe is implemented but no Android SMAPI log observed yet. Android RNG compatibility remains UNKNOWN.
+- Candidate Mine adapter: direct MineShaft constructor with saved loadedMapNumber, then loadLevel/chooseLevelType; skip GetMine/generateContents/findLadder/populateLevel and restore DTO. Audit brownSpots and loadLevel side effects.
+- Candidate Volcano adapter: direct VolcanoDungeon constructor, set saved generationSeed/layoutIndex, call GenerateLevel; bypass GetLevel/GenerateContents/activeLevels. Scope currentLocation and isolate Game1.random draw without rewinding global RNG.
+- Game API probe inventories 29 vanilla Monster subtypes and constructor signatures. Typed creation adapters remain to be implemented.
+- Latest install ZIP dev.8 predates lookup-cache fix; do not treat it as current. Package dev.9 after adapter stage. Android E2E/R1–R12 still unverified.
 
 ## Blocking correctness gaps
 
