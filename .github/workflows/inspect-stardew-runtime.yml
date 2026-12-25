@@ -66,6 +66,8 @@ jobs:
           "$ILSPY" --referencepath lib --type 'Netcode.NetRefBase`2' "$DLL" > "$OUT/NetRefBase.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetFieldBase`2' "$DLL" > "$OUT/NetFieldBase.cs"
           "$ILSPY" --referencepath lib --type Netcode.NetFields "$DLL" > "$OUT/NetFields.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetArray`2' "$DLL" > "$OUT/NetArray.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetRef`1' "$DLL" > "$OUT/NetRef.cs"
 
           {
             echo "Target: Stardew Valley Android runtime assembly"
@@ -76,7 +78,7 @@ jobs:
             echo "Decompiled type files:"
             wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
-              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs"
+              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs"
           } > "$OUT/INSPECTION.txt"
           cat "$OUT/INSPECTION.txt"
 
@@ -94,6 +96,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/NetRefBase.cs
             ${{ runner.temp }}/runtime-inspection/NetFieldBase.cs
             ${{ runner.temp }}/runtime-inspection/NetFields.cs
+            ${{ runner.temp }}/runtime-inspection/NetArray.cs
+            ${{ runner.temp }}/runtime-inspection/NetRef.cs
             ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
           if-no-files-found: error
           retention-days: 7
