@@ -308,6 +308,8 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         PropertyInfo elementsCount = elements.GetType().GetProperty(
             "Count", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             ?? throw new NotSupportedException("NetGuidDictionary.Count property metadata is unavailable.");
+        if (elementsCount.PropertyType != typeof(int))
+            throw new NotSupportedException("NetGuidDictionary.Count property type changed.");
         return (elementsField, elements, add, elementsCount);
     }
 
