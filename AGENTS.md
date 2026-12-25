@@ -55,7 +55,7 @@ Never claim a build/test passed unless the exact commit's logs show it. A Linux 
 
 Use docs/ANDROID_RUNTIME_TEST_CHECKLIST.md as the authoritative R1-R12 checklist. Keep every item PASS / FAIL / BLOCKED with evidence. Source implementation, offline test pass, Linux CI pass, and Android device runtime pass are distinct.
 
-No installable ZIP, release, or "ready" claim until the required source and Android gates are satisfied. Current branch is explicitly not release-ready.
+No production/release ZIP, release, or "ready" claim until the required source and Android gates are satisfied. Exception: when the user explicitly requests an Android device test, a clearly named `TEST_ONLY` installable ZIP may be built from the exact source/test-green feature-branch commit solely to collect Android runtime gate evidence. Such a package must state that Android validation is pending, must not be published as a GitHub Release/tag, and must instruct testing only on a disposable save copy. This exception does not permit a production-ready claim; the release gate remains closed. Current branch is explicitly not release-ready.
 
 ## Evidence and documentation
 
