@@ -392,6 +392,24 @@ static void ProbeDebrisAndChunkShape()
     Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
     Type chunkType = typeof(Game1).Assembly.GetType("StardewValley.Chunk", throwOnError: true)!;
 
+    static void DumpRuntimeShape(Type type)
+    {
+        for (Type? current = type; current != null; current = current.BaseType)
+        {
+            foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
+                Console.WriteLine("AUDIT_FIELD " + current.FullName + "." + field.Name + " : "
+                    + (field.FieldType.AssemblyQualifiedName ?? field.FieldType.FullName ?? field.FieldType.Name));
+        }
+        foreach (ConstructorInfo constructor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            Console.WriteLine("AUDIT_CTOR " + type.FullName + "(" + string.Join(", ", constructor.GetParameters()
+                .Select(parameter => parameter.ParameterType.FullName + " " + parameter.Name)) + ")");
+        foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(property => property.GetIndexParameters().Length == 0).OrderBy(property => property.Name, StringComparer.Ordinal))
+            Console.WriteLine("AUDIT_PROPERTY " + type.FullName + "." + property.Name + " : "
+                + (property.PropertyType.AssemblyQualifiedName ?? property.PropertyType.FullName ?? property.PropertyType.Name));
+    }
+
     static void RequireField(Type type, string name, Type expectedType)
     {
         FieldInfo? field = null;
@@ -405,6 +423,8 @@ static void ProbeDebrisAndChunkShape()
             type.FullName + "." + name + " was expected to be ordinary CLR state, not a NetField.");
     }
 
+    DumpRuntimeShape(debrisType);
+    DumpRuntimeShape(chunkType);
     RequireField(debrisType, "animationTimer", typeof(float));
     RequireField(debrisType, "isFishable", typeof(bool));
     RequireField(debrisType, "movingFinalYLevel", typeof(bool));
