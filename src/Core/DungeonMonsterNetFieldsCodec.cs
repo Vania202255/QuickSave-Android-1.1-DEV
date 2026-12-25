@@ -328,7 +328,7 @@ internal static class DungeonMonsterNetFieldsCodec
         }
     }
 
-    private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName, object owner)
+    private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName, object rootOwner)
     {
         FieldInfo? field = declaringType.GetField(
             fieldName, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
@@ -339,14 +339,14 @@ internal static class DungeonMonsterNetFieldsCodec
 
         foreach (Delegate callback in callbacks.GetInvocationList())
         {
-            Type? owner = callback.Method.DeclaringType;
-            bool allowed = owner == typeof(NetLocationRef)
+            Type? callbackOwner = callback.Method.DeclaringType;
+            bool allowed = callbackOwner == typeof(NetLocationRef)
                 && Array.IndexOf(AllowedFieldChangeHandlers, callback.Method.Name) >= 0;
             if (!allowed)
-                allowed = IsReviewedCharacterSpriteCallback(node, callback, owner);
+                allowed = IsReviewedCharacterSpriteCallback(node, callback, rootOwner);
             if (!allowed)
                 throw new NotSupportedException("Monster NetFields contains an unreviewed callback: "
-                    + (owner?.FullName ?? "unknown") + "." + callback.Method.Name);
+                    + (callbackOwner?.FullName ?? "unknown") + "." + callback.Method.Name);
         }
     }
 }
