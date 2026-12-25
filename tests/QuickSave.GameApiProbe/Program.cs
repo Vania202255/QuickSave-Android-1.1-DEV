@@ -127,6 +127,10 @@ MethodInfo? itemIdCallback = typeof(Item).GetMethod("<initNetFields>b__56_0",
     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 if (itemIdCallback != null)
     DumpCallbackIl(itemIdCallback);
+MethodInfo? qualityCallback = typeof(Item).GetMethod("<initNetFields>b__56_2",
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+if (qualityCallback != null)
+    DumpCallbackIl(qualityCallback);
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
 object? lockRequest = null;
