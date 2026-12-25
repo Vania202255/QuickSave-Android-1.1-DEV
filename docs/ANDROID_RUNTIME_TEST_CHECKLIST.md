@@ -65,6 +65,7 @@ Target mod set for compatibility pass: Content Patcher, Farm Type Manager 1.26.1
 
 ## R8 — Debris/Chunk full-state round trip and fail-closed behavior
 
+- Test candidate: `QuickSave Android 1.5.1-dev.3 TEST_ONLY`. The package is explicitly not a release; keep a copy of the previous mod and use only a disposable save slot.
 - Use a disposable save and a generated floor containing both resource Debris and item Debris. Prefer at least one Debris with multiple Chunk entries; include a `toHover` Farmer/NPC reference if the game state naturally provides one.
 - QuickSave while on that floor. Confirm the generation records the Debris count, stable GUID/order identity, full NetFields payload, CLR DTO and hover-reference validation. In SMAPI log, look for `Generated-floor Debris capture validated` and `Generated-floor Debris preflight passed`; after additions, also expect `Generated-floor Debris collection applied` with GUID/order verification.
 - Change the game state after saving, then QuickLoad.
