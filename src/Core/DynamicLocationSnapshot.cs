@@ -278,7 +278,7 @@ internal static class DynamicLocationSnapshot
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
 
             // Warp membership, exact vanilla base-Object removals, registered vanilla
-            // TerrainFeature removals, and vanilla Monster removals have dedicated adapters.
+            // TerrainFeature/Bush removals, and vanilla Monster removals have dedicated adapters.
             // Additions and all other collection changes remain fail-closed.
             string[] unsupportedMembership = membershipPlans.Values
                 .SelectMany(plan => plan.Entries)
@@ -289,7 +289,8 @@ internal static class DynamicLocationSnapshot
                     return !string.Equals(collection, "warps", StringComparison.Ordinal)
                         && !string.Equals(collection, "objects", StringComparison.Ordinal)
                         && !string.Equals(collection, "terrainFeatures", StringComparison.Ordinal)
-                        && !string.Equals(collection, "characters", StringComparison.Ordinal);
+                        && !string.Equals(collection, "characters", StringComparison.Ordinal)
+                        && !string.Equals(collection, "largeTerrainFeatures", StringComparison.Ordinal);
                 })
                 .Select(entry => entry.Identity)
                 .ToArray();
@@ -340,6 +341,7 @@ internal static class DynamicLocationSnapshot
             var preparedObjectCollections = new List<DungeonObjectsCollectionRestoreAdapter.PreparedRestore>();
             var preparedTerrainFeatureCollections = new List<DungeonTerrainFeaturesCollectionRestoreAdapter.PreparedRestore>();
             var preparedCharacterCollections = new List<DungeonCharactersCollectionRestoreAdapter.PreparedRestore>();
+            var preparedLargeTerrainFeatureCollections = new List<DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore>();
             foreach (var target in targets)
             {
                 DungeonEntityDto[] savedWarps = target.Saved.Collections
@@ -369,6 +371,12 @@ internal static class DynamicLocationSnapshot
                         membershipPlans[target.Saved.Name], entityRegistry);
                 if (characterRestore.HasChanges)
                     preparedCharacterCollections.Add(characterRestore);
+
+                DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore largeTerrainFeatureRestore =
+                    DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Prepare(target.Location,
+                        membershipPlans[target.Saved.Name], entityRegistry);
+                if (largeTerrainFeatureRestore.HasChanges)
+                    preparedLargeTerrainFeatureCollections.Add(largeTerrainFeatureRestore);
             }
 
             // Factory output may contain incidental generated entities even when the DTO
@@ -387,7 +395,8 @@ internal static class DynamicLocationSnapshot
                     .Where(mismatch => !mismatch.StartsWith("warps:", StringComparison.Ordinal)
                         && !mismatch.StartsWith("objects:", StringComparison.Ordinal)
                         && !mismatch.StartsWith("terrainFeatures:", StringComparison.Ordinal)
-                        && !mismatch.StartsWith("characters:", StringComparison.Ordinal))
+                        && !mismatch.StartsWith("characters:", StringComparison.Ordinal)
+                        && !mismatch.StartsWith("largeTerrainFeatures:", StringComparison.Ordinal))
                     .ToArray();
                 if (nonMutationCountMismatches.Length > 0)
                     throw new InvalidOperationException("Factory-generated entity counts differ from saved DTO at "
@@ -427,6 +436,17 @@ internal static class DynamicLocationSnapshot
                     throw new InvalidOperationException("Planned character membership does not match the saved count at "
                         + target.Saved.Name + ": saved=" + savedCharacterCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         + ", planned=" + plannedCharacterCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+
+                DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore? largeTerrainFeatureCollection =
+                    preparedLargeTerrainFeatureCollections.FirstOrDefault(prepared => ReferenceEquals(prepared.Location, target.Location));
+                savedCounts.TryGetValue("largeTerrainFeatures", out int savedLargeTerrainFeatureCount);
+                generated.Counts.TryGetValue("largeTerrainFeatures", out int generatedLargeTerrainFeatureCount);
+                int plannedLargeTerrainFeatureCount = generatedLargeTerrainFeatureCount
+                    - (largeTerrainFeatureCollection == null ? 0 : DungeonLargeTerrainFeaturesCollectionRestoreAdapter.CountRemovals(largeTerrainFeatureCollection));
+                if (savedLargeTerrainFeatureCount != plannedLargeTerrainFeatureCount)
+                    throw new InvalidOperationException("Planned large terrain feature membership does not match the saved count at "
+                        + target.Saved.Name + ": saved=" + savedLargeTerrainFeatureCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", planned=" + plannedLargeTerrainFeatureCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
 
                 savedCounts.TryGetValue("warps", out int savedWarpCount);
                 generated.Counts.TryGetValue("warps", out int generatedWarpCount);
@@ -489,6 +509,13 @@ internal static class DynamicLocationSnapshot
                     DungeonTerrainFeaturesCollectionRestoreAdapter.Apply(terrainFeatureCollection);
                     if (!DungeonTerrainFeaturesCollectionRestoreAdapter.Verify(terrainFeatureCollection))
                         throw new InvalidOperationException("Dungeon TerrainFeature collection membership verification failed.");
+                }
+
+                foreach (DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore largeTerrainFeatureCollection in preparedLargeTerrainFeatureCollections)
+                {
+                    DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Apply(largeTerrainFeatureCollection);
+                    if (!DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Verify(largeTerrainFeatureCollection))
+                        throw new InvalidOperationException("Dungeon large terrain feature membership verification failed.");
                 }
 
                 foreach (DungeonCharactersCollectionRestoreAdapter.PreparedRestore characterCollection in preparedCharacterCollections)
@@ -566,7 +593,7 @@ internal static class DynamicLocationSnapshot
             {
                 var rollbackErrors = new List<Exception>();
                 // Reverse the mutation order: object collections, Warp collection, volcano grids,
-                // mine counters/pointers, mine RNG, entity payloads, characters, TerrainFeatures, then map cells.
+                // mine counters/pointers, mine RNG, entity payloads, characters, Bushes, TerrainFeatures, then map cells.
                 for (int i = preparedObjectCollections.Count - 1; i >= 0; i--)
                 {
                     try { DungeonObjectsCollectionRestoreAdapter.RestoreRollback(preparedObjectCollections[i]); }
@@ -605,6 +632,11 @@ internal static class DynamicLocationSnapshot
                 {
                     try { DungeonCharactersCollectionRestoreAdapter.RestoreRollback(preparedCharacterCollections[i]); }
                     catch (Exception characterRollbackError) { rollbackErrors.Add(characterRollbackError); }
+                }
+                for (int i = preparedLargeTerrainFeatureCollections.Count - 1; i >= 0; i--)
+                {
+                    try { DungeonLargeTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(preparedLargeTerrainFeatureCollections[i]); }
+                    catch (Exception largeTerrainFeatureRollbackError) { rollbackErrors.Add(largeTerrainFeatureRollbackError); }
                 }
                 for (int i = preparedTerrainFeatureCollections.Count - 1; i >= 0; i--)
                 {
