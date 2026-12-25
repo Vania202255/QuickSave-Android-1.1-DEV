@@ -65,7 +65,7 @@ Runtime DLL извлечена из сохранённого Android package par
 
 Повторная декомпиляция той же `StardewValley.dll` подтвердила:
 
-- `NetObjectShrinkList<T>` хранит элементы через `NetArray<T, NetRef<T>>`; `ReadFull` и `WriteFull` делегируют полному массиву. Это переменная коллекция реальных Chunk, а не фиксированный набор двух полей.
+- `NetObjectShrinkList<T>` хранит элементы через `NetArray<T, NetRef<T>>`; `ReadFull` и `WriteFull` делегируют полному массиву. `NetArray.ReadFull` читает длину, очищает прежние slots, создаёт новый `NetRef<T>` для каждого slot и вызывает его `ReadFull`. Это переменная коллекция реальных Chunk, а не фиксированный набор двух полей. `NetObjectShrinkList` перечисляет только ненулевые targets, сохраняя внутренние null slots в NetArray payload; CLR DTO должен соответствовать числу и порядку активных Chunk после NetFields restore.
 - `NetFarmerRef` содержит только `defined` и `uid`. Его `Value` ищет Farmer через `Game1.getAllFarmers()` по `UniqueMultiplayerID`. Ссылка `Debris.player` поэтому восстанавливается через штатный NetFields UID-путь.
 - `NetRefBase<T, TSelf>.ReadFull` читает тип из payload и создаёт объект через `Activator.CreateInstance(type)`, затем читает его полный NetFields state. Следовательно, embedded type manifest обязателен и должен быть проверен до вызова `ReadFull`; неизвестные/modded runtime-типы недопустимы.
 - `NetRefBase.Serializer` может включать XML serialization; такой путь не должен разрешаться. `OnConflictResolve` callbacks тоже должны быть пустыми или иметь точную reviewed allow-list.
