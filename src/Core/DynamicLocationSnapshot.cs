@@ -34,8 +34,22 @@ internal static class DynamicLocationSnapshot
         return new List<GameLocation> { current! };
     }
 
-    /// <summary>Locations inspected by the polymorphic type audit and FTM extraction, including generated sidecar floors.</summary>
-    public static List<GameLocation> BuildSerializedLocations() => BuildLiveLocations();
+    /// <summary>
+    /// Locations participating in the normal vanilla SaveGame graph, plus only the
+    /// generated floor occupied by the player. The ordinary world must be audited and
+    /// FTM-cleaned in full; generated MineShaft/VolcanoDungeon caches remain excluded
+    /// except for the single current floor handled by the DTO sidecar.
+    /// </summary>
+    public static List<GameLocation> BuildSerializedLocations()
+    {
+        var result = BuildVanillaSaveLocations();
+        foreach (GameLocation currentGenerated in BuildLiveLocations())
+        {
+            if (!result.Any(location => ReferenceEquals(location, currentGenerated)))
+                result.Add(currentGenerated);
+        }
+        return result;
+    }
 
     /// <summary>Only ordinary registered locations belong in Stardew's worker-thread XML graph.</summary>
     public static List<GameLocation> BuildVanillaSaveLocations()
