@@ -209,8 +209,8 @@ internal static class DynamicLocationSnapshot
                 DungeonCharacterLocationContext.BindFactoryCharacters(target.Location);
 
             // Build the fixed adapter allow-list, then register an exact adapter for each
-            // vanilla Monster type present in the one saved floor. Full NetFields is preferred;
-            // if capture was conservatively unavailable, only health-only deltas are allowed.
+            // vanilla Monster type present in either the saved snapshot or factory output.
+            // This also validates factory-only monsters which may have been killed in the snapshot.
             var entityAdapters = new List<IDungeonEntityRestoreAdapter>
             {
                 new DungeonObjectRestoreAdapter(),
@@ -277,9 +277,9 @@ internal static class DynamicLocationSnapshot
                 throw new NotSupportedException("Generated dungeon entity adapter coverage is incomplete: "
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
 
-            // Warp membership, exact vanilla base-Object removals, and registered vanilla
-            // TerrainFeature removals have dedicated collection adapters. Additions and all
-            // other collection changes remain fail-closed.
+            // Warp membership, exact vanilla base-Object removals, registered vanilla
+            // TerrainFeature removals, and vanilla Monster removals have dedicated adapters.
+            // Additions and all other collection changes remain fail-closed.
             string[] unsupportedMembership = membershipPlans.Values
                 .SelectMany(plan => plan.Entries)
                 .Where(entry => entry.Change != DungeonEntityMembershipChange.Matched)
