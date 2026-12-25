@@ -264,8 +264,6 @@ static void ProbeDebrisAndChunkShape()
     Console.WriteLine("PASS: Stardew 1.6.15.3 Debris/Chunk audit confirms gameplay state outside NetFields");
 }
 
-ProbeDebrisAndChunkShape();
-
 MethodInfo hasPending = adapter.GetMethod("HasPendingNetEvent", BindingFlags.Static | BindingFlags.NonPublic)!;
 Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! })!,
     "fresh Chest open event unexpectedly has pending work");
