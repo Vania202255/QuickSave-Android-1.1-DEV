@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.1-dev.6",
-  "Description": "TEST-ONLY dev build. Ordinary world data uses the standard Stardew save; the extra DTO stores only the single current generated MineShaft, Skull Cavern, or VolcanoDungeon floor. FTM capture distinguishes sidecars freshly written during SavingEvent from stale files using a pre-event baseline. Debris/Chunk capture is implemented; restore currently supports exact vanilla Debris additions into an empty factory collection with saved GUID/order and Chunk state. Matched Debris changes, removals, replacements, and mixed additions fail closed. Android pause backup writes a one-shot marker to a verified generation; title recovery validates generation nonce and vanilla-save freshness, then loads through isolated staging. Android runtime is unverified. Use only with a disposable save copy; not a backup replacement or production release.",
+  "Version": "1.5.1-dev.7",
+  "Description": "TEST-ONLY dev build. Ordinary world data uses the standard Stardew save; the extra DTO targets only the single current generated MineShaft, Skull Cavern, or VolcanoDungeon floor. FTM capture verifies live FarmDataList owners against sidecars freshly written during SavingEvent; missing, stale, inactive, or unresolved owners fail closed. The exact 1.6.15.3 Character sprite NetFields callback is accepted only after same-instance and IL validation; this does not provide complete monster collection restoration. MineShaft.mineRandom is an independent per-floor RNG, so factory-generated mine contents may differ; saved-only monsters cannot yet be created. Volcano layout selection depends on activeLevels and may differ when prior floors are absent. Debris/Chunk restore remains limited to vanilla Debris additions into an empty factory collection; matched changes, removals, replacements, and mixed additions fail closed. Android runtime is unverified. Use only with a disposable save copy; not a backup replacement or production release.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
