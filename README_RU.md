@@ -43,6 +43,6 @@ GitHub Actions запускает эти проверки до сборки, а 
 
 ## Статус проверки
 
-Последний ранее подтверждённый source/test commit: `adc340ed933728f87334721d1dc0e9d2fb4f4b75`; CI run 51737964674: build successful, 0 warnings, 0 errors, PASSED=116, FAILED=0. Новые package-tool проверки и обновлённый workflow должны пройти отдельно на текущем commit. Linux пропускает Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. Android runtime для текущей ветки не подтверждён.
+Последний подтверждённый commit: `d501e1d0d29d2e47215f516b08d9ff5484fddbcb`; [CI run 51749547903](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51749547903) прошёл: mod build 0 warnings / 0 errors, PASSED=116, FAILED=0, JSON 3/0, package-tool tests 2/2, TEST_ONLY ZIP успешно собран и загружен. Linux пропускает Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. Android runtime для текущей ветки не подтверждён.
 
 Подробный отчёт: reports/CI_20261225_0446_84012.md. Не устанавливать и не публиковать текущий исходник как готовый мод.
