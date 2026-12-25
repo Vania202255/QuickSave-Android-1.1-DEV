@@ -284,7 +284,7 @@ internal static class DungeonDebrisNetFieldsCodec
     private static void ReadFullPreservingGlobalRandom(Debris debris, byte[] bytes)
     {
         Random random = Game1.random ?? throw new NotSupportedException("Game1.random is unavailable during Debris restore.");
-        DungeonRandomStateSnapshot randomSnapshot = DungeonRandomStateAdapter.Capture(random);
+        DungeonRandomStateDto randomSnapshot = DungeonRandomStateAdapter.Capture(random);
         Exception? readFailure = null;
         try
         {
