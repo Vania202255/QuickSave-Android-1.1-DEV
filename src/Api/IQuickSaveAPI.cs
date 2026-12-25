@@ -54,3 +54,31 @@ public interface ILoadingEventArgs
 public interface ILoadedEventArgs
 {
 }
+
+
+/// <summary>Optional read-only event stream for the generated-floor snapshot pipeline.</summary>
+public interface IDungeonCaptureDiagnosticsAPI
+{
+    event DungeonCaptureDelegate DungeonCaptureEvent;
+    delegate void DungeonCaptureDelegate(object sender, IDungeonCaptureDiagnosticEventArgs e);
+}
+
+/// <summary>Metadata emitted while QuickSave captures and serializes the current generated floor.</summary>
+public interface IDungeonCaptureDiagnosticEventArgs
+{
+    string CaptureId { get; }
+    long Sequence { get; }
+    string TimestampUtc { get; }
+    string Stage { get; }
+    string FloorName { get; }
+    string CollectionName { get; }
+    string RuntimeType { get; }
+    string StableKey { get; }
+    string Outcome { get; }
+    string Reason { get; }
+    string PayloadFormat { get; }
+    int PayloadLength { get; }
+    string PayloadSha256 { get; }
+    int EntityIndex { get; }
+    int EntityCount { get; }
+}

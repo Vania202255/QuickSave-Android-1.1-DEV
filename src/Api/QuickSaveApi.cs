@@ -21,13 +21,14 @@ public sealed class EventRaiseResult
 /// invoked individually: a failing handler never hides the other handlers and its error
 /// is reported back so a save aborts before committing data that may be half-prepared.
 /// </summary>
-public sealed class QuickSaveApi : IQuickSaveAPI
+public sealed class QuickSaveApi : IQuickSaveAPI, IDungeonCaptureDiagnosticsAPI
 {
     private readonly object sync = new object();
     private IQuickSaveAPI.SavingDelegate? saving;
     private IQuickSaveAPI.SavedDelegate? saved;
     private IQuickSaveAPI.LoadingDelegate? loading;
     private IQuickSaveAPI.LoadedDelegate? loaded;
+    private IDungeonCaptureDiagnosticsAPI.DungeonCaptureDelegate? dungeonCapture;
     private volatile bool isSaving;
     private volatile bool isLoading;
 
@@ -53,6 +54,12 @@ public sealed class QuickSaveApi : IQuickSaveAPI
     {
         add { lock (this.sync) { this.loaded += value; } }
         remove { lock (this.sync) { this.loaded -= value; } }
+    }
+
+    public event IDungeonCaptureDiagnosticsAPI.DungeonCaptureDelegate DungeonCaptureEvent
+    {
+        add { lock (this.sync) { this.dungeonCapture += value; } }
+        remove { lock (this.sync) { this.dungeonCapture -= value; } }
     }
 
     public bool IsSaving => this.isSaving;
@@ -113,6 +120,14 @@ public sealed class QuickSaveApi : IQuickSaveAPI
         return InvokeAll(handlers, new LoadedEventArgs());
     }
 
+    internal void PublishDungeonCaptureEvent(DungeonCaptureDiagnosticEventArgs args)
+    {
+        IDungeonCaptureDiagnosticsAPI.DungeonCaptureDelegate? handlers;
+        lock (this.sync)
+            handlers = this.dungeonCapture;
+        _ = InvokeAll(handlers, args);
+    }
+
     public string DescribeHandlers()
     {
         lock (this.sync)
@@ -165,4 +180,35 @@ public sealed class QuickSaveApi : IQuickSaveAPI
     private sealed class LoadedEventArgs : EventArgs, ILoadedEventArgs
     {
     }
+}
+
+
+internal sealed class DungeonCaptureDiagnosticEventArgs : EventArgs, IDungeonCaptureDiagnosticEventArgs
+{
+    internal DungeonCaptureDiagnosticEventArgs(string captureId, long sequence, string timestampUtc,
+        string stage, string floorName, string collectionName, string runtimeType, string stableKey,
+        string outcome, string reason, string payloadFormat, int payloadLength, string payloadSha256,
+        int entityIndex, int entityCount)
+    {
+        this.CaptureId = captureId; this.Sequence = sequence; this.TimestampUtc = timestampUtc;
+        this.Stage = stage; this.FloorName = floorName; this.CollectionName = collectionName;
+        this.RuntimeType = runtimeType; this.StableKey = stableKey; this.Outcome = outcome;
+        this.Reason = reason; this.PayloadFormat = payloadFormat; this.PayloadLength = payloadLength;
+        this.PayloadSha256 = payloadSha256; this.EntityIndex = entityIndex; this.EntityCount = entityCount;
+    }
+    public string CaptureId { get; }
+    public long Sequence { get; }
+    public string TimestampUtc { get; }
+    public string Stage { get; }
+    public string FloorName { get; }
+    public string CollectionName { get; }
+    public string RuntimeType { get; }
+    public string StableKey { get; }
+    public string Outcome { get; }
+    public string Reason { get; }
+    public string PayloadFormat { get; }
+    public int PayloadLength { get; }
+    public string PayloadSha256 { get; }
+    public int EntityIndex { get; }
+    public int EntityCount { get; }
 }
