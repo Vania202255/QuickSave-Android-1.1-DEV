@@ -5,8 +5,8 @@ namespace QuickSave.Core;
 
 /// <summary>
 /// Restores full NetFields state for one exact vanilla Monster instance already created by
-/// the dungeon factory. Collection membership and list order must match the snapshot; this
-/// adapter never creates, removes, or reorders monsters.
+/// the dungeon factory. Stable character identity is resolved separately; this adapter never
+/// creates, removes, or reorders monsters.
 /// </summary>
 internal sealed class DungeonMonsterNetFieldsRestoreAdapter : IDungeonEntityRestoreAdapter
 {
