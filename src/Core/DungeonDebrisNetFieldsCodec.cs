@@ -283,7 +283,11 @@ internal static class DungeonDebrisNetFieldsCodec
     private static void ReadFullPreservingGlobalRandom(Debris debris, byte[] bytes)
     {
         Random random = Game1.random ?? throw new NotSupportedException("Game1.random is unavailable during Debris restore.");
+        Random? recentRandom = Game1.recentMultiplayerRandom;
         DungeonRandomStateDto randomSnapshot = DungeonRandomStateAdapter.Capture(random);
+        DungeonRandomStateDto? recentRandomSnapshot = recentRandom != null && !ReferenceEquals(recentRandom, random)
+            ? DungeonRandomStateAdapter.Capture(recentRandom)
+            : null;
         Exception? readFailure = null;
         try
         {
@@ -306,9 +310,21 @@ internal static class DungeonDebrisNetFieldsCodec
         {
             if (!ReferenceEquals(Game1.random, random))
                 throw new InvalidOperationException("Game1.random reference changed during Debris NetFields restore.");
+            if (!ReferenceEquals(Game1.recentMultiplayerRandom, recentRandom))
+                throw new InvalidOperationException("Game1.recentMultiplayerRandom reference changed during Debris NetFields restore.");
+
             DungeonRandomStateAdapter.Restore(random, randomSnapshot);
             if (!DungeonRandomStateAdapter.Verify(random, randomSnapshot))
                 throw new InvalidOperationException("Game1.random state changed after Debris NetFields restore.");
+
+            if (recentRandom != null && !ReferenceEquals(recentRandom, random))
+            {
+                DungeonRandomStateDto savedRecentRandom = recentRandomSnapshot
+                    ?? throw new InvalidOperationException("recentMultiplayerRandom snapshot is missing.");
+                DungeonRandomStateAdapter.Restore(recentRandom, savedRecentRandom);
+                if (!DungeonRandomStateAdapter.Verify(recentRandom, savedRecentRandom))
+                    throw new InvalidOperationException("Game1.recentMultiplayerRandom state changed after Debris NetFields restore.");
+            }
         }
         catch (Exception ex)
         {
