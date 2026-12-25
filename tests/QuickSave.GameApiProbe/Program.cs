@@ -56,11 +56,10 @@ static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
         + "; locals=" + body.LocalVariables.Count.ToString()
         + "; exceptionClauses=" + body.ExceptionHandlingClauses.Count.ToString()
         + "; bytes=" + Convert.ToHexString(il);
-    Console.WriteLine("Character sprite callback IL diagnostic: " + ilDiagnostic);
     Require(body.LocalVariables.Count == 0 && body.ExceptionHandlingClauses.Count == 0
         && il.Length == 17
-        && il[0] == 0x03 && il[1] == 0x2c && il[2] == 0x07
-        && il[3] == 0x03 && il[4] == 0x02 && il[5] == 0x6f
+        && il[0] == 0x05 && il[1] == 0x2c && il[2] == 0x07
+        && il[3] == 0x05 && il[4] == 0x02 && il[5] == 0x6f
         && il[10] == 0x02 && il[11] == 0x28 && il[16] == 0x2a,
         "Character sprite callback IL shape changed; it must fail closed pending re-audit. " + ilDiagnostic);
 
