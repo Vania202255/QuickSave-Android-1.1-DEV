@@ -5,10 +5,28 @@ using xTile.Layers;
 using xTile.Tiles;
 using StardewValley;
 using StardewValley.Objects;
+using StardewValley.Locations;
 
 static void Require(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
+}
+
+static void ProbeGeneratedFloorClassifier()
+{
+    Require(MineShaft.IsGeneratedLevel("UndergroundMine90"),
+        "MineShaft did not classify a generated mine floor name.");
+    Require(MineShaft.IsGeneratedLevel("UndergroundMine122"),
+        "MineShaft did not classify a high generated mine floor name.");
+    Require(!MineShaft.IsGeneratedLevel("Farm"),
+        "MineShaft incorrectly classified an ordinary world location as a generated floor.");
+    Require(VolcanoDungeon.IsGeneratedLevel("VolcanoDungeon0"),
+        "VolcanoDungeon did not classify its first generated floor.");
+    Require(VolcanoDungeon.IsGeneratedLevel("VolcanoDungeon1"),
+        "VolcanoDungeon did not classify a later generated floor.");
+    Require(!VolcanoDungeon.IsGeneratedLevel("Custom_HighlandsCavern"),
+        "VolcanoDungeon incorrectly classified an SVE custom map as a generated volcano floor.");
+    Console.WriteLine("PASS: exact Stardew 1.6.15.3 generated mine/volcano name classification; ordinary and SVE custom locations stay outside the generated-floor classifier");
 }
 
 static void ProbeVanillaFurniturePassThrough(Assembly quickSave)
@@ -183,6 +201,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 
 Assembly quickSave = Assembly.Load("QuickSave");
 ProbeAndroidStorageCompatibility(quickSave);
+ProbeGeneratedFloorClassifier();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisAndChunkShape();
