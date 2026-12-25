@@ -10,7 +10,7 @@
 ## Последняя проверка source/test
 
 - Последний проверенный source/test commit: `adc340ed933728f87334721d1dc0e9d2fb4f4b75`.
-- CI: [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737528360) — **SUCCESS**.
+- CI: [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737964674) — **SUCCESS**.
 - .NET SDK 9.0.321; build: 0 warnings, 0 errors; offline tests: `PASSED=116`, `FAILED=0`. CI также собрал и загрузил test-only ZIP artifact.
 - Game API probe собран. Linux runner пропускает Android-only live Stardew object checks, включая Debris/Chunk NetFields graph, Item NetRef, CLR DTO для resource/item Debris, оба RNG streams, append cursor и NetCollection runtime behavior. В SMAPI добавлены log markers успешного Debris capture/preflight/apply.
 - Test-only ZIP: `QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip`; artifact [run 51737964674](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737964674), artifact ID `17829957578`, срок хранения до 2027-01-08.
