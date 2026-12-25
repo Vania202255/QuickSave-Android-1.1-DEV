@@ -440,9 +440,10 @@ internal static class DungeonStateCapture
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.Bush);
                 bool isSemanticResourceClump = string.Equals(collectionName, "resourceClumps", StringComparison.Ordinal)
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.ResourceClump);
-                bool isSemanticMonster = string.Equals(collectionName, "characters", StringComparison.Ordinal)
-                    && target is StardewValley.Monsters.Monster
-                    && target.GetType().Assembly == typeof(StardewValley.Monsters.Monster).Assembly;
+                bool isSemanticCharacter = string.Equals(collectionName, "characters", StringComparison.Ordinal)
+                    && target is StardewValley.NPC
+                    && ReadMember(target, "DefaultPosition") != null
+                    && !string.IsNullOrWhiteSpace(ReadString(target, "Name") ?? ReadString(target, "name"));
                 string? keyText = ToInvariantString(key);
                 if (isSemanticWarp)
                 {
@@ -466,17 +467,19 @@ internal static class DungeonStateCapture
                         + ReadInt(target, "width").ToString(CultureInfo.InvariantCulture) + "x"
                         + ReadInt(target, "height").ToString(CultureInfo.InvariantCulture);
                 }
-                else if (isSemanticMonster)
+                else if (isSemanticCharacter)
                 {
-                    // Monster Position changes during combat; DefaultPosition is the factory spawn
-                    // anchor. Duplicate type+spawn anchors are rejected rather than guessed.
-                    object? defaultPosition = ReadMember(target, "DefaultPosition")
-                        ?? throw new InvalidOperationException("Vanilla monster has no stable DefaultPosition: " + locationName);
+                    // Character Position changes during gameplay; DefaultPosition plus exact
+                    // runtime type and Name forms a stable spawn/home anchor. Duplicate anchors
+                    // are rejected rather than disambiguated by mutable list order.
+                    object defaultPosition = ReadMember(target, "DefaultPosition")!;
+                    string characterName = ReadString(target, "Name") ?? ReadString(target, "name")!;
                     float spawnX = ReadFloat(defaultPosition, "X");
                     float spawnY = ReadFloat(defaultPosition, "Y");
-                    keyText = "monster:" + (target.GetType().AssemblyQualifiedName
-                        ?? throw new InvalidOperationException("Vanilla monster has no assembly-qualified type identity."))
-                        + ":" + spawnX.ToString("R", CultureInfo.InvariantCulture)
+                    keyText = "character:" + (target.GetType().AssemblyQualifiedName
+                        ?? throw new InvalidOperationException("Character has no assembly-qualified type identity."))
+                        + ":" + characterName + ":"
+                        + spawnX.ToString("R", CultureInfo.InvariantCulture)
                         + "," + spawnY.ToString("R", CultureInfo.InvariantCulture);
                 }
                 string payloadJson = CaptureEntityPayloadJson(target);
@@ -485,8 +488,8 @@ internal static class DungeonStateCapture
                 {
                     duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
-                    if (isSemanticMonster && duplicateOrdinal > 0)
-                        throw new InvalidOperationException("Ambiguous vanilla monster spawn identity at "
+                    if (isSemanticCharacter && duplicateOrdinal > 0)
+                        throw new InvalidOperationException("Ambiguous character spawn identity at "
                             + locationName + ": " + keyText);
                 }
                 string stableIdentity = isSemanticWarp
@@ -497,8 +500,9 @@ internal static class DungeonStateCapture
                             ? DungeonEntityStableIdentity.CreateResourceClump(tileX, tileY,
                                 ReadInt(target, "parentSheetIndex"), ReadInt(target, "width"),
                                 ReadInt(target, "height"), duplicateOrdinal)
-                            : isSemanticMonster
-                                ? DungeonEntityStableIdentity.CreateMonster(target.GetType().AssemblyQualifiedName!,
+                            : isSemanticCharacter
+                                ? DungeonEntityStableIdentity.CreateCharacter(target.GetType().AssemblyQualifiedName!,
+                                    ReadString(target, "Name") ?? ReadString(target, "name")!,
                                     ReadFloat(ReadMember(target, "DefaultPosition"), "X"),
                                     ReadFloat(ReadMember(target, "DefaultPosition"), "Y"))
                                 : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
