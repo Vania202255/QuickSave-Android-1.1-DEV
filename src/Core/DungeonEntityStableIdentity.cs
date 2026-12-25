@@ -63,6 +63,42 @@ internal static class DungeonEntityStableIdentity
         return Create(key, 0, duplicateOrdinal);
     }
 
+    public static string CreateDebris(int collectionOrder, Guid collectionGuid)
+    {
+        if (collectionOrder < 0)
+            throw new ArgumentOutOfRangeException(nameof(collectionOrder));
+        if (collectionGuid == Guid.Empty)
+            throw new ArgumentException("Debris NetCollection GUID must be non-empty.", nameof(collectionGuid));
+        return Create("debris:" + collectionOrder.ToString("D10", CultureInfo.InvariantCulture)
+            + ":" + collectionGuid.ToString("N"), 0, 0);
+    }
+
+    public static bool TryParseDebris(string key, out int collectionOrder, out Guid collectionGuid)
+    {
+        collectionOrder = -1;
+        collectionGuid = Guid.Empty;
+        if (string.IsNullOrWhiteSpace(key) || !key.StartsWith("debris:", StringComparison.Ordinal))
+            return false;
+
+        string[] parts = key.Substring("debris:".Length).Split(':');
+        if (parts.Length != 2 || parts[0].Length != 10
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int order)
+            || order < 0 || order.ToString("D10", CultureInfo.InvariantCulture) != parts[0])
+            return false;
+
+        string guidAndOrdinal = parts[1];
+        if (guidAndOrdinal.Length != 34 || !guidAndOrdinal.EndsWith("#0", StringComparison.Ordinal))
+            return false;
+        string guidText = guidAndOrdinal.Substring(0, 32);
+        if (!Guid.TryParseExact(guidText, "N", out Guid guid) || guid == Guid.Empty
+            || guid.ToString("N") != guidText)
+            return false;
+
+        collectionOrder = order;
+        collectionGuid = guid;
+        return true;
+    }
+
     public static string Create(string? dictionaryKey, int collectionIndex, int duplicateOrdinal)
     {
         if (collectionIndex < 0)
