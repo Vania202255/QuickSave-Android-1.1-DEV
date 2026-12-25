@@ -4702,7 +4702,7 @@ internal static class Program
             DungeonMineMutableStateCodec.Parse("17", "12,24", "-1,0", "True", "False", "False", "[]", 64, 64),
             "negative elevator pointer must be rejected");
         AssertThrows<InvalidDataException>(() =>
-            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "maybe", "False", "False", 64, 64),
+            DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "maybe", "False", "False", "[]", 64, 64),
             "invalid ladderHasSpawned flag must be rejected");
         AssertThrows<InvalidDataException>(() =>
             DungeonMineMutableStateCodec.Parse("17", "12,24", "0,0", "True", "False", "False", "{\"0\":\"1,2\"}", 64, 64),
