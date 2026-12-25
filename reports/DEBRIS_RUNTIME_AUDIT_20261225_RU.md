@@ -71,6 +71,8 @@ Runtime DLL извлечена из сохранённого Android package par
 - `NetRefBase.Serializer` может включать XML serialization; такой путь не должен разрешаться. `OnConflictResolve` callbacks тоже должны быть пустыми или иметь точную reviewed allow-list.
 - `NetFields.ReadFull` читает фиксированные поля в порядке регистрации, а `WriteFull` пишет их в том же порядке. Schema fingerprint должен описывать фиксированную структуру, а не текущее количество Chunk или наличие/отсутствие dynamic NetRef target.
 
+Дополнительный важный эффект конструктора: `Chunk()` выполняет `Game1.random.Next(1900, 2401)`, чтобы инициализировать `sinkTimer`. `NetRefBase.ReadFull` создаёт каждый вложенный Chunk через `Activator.CreateInstance(type)`, то есть восстановление списка Chunk потребляет глобальный `Game1.random`, даже если сохранённый `sinkTimer` затем перезаписывает случайное значение. Сохранение только `MineShaft.mineRandom` этого не компенсирует. Production Debris restore обязан сохранить и восстановить точное состояние `Game1.random` вокруг полного NetFields read (включая исключительный путь), либо доказать другой путь создания Chunk без RNG draw. Проверка RNG после restore должна быть отдельным assertion.
+
 Это подтверждает, что factory-safe restore должен сначала создать пустой точный vanilla Debris, проверить root schema, embedded type names и callbacks, затем прочитать полный NetFields payload. После этого CLR codec проверяет совпадение количества Chunk и восстанавливает обычные поля. Фактическая способность NetArray восстановить пустую коллекцию из полного payload всё ещё требует live Android round-trip.
 
 ## Вывод для реализации
