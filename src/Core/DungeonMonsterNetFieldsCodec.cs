@@ -5,7 +5,9 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Netcode;
+using StardewValley;
 using StardewValley.Monsters;
+using System.Runtime.CompilerServices;
 using StardewValley.Network;
 
 namespace QuickSave.Core;
@@ -43,7 +45,7 @@ internal static class DungeonMonsterNetFieldsCodec
         if (monster.GetType().Assembly != typeof(Monster).Assembly)
             throw new NotSupportedException("NetFields snapshots are restricted to vanilla Monster types.");
 
-        string schema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
+        string schema = ComputeSchema(monster.NetFields, monster, out HashSet<string> allowedTypes);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
         {
@@ -74,7 +76,7 @@ internal static class DungeonMonsterNetFieldsCodec
             saved.NetworkStateFormat, saved.NetworkStateSchema,
             saved.NetworkStatePayload, saved.NetworkStateSha256,
             saved.Collection + "/" + saved.Key);
-        string runtimeSchema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
+        string runtimeSchema = ComputeSchema(monster.NetFields, monster, out HashSet<string> allowedTypes);
         if (!string.Equals(runtimeSchema, saved.NetworkStateSchema, StringComparison.Ordinal))
             throw new NotSupportedException("Monster NetFields schema changed at " + saved.Key + ".");
         DungeonNetFieldsPayloadContract.ValidateEmbeddedTypeNames(bytes, allowedTypes);
@@ -89,7 +91,7 @@ internal static class DungeonMonsterNetFieldsCodec
         if (monster.GetType().Assembly != typeof(Monster).Assembly)
             throw new NotSupportedException("Monster NetFields restore is restricted to vanilla runtime types.");
 
-        string runtimeSchema = ComputeSchema(monster.NetFields, out HashSet<string> allowedTypes);
+        string runtimeSchema = ComputeSchema(monster.NetFields, monster, out HashSet<string> allowedTypes);
         if (!string.Equals(runtimeSchema, snapshot.Schema, StringComparison.Ordinal))
             throw new NotSupportedException("Monster NetFields schema mismatch during apply or rollback.");
 
@@ -120,19 +122,22 @@ internal static class DungeonMonsterNetFieldsCodec
             saved.NetworkStateSchema, saved.NetworkStatePayload, saved.NetworkStateSha256);
     }
 
-    private static string ComputeSchema(NetFields fields, out HashSet<string> allowedTypeNames)
+    private static string ComputeSchema(NetFields fields, object owner, out HashSet<string> allowedTypeNames)
     {
         if (fields == null) throw new ArgumentNullException(nameof(fields));
+        if (owner == null) throw new ArgumentNullException(nameof(owner));
+        if (!ReferenceEquals(fields.Owner, owner))
+            throw new NotSupportedException("Monster NetFields root owner does not match the exact Monster instance.");
         var builder = new StringBuilder();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         allowedTypeNames = new HashSet<string>(StringComparer.Ordinal);
-        Visit(fields, builder, visited, allowedTypeNames, 0);
+        Visit(fields, builder, visited, allowedTypeNames, owner, 0);
         return DungeonNetFieldsPayloadContract.ComputeSha256(Encoding.UTF8.GetBytes(builder.ToString()));
     }
 
     private static void Visit(
         INetSerializable node, StringBuilder builder, HashSet<object> visited,
-        HashSet<string> allowedTypeNames, int depth)
+        HashSet<string> allowedTypeNames, object owner, int depth)
     {
         if (node == null) throw new NotSupportedException("Monster NetFields graph contains a null child.");
         if (depth > 64)
@@ -156,7 +161,7 @@ internal static class DungeonMonsterNetFieldsCodec
         builder.Append(depth.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Append(':').Append(nodeType.AssemblyQualifiedName ?? nodeType.FullName ?? nodeType.Name)
             .Append(';');
-        ValidateFieldCallbacks(node);
+        ValidateFieldCallbacks(node, owner);
 
         MethodInfo? forEachChild = FindForEachChild(nodeType);
         if (forEachChild == null)
@@ -176,7 +181,7 @@ internal static class DungeonMonsterNetFieldsCodec
         }
         builder.Append('[').Append(children.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(']');
         foreach (INetSerializable child in children)
-            Visit(child, builder, visited, allowedTypeNames, depth + 1);
+            Visit(child, builder, visited, allowedTypeNames, owner, depth + 1);
     }
 
     private static void AddAllowedType(Type type, StringBuilder builder, HashSet<string> allowedTypeNames)
@@ -221,7 +226,7 @@ internal static class DungeonMonsterNetFieldsCodec
         return null;
     }
 
-    private static void ValidateFieldCallbacks(INetSerializable node)
+    private static void ValidateFieldCallbacks(INetSerializable node, object owner)
     {
         for (Type? type = node.GetType(); type != null; type = type.BaseType)
         {
@@ -243,13 +248,87 @@ internal static class DungeonMonsterNetFieldsCodec
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(NetFieldBase<,>))
                 continue;
 
-            ValidateCallbackField(node, type, "fieldChangeEvent");
-            ValidateCallbackField(node, type, "fieldChangeVisibleEvent");
+            ValidateCallbackField(node, type, "fieldChangeEvent", owner);
+            ValidateCallbackField(node, type, "fieldChangeVisibleEvent", owner);
             return;
         }
     }
 
-    private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName)
+    /// <summary>
+    /// The 1.6.15.3 Character sprite callback is safe only for its exact sprite NetRef,
+    /// when the compiler-generated delegate is bound to this same Monster instance and
+    /// its IL does nothing beyond assigning AnimatedSprite.Owner and clearing that
+    /// Character's cached position. A changed method body fails closed until re-audited.
+    /// </summary>
+    private static bool IsReviewedCharacterSpriteCallback(
+        INetSerializable node, Delegate callback, object owner)
+    {
+        if (owner is not Character character || !ReferenceEquals(callback.Target, character))
+            return false;
+        if (node.GetType() != typeof(NetRef<AnimatedSprite>))
+            return false;
+
+        PropertyInfo? nameProperty = node.GetType().GetProperty(
+            "Name", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        string? nodeName = nameProperty?.GetValue(node) as string;
+        if (nodeName == null || !nodeName.EndsWith(": sprite", StringComparison.Ordinal))
+            return false;
+
+        MethodInfo method = callback.Method;
+        if (method.DeclaringType != typeof(Character) || method.IsStatic || !method.IsPrivate
+            || method.ReturnType != typeof(void)
+            || !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            return false;
+
+        ParameterInfo[] parameters = method.GetParameters();
+        if (parameters.Length != 3
+            || parameters[0].ParameterType != typeof(NetRef<AnimatedSprite>)
+            || parameters[1].ParameterType != typeof(AnimatedSprite)
+            || parameters[2].ParameterType != typeof(AnimatedSprite))
+            return false;
+
+        MethodBody? body = method.GetMethodBody();
+        byte[]? il = body?.GetILAsByteArray();
+        // IL_0000 ldarg.3; IL_0001 brfalse.s IL_000a; IL_0003 ldarg.3;
+        // IL_0004 ldarg.0; IL_0005 callvirt AnimatedSprite.SetOwner(Character);
+        // IL_000a ldarg.0; IL_000b call Character.ClearCachedPosition(); IL_0010 ret.
+        if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
+            || il == null || il.Length != 17
+            || il[0] != 0x03 || il[1] != 0x2c || il[2] != 0x07
+            || il[3] != 0x03 || il[4] != 0x02 || il[5] != 0x6f
+            || il[10] != 0x02 || il[11] != 0x28 || il[16] != 0x2a)
+            return false;
+
+        try
+        {
+            MethodBase? setOwner = method.Module.ResolveMethod(BitConverter.ToInt32(il, 6));
+            MethodBase? clearCachedPosition = method.Module.ResolveMethod(BitConverter.ToInt32(il, 12));
+            if (setOwner is not MethodInfo setOwnerMethod
+                || setOwnerMethod.DeclaringType != typeof(AnimatedSprite)
+                || setOwnerMethod.Name != "SetOwner"
+                || setOwnerMethod.ReturnType != typeof(void))
+                return false;
+            ParameterInfo[] setOwnerParameters = setOwnerMethod.GetParameters();
+            if (setOwnerParameters.Length != 1 || setOwnerParameters[0].ParameterType != typeof(Character))
+                return false;
+
+            if (clearCachedPosition is not MethodInfo clearMethod
+                || clearMethod.DeclaringType != typeof(Character)
+                || clearMethod.Name != "ClearCachedPosition"
+                || clearMethod.ReturnType != typeof(void)
+                || clearMethod.GetParameters().Length != 0)
+                return false;
+
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
+            || ex is BadImageFormatException || ex is NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName, object owner)
     {
         FieldInfo? field = declaringType.GetField(
             fieldName, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
@@ -263,6 +342,8 @@ internal static class DungeonMonsterNetFieldsCodec
             Type? owner = callback.Method.DeclaringType;
             bool allowed = owner == typeof(NetLocationRef)
                 && Array.IndexOf(AllowedFieldChangeHandlers, callback.Method.Name) >= 0;
+            if (!allowed)
+                allowed = IsReviewedCharacterSpriteCallback(node, callback, owner);
             if (!allowed)
                 throw new NotSupportedException("Monster NetFields contains an unreviewed callback: "
                     + (owner?.FullName ?? "unknown") + "." + callback.Method.Name);

@@ -40,10 +40,47 @@ namespace StardewValley.TerrainFeatures
 
 namespace StardewValley
 {
+    internal sealed class AnimatedSprite
+    {
+        public Character? Owner { get; private set; }
+        public void SetOwner(Character owner) => Owner = owner;
+    }
+
     internal class Character
     {
         public string Name { get; set; } = "Character";
         public Microsoft.Xna.Framework.Vector2 DefaultPosition { get; set; }
+        public Netcode.NetFields NetFields { get; }
+        public Netcode.NetRef<AnimatedSprite> sprite = new Netcode.NetRef<AnimatedSprite>(new AnimatedSprite());
+        public int ClearCachedPositionCalls { get; private set; }
+
+        public Character()
+        {
+            NetFields = new Netcode.NetFields("Character (Monster)");
+            initNetFields();
+        }
+
+        private void initNetFields()
+        {
+            NetFields.SetOwner(this).AddField(sprite, "sprite");
+            sprite.AddHiddenHandler((Netcode.NetRef<AnimatedSprite> field,
+                AnimatedSprite value, AnimatedSprite newValue) =>
+            {
+                newValue?.SetOwner(this);
+                ClearCachedPosition();
+            });
+        }
+
+        private void ClearCachedPosition() => ClearCachedPositionCalls++;
+
+        public void AddUnsafeSpriteCallback() => sprite.AddHiddenHandler(UnsafeSpriteCallback);
+
+        private void UnsafeSpriteCallback(Netcode.NetRef<AnimatedSprite> field,
+            AnimatedSprite value, AnimatedSprite newValue)
+        {
+            newValue?.SetOwner(this);
+            ClearCachedPosition();
+        }
     }
 
     internal class NPC : Character

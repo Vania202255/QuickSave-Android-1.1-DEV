@@ -2252,25 +2252,38 @@ internal static class Program
     private static void TestDungeonMonsterNetFieldsCodec()
     {
         var monster = new StardewValley.Monsters.Monster();
+        Assert(ReferenceEquals(monster.sprite.Value.Owner, monster),
+            "the Character sprite callback must bind the initial sprite to the exact Monster owner");
         monster.health.Value = 9;
         DungeonNetFieldsSnapshot saved = DungeonMonsterNetFieldsCodec.Capture(monster);
         monster.health.Value = 2;
+        monster.sprite.Value = new StardewValley.AnimatedSprite();
+        Assert(ReferenceEquals(monster.sprite.Value.Owner, monster),
+            "the reviewed Character callback must bind replacement sprites to the same Monster");
+        int cacheCallsBeforeRestore = monster.ClearCachedPositionCalls;
         DungeonMonsterNetFieldsCodec.Restore(monster, saved);
         AssertEqual(9, monster.health.Value, "full NetFields restore must recover the exact captured health value");
+        Assert(ReferenceEquals(monster.sprite.Value.Owner, monster),
+            "NetFields.ReadFull must run only the reviewed sprite-owner callback on the same Monster");
+        Assert(monster.ClearCachedPositionCalls > cacheCallsBeforeRestore,
+            "the reviewed callback must clear only the owning Character's cached position");
         DungeonNetFieldsSnapshot verified = DungeonMonsterNetFieldsCodec.Capture(monster);
         AssertEqual(saved.Schema, verified.Schema, "NetFields schema remains stable after restore");
         AssertEqual(saved.Sha256, verified.Sha256, "NetFields binary payload round-trips exactly");
+
+        var sameBodyButUnreviewed = new StardewValley.Monsters.Monster();
+        sameBodyButUnreviewed.AddUnsafeSpriteCallback();
+        AssertThrows<NotSupportedException>(() => DungeonMonsterNetFieldsCodec.Capture(sameBodyButUnreviewed),
+            "a same-behavior callback outside the exact compiler-generated Character initializer must remain rejected");
 
         var referenceMonster = new StardewValley.Monsters.Monster();
         var reference = new Netcode.FakeNetRef(new Netcode.FakeNetRefTarget());
         referenceMonster.NetFields.AddFields(reference);
         DungeonNetFieldsSnapshot referenceSnapshot = DungeonMonsterNetFieldsCodec.Capture(referenceMonster);
-        // Keep the target type in the factory-created graph; a null/missing target is
-        // intentionally rejected because it is not part of the current allow-list.
         reference.Value = new Netcode.FakeNetRefTarget();
         DungeonMonsterNetFieldsCodec.Restore(referenceMonster, referenceSnapshot);
         Assert(reference.Value is Netcode.FakeNetRefTarget,
-            "NetRef target type must be restored only when present in the factory graph allow-list");
+            "NetRef target type must be restored only when present in the factory-created graph allow-list");
 
         var callbackMonster = new StardewValley.Monsters.Monster();
         callbackMonster.health.AddVisibleHandler((Action)(() => { }));

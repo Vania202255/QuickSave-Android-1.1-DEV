@@ -7,12 +7,14 @@ namespace Netcode
 {
     internal interface INetSerializable
     {
+        string Name { get; set; }
         void WriteFull(BinaryWriter writer);
         void ReadFull(BinaryReader reader, NetVersion version);
     }
 
     internal abstract class AbstractNetSerializable : INetSerializable
     {
+        public string Name { get; set; } = string.Empty;
         protected virtual void ForEachChild(Action<INetSerializable> childAction) { }
         public virtual void MarkClean() { }
         public abstract void WriteFull(BinaryWriter writer);
@@ -34,8 +36,21 @@ namespace Netcode
     internal sealed class NetFields : AbstractNetSerializable
     {
         private readonly List<INetSerializable> fields = new List<INetSerializable>();
+        public NetFields(string name = "Monster") { Name = name; }
         public INetRoot? Root { get; set; }
-        public void AddFields(params INetSerializable[] values) => fields.AddRange(values);
+        public object? Owner { get; private set; }
+        public NetFields SetOwner(object owner) { Owner = owner; return this; }
+        public NetFields AddField(INetSerializable field, string name)
+        {
+            field.Name = Name + ": " + name;
+            fields.Add(field);
+            return this;
+        }
+        public void AddFields(params INetSerializable[] values)
+        {
+            foreach (INetSerializable field in values)
+                AddField(field, "extra-" + fields.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
         public override void WriteFull(BinaryWriter writer)
         {
             foreach (INetSerializable field in fields)
@@ -58,7 +73,18 @@ namespace Netcode
     {
         private Delegate? fieldChangeEvent;
         private Delegate? fieldChangeVisibleEvent;
-        public T Value { get; set; } = default!;
+        private T value = default!;
+        public T Value
+        {
+            get => value;
+            set
+            {
+                T oldValue = this.value;
+                this.value = value;
+                if (!EqualityComparer<T>.Default.Equals(oldValue, value))
+                    fieldChangeEvent?.DynamicInvoke((TSelf)this, oldValue, value);
+            }
+        }
         public void AddVisibleHandler(Delegate handler) => fieldChangeVisibleEvent = Delegate.Combine(fieldChangeVisibleEvent, handler);
         public void AddHiddenHandler(Delegate handler) => fieldChangeEvent = Delegate.Combine(fieldChangeEvent, handler);
     }
@@ -77,6 +103,18 @@ namespace Netcode
         public NetInt(int value) => Value = value;
         public override void WriteFull(BinaryWriter writer) => writer.Write(Value);
         public override void ReadFull(BinaryReader reader, NetVersion version) => Value = reader.ReadInt32();
+    }
+
+    internal sealed class NetRef<T> : NetRefBase<T, NetRef<T>> where T : class
+    {
+        public NetRef(T? value = null) { Value = value!; }
+        public override void WriteFull(BinaryWriter writer) =>
+            writer.Write(Value?.GetType().FullName ?? string.Empty);
+        public override void ReadFull(BinaryReader reader, NetVersion version)
+        {
+            string typeName = reader.ReadString();
+            Value = string.IsNullOrEmpty(typeName) ? null! : (T)Activator.CreateInstance(typeof(T))!;
+        }
     }
 
     internal sealed class FakeNetRef : NetRefBase<FakeNetRefTarget, FakeNetRef>
