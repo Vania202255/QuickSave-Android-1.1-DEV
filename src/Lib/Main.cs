@@ -17,6 +17,32 @@ public static class Main
         service = saveService;
     }
 
+    /// <summary>
+    /// Invoked by SMAPI Android's native "Save Backup" bridge. Unlike the legacy
+    /// TrySave fallback, this returns the actual QuickSave result so the platform
+    /// bridge doesn't report success when the snapshot was rejected or failed.
+    /// This is a QuickSave snapshot route, not a native emergency-backup implementation.
+    /// </summary>
+    public static bool TrySaveManualBackup()
+    {
+        try
+        {
+            Core.SaveService? current = service;
+            if (current == null)
+            {
+                Core.ModLog.Error("QuickSave manual backup bridge: service is not initialized.");
+                return false;
+            }
+
+            return current.TryManualSave("SMAPI Android native Save Backup button");
+        }
+        catch (Exception ex)
+        {
+            Core.ModLog.Error("QuickSave manual backup bridge threw: " + ex);
+            return false;
+        }
+    }
+
     /// <summary>Invoked by the SMAPI Android touch button "Quick Save".</summary>
     public static void TrySave()
     {
