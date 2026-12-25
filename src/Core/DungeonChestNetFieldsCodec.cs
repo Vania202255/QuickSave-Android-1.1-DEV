@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Netcode;
+using StardewValley;
 using StardewValley.Objects;
 
 namespace QuickSave.Core;
