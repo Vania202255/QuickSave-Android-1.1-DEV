@@ -578,19 +578,28 @@ static void ProbeDebrisChunkNetFieldsGraph()
     Require(ReferenceEquals(toHover.GetValue(debris), hoverCharacter),
         "Debris.toHover did not retain the supplied Character reference.");
 
-    object chunk = Activator.CreateInstance(chunkType)!;
     PropertyInfo netFields = debrisType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
     PropertyInfo chunkNetFields = chunkType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
     object? chunks = debrisType.GetField("chunks", BindingFlags.Instance | BindingFlags.Public
         | BindingFlags.NonPublic)!.GetValue(debris);
-    int chunkCount = chunks is IEnumerable chunkEntries ? chunkEntries.Cast<object?>().Count() : -1;
-    Require(chunkCount == 2,
-        "Debris constructor did not materialize the expected two nested Chunk objects; observed " + chunkCount);
+    object[] actualChunks = chunks is IEnumerable chunkEntries
+        ? chunkEntries.Cast<object?>().Where(entry => entry != null).Cast<object>().ToArray()
+        : Array.Empty<object>();
+    Require(actualChunks.Length == 2,
+        "Debris constructor did not materialize the expected two nested Chunk objects; observed " + actualChunks.Length);
+    Require(actualChunks.All(chunkType.IsInstanceOfType),
+        "Debris.chunks contains an unexpected runtime type.");
+    Require(!ReferenceEquals(actualChunks[0], actualChunks[1]),
+        "Debris.chunks unexpectedly reuses the same Chunk instance.");
     Console.WriteLine("NETGRAPH_REFERENCE Debris.toHover target="
         + hoverCharacter.GetType().AssemblyQualifiedName);
-    Console.WriteLine("NETGRAPH_CHUNKS Debris count=" + chunkCount);
+    Console.WriteLine("NETGRAPH_CHUNKS Debris count=" + actualChunks.Length);
     Audit(netFields.GetValue(debris)!, "Debris", serializableType);
-    Audit(chunkNetFields.GetValue(chunk)!, "Chunk", serializableType);
+    for (int i = 0; i < actualChunks.Length; i++)
+    {
+        object chunk = actualChunks[i];
+        Audit(chunkNetFields.GetValue(chunk)!, "Debris.Chunk[" + i + "]", serializableType);
+    }
 }
 
 
