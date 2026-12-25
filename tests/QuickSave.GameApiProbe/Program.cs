@@ -144,20 +144,26 @@ Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! }
 Require(!(bool)hasPending.Invoke(null, new[] { lockRequest })!,
     "fresh Chest mutex event unexpectedly has pending work");
 
+Console.WriteLine("PROBE: before Chest NetFields capture");
 object snapshot = capture.Invoke(null, new object[] { chest })
     ?? throw new InvalidOperationException("Chest NetFields capture returned null.");
+Console.WriteLine("PROBE: after Chest NetFields capture");
 MethodInfo computeSchema = codec.GetMethod("ComputeSchema", BindingFlags.Static | BindingFlags.NonPublic)!;
 PropertyInfo netFieldsProperty = typeof(Chest).GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
     ?? throw new MissingMemberException(typeof(Chest).FullName, "NetFields");
 var emptyChest = new Chest();
 lidFrame.SetValue(emptyChest, emptyChest.startingLidFrame.Value);
+Console.WriteLine("PROBE: before empty Chest schema");
 string emptySchema = Convert.ToString(computeSchema.Invoke(null,
     new[] { netFieldsProperty.GetValue(emptyChest)! }),
     System.Globalization.CultureInfo.InvariantCulture)!;
+Console.WriteLine("PROBE: after empty Chest schema");
 Require(Read(snapshot, "Schema") == emptySchema,
     "Chest NetFields schema depends on variable inventory contents.");
+Console.WriteLine("PROBE: before Chest NetFields restore");
 var copy = new Chest();
 restore.Invoke(null, new[] { copy, snapshot });
+Console.WriteLine("PROBE: after Chest NetFields restore");
 lidFrame.SetValue(copy, lidFrame.GetValue(chest));
 object copyItemList = itemsProperty.GetValue(copy) ?? throw new InvalidOperationException("Restored Chest item list is null.");
 object? itemCount = copyItemList.GetType().GetProperty("Count", BindingFlags.Instance | BindingFlags.Public)?.GetValue(copyItemList);
@@ -167,6 +173,7 @@ Require(Convert.ToInt32(itemCount, System.Globalization.CultureInfo.InvariantCul
     "Chest item list was not restored from NetFields.");
 object restoredSnapshot = capture.Invoke(null, new object[] { copy })
     ?? throw new InvalidOperationException("Restored Chest NetFields capture returned null.");
+Console.WriteLine("PROBE: after restored Chest NetFields capture");
 
 string Read(object value, string property) =>
     Convert.ToString(value.GetType().GetProperty(property)!.GetValue(value),
