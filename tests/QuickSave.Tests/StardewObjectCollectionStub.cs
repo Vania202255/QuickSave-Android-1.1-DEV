@@ -55,13 +55,13 @@ namespace StardewValley
     // deliberately tested by the separate runtime probe and are not represented here.
     internal class Debris
     {
-        private float relativeXPosition;
-        private float timeSinceDoneBouncing;
-        private bool movingUp;
+        public float relativeXPosition;
+        public float timeSinceDoneBouncing;
+        public bool movingUp;
         public bool isFishable;
         public bool movingFinalYLevel;
-        private float animationTimer;
-        private int timeBeforeReturnToDroppingPlayer = 1200;
+        public float animationTimer;
+        public int timeBeforeReturnToDroppingPlayer = 1200;
         public Character? toHover;
         public List<Chunk> Chunks { get; } = new List<Chunk>();
     }
