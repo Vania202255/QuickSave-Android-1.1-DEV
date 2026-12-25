@@ -28,6 +28,12 @@ static void DumpXTileType(Type type)
 
 DumpXTileType(typeof(xTile.Tiles.StaticTile));
 DumpXTileType(typeof(xTile.Tiles.AnimatedTile));
+Assembly xTileAssembly = typeof(xTile.Tiles.StaticTile).Assembly;
+foreach (string typeName in new[] { "xTile.Map", "xTile.Layers.Layer", "xTile.Tiles.TileSheet", "xTile.Dimensions.Size" })
+{
+    Type runtimeType = xTileAssembly.GetType(typeName, throwOnError: true)!;
+    DumpXTileType(runtimeType);
+}
 
 Assembly quickSave = Assembly.Load("QuickSave");
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
