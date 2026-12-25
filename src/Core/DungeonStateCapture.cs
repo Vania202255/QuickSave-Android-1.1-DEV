@@ -26,7 +26,7 @@ internal static class DungeonStateCapture
         "netIsDinoArea", "netIsQuarryArea", "netAmbientFog", "netLighting", "netFogColor",
         "netElevatorLightSpot", "mapImageSource", "rainbowLights", "isLightingDark", "isFogUp",
         "elevatorShouldDing", "createLadderAtEvent", "createLadderDownEvent", "level",
-        "generationSeed", "layoutIndex", "loadedMapNumber", "loadedMapPath",
+        "generationSeed", "layoutIndex", "isStructure", "loadedMapNumber", "loadedMapPath",
         "cooledLavaTiles", "dirtTiles", "brownSpots", "shortcutOutUnlocked", "bridgeUnlocked",
         "possibleSwitchPositions", "possibleGatePositions", "startPosition", "endPosition",
         "pixelMap", "heightMap", "waterTiles", "waterColor",
@@ -129,6 +129,10 @@ internal static class DungeonStateCapture
             MineRandomState = location is MineShaft
                 ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "mineRandom")
                     ?? throw new InvalidOperationException("Generated mine has no accessible mineRandom state.")))
+                : null,
+            VolcanoRandomState = location is VolcanoDungeon
+                ? DungeonRandomStateAdapter.Capture((Random)(ReadMember(location, "generationRandom")
+                    ?? throw new InvalidOperationException("Generated Volcano floor has no accessible generationRandom state.")))
                 : null
         };
 
@@ -553,6 +557,7 @@ internal static class DungeonStateCapture
                 {
                     Collection = collectionName,
                     Key = stableIdentity,
+                    CollectionIndex = currentIndex,
                     TypeId = target.GetType().AssemblyQualifiedName ?? target.GetType().FullName ?? target.GetType().Name,
                     PositionX = px,
                     PositionY = py,

@@ -18,8 +18,9 @@ namespace QuickSave.Core;
 /// </summary>
 internal sealed class DungeonStateDocument
 {
-    public const int LegacySchemaVersion = 16;
-    public const int CurrentSchemaVersion = 17;
+    public const int PreviousSchemaVersion = 16;
+    public const int LegacySchemaVersion = 17;
+    public const int CurrentSchemaVersion = 18;
     private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -35,6 +36,7 @@ internal sealed class DungeonStateDocument
 
     public byte[] Serialize()
     {
+        SchemaVersion = CurrentSchemaVersion;
         PopulatePayloadHashes();
         Validate();
         return JsonSerializer.SerializeToUtf8Bytes(this, JsonOptions);
@@ -103,9 +105,40 @@ internal sealed class DungeonStateDocument
         if (document == null)
             throw new InvalidDataException("dungeon DTO document deserialized to null");
         document.Validate();
+        if (document.SchemaVersion != CurrentSchemaVersion)
+        {
+            document.MigrateToCurrent();
+            document.PopulatePayloadHashes();
+            document.Validate();
+        }
         return document;
     }
 
+
+    internal void MigrateToCurrent()
+    {
+        if (SchemaVersion == CurrentSchemaVersion)
+            return;
+        if (SchemaVersion != PreviousSchemaVersion && SchemaVersion != LegacySchemaVersion)
+            throw new InvalidDataException("unsupported dungeon DTO migration source schema: "
+                + SchemaVersion.ToString(CultureInfo.InvariantCulture));
+
+        foreach (DungeonFloorDto floor in Floors)
+        {
+            var nextIndexByCollection = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (DungeonEntityDto entity in floor.Collections)
+            {
+                if (!nextIndexByCollection.TryGetValue(entity.Collection, out int nextIndex))
+                    nextIndex = 0;
+                if (!entity.CollectionIndex.HasValue)
+                    entity.CollectionIndex = nextIndex;
+                if (entity.CollectionIndex.Value == int.MaxValue)
+                    throw new InvalidDataException("legacy entity collection index overflows at " + floor.Name + "/" + entity.Key);
+                nextIndexByCollection[entity.Collection] = Math.Max(nextIndex, entity.CollectionIndex.Value + 1);
+            }
+        }
+        SchemaVersion = CurrentSchemaVersion;
+    }
 
     private static void ValidateTypedProperties(
         IDictionary<string, string?> values,
@@ -155,7 +188,8 @@ internal sealed class DungeonStateDocument
 
     public void Validate()
     {
-        if (SchemaVersion != CurrentSchemaVersion && SchemaVersion != LegacySchemaVersion)
+        if (SchemaVersion != CurrentSchemaVersion && SchemaVersion != LegacySchemaVersion
+            && SchemaVersion != PreviousSchemaVersion)
             throw new InvalidDataException("unsupported dungeon DTO schema version: " + SchemaVersion.ToString(CultureInfo.InvariantCulture));
         if (string.IsNullOrWhiteSpace(GameVersion))
             throw new InvalidDataException("dungeon DTO game version is missing");
@@ -185,6 +219,16 @@ internal sealed class DungeonStateDocument
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
                 {
                     throw new InvalidDataException("invalid mine Random state at " + floor.Name, ex);
+                }
+            }
+            if (floor.VolcanoRandomState != null)
+            {
+                if (floor.Kind != "volcano")
+                    throw new InvalidDataException("non-volcano floor contains a Volcano generationRandom state at " + floor.Name);
+                try { DungeonRandomStateAdapter.Validate(floor.VolcanoRandomState); }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+                {
+                    throw new InvalidDataException("invalid Volcano generationRandom state at " + floor.Name, ex);
                 }
             }
             if (floor.Layers == null || floor.Tilesheets == null || floor.Scalars == null || floor.Collections == null
@@ -249,6 +293,11 @@ internal sealed class DungeonStateDocument
                     || string.IsNullOrWhiteSpace(entity.TypeId) || string.IsNullOrWhiteSpace(entity.Key)
                     || !entityKeys.Add(entity.Collection.Length.ToString(CultureInfo.InvariantCulture) + ":" + entity.Collection + entity.Key))
                     throw new InvalidDataException("invalid or duplicate entity record at " + floor.Name);
+                if (SchemaVersion == CurrentSchemaVersion
+                    && (!entity.CollectionIndex.HasValue || entity.CollectionIndex.Value < 0))
+                    throw new InvalidDataException("entity collection index is missing or invalid at " + floor.Name + "/" + entity.Key);
+                if (entity.CollectionIndex.HasValue && entity.CollectionIndex.Value < 0)
+                    throw new InvalidDataException("entity collection index is negative at " + floor.Name + "/" + entity.Key);
                 if (entity.Payload == null || entity.PayloadFormat != "xml-fragment" && entity.PayloadFormat != "json")
                     throw new InvalidDataException("invalid entity payload at " + floor.Name + "/" + entity.Key);
                 if (entity.PayloadSha256 == null || entity.PayloadSha256.Length != 64
@@ -388,6 +437,8 @@ internal sealed class DungeonFloorDto
     public Dictionary<string, string?> MapProperties { get; set; } = new Dictionary<string, string?>(StringComparer.Ordinal);
     public Dictionary<string, string> MapPropertyTypes { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);
     public DungeonRandomStateDto? MineRandomState { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DungeonRandomStateDto? VolcanoRandomState { get; set; }
 }
 
 internal sealed class DungeonLayerDto
@@ -437,6 +488,8 @@ internal sealed class DungeonEntityDto
     public string NetworkStateSchema { get; set; } = string.Empty;
     public string NetworkStatePayload { get; set; } = string.Empty;
     public string NetworkStateSha256 { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CollectionIndex { get; set; }
 }
 
 internal sealed class DungeonTileDeltaDto

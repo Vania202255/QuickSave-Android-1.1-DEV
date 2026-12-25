@@ -73,6 +73,7 @@ internal static class Program
         Run("Debris and Chunk CLR state round-trips with guarded Character reference binding", TestDungeonDebrisClrStateCodec);
         Run("vanilla Monster NetFields snapshot round-trips and rejects unsafe callbacks", TestDungeonMonsterNetFieldsCodec);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
+        Run("dungeon DTO migrates legacy collection order metadata", TestDungeonStateDocumentMigration);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore verification compares complete floor hashes", TestDungeonFloorRestoreVerification);
@@ -4341,6 +4342,39 @@ internal static class Program
         DungeonStateDocument restored = DungeonStateDocument.Deserialize(bytes);
         AssertEqual(0, restored.Floors[0].Collections.Count,
             "empty floor round-trips without inventing entity records");
+    }
+
+    private static void TestDungeonStateDocumentMigration()
+    {
+        var document = new DungeonStateDocument
+        {
+            SchemaVersion = DungeonStateDocument.LegacySchemaVersion,
+            Floors = new List<DungeonFloorDto>
+            {
+                new DungeonFloorDto
+                {
+                    Name = "UndergroundMine121",
+                    Kind = "mine",
+                    Collections = new List<DungeonEntityDto>
+                    {
+                        new DungeonEntityDto { Collection = "characters", Key = "character:a" },
+                        new DungeonEntityDto { Collection = "objects", Key = "object:b" },
+                        new DungeonEntityDto { Collection = "characters", Key = "character:c" }
+                    }
+                }
+            }
+        };
+        document.MigrateToCurrent();
+        AssertEqual(DungeonStateDocument.CurrentSchemaVersion, document.SchemaVersion,
+            "legacy document migrates to current schema");
+        AssertEqual(0, document.Floors[0].Collections[0].CollectionIndex!.Value,
+            "first entity index starts at zero within its collection");
+        AssertEqual(0, document.Floors[0].Collections[1].CollectionIndex!.Value,
+            "each collection has its own independent order index");
+        AssertEqual(1, document.Floors[0].Collections[2].CollectionIndex!.Value,
+            "subsequent entity index increments within the same collection");
+        Assert(document.Floors[0].VolcanoRandomState == null,
+            "legacy Volcano snapshots remain readable but have no fabricated random state");
     }
 
     private static void TestDungeonStateDtoRoundTrip()

@@ -222,6 +222,8 @@ internal static class DynamicLocationSnapshot
                 throw new InvalidDataException("generated dungeon DTO has incomplete map identity: " + floor.Name);
             if (floor.Kind == "mine" && floor.MineRandomState == null)
                 throw new InvalidDataException("generated mine DTO is missing its consumed Random state: " + floor.Name);
+            if (floor.Kind == "volcano" && floor.VolcanoRandomState == null)
+                throw new InvalidDataException("generated Volcano DTO is missing its consumed generationRandom state: " + floor.Name);
         }
 
         List<DungeonFloorDto> orderedFloors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
@@ -588,13 +590,13 @@ internal static class DynamicLocationSnapshot
                 .SelectMany(target => entityPlans[target.Saved.Name])
                 .Select(operation => (Operation: operation, Snapshot: operation.Adapter.CaptureRollback(operation.Target)))
                 .ToArray();
-            var mineRandomRollback = targets
-                .Where(target => target.Location is MineShaft)
+            var floorRandomRollback = targets
                 .Select(target =>
                 {
-                    object? randomValue = DungeonReflection.ReadMember(target.Location, "mineRandom");
+                    string memberName = target.Location is MineShaft ? "mineRandom" : "generationRandom";
+                    object? randomValue = DungeonReflection.ReadMember(target.Location, memberName);
                     if (randomValue is not Random random)
-                        throw new NotSupportedException("Generated mine Random instance is unavailable: " + target.Saved.Name);
+                        throw new NotSupportedException("Generated floor Random instance is unavailable: " + target.Saved.Name);
                     return (Target: target, Random: random, State: DungeonRandomStateAdapter.Capture(random));
                 }).ToArray();
 
@@ -666,19 +668,26 @@ internal static class DynamicLocationSnapshot
                             + entry.Operation.Saved.Collection + "/" + entry.Operation.Saved.Key);
                 }
 
-                // Restore the saved per-floor mine RNG stream after the vanilla factory
-                // has consumed its own generation draws. Future mining/spawn decisions
-                // must continue from the exact snapshot state, not the factory's new stream.
-                foreach (var randomSnapshot in mineRandomRollback)
+                // Restore the saved per-floor RNG stream after factory generation. Volcano's
+                // stream is compared before mutation to prove deterministic GenerateLevel.
+                foreach (var randomSnapshot in floorRandomRollback)
                 {
-                    DungeonRandomStateDto savedRandom = randomSnapshot.Target.Saved.MineRandomState
-                        ?? throw new InvalidDataException("Saved mine Random state is missing: " + randomSnapshot.Target.Saved.Name);
+                    DungeonRandomStateDto savedRandom = randomSnapshot.Target.Saved.Kind == "mine"
+                        ? randomSnapshot.Target.Saved.MineRandomState
+                            ?? throw new InvalidDataException("Saved mine Random state is missing: " + randomSnapshot.Target.Saved.Name)
+                        : randomSnapshot.Target.Saved.VolcanoRandomState
+                            ?? throw new InvalidDataException("Saved Volcano generationRandom state is missing: " + randomSnapshot.Target.Saved.Name);
+                    if (randomSnapshot.Target.Location is VolcanoDungeon
+                        && !DungeonRandomStateAdapter.Verify(randomSnapshot.Random, savedRandom))
+                        throw new InvalidOperationException("Volcano generationRandom factory state mismatch: "
+                            + randomSnapshot.Target.Saved.Name);
                     var captured = randomSnapshot;
-                    rollbackJournal.Enlist("mine Random " + randomSnapshot.Target.Saved.Name, () =>
+                    rollbackJournal.Enlist("floor Random " + randomSnapshot.Target.Saved.Name, () =>
                         DungeonRandomStateAdapter.Restore(captured.Random, captured.State));
                     DungeonRandomStateAdapter.Restore(randomSnapshot.Random, savedRandom);
                     if (!DungeonRandomStateAdapter.Verify(randomSnapshot.Random, savedRandom))
-                        throw new InvalidOperationException("Mine Random state verification failed: " + randomSnapshot.Target.Saved.Name);
+                        throw new InvalidOperationException("Generated floor Random state verification failed: "
+                            + randomSnapshot.Target.Saved.Name);
                 }
 
                 foreach (DungeonMineMutableStateRestoreAdapter.PreparedRestore mineState in mineStatePlans)
