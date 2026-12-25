@@ -29,6 +29,7 @@ namespace StardewValley.TerrainFeatures
     internal abstract class LargeTerrainFeature : TerrainFeature { }
 
     internal class Bush : LargeTerrainFeature { }
+    internal class ResourceClump : TerrainFeature { }
 }
 
 namespace StardewValley
@@ -163,6 +164,7 @@ namespace StardewValley
         public TestTerrainFeatureDictionary terrainFeatures { get; }
         public TestCharacterCollection characters { get; } = new();
         public TestLargeTerrainFeatureCollection largeTerrainFeatures { get; }
+        public List<StardewValley.TerrainFeatures.ResourceClump> resourceClumps { get; } = new();
         public GameLocation()
         {
             Objects = new TestOverlaidDictionary(this);
