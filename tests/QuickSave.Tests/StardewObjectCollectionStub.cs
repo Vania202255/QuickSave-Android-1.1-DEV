@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 
 namespace Microsoft.Xna.Framework
@@ -14,6 +15,11 @@ namespace Microsoft.Xna.Framework
     }
 }
 
+namespace StardewValley.Monsters
+{
+    internal class Monster : StardewValley.NPC { }
+}
+
 namespace StardewValley.TerrainFeatures
 {
     internal class TerrainFeature
@@ -26,6 +32,12 @@ namespace StardewValley.TerrainFeatures
 
 namespace StardewValley
 {
+    internal class NPC
+    {
+        public int RemovedCallbacks { get; set; }
+        public virtual void Removed() => RemovedCallbacks++;
+    }
+
     internal class Object { }
 
     internal sealed class TestNetObjectDictionary
@@ -71,12 +83,42 @@ namespace StardewValley
         }
     }
 
+    internal sealed class TestCharacterCollection : IList<NPC>
+    {
+        private readonly List<NPC> values = new();
+        public NPC this[int index] { get => values[index]; set => values[index] = value; }
+        public int Count => values.Count;
+        public bool IsReadOnly => false;
+        public void Add(NPC item) => values.Add(item);
+        public void Clear() => values.Clear();
+        public bool Contains(NPC item) => values.Contains(item);
+        public void CopyTo(NPC[] array, int arrayIndex) => values.CopyTo(array, arrayIndex);
+        public IEnumerator<NPC> GetEnumerator() => values.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        public int IndexOf(NPC item) => values.IndexOf(item);
+        public void Insert(int index, NPC item) => values.Insert(index, item);
+        public bool Remove(NPC item)
+        {
+            int index = values.IndexOf(item);
+            if (index < 0) return false;
+            RemoveAt(index);
+            return true;
+        }
+        public void RemoveAt(int index)
+        {
+            NPC item = values[index];
+            values.RemoveAt(index);
+            item.Removed();
+        }
+    }
+
     internal sealed class GameLocation
     {
         public readonly TestNetObjectDictionary netObjects = new();
         public readonly Dictionary<Microsoft.Xna.Framework.Vector2, Object> overlayObjects = new();
         public TestOverlaidDictionary Objects { get; }
         public TestTerrainFeatureDictionary terrainFeatures { get; }
+        public TestCharacterCollection characters { get; } = new();
         public GameLocation()
         {
             Objects = new TestOverlaidDictionary(this);
