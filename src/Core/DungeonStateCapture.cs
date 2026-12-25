@@ -63,7 +63,7 @@ internal static class DungeonStateCapture
         "isTemporarilyInvisible", "shouldShowSign", "_destroyOvernight",
         "_machineAnimationLoop", "_machineAnimationIndex", "_machineAnimationFrame",
         "_machineAnimationInterval", "shakeTimer", "lastNoteBlockSoundTime", "obsolete_honeyType",
-        "displayNameFormat", "displayName", "_hasHeldObject", "_hasLightSource", "hovering",
+        "displayNameFormat", "displayName", "currentLidFrame", "_hasHeldObject", "_hasLightSource", "hovering",
         "NeedsTick", "NeedsUpdate", "_needsUpdate", "textureName", "netTile", "lastToolHitTicker",
         "nearWaterForPaddy", "c", "grassType", "numberOfWeeds", "grassSourceOffset",
         "locationName", "isStructure", "isDestroyedByNPCTrample",
@@ -539,6 +539,25 @@ internal static class DungeonStateCapture
                         ModLog.Warn("Monster NetFields full-state capture unavailable or invalid for "
                             + state.TypeId + " at " + locationName + "/" + stableIdentity
                             + "; full Monster restore remains unsupported for this generation. " + ex.Message);
+                    }
+                }
+                else if (target.GetType() == typeof(StardewValley.Objects.Chest)
+                    && target.GetType().Assembly == typeof(StardewValley.Objects.Chest).Assembly)
+                {
+                    try
+                    {
+                        DungeonChestNetFieldsSnapshot network =
+                            DungeonChestNetFieldsCodec.Capture((StardewValley.Objects.Chest)target);
+                        state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+                        state.NetworkStateSchema = network.Schema;
+                        state.NetworkStatePayload = network.Payload;
+                        state.NetworkStateSha256 = network.Sha256;
+                    }
+                    catch (Exception ex) when (ex is NotSupportedException || ex is InvalidDataException)
+                    {
+                        ModLog.Warn("Chest NetFields full-state capture unavailable or invalid for "
+                            + state.TypeId + " at " + locationName + "/" + stableIdentity
+                            + "; full Chest restore remains unsupported for this generation. " + ex.Message);
                     }
                 }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
