@@ -32,15 +32,17 @@ internal static class DungeonEntityStableIdentity
             + "," + tileY.ToString(CultureInfo.InvariantCulture), 0, duplicateOrdinal);
     }
 
-    public static string CreateMonster(string runtimeTypeId, float defaultX, float defaultY)
+    public static string CreateCharacter(string runtimeTypeId, string name, float defaultX, float defaultY)
     {
         if (string.IsNullOrWhiteSpace(runtimeTypeId))
-            throw new ArgumentException("Monster runtime type identity is required.", nameof(runtimeTypeId));
+            throw new ArgumentException("Character runtime type identity is required.", nameof(runtimeTypeId));
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Character name is required.", nameof(name));
         if (float.IsNaN(defaultX) || float.IsInfinity(defaultX))
             throw new ArgumentOutOfRangeException(nameof(defaultX));
         if (float.IsNaN(defaultY) || float.IsInfinity(defaultY))
             throw new ArgumentOutOfRangeException(nameof(defaultY));
-        return Create("monster:" + runtimeTypeId + ":"
+        return Create("character:" + runtimeTypeId + ":" + name + ":"
             + defaultX.ToString("R", CultureInfo.InvariantCulture) + ","
             + defaultY.ToString("R", CultureInfo.InvariantCulture), 0, 0);
     }
