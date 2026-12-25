@@ -140,6 +140,8 @@ internal static class Program
         Run("FTM owner without sidecar yields partial assessment", TestFtmMissingSidecarAssessment);
         Run("complete FTM sidecar restore passes assessment", TestFtmCompleteAssessment);
         Run("changed FTM owner paths yield partial assessment", TestFtmOwnerChangeAssessment);
+        Run("inactive installed FTM packs do not cause a false partial result", TestFtmInactiveInstalledOwners);
+        Run("newly active FTM owner causes a partial result", TestFtmNewActiveOwner);
         Run("FTM owner manifests without loaded runtime yield partial assessment", TestFtmNotLoadedAssessment);
         Run("loaded FTM runtime without owner manifests yields partial assessment", TestFtmLoadedWithoutOwnersAssessment);
         Run("missing one FTM owner sidecar yields partial assessment", TestFtmOwnerSidecarCoverageAssessment);
@@ -1568,6 +1570,43 @@ internal static class Program
             skippedSidecarCount: 0);
         Assert(!result.IsComplete, "changed FTM owner paths must be partial");
         Assert(result.Reason.Contains("owner paths changed", StringComparison.Ordinal), "owner path mismatch is reported");
+    }
+
+    private static void TestFtmInactiveInstalledOwners()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "." },
+            savedOwnerCount: 1,
+            expectedSidecarCount: 1,
+            currentOwnerPaths: new[] { ".", "SVE/[FTM] SVE", "SVE/[FTM] Grandpa's Farm" },
+            restoredSidecarCount: 1,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: true,
+            currentActiveOwnerPaths: new[] { "." },
+            activeOwnersResolved: true,
+            compareOwnerPaths: true);
+        Assert(result.IsComplete, "installed but inactive FTM packs must not invalidate the saved active-owner set");
+    }
+
+    private static void TestFtmNewActiveOwner()
+    {
+        FtmStateAssessment result = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: new[] { "." },
+            savedOwnerCount: 1,
+            expectedSidecarCount: 1,
+            currentOwnerPaths: new[] { ".", "SVE/[FTM] SVE", "SVE/[FTM] Grandpa's Farm" },
+            restoredSidecarCount: 1,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: true,
+            currentActiveOwnerPaths: new[] { ".", "SVE/[FTM] SVE" },
+            activeOwnersResolved: true,
+            compareOwnerPaths: true);
+        Assert(!result.IsComplete, "a content pack active now but absent from the saved sidecar set must remain partial");
+        Assert(result.Reason.Contains("active owner paths changed", StringComparison.Ordinal), "active-owner mismatch is reported");
     }
 
     private static void TestFtmNotLoadedAssessment()
