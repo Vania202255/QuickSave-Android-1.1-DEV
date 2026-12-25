@@ -9,10 +9,10 @@
 
 ## Последняя проверка source/test
 
-- Последний проверенный source/test commit: `9ee32eeb6a1629d9af42c398ec7ad18698ea35ff`.
-- CI: [run 51736931713](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51736931713) — **SUCCESS**.
+- Последний проверенный source/test commit: `a889789d11cb0ca1149316474677df4b0c02e51b`.
+- CI: [run 51737528360](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51737528360) — **SUCCESS**.
 - .NET SDK 9.0.321; build: 0 warnings, 0 errors; offline tests: `PASSED=116`, `FAILED=0`.
-- Game API probe собран. Linux runner пропускает Android-only live Stardew object checks, включая Debris/Chunk NetFields graph, Item NetRef, RNG, append cursor и NetCollection runtime behavior.
+- Game API probe собран. Linux runner пропускает Android-only live Stardew object checks, включая Debris/Chunk NetFields graph, Item NetRef, CLR DTO для resource/item Debris, оба RNG streams, append cursor и NetCollection runtime behavior. В SMAPI добавлены log markers успешного Debris capture/preflight/apply.
 - После source/test commit сделаны только дополнительные документационные и runtime-inspection workflow commits; исходники этого проверенного кода не менялись.
 
 ## Реальная Android runtime DLL
