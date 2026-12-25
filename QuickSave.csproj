@@ -7,10 +7,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>QuickSave</AssemblyName>
     <RootNamespace>QuickSave</RootNamespace>
-    <Version>1.5.1-dev.4</Version>
+    <Version>1.5.1-dev.5</Version>
     <AssemblyVersion>1.5.1.0</AssemblyVersion>
     <FileVersion>1.5.1.0</FileVersion>
-    <InformationalVersion>1.5.1-dev.4</InformationalVersion>
+    <InformationalVersion>1.5.1-dev.5</InformationalVersion>
     <Product>QuickSave Android 1.5.1 Debris/Chunk runtime test build</Product>
     <Description>TEST-ONLY development build. Debris/Chunk source capture and transactional restore are implemented; Android runtime validation remains pending. Use only with a disposable save copy.</Description>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
