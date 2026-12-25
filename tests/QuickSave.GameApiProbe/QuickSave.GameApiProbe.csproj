@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <SdvRefsPath>$(MSBuildThisFileDirectory)../../lib</SdvRefsPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../QuickSave.csproj" />
+    <Reference Include="StardewValley"><HintPath>$(SdvRefsPath)/StardewValley.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="StardewValley.GameData"><HintPath>$(SdvRefsPath)/StardewValley.GameData.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="MonoGame.Framework"><HintPath>$(SdvRefsPath)/MonoGame.Framework.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="xTile"><HintPath>$(SdvRefsPath)/xTile.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="BmFont"><HintPath>$(SdvRefsPath)/BmFont.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="Lidgren.Network"><HintPath>$(SdvRefsPath)/Lidgren.Network.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="StardewModdingAPI"><HintPath>$(SdvRefsPath)/StardewModdingAPI.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="SMAPI.Toolkit"><HintPath>$(SdvRefsPath)/SMAPI.Toolkit.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces"><HintPath>$(SdvRefsPath)/SMAPI.Toolkit.CoreInterfaces.dll</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+</Project>
