@@ -13,6 +13,46 @@ static void Require(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+static void ProbeVanillaFurniturePassThrough(Assembly quickSave)
+{
+    Type dtoType = quickSave.GetType("QuickSave.Core.DungeonEntityDto", throwOnError: true)!;
+    Type factoryType = quickSave.GetType("QuickSave.Core.DungeonVanillaPassThroughAdapterFactory", throwOnError: true)!;
+    MethodInfo create = factoryType.GetMethod("Create", BindingFlags.Static | BindingFlags.Public)!;
+    Type listType = typeof(List<>).MakeGenericType(dtoType);
+    IList entities = (IList)Activator.CreateInstance(listType)!;
+
+    static void Set(object target, string name, object? value) =>
+        target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(target, value);
+
+    object vanillaFurniture = Activator.CreateInstance(dtoType, nonPublic: true)!;
+    Set(vanillaFurniture, "Collection", "furniture");
+    Set(vanillaFurniture, "TypeId", typeof(Furniture).AssemblyQualifiedName);
+    Set(vanillaFurniture, "Key", "furniture:1");
+    Set(vanillaFurniture, "PayloadFormat", "json");
+    Set(vanillaFurniture, "Payload", "{}");
+    entities.Add(vanillaFurniture);
+
+    object moddedFurniture = Activator.CreateInstance(dtoType, nonPublic: true)!;
+    Set(moddedFurniture, "Collection", "furniture");
+    Set(moddedFurniture, "TypeId", "Modded.Furniture, ModdedAssembly");
+    Set(moddedFurniture, "Key", "furniture:2");
+    Set(moddedFurniture, "PayloadFormat", "json");
+    Set(moddedFurniture, "Payload", "{}");
+    entities.Add(moddedFurniture);
+
+    object adapters = create.Invoke(null, new object[] { entities })!;
+    int count = Convert.ToInt32(adapters.GetType().GetProperty("Count")!.GetValue(adapters),
+        System.Globalization.CultureInfo.InvariantCulture);
+    Require(count == 1, "Furniture pass-through factory must register only exact vanilla Furniture types.");
+    object adapter = ((IEnumerable)adapters).Cast<object>().Single();
+    string runtimeTypeId = Convert.ToString(adapter.GetType().GetProperty("RuntimeTypeId")!.GetValue(adapter),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    Require(runtimeTypeId == typeof(Furniture).AssemblyQualifiedName,
+        "Furniture pass-through factory registered an unexpected runtime type.");
+    Console.WriteLine("PASS: unchanged vanilla Furniture is allow-listed; unknown modded Furniture remains fail-closed");
+}
+
 static void ProbeXTileTileRestore(Assembly quickSave)
 {
     var map = new xTile.Map("QuickSaveProbe");
@@ -144,6 +184,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeVanillaFurniturePassThrough(quickSave);
 ProbeXTileTileRestore(quickSave);
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
 ConstructorInfo stringPropertyConstructor = propertyValueType.GetConstructor(new[] { typeof(string) })
