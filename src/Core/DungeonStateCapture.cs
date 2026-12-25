@@ -354,6 +354,14 @@ internal static class DungeonStateCapture
         return JsonSerializer.Serialize(CaptureEntityPayload(target, 0));
     }
 
+    internal static void EnsureEntityCaptureSupported(object target)
+    {
+        if (target == null) throw new ArgumentNullException(nameof(target));
+        if (target is StardewValley.Debris)
+            throw new NotSupportedException(
+                "Debris/Chunk capture is disabled until complete CLR state, NetFields, and toHover reference rebinding are supported.");
+    }
+
     private static void CaptureCollections(object location, DungeonFloorDto floor)
     {
         if (location is not GameLocation gameLocation)
@@ -409,6 +417,8 @@ internal static class DungeonStateCapture
                 // FTM entities are captured/restored by their own versioned sidecars.
                 if (SaveGraphInspector.IsFtmType(target))
                     continue;
+                // Never emit a deceptively partial payload for Debris/Chunk's mixed CLR/NetFields graph.
+                EnsureEntityCaptureSupported(target);
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
                 bool positionIsTile = target.GetType() == typeof(StardewValley.InteriorDoor);
                 if (position == null)
