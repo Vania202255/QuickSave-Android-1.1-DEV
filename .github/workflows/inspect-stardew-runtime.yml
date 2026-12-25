@@ -62,7 +62,7 @@ jobs:
           # These Netcode primitives define dynamic chunk membership, NetRef serialization,
           # callback wiring, and the exact ReadFull/WriteFull behavior used by Debris.
           "$ILSPY" --referencepath lib --type 'Netcode.NetObjectShrinkList`1' "$DLL" > "$OUT/NetObjectShrinkList.cs"
-          "$ILSPY" --referencepath lib --type Netcode.NetFarmerRef "$DLL" > "$OUT/NetFarmerRef.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Network.NetFarmerRef "$DLL" > "$OUT/NetFarmerRef.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetRefBase`2' "$DLL" > "$OUT/NetRefBase.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetFieldBase`2' "$DLL" > "$OUT/NetFieldBase.cs"
           "$ILSPY" --referencepath lib --type Netcode.NetFields "$DLL" > "$OUT/NetFields.cs"
