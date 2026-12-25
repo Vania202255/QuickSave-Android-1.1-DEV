@@ -392,21 +392,21 @@ static void ProbeDebrisCaptureFailsClosed(Assembly quickSave)
     Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
     object debris = RuntimeHelpers.GetUninitializedObject(debrisType);
     Type captureType = quickSave.GetType("QuickSave.Core.DungeonStateCapture", throwOnError: true)!;
-    MethodInfo guard = captureType.GetMethod("EnsureEntityCaptureSupported",
+    MethodInfo serialize = captureType.GetMethod("CaptureEntityPayloadJson",
         BindingFlags.Static | BindingFlags.NonPublic)
-        ?? throw new MissingMethodException(captureType.FullName, "EnsureEntityCaptureSupported");
+        ?? throw new MissingMethodException(captureType.FullName, "CaptureEntityPayloadJson");
     bool rejected = false;
     try
     {
-        guard.Invoke(null, new[] { debris });
+        serialize.Invoke(null, new[] { debris });
     }
     catch (TargetInvocationException ex) when (ex.InnerException is NotSupportedException unsupported
         && unsupported.Message.Contains("Debris/Chunk", StringComparison.Ordinal))
     {
         rejected = true;
     }
-    Require(rejected, "Debris capture did not fail closed with an explicit incomplete-state reason.");
-    Console.WriteLine("PASS: Debris capture is rejected before emitting an incomplete CLR/NetFields payload");
+    Require(rejected, "Debris payload serializer did not fail closed with an explicit incomplete-state reason.");
+    Console.WriteLine("PASS: entity payload serializer rejects Debris before emitting an incomplete CLR/NetFields payload");
 }
 
 static void ProbeDebrisAndChunkShape()
