@@ -1,4 +1,8 @@
 using System.Reflection;
+using System.Collections;
+using xTile.Dimensions;
+using xTile.Layers;
+using xTile.Tiles;
 using System.Reflection.Emit;
 using StardewValley;
 using StardewValley.Objects;
@@ -9,33 +13,61 @@ static void Require(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
-static void DumpXTileType(Type type)
+static void ProbeXTileTileRestore(Assembly quickSave)
 {
-    for (Type? current = type; current != null; current = current.BaseType)
-    {
-        Console.WriteLine("XTILE TYPE: " + current.FullName);
-        Console.WriteLine("XTILE PROPERTIES: " + string.Join(", ",
-            current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Select(property => property.Name + ":" + property.PropertyType.FullName)));
-        Console.WriteLine("XTILE FIELDS: " + string.Join(", ",
-            current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                .Select(field => field.Name)));
-        Console.WriteLine("XTILE CTORS: " + string.Join(" | ",
-            current.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .Select(ctor => ctor.ToString())));
-    }
-}
+    var map = new xTile.Map("QuickSaveProbe");
+    var sheet = new TileSheet("mine", map, "Maps/mine", new Size(4, 4), new Size(16, 16));
+    map.AddTileSheet(sheet);
+    var layer = new Layer("Back", map, new Size(2, 2), new Size(16, 16));
+    map.AddLayer(layer);
 
-DumpXTileType(typeof(xTile.Tiles.StaticTile));
-DumpXTileType(typeof(xTile.Tiles.AnimatedTile));
-Assembly xTileAssembly = typeof(xTile.Tiles.StaticTile).Assembly;
-foreach (string typeName in new[] { "xTile.Map", "xTile.Layers.Layer", "xTile.Tiles.TileSheet", "xTile.Dimensions.Size" })
-{
-    Type runtimeType = xTileAssembly.GetType(typeName, throwOnError: true)!;
-    DumpXTileType(runtimeType);
+    Type adapter = quickSave.GetType("QuickSave.Core.DungeonXTileRestoreAdapter", throwOnError: true)!;
+    Type dtoType = quickSave.GetType("QuickSave.Core.DungeonTileDeltaDto", throwOnError: true)!;
+    Type frameType = quickSave.GetType("QuickSave.Core.DungeonTileFrameDto", throwOnError: true)!;
+    MethodInfo buildTile = adapter.GetMethod("BuildTile", BindingFlags.Static | BindingFlags.NonPublic)!;
+    MethodInfo verifyTile = adapter.GetMethod("VerifyTile", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var sheets = new Dictionary<string, object>(StringComparer.Ordinal) { ["mine"] = sheet };
+
+    static void Set(object target, string name, object? value) =>
+        target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .SetValue(target, value);
+    static IDictionary Dictionary(object target, string name) =>
+        (IDictionary)target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .GetValue(target)!;
+
+    object dto = Activator.CreateInstance(dtoType, nonPublic: true)!;
+    Set(dto, "TileType", "xTile.Tiles.StaticTile");
+    Set(dto, "TileSheetId", "mine");
+    Set(dto, "TileIndex", 1);
+    Set(dto, "BlendMode", "Alpha");
+    Dictionary(dto, "Properties")["NullAction"] = null;
+    Dictionary(dto, "PropertyTypes")["NullAction"] = "System.String";
+
+    object staticTile = buildTile.Invoke(null, new object?[]
+        { dto, layer, sheets, typeof(StaticTile), typeof(AnimatedTile), typeof(xTile.ObjectModel.PropertyValue) })!;
+    Require((bool)verifyTile.Invoke(null, new[] { staticTile, dto })!,
+        "xTile StaticTile restore did not preserve a nullable string property.");
+    Console.WriteLine("PASS: xTile StaticTile materialization and verification");
+
+    Set(dto, "TileType", "xTile.Tiles.AnimatedTile");
+    Set(dto, "FrameInterval", 100L);
+    object frame = Activator.CreateInstance(frameType, nonPublic: true)!;
+    Set(frame, "TileSheetId", "mine");
+    Set(frame, "TileIndex", 2);
+    Set(frame, "BlendMode", "Alpha");
+    Dictionary(frame, "Properties")["NullFrame"] = null;
+    Dictionary(frame, "PropertyTypes")["NullFrame"] = "System.String";
+    ((IList)dtoType.GetProperty("Frames")!.GetValue(dto)!).Add(frame);
+
+    object animatedTile = buildTile.Invoke(null, new object?[]
+        { dto, layer, sheets, typeof(StaticTile), typeof(AnimatedTile), typeof(xTile.ObjectModel.PropertyValue) })!;
+    Require((bool)verifyTile.Invoke(null, new[] { animatedTile, dto })!,
+        "xTile AnimatedTile restore did not preserve nullable frame properties.");
+    Console.WriteLine("PASS: xTile AnimatedTile materialization and verification");
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeXTileTileRestore(quickSave);
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
 ConstructorInfo stringPropertyConstructor = propertyValueType.GetConstructor(new[] { typeof(string) })
     ?? throw new MissingMethodException(propertyValueType.FullName, ".ctor(String)");
