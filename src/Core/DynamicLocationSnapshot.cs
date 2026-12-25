@@ -307,9 +307,9 @@ internal static class DynamicLocationSnapshot
                 throw new NotSupportedException("Generated dungeon entity adapter coverage is incomplete: "
                     + DungeonEntityCoverageReport.Format(unsupportedEntityTypes));
 
-            // Warp, exact vanilla Object, TerrainFeature, Bush, ResourceClump, and vanilla Monster
-            // removals have dedicated adapters; additions and all other changes remain fail-closed.
-            // Additions and all other collection changes remain fail-closed.
+            // Existing adapters cover the supported vanilla removals; Debris is the only
+            // snapshot-only addition path, restored with its original NetCollection GUIDs.
+            // All other additions, replacements, and collection mutations remain fail-closed.
             string[] unsupportedMembership = membershipPlans.Values
                 .SelectMany(plan => plan.Entries)
                 .Where(entry => entry.Change != DungeonEntityMembershipChange.Matched)
