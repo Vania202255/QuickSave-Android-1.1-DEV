@@ -40,6 +40,7 @@ internal static class Program
         Run("dungeon DTO hashes empty floors", TestDungeonDtoEmptyFloorHash);
         Run("dungeon restore verification compares complete floor hashes", TestDungeonFloorRestoreVerification);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
+        Run("global dungeon rollback journal reverses touched steps and continues after failures", TestDungeonRollbackJournal);
         Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
@@ -1881,6 +1882,32 @@ internal static class Program
             "empty property names must be rejected");
         Assert(!DungeonTileIndexPropertyKey.TryParse("OrdinarySheetProperty", out _, out _),
             "ordinary sheet properties must not be mistaken for tile-index properties");
+    }
+
+    private static void TestDungeonRollbackJournal()
+    {
+        var order = new List<string>();
+        var journal = new DungeonRollbackJournal();
+        journal.Enlist("map", () => order.Add("map"));
+        journal.Enlist("entity", () =>
+        {
+            order.Add("entity");
+            throw new InvalidOperationException("injected rollback failure");
+        });
+        journal.Enlist("collection", () => order.Add("collection"));
+
+        IReadOnlyList<Exception> failures = journal.Rollback();
+        AssertEqual("collection,entity,map", string.Join(",", order),
+            "rollback runs only enlisted mutations in reverse order and continues after a failed step");
+        AssertEqual(1, failures.Count, "one rollback failure is reported");
+        Assert(failures[0].Message.Contains("entity", StringComparison.Ordinal),
+            "rollback failure identifies the failed named step");
+        Assert(failures[0].InnerException is InvalidOperationException,
+            "rollback failure preserves the original exception");
+        AssertThrows<InvalidOperationException>(() => journal.Rollback(),
+            "a rollback journal cannot be executed twice");
+        AssertThrows<InvalidOperationException>(() => journal.Enlist("late", () => { }),
+            "a rollback journal cannot accept new actions after execution");
     }
 
     private static void TestDungeonRestoreTransactionCore()
