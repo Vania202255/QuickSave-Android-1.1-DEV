@@ -1,0 +1,91 @@
+# Runtime-аудит Debris / Chunk — Stardew Valley Android 1.6.15.3
+
+Дата: 2026-12-25  
+Ветка: `feat/dungeon-entity-stable-identity`  
+Исследуемая сборка: `StardewValley.dll`, версия assembly `1.6.15.3`  
+SHA-256 runtime DLL: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`  
+Артефакт декомпиляции: GitHub Actions run [51731255263](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731255263), artifact `stardew-runtime-debris-chunk-inspection` (SHA-256 ZIP `e92dab01bfa7df0b5243da15165699c4c467dbc4c642bf48c5189c2613ffaee8`).
+
+## Источник и воспроизводимость
+
+Runtime DLL извлечена из сохранённого Android package part_000 скриптом `tools/extract_android_runtime_assembly.py`. Скрипт проверил ожидаемые compressed/uncompressed size и CRC32 до записи. После этого ILSpy декомпилировал именно эту DLL в `Debris.cs`, `Chunk.cs`, `Debris.il`, `Chunk.il`. Исходные части архива и игровые сохранения не изменялись.
+
+## Debris: точный состав NetFields
+
+`Debris.InitNetFields()` добавляет в `Debris.NetFields` следующие узлы:
+
+- `chunks` — `NetObjectShrinkList<Chunk>`;
+- `chunkType`, `sizeOfSourceRectSquares`;
+- `netItemQuality`, `netChunkFinalYLevel`, `netChunkFinalYTarget`;
+- `scale`, `_chunksMoveTowardsPlayer`, `DroppedByPlayerID`, `floppingFish`;
+- `debrisType`, `isSinking`, `debrisMessage`;
+- `nonSpriteChunkColor`, `chunksColor`, `spriteChunkSheetName`;
+- `netItem` (`NetRef<Item>`), `player.NetFields` (`NetFarmerRef`), `itemId`.
+
+`_spriteChunkSheet` — runtime texture cache, не входит в NetFields и не должна переноситься как состояние.
+
+## Debris: состояние вне NetFields
+
+Следующие поля являются обычным CLR-состоянием и должны иметь отдельное представление в DTO:
+
+| Поле | Тип | Значение для восстановления |
+|---|---|---|
+| `relativeXPosition` | float | горизонтальное смещение числового popup относительно `toHover` |
+| `timeSinceDoneBouncing` | float | возраст/таймер затухания и удаления |
+| `movingUp` | bool | режим начального движения/отскока |
+| `isFishable` | bool | режим притягивания рыбы |
+| `movingFinalYLevel` | bool | активность перемещения целевой высоты |
+| `animationTimer` | float | таймер анимации GoldCoin |
+| `timeBeforeReturnToDroppingPlayer` | int | задержка перед возвратом к игроку; default 1200 |
+| `toHover` | `Character` | обычная CLR-ссылка, не NetRef и не NetField |
+
+`toHover` нельзя сериализовать как произвольный объект. Нужен ограниченный reference token: для персонажа эта ссылка должна разрешаться в ровно один объект текущего этажа по уже существующему stable character identity; для Farmer — по `UniqueMultiplayerID`. Null остаётся null. Неоднозначная, внешняя или неподдерживаемая ссылка должна отклонять восстановление до первой мутации.
+
+## Chunk: точный состав
+
+`Chunk.NetFields` содержит:
+
+- `position.NetFields`, `xVelocity`, `yVelocity`;
+- `sinkTimer`, `netDebrisType`;
+- `xSpriteSheet`, `ySpriteSheet`;
+- `netScale`, `netAlpha`;
+- `hasPassedRestingLineOnce`.
+
+Обычные CLR-поля каждого Chunk:
+
+- `bounces` (int);
+- `bob` (float);
+- `hitWall` (bool);
+- `rotation` (float);
+- `rotationVelocity` (float).
+
+`randomOffset` — свойство-псевдоним `netDebrisType.Value`, отдельным CLR-полем не является. Количество и порядок Chunk входят в состояние `Debris.chunks`; нельзя сохранять только NetFields родителя, игнорируя CLR-поля каждого вложенного Chunk.
+
+## Вывод для реализации
+
+Безопасный контракт Debris должен состоять из трёх согласованных частей:
+
+1. **NetFields payload** — полный `Debris.NetFields.WriteFull`, включая коллекцию реальных Chunk, Item/Player NetRef state и сетевые значения Chunk.
+2. **CLR payload** — перечисленные CLR-поля Debris и CLR-поля каждого Chunk; без текстурного cache.
+3. **Reference binding** — отдельный token для `toHover`, который разрешается только после восстановления characters/monsters.
+
+Порядок восстановления: map/scalars и обычные коллекции → characters/monsters → NetFields/CLR для существующих Debris → добавление восстановленных Debris в `GameLocation.debris` последним. Добавления должны быть транзакционными; rollback обязан вернуть исходный список и исходные ссылки. Если factory уже создал Debris, а безопасное сопоставление с сохранёнными объектами невозможно, preflight должен fail closed.
+
+Не следует повторно запускать `InitializeChunks`, генерацию случайных скоростей или игровые update-методы для воссоздания сохранённого состояния: они потребляют RNG и меняют физическое состояние. Нужны factory-safe `new Debris()` + проверенный NetFields restore и отдельное восстановление CLR state; этот путь ещё требует Android runtime round-trip.
+
+## Текущий статус
+
+- Runtime DLL извлечена и проверена; реальные C# и IL для Debris/Chunk сохранены в CI artifact.
+- Offline CI для изменения Game API probe: [run 51731154305](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731154305) — SUCCESS.
+- Диагностический NetFields probe теперь проверяет именно реальные Chunk instances из `Debris.chunks`, а не независимый пустой Chunk.
+- Живой graph/callback audit и NetFields read/write round-trip всё ещё требуют Android runtime.
+- Производственный Debris adapter, collection membership transaction и `toHover` rebinding ещё не реализованы. До этого Debris остаётся fail-closed; это не объявляется поддержкой.
+
+## Следующие технические шаги
+
+1. Добавить versioned CLR DTO и точный capture/restore для Debris + Chunk.
+2. Добавить Debris NetFields codec со schema/callback allow-list; сначала подтвердить live graph на Android.
+3. Добавить stable `toHover` token и строгий resolver для текущего этажа.
+4. Добавить отдельный транзакционный adapter для `GameLocation.debris`, включая rollback и post-restore equality.
+5. Добавить regression tests для 0/1/N chunks, null/non-null `toHover`, Item/Resource/Sprite/Number debris, CLR timer fields, partial apply rollback и exact collection order.
+6. Только после этого снимать fail-closed guard и проверять полный generated-floor round-trip на Android. Обычный world-save path, vanilla save и правило одного текущего generated floor остаются неизменными.
