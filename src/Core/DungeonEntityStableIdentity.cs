@@ -28,7 +28,7 @@ internal static class DungeonEntityStableIdentity
         string runtimeTypeId = key.Substring(typeStart, typeEnd - typeStart);
         // Runtime capture uses AssemblyQualifiedName. The assembly-qualified composite is
         // useful for diagnostics but not a proven factory-spawn identity.
-        return runtimeTypeId.IndexOf(',', StringComparison.Ordinal) >= 0;
+        return runtimeTypeId.IndexOf(',') >= 0;
     }
 
     public static string CreateWarp(int tileX, int tileY, int duplicateOrdinal)

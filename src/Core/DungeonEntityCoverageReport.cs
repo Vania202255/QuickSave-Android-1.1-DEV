@@ -27,22 +27,23 @@ internal static class DungeonEntityCoverageReport
                 throw new InvalidOperationException("Dungeon entity coverage input contains an incomplete collection/type identity.");
         }
 
-        return validated
-            .Select(entity =>
-            {
-                bool missingAdapter = !registry.TryGet(entity, out _);
-                bool unverifiedCharacterIdentity = string.Equals(entity.Collection, "characters", StringComparison.Ordinal)
-                    && (DungeonEntityStableIdentity.IsListIndex(entity.Key)
-                        || DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(entity.Key));
-                if (!missingAdapter && !unverifiedCharacterIdentity)
-                    return null;
-                string reason = missingAdapter && unverifiedCharacterIdentity
-                    ? "adapter-missing+identity-unverified"
-                    : unverifiedCharacterIdentity ? "identity-unverified" : "adapter-missing";
-                return new { entity.Collection, entity.TypeId, Reason = reason };
-            })
-            .Where(item => item != null)
-            .GroupBy(item => new { item!.Collection, item.TypeId, item.Reason })
+        var unsupported = new List<(string Collection, string TypeId, string Reason)>();
+        foreach (DungeonEntityDto entity in validated)
+        {
+            bool missingAdapter = !registry.TryGet(entity, out _);
+            bool unverifiedCharacterIdentity = string.Equals(entity.Collection, "characters", StringComparison.Ordinal)
+                && (DungeonEntityStableIdentity.IsListIndex(entity.Key)
+                    || DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(entity.Key));
+            if (!missingAdapter && !unverifiedCharacterIdentity)
+                continue;
+            string reason = missingAdapter && unverifiedCharacterIdentity
+                ? "adapter-missing+identity-unverified"
+                : unverifiedCharacterIdentity ? "identity-unverified" : "adapter-missing";
+            unsupported.Add((entity.Collection, entity.TypeId, reason));
+        }
+
+        return unsupported
+            .GroupBy(item => new { item.Collection, item.TypeId, item.Reason })
             .OrderBy(group => group.Key.Collection, StringComparer.Ordinal)
             .ThenBy(group => group.Key.TypeId, StringComparer.Ordinal)
             .ThenBy(group => group.Key.Reason, StringComparer.Ordinal)
