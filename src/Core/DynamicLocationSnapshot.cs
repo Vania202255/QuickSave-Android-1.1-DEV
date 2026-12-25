@@ -521,6 +521,20 @@ internal static class DynamicLocationSnapshot
                         + target.Saved.Name + ": saved=" + savedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         + ", planned=" + plannedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
 
+                int matchedDebrisCount = membership.Entries.Count(entry =>
+                    entry.Change == DungeonEntityMembershipChange.Matched
+                    && string.Equals(entry.Saved?.Collection, "debris", StringComparison.Ordinal));
+                int addedDebrisCount = debrisCollection == null
+                    ? 0
+                    : DungeonDebrisCollectionRestoreAdapter.CountAdditions(debrisCollection);
+                if (savedDebrisCount > 0 || generatedDebrisCount > 0)
+                    ModLog.Info("Generated-floor Debris preflight passed: location=" + target.Saved.Name
+                        + ", saved=" + savedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", factory=" + generatedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", matched=" + matchedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", additions=" + addedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", removals=0.");
+
                 savedCounts.TryGetValue("warps", out int savedWarpCount);
                 generated.Counts.TryGetValue("warps", out int generatedWarpCount);
                 int plannedWarpCount = generatedWarpCount
@@ -696,6 +710,10 @@ internal static class DynamicLocationSnapshot
                     DungeonDebrisCollectionRestoreAdapter.Apply(debrisCollection);
                     if (!DungeonDebrisCollectionRestoreAdapter.Verify(debrisCollection))
                         throw new InvalidOperationException("Dungeon Debris collection membership/GUID/order verification failed.");
+                    ModLog.Info("Generated-floor Debris collection applied: location="
+                        + debrisCollection.Location.Name
+                        + ", additions=" + debrisCollection.Entries.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", GUID/order verified.");
                 }
 
                 // Re-capture the complete DTO while rollback is still available. This validates
