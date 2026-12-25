@@ -132,7 +132,7 @@ internal static class Program
         Run("FTM capture distinguishes fresh active sidecars from stale inactive owner files", TestFtmFreshSidecarCapture);
         Run("FTM capture rejects empty and malformed freshly written sidecars", TestFtmFreshSidecarRejectsInvalidJson);
         Run("Mods root resolution finds outer FTM root for nested Mods/Mods/QuickSave", TestModsRootResolutionNestedQuickSave);
-        Run("FTM discovery captures the FTM mod and two content-pack owners", TestFtmThreeOwnerDiscovery);
+        Run("FTM discovery accepts SMAPI trailing commas and captures all three owners", TestFtmThreeOwnerDiscovery);
         Run("FTM restore quarantines stale sidecars for newly installed owners", TestFtmNewOwnerSidecarQuarantined);
         Run("FTM empty or missing manifests quarantine all current owner sidecars", TestFtmEmptyOrMissingManifestQuarantinesCurrentOwners);
         Run("FTM capture ignores temporary staging sidecars", TestFtmCaptureIgnoresTempStagingSidecars);
@@ -1322,9 +1322,9 @@ internal static class Program
         Directory.CreateDirectory(decoy);
         Directory.CreateDirectory(contentPatcherPack);
         File.WriteAllText(Path.Combine(sve, "manifest.json"),
-            "{\"Name\":\"SVE FTM pack\",\"UniqueID\":\"tester.SVE.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+            "{\"Name\":\"SVE FTM pack\",\"UniqueID\":\"tester.SVE.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\",},}");
         File.WriteAllText(Path.Combine(grandpasFarm, "manifest.json"),
-            "{\"Name\":\"Grandpa's Farm FTM pack\",\"UniqueID\":\"tester.GrandpasFarm.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+            "{\"Name\":\"Grandpa's Farm FTM pack\",\"UniqueID\":\"tester.GrandpasFarm.FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\",},}");
         File.WriteAllText(Path.Combine(decoy, "manifest.json"),
             "{\"Name\":\"Unrelated mod\",\"UniqueID\":\"tester.Unrelated\",\"Dependencies\":[{\"UniqueID\":\"Esca.FarmTypeManager\"}]}");
         File.WriteAllText(Path.Combine(contentPatcherPack, "manifest.json"),
