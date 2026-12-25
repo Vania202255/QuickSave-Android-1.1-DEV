@@ -4,10 +4,10 @@ using System.Globalization;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Produces an entity key independent of mutable payload fields.
-/// Dictionary-backed collections use their stable key; list-backed collections use
-/// their factory enumeration slot. The planner still validates exact type and position,
-/// and adapters remain responsible for authorizing payload changes.
+/// Produces entity keys independent of mutable payload fields.
+/// Dictionary-backed collections use their stable key; semantic list-backed entities
+/// (Warp, Bush, ResourceClump, and Character) use reviewed stable anchors. Other list-backed
+/// collections retain factory indices and cannot safely accept membership changes.
 /// </summary>
 internal static class DungeonEntityStableIdentity
 {
