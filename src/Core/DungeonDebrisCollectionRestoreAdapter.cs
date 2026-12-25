@@ -36,13 +36,24 @@ internal static class DungeonDebrisCollectionRestoreAdapter
     {
         public GameLocation Location { get; }
         public IReadOnlyList<PreparedEntry> Entries { get; }
+        public FieldInfo? ElementsField { get; }
+        public object? Elements { get; }
+        public MethodInfo? AddMethod { get; }
         public int AttemptedCount { get; set; }
         public bool HasChanges => Entries.Count > 0;
 
-        public PreparedRestore(GameLocation location, IReadOnlyList<PreparedEntry> entries)
+        public PreparedRestore(
+            GameLocation location,
+            IReadOnlyList<PreparedEntry> entries,
+            FieldInfo? elementsField,
+            object? elements,
+            MethodInfo? addMethod)
         {
             Location = location ?? throw new ArgumentNullException(nameof(location));
             Entries = entries ?? throw new ArgumentNullException(nameof(entries));
+            ElementsField = elementsField;
+            Elements = elements;
+            AddMethod = addMethod;
         }
     }
 
@@ -76,7 +87,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         if (removals.Length > 0)
             throw new NotSupportedException("Factory-generated Debris removal is not supported.");
         if (additions.Length == 0)
-            return new PreparedRestore(location, Array.Empty<PreparedEntry>());
+            return new PreparedRestore(location, Array.Empty<PreparedEntry>(), null, null, null);
         if (matched.Length > 0)
             throw new NotSupportedException(
                 "Debris additions cannot be mixed with factory-matched Debris in one collection restore.");
@@ -110,6 +121,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
                 throw new InvalidDataException("Saved Debris collection contains a duplicate NetCollection GUID.");
         }
 
+        (FieldInfo elementsField, object elements, MethodInfo addMethod) = ResolveAddWithGuid(location.debris);
         var hoverTargets = new Dictionary<string, Character>(StringComparer.Ordinal);
         var prepared = new List<PreparedEntry>(parsed.Count);
         foreach ((int order, Guid guid, DungeonEntityDto saved) in parsed)
@@ -149,7 +161,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
             prepared.Add(new PreparedEntry(order, guid, saved.Key, debris));
         }
 
-        return new PreparedRestore(location, Array.AsReadOnly(prepared.ToArray()));
+        return new PreparedRestore(location, Array.AsReadOnly(prepared.ToArray()), elementsField, elements, addMethod);
     }
 
     public static void Apply(PreparedRestore prepared)
@@ -163,7 +175,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         {
             PreparedEntry entry = prepared.Entries[i];
             prepared.AttemptedCount = i + 1;
-            AddWithGuid(prepared.Location.debris, entry.Guid, entry.Entity);
+            AddWithGuid(prepared, entry.Guid, entry.Entity);
 
             if (!prepared.Location.debris.ContainsGuid(entry.Guid)
                 || prepared.Location.debris.GuidOf(entry.Entity) != entry.Guid
@@ -231,7 +243,8 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         return prepared.Entries.All(entry => !prepared.Location.debris.ContainsGuid(entry.Guid));
     }
 
-    private static void AddWithGuid(Netcode.NetCollection<Debris> collection, Guid guid, Debris debris)
+    private static (FieldInfo ElementsField, object Elements, MethodInfo AddMethod) ResolveAddWithGuid(
+        Netcode.NetCollection<Debris> collection)
     {
         Type collectionType = collection.GetType();
         FieldInfo elementsField = collectionType.GetField(
@@ -240,8 +253,23 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         object elements = elementsField.GetValue(collection)
             ?? throw new NotSupportedException("NetCollection.elements dictionary is null.");
         MethodInfo add = elements.GetType().GetMethod(
-            "Add", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Guid), typeof(Debris) }, null)
+            "Add", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            null, new[] { typeof(Guid), typeof(Debris) }, null)
             ?? throw new NotSupportedException("NetGuidDictionary.Add(Guid, Debris) method metadata is unavailable.");
+        return (elementsField, elements, add);
+    }
+
+    private static void AddWithGuid(PreparedRestore prepared, Guid guid, Debris debris)
+    {
+        FieldInfo elementsField = prepared.ElementsField
+            ?? throw new InvalidOperationException("Debris NetCollection Add metadata was not preflighted.");
+        object elements = prepared.Elements
+            ?? throw new InvalidOperationException("Debris NetCollection elements dictionary was not preflighted.");
+        MethodInfo add = prepared.AddMethod
+            ?? throw new InvalidOperationException("Debris NetCollection Add method was not preflighted.");
+        object? currentElements = elementsField.GetValue(prepared.Location.debris);
+        if (!ReferenceEquals(currentElements, elements))
+            throw new InvalidOperationException("Debris NetCollection elements dictionary changed after preflight.");
 
         try
         {
