@@ -75,7 +75,8 @@ jobs:
           "$ILSPY" --list c "$DLL" | grep -E 'NetCollection|NetList|NetFieldDictionary|NetGuidDictionary' > "$OUT/NetCollectionTypeIndex.txt" || true
           "$ILSPY" --referencepath lib --type 'Netcode.NetCollection`1' "$DLL" > "$OUT/NetCollection.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetList`2' "$DLL" > "$OUT/NetList.cs"
-          "$ILSPY" --referencepath lib --type 'Netcode.NetGuidDictionary`2' "$DLL" > "$OUT/NetGuidDictionary.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetGuidDictionary`2' "$DLL" > "$OUT/NetGuidDictionary.cs" "$OUT/NetFieldDictionary.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetFieldDictionary`5' "$DLL" > "$OUT/NetFieldDictionary.cs"
 
           {
             echo "Target: Stardew Valley Android runtime assembly"
@@ -113,6 +114,7 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/NetCollection.cs
             ${{ runner.temp }}/runtime-inspection/NetList.cs
             ${{ runner.temp }}/runtime-inspection/NetGuidDictionary.cs
+            ${{ runner.temp }}/runtime-inspection/NetFieldDictionary.cs
             ${{ runner.temp }}/runtime-inspection/NetCollectionTypeIndex.txt
             ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
           if-no-files-found: error
