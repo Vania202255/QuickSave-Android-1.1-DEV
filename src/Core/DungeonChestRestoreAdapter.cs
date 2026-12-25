@@ -147,7 +147,7 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         if (chest.GetMutex().IsLocked())
             throw new NotSupportedException("Locked Chest state cannot be safely restored.");
         if (HasPendingNetEvent(chest.openChestEvent)
-            || HasPendingNetEvent(DungeonReflection.ReadMember(chest.GetMutex(), "lockRequest")))
+            || HasPendingNetEvent(ReadMemberNormalized(chest.GetMutex(), "lockRequest")))
             throw new NotSupportedException("Chest has a pending open or mutex event.");
         if (chest.kickStartTile.Value != new Vector2(-1000f, -1000f)
             || chest.localKickStartTile.HasValue || chest.kickProgress != -1f)
