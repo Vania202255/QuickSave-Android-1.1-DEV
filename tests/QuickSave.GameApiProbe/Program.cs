@@ -12,7 +12,6 @@ Type codec = quickSave.GetType("QuickSave.Core.DungeonChestNetFieldsCodec", thro
 Type adapter = quickSave.GetType("QuickSave.Core.DungeonChestRestoreAdapter", throwOnError: true)!;
 MethodInfo captureForSave = adapter.GetMethod("CaptureForSave", BindingFlags.Static | BindingFlags.NonPublic)!;
 MethodInfo restore = codec.GetMethod("Restore", BindingFlags.Static | BindingFlags.Public)!;
-MethodInfo capture = codec.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)!;
 
 var chest = new Chest();
 FieldInfo lidFrame = typeof(Chest).GetField("currentLidFrame", BindingFlags.Instance | BindingFlags.NonPublic)
