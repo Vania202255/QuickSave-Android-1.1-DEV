@@ -2629,6 +2629,25 @@ internal static class Program
                     new DungeonEntityRuntimeRecord(Entity("terrainFeatures", "terrain-keep"), new object()),
                     new DungeonEntityRuntimeRecord(Entity("terrainFeatures", "terrain-remove"), new object())
                 });
+        var preflightObjectMembers = new List<string> { "object-keep", "object-remove" };
+        var preflightTerrainMembers = new List<string> { "terrain-keep", "terrain-remove" };
+        var preflightObjectAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", preflightObjectMembers);
+        var preflightTerrainAdapter = new FakeDungeonEntityCollectionMutationAdapter("terrainFeatures", preflightTerrainMembers)
+        {
+            FailPreflight = true
+        };
+        AssertThrows<NotSupportedException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(multiCollectionPlan,
+                new IDungeonEntityCollectionMutationAdapter[] { preflightObjectAdapter, preflightTerrainAdapter }),
+            "every collection must pass preflight before rollback snapshots are captured");
+        AssertEqual(0, preflightObjectAdapter.CaptureCalls,
+            "an earlier collection is not snapshotted when a later collection fails preflight");
+        AssertEqual(0, preflightObjectAdapter.ApplyCalls,
+            "no collection is mutated when any collection fails preflight");
+        Assert(preflightObjectMembers.SequenceEqual(new[] { "object-keep", "object-remove" })
+            && preflightTerrainMembers.SequenceEqual(new[] { "terrain-keep", "terrain-remove" }),
+            "multi-collection preflight failure leaves every collection untouched");
+
         var objectMembers = new List<string> { "object-keep", "object-remove" };
         var terrainMembers = new List<string> { "terrain-keep", "terrain-remove" };
         var objectAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", objectMembers);
