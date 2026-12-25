@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using StardewValley;
 using StardewValley.Objects;
+using Netcode;
 
 static void Require(bool condition, string message)
 {
@@ -102,6 +103,39 @@ static void DumpCallbackIl(MethodInfo method)
     }
 }
 
+static void DumpCallbacks(INetSerializable node, HashSet<object> visited)
+{
+    if (!visited.Add(node))
+        return;
+    string nodeName = Convert.ToString(node.GetType().GetProperty("Name",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node),
+        System.Globalization.CultureInfo.InvariantCulture) ?? "<unnamed>";
+    for (Type? current = node.GetType(); current != null; current = current.BaseType)
+    {
+        foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+        {
+            if (field.Name != "fieldChangeEvent" && field.Name != "fieldChangeVisibleEvent")
+                continue;
+            if (field.GetValue(node) is Delegate callbacks)
+            {
+                foreach (Delegate callback in callbacks.GetInvocationList())
+                    Console.WriteLine("NETFIELD CALLBACK: " + node.GetType().FullName + "["
+                        + nodeName + "]." + field.Name + " -> " + callback.Method.DeclaringType?.FullName
+                        + "." + callback.Method.Name);
+            }
+        }
+    }
+    MethodInfo? forEach = null;
+    for (Type? current = node.GetType(); current != null && forEach == null; current = current.BaseType)
+        forEach = current.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .FirstOrDefault(method => method.Name == "ForEachChild"
+                && method.GetParameters().Length == 1
+                && method.GetParameters()[0].ParameterType == typeof(Action<INetSerializable>));
+    if (forEach != null)
+        forEach.Invoke(node, new object[] { new Action<INetSerializable>(child => DumpCallbacks(child, visited)) });
+}
+
 static void DumpMembers(object value, string label)
 {
     Console.WriteLine(label + " type: " + value.GetType().FullName);
@@ -135,6 +169,7 @@ foreach (MethodInfo callback in typeof(StardewValley.Object).GetMethods(
     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
     .Where(method => method.Name.StartsWith("<initNetFields>b__246_", StringComparison.Ordinal)))
     DumpCallbackIl(callback);
+DumpCallbacks(chest.NetFields, new HashSet<object>());
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
 object? lockRequest = null;
