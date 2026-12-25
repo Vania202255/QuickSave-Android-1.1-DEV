@@ -52,12 +52,17 @@ static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
         ?? throw new InvalidOperationException("Character sprite callback has no IL body.");
     byte[] il = body.GetILAsByteArray()
         ?? throw new InvalidOperationException("Character sprite callback IL is unavailable.");
+    string ilDiagnostic = "length=" + il.Length.ToString(CultureInfo.InvariantCulture)
+        + "; locals=" + body.LocalVariables.Count.ToString(CultureInfo.InvariantCulture)
+        + "; exceptionClauses=" + body.ExceptionHandlingClauses.Count.ToString(CultureInfo.InvariantCulture)
+        + "; bytes=" + Convert.ToHexString(il);
+    Console.WriteLine("Character sprite callback IL diagnostic: " + ilDiagnostic);
     Require(body.LocalVariables.Count == 0 && body.ExceptionHandlingClauses.Count == 0
         && il.Length == 17
         && il[0] == 0x03 && il[1] == 0x2c && il[2] == 0x07
         && il[3] == 0x03 && il[4] == 0x02 && il[5] == 0x6f
         && il[10] == 0x02 && il[11] == 0x28 && il[16] == 0x2a,
-        "Character sprite callback IL shape changed; it must fail closed pending re-audit.");
+        "Character sprite callback IL shape changed; it must fail closed pending re-audit. " + ilDiagnostic);
 
     MethodBase? setOwner = method.Module.ResolveMethod(BitConverter.ToInt32(il, 6));
     MethodBase? clearCachedPosition = method.Module.ResolveMethod(BitConverter.ToInt32(il, 12));
