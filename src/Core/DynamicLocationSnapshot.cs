@@ -106,7 +106,6 @@ internal static class DynamicLocationSnapshot
         var adapters = new List<IDungeonEntityRestoreAdapter>
         {
             new DungeonObjectRestoreAdapter(),
-            new DungeonChestRestoreAdapter(),
             new DungeonHoeDirtRestoreAdapter(),
             new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
             new DungeonInteriorDoorRestoreAdapter(),
@@ -121,26 +120,52 @@ internal static class DynamicLocationSnapshot
             new DungeonDwarfGatePassThroughAdapter()
         };
 
-        var registered = new HashSet<string>(StringComparer.Ordinal);
+
+            new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
+            new DungeonInteriorDoorRestoreAdapter(),
+            new DungeonWarpRestoreAdapter(),
+            new DungeonResourceClumpRestoreAdapter(),
+            new DungeonGrassRestoreAdapter(),
+            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
+            new DungeonTreeRestoreAdapter(),
+            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.CosmeticPlant)),
+            new DungeonBushRestoreAdapter(),
+            new DungeonBreakableContainerRestoreAdapter(),
+            new DungeonDwarfGatePassThroughAdapter()
+        };
+
+        static bool HasCompleteNetworkState(DungeonEntityDto entity)
+        {
+            return string.Equals(entity.NetworkStateFormat, DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal)
+                && !string.IsNullOrWhiteSpace(entity.NetworkStateSchema)
+                && !string.IsNullOrWhiteSpace(entity.NetworkStatePayload)
+                && !string.IsNullOrWhiteSpace(entity.NetworkStateSha256);
+        }
+
+        string chestTypeId = typeof(StardewValley.Objects.Chest).AssemblyQualifiedName
+            ?? throw new InvalidOperationException("Vanilla Chest has no assembly-qualified identity.");
+        DungeonEntityDto[] chestEntities = document.Floors
+            .SelectMany(floor => floor.Collections)
+            .Where(entity => string.Equals(entity.Collection, "objects", StringComparison.Ordinal)
+                && string.Equals(entity.TypeId, chestTypeId, StringComparison.Ordinal))
+            .ToArray();
+        if (chestEntities.Length > 0 && chestEntities.All(HasCompleteNetworkState))
+            adapters.Add(new DungeonChestRestoreAdapter());
+
         foreach (DungeonFloorDto floor in document.Floors)
         {
-            foreach (DungeonEntityDto entity in floor.Collections)
+            foreach (IGrouping<string, DungeonEntityDto> group in floor.Collections
+                .Where(entity => string.Equals(entity.Collection, "characters", StringComparison.Ordinal))
+                .GroupBy(entity => entity.TypeId, StringComparer.Ordinal))
             {
-                if (!string.Equals(entity.Collection, "characters", StringComparison.Ordinal)
-                    || !string.Equals(entity.NetworkStateFormat, DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal))
-                    continue;
-
-                Type? runtimeType = Type.GetType(entity.TypeId, throwOnError: false, ignoreCase: false);
+                Type? runtimeType = Type.GetType(group.Key, throwOnError: false, ignoreCase: false);
                 if (runtimeType == null
                     || !typeof(StardewValley.Monsters.Monster).IsAssignableFrom(runtimeType)
-                    || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly)
+                    || runtimeType.Assembly != typeof(StardewValley.Monsters.Monster).Assembly
+                    || !group.All(HasCompleteNetworkState))
                     continue;
 
-                string typeId = runtimeType.AssemblyQualifiedName
-                    ?? throw new InvalidOperationException("Vanilla Monster subtype has no assembly-qualified identity.");
-                string registrationKey = floor.Name + "|" + typeId;
-                if (registered.Add(registrationKey))
-                    adapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType, floor.Name));
+                adapters.Add(new DungeonMonsterNetFieldsRestoreAdapter(runtimeType, floor.Name));
             }
         }
 
