@@ -76,10 +76,12 @@ Runtime DLL извлечена из сохранённого Android package par
 ## Текущий статус
 
 - Runtime DLL извлечена и проверена; реальные C# и IL для Debris/Chunk сохранены в CI artifact.
-- Offline CI для изменения Game API probe: [run 51731154305](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731154305) — SUCCESS.
-- Диагностический NetFields probe теперь проверяет именно реальные Chunk instances из `Debris.chunks`, а не независимый пустой Chunk.
-- Живой graph/callback audit и NetFields read/write round-trip всё ещё требуют Android runtime.
-- Производственный Debris adapter, collection membership transaction и `toHover` rebinding ещё не реализованы. До этого Debris остаётся fail-closed; это не объявляется поддержкой.
+- Offline CI для исправленного Game API probe: [run 51731154305](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731154305) — SUCCESS.
+- Диагностический NetFields probe проверяет именно реальные Chunk instances из `Debris.chunks`, а не независимый пустой Chunk.
+- Добавлен отдельный версионированный `DungeonDebrisClrStateCodec`: он покрывает CLR-поля Debris/Chunk, сериализацию DTO, точное количество Chunk и guarded `toHover` resolution. Offline CI [run 51731820432](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51731820432) — SUCCESS, `PASSED=116`, `FAILED=0`.
+- Этот CLR codec пока изолированный: он ещё не подключён к `CaptureEntityRecords`, DTO NetFields payload или production restore transaction.
+- Живой graph/callback audit и NetFields read/write round-trip всё ещё требуют Android runtime. Для точного изучения Netcode graph primitives добавлен повторный decompile workflow; его результат ожидается.
+- Производственный Debris adapter и collection membership transaction ещё не реализованы. `toHover` rebinding существует только на уровне проверенного CLR codec, не в игровом restore path. До полной интеграции Debris остаётся fail-closed; это не объявляется поддержкой.
 
 ## Следующие технические шаги
 
