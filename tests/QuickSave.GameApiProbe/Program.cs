@@ -65,6 +65,10 @@ static void ProbeXTileTileRestore(Assembly quickSave)
         "xTile AnimatedTile restore did not preserve nullable frame properties.");
     Console.WriteLine("PASS: xTile AnimatedTile materialization and verification");
 
+    Set(dto, "TileType", "xTile.Tiles.StaticTile");
+    Set(dto, "FrameInterval", 0L);
+    ((IList)dtoType.GetProperty("Frames")!.GetValue(dto)!).Clear();
+
     var originalA = new StaticTile(layer, sheet, BlendMode.Alpha, 0);
     var originalB = new StaticTile(layer, sheet, BlendMode.Alpha, 3);
     layer.Tiles[0, 0] = originalA;
