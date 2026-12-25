@@ -205,6 +205,7 @@ ProbeGeneratedFloorClassifier();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisAndChunkShape();
+ProbeDebrisChunkNetFieldsGraph();
 ProbeVanillaFurniturePassThrough(quickSave);
 ProbeXTileTileRestore(quickSave);
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
@@ -446,6 +447,111 @@ static void ProbeDebrisAndChunkShape()
         "Chunk.randomOffset has an unexpected runtime type.");
     Console.WriteLine("PASS: Stardew 1.6.15.3 Debris/Chunk audit confirms gameplay state outside NetFields");
 }
+
+static void ProbeDebrisChunkNetFieldsGraph()
+{
+    Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
+    Type chunkType = typeof(Game1).Assembly.GetType("StardewValley.Chunk", throwOnError: true)!;
+    Type serializableType = typeof(Game1).Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!
+        .Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!;
+
+    static void Audit(object root, string label, Type serializable)
+    {
+        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var queue = new Queue<(object Node, int Depth)>();
+        queue.Enqueue((root, 0));
+        int nodeCount = 0;
+        int delegateCount = 0;
+        while (queue.Count > 0)
+        {
+            var (node, depth) = queue.Dequeue();
+            if (!visited.Add(node))
+                throw new InvalidOperationException(label + " NetFields graph contains a shared or cyclic node.");
+            if (++nodeCount > 512 || depth > 32)
+                throw new InvalidOperationException(label + " NetFields graph exceeds audit bounds.");
+
+            Type nodeType = node.GetType();
+            Console.WriteLine("NETGRAPH_NODE " + label + " depth=" + depth + " type="
+                + (nodeType.FullName ?? nodeType.Name));
+
+            for (Type? current = nodeType; current != null; current = current.BaseType)
+            {
+                foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
+                    | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (field.GetValue(node) is not Delegate callbacks) continue;
+                    foreach (Delegate callback in callbacks.GetInvocationList())
+                    {
+                        delegateCount++;
+                        Console.WriteLine("NETGRAPH_CALLBACK " + label + " node="
+                            + (nodeType.FullName ?? nodeType.Name) + " field=" + field.Name
+                            + " target=" + (callback.Method.DeclaringType?.FullName ?? "unknown")
+                            + "." + callback.Method.Name);
+                    }
+                }
+            }
+
+            MethodInfo? childrenMethod = null;
+            for (Type? current = nodeType; current != null && childrenMethod == null; current = current.BaseType)
+                childrenMethod = current.GetMethod("ForEachChild", BindingFlags.Instance
+                    | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (childrenMethod == null) continue;
+            var children = new List<object>();
+            try
+            {
+                childrenMethod.Invoke(node, new object[]
+                {
+                    Delegate.CreateDelegate(childrenMethod.GetParameters()[0].ParameterType,
+                    new Action<object>(child => { if (child != null) children.Add(child); }).Target!,
+                    new Action<object>(child => { if (child != null) children.Add(child); }).Method)
+                });
+            }
+            catch (ArgumentException)
+            {
+                var parameterType = childrenMethod.GetParameters().Single().ParameterType;
+                Type callbackType = parameterType.GetGenericArguments().Length == 0
+                    ? parameterType
+                    : typeof(Action<>).MakeGenericType(parameterType.GetGenericArguments()[0]);
+                Delegate visitor = Delegate.CreateDelegate(callbackType,
+                    typeof(ProbeHelpers).GetMethod(nameof(ProbeHelpers.AddChild),
+                        BindingFlags.Static | BindingFlags.Public)!.MakeGenericMethod(
+                            callbackType.GetGenericArguments()[0]), throwOnBindFailure: true);
+                childrenMethod.Invoke(node, new object[] { visitor });
+            }
+            catch (TargetInvocationException ex)
+            {
+                throw new InvalidOperationException(label + " NetFields child enumeration failed.",
+                    ex.InnerException ?? ex);
+            }
+
+            foreach (object child in children)
+            {
+                if (!serializable.IsInstanceOfType(child))
+                    throw new InvalidOperationException(label + " NetFields child is not INetSerializable: "
+                        + child.GetType().FullName);
+                queue.Enqueue((child, depth + 1));
+            }
+        }
+        Console.WriteLine("NETGRAPH_SUMMARY " + label + " nodes=" + nodeCount
+            + " callbacks=" + delegateCount);
+    }
+
+    static class ProbeHelpers
+    {
+        public static void AddChild<T>(T child, List<object> target)
+        {
+            if (child != null) target.Add(child!);
+        }
+    }
+
+    object debris = Activator.CreateInstance(debrisType)!;
+    object chunk = Activator.CreateInstance(chunkType)!;
+    PropertyInfo netFields = debrisType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
+    PropertyInfo chunkNetFields = chunkType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
+    Audit(netFields.GetValue(debris)!, "Debris", serializableType);
+    Audit(chunkNetFields.GetValue(chunk)!, "Chunk", serializableType);
+}
+
 
 MethodInfo hasPending = adapter.GetMethod("HasPendingNetEvent", BindingFlags.Static | BindingFlags.NonPublic)!;
 Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! })!,
