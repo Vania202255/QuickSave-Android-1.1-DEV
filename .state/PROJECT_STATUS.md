@@ -1,13 +1,32 @@
 # Текущее состояние QuickSave Android
 
-- Версия: 1.5.1-dev.6 (TEST_ONLY).
+- Версия: 1.5.1-dev.7 (TEST_ONLY).
 - Рабочая ветка: `feat/dungeon-entity-stable-identity`.
-- Состояние: активная разработка; `PROJECT_COMPLETE: NO`.
-- Ветка не является release-ready.
-- Собран test-only installable ZIP для Android gate evidence по явному запросу пользователя. Production/release gate остаётся закрытым.
-- Защищённые ветки не изменялись.
+- Текущий branch HEAD: `603ac998fc05cc24e9e6083f74a848ff7b64f747`.
+- Последний runtime-код commit: `4056abf1d9381f25ea1b66139e5542e9c317f8f9`; HEAD после него содержит только metadata/TEST_ONLY документацию и packaging.
+- Состояние: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO.
+- Защищённые ветки и утверждённая рабочая база 1.1 не изменялись.
 
-## Последняя проверка source/test
+## Последняя успешная проверка source/test
+
+- CI [run 51860074145](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51860074145) на commit `603ac998fc05cc24e9e6083f74a848ff7b64f747`: **SUCCESS**.
+- Build succeeded; offline tests: `PASSED=127`, `FAILED=0`; metadata JSON, package tooling, Game API probe, Android runtime assembly extractor self-test, whitespace check и TEST_ONLY packaging/upload прошли.
+- Game API probe подтвердил точный Character sprite callback IL и runtime delegate target для Stardew Valley 1.6.15.3 build 26177, а также наличие per-floor MineShaft/Volcano RNG и Volcano seed/layout NetFields.
+- TEST_ONLY artifact: [QuickSave_Android_1.5.1-dev.7_TEST_ONLY](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51860074145), artifact ID `17876144739`.
+- SHA-256 внутреннего install ZIP: `ec3152d7cc463158d47191764edf86de1bb48cce996b6a22865b6b1ee09e27ec`. SHA-256 GitHub artifact container: `a459f65fd3418e739e7262950c49b7ccada1c99fe1edab84a851cfcf553d31ee`.
+- Exact Android StardewValley.dll 1.6.15.3 build 26177 SHA-256: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`.
+- FTM save-time coverage compares live runtime `FarmDataList` owners with sidecars freshly written during the same `SavingEvent`; missing, stale/inactive, duplicate or unresolved owner sets fail closed.
+- Character sprite callback is accepted only for the exact `NetRef<AnimatedSprite>`, same Character/Monster owner, reviewed signature and exact IL call targets. This enables safe callback handling for the NetFields graph; it does NOT implement complete monster collection membership restore.
+
+## Current correctness blockers
+
+- `MineShaft.mineRandom` is an independent per-floor `System.Random` used during floor generation and later gameplay. The current factory isolates `Game1.random` but does not reproduce the original `mineRandom` generation stream; factory-created mine contents may differ.
+- Current `DungeonCharactersCollectionRestoreAdapter` can remove factory-only monsters but cannot instantiate snapshot-only monsters. Any membership mismatch remains fail-closed.
+- `VolcanoDungeon.GenerateContents` recomputes `generationSeed/layoutIndex`; layout selection depends on `activeLevels`. A one-floor-only reconstruction may choose a different layout if the previous floor is not cached.
+- Debris/Chunk restore remains narrow: vanilla Debris additions only into an empty factory collection; matched changes, removals, replacements and mixed membership remain fail-closed.
+- No Android end-to-end QuickSave → QuickLoad or R1–R12 device acceptance has been performed. Linux CI and exact-DLL inspection are not Android runtime validation. Use only TEST_ONLY on a disposable save copy; do not replace the approved 1.1 baseline or use the primary save.
+
+## Исторические проверки source/test (не использовать как текущий статус)
 
 - Последний проверенный source/test commit на рабочей ветке: `aa3435da20ef26a3b4df2040413fbd337c0da0b2` (FTM manifest discovery with SMAPI trailing commas).
 - CI run [51851069063 / run #101](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51851069063) на этом точном commit — **SUCCESS**; build-and-test job завершился успешно, включая metadata JSON, package tooling, .NET build/offline tests/Game API probe, runtime assembly extractor self-test, whitespace check и TEST_ONLY packaging/upload.
