@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using QuickSave.Core;
 using xTile.ObjectModel;
@@ -34,6 +35,7 @@ internal static class Program
         Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
         Run("NetFields embedded type names are limited to factory types", TestDungeonNetFieldsTypeManifest);
         Run("generated-floor Character location context is validated before restore", TestDungeonCharacterLocationContext);
+        Run("Debris and Chunk CLR state round-trips with guarded Character reference binding", TestDungeonDebrisClrStateCodec);
         Run("vanilla Monster NetFields snapshot round-trips and rejects unsafe callbacks", TestDungeonMonsterNetFieldsCodec);
         Run("dungeon DTO JSON round-trip and validation", TestDungeonStateDtoRoundTrip);
         Run("dungeon DTO persists captured entities independently of restore adapter coverage", TestDungeonDtoPersistsUnsupportedRestoreTypes);
@@ -1763,6 +1765,119 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonCharacterLocationContext.ValidateSavedPayload("{invalid", "UndergroundMine60"),
             "malformed Character payload must be rejected");
+    }
+
+    private static void TestDungeonDebrisClrStateCodec()
+    {
+        static FieldInfo Field(object target, string name) =>
+            target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            ?? throw new MissingFieldException(target.GetType().FullName, name);
+        static void Set(object target, string name, object value) => Field(target, name).SetValue(target, value);
+        static T Read<T>(object target, string name) => (T)Field(target, name).GetValue(target)!;
+
+        var debris = new StardewValley.Debris();
+        var first = new StardewValley.Chunk();
+        var second = new StardewValley.Chunk();
+        debris.Chunks.Add(first);
+        debris.Chunks.Add(second);
+        var hover = new StardewValley.NPC { Name = "Target", DefaultPosition = new Microsoft.Xna.Framework.Vector2(128f, 192f) };
+        debris.toHover = hover;
+
+        Set(debris, "relativeXPosition", 12.5f);
+        Set(debris, "timeSinceDoneBouncing", 345.25f);
+        Set(debris, "movingUp", true);
+        Set(debris, "isFishable", true);
+        Set(debris, "movingFinalYLevel", true);
+        Set(debris, "animationTimer", 611.5f);
+        Set(debris, "timeBeforeReturnToDroppingPlayer", 735);
+        Set(first, "bounces", 2);
+        Set(first, "bob", 1.25f);
+        Set(first, "hitWall", true);
+        Set(first, "rotation", 0.75f);
+        Set(first, "rotationVelocity", -0.125f);
+        Set(second, "bounces", 4);
+        Set(second, "bob", -2.5f);
+        Set(second, "hitWall", false);
+        Set(second, "rotation", 1.5f);
+        Set(second, "rotationVelocity", 0.25f);
+
+        DungeonDebrisClrState captured = DungeonDebrisClrStateCodec.Capture(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk),
+            target => ReferenceEquals(target, hover) ? "character:target" : null);
+        AssertEqual(2, captured.Chunks.Count, "all actual Chunk CLR records are captured");
+        AssertEqual("character:target", captured.HoverReference!, "toHover is stored as a stable reference token");
+        DungeonDebrisClrState decoded = DungeonDebrisClrStateCodec.Deserialize(
+            DungeonDebrisClrStateCodec.Serialize(captured));
+
+        Set(debris, "relativeXPosition", -1f);
+        Set(debris, "timeSinceDoneBouncing", 1f);
+        Set(debris, "movingUp", false);
+        Set(debris, "isFishable", false);
+        Set(debris, "movingFinalYLevel", false);
+        Set(debris, "animationTimer", 0f);
+        Set(debris, "timeBeforeReturnToDroppingPlayer", 0);
+        debris.toHover = null;
+        Set(first, "bounces", 0);
+        Set(first, "bob", 0f);
+        Set(first, "hitWall", false);
+        Set(first, "rotation", 0f);
+        Set(first, "rotationVelocity", 0f);
+        Set(second, "bounces", 0);
+        Set(second, "bob", 0f);
+        Set(second, "hitWall", false);
+        Set(second, "rotation", 0f);
+        Set(second, "rotationVelocity", 0f);
+
+        DungeonDebrisClrStateCodec.Restore(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk), decoded,
+            token => token == "character:target" ? hover : null);
+        AssertEqual(12.5f, Read<float>(debris, "relativeXPosition"), "relativeXPosition is restored");
+        AssertEqual(345.25f, Read<float>(debris, "timeSinceDoneBouncing"), "debris age timer is restored");
+        Assert(Read<bool>(debris, "movingUp") && Read<bool>(debris, "isFishable")
+            && Read<bool>(debris, "movingFinalYLevel"), "debris movement and fishing flags are restored");
+        AssertEqual(611.5f, Read<float>(debris, "animationTimer"), "debris animation timer is restored");
+        AssertEqual(735, Read<int>(debris, "timeBeforeReturnToDroppingPlayer"), "player return timer is restored");
+        Assert(ReferenceEquals(hover, debris.toHover), "toHover is rebound to the exact resolved Character reference");
+        AssertEqual(2, Read<int>(first, "bounces"), "first Chunk bounce count is restored");
+        AssertEqual(1.25f, Read<float>(first, "bob"), "first Chunk bob is restored");
+        Assert(Read<bool>(first, "hitWall"), "first Chunk wall state is restored");
+        AssertEqual(0.75f, Read<float>(first, "rotation"), "first Chunk rotation is restored");
+        AssertEqual(-0.125f, Read<float>(first, "rotationVelocity"), "first Chunk rotation velocity is restored");
+        AssertEqual(4, Read<int>(second, "bounces"), "second Chunk bounce count is restored");
+        AssertEqual(-2.5f, Read<float>(second, "bob"), "second Chunk bob is restored");
+
+        Set(debris, "relativeXPosition", 999f);
+        DungeonDebrisClrState missingReference = DungeonDebrisClrStateCodec.Deserialize(
+            DungeonDebrisClrStateCodec.Serialize(captured));
+        AssertThrows<NotSupportedException>(() => DungeonDebrisClrStateCodec.Restore(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk), missingReference,
+            _ => null), "unresolved toHover references are rejected before mutation");
+        AssertEqual(999f, Read<float>(debris, "relativeXPosition"),
+            "failed reference resolution leaves the target CLR state untouched");
+
+        DungeonDebrisClrState wrongChunkCount = DungeonDebrisClrStateCodec.Deserialize(
+            DungeonDebrisClrStateCodec.Serialize(captured));
+        wrongChunkCount.Chunks.RemoveAt(0);
+        AssertThrows<InvalidDataException>(() => DungeonDebrisClrStateCodec.Restore(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk), wrongChunkCount,
+            _ => hover), "CLR restore requires the NetFields-restored Chunk count to match exactly");
+        AssertEqual(999f, Read<float>(debris, "relativeXPosition"),
+            "Chunk count mismatch is detected before any CLR field is changed");
+
+        DungeonDebrisClrState nonFinite = DungeonDebrisClrStateCodec.Deserialize(
+            DungeonDebrisClrStateCodec.Serialize(captured));
+        nonFinite.AnimationTimer = float.NaN;
+        AssertThrows<InvalidDataException>(() => DungeonDebrisClrStateCodec.Restore(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk), nonFinite,
+            _ => hover), "non-finite Debris CLR values are rejected");
+
+        AssertThrows<NotSupportedException>(() => DungeonDebrisClrStateCodec.Capture(
+            debris, typeof(StardewValley.NPC), typeof(StardewValley.Chunk), _ => "unused"),
+            "a non-exact Debris runtime type cannot be captured");
+        AssertThrows<NotSupportedException>(() => DungeonDebrisClrStateCodec.Capture(
+            debris, typeof(StardewValley.Debris), typeof(StardewValley.Chunk), _ => null),
+            "non-null toHover cannot be captured without a stable reference token");
     }
 
     private static void TestDungeonMonsterNetFieldsCodec()
