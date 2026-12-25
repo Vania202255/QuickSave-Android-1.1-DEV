@@ -726,8 +726,11 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
         && guidCollection.GuidOf((StardewValley.Debris)firstDebris) == firstGuid
         && guidCollection.GuidOf((StardewValley.Debris)secondDebris) == secondGuid,
         "NetCollection must preserve supplied GUIDs and insertion order.");
-    Require(guidCollection.Remove(secondGuid) && guidCollection.Remove(firstGuid)
-        && guidCollection.Count == 0,
+    guidCollection.Remove(secondGuid);
+    guidCollection.Remove(firstGuid);
+    Require(guidCollection.Count == 0
+        && !guidCollection.ContainsGuid(firstGuid)
+        && !guidCollection.ContainsGuid(secondGuid),
         "NetCollection rollback by GUID must restore the original empty membership.");
     Console.WriteLine("PASS: Debris NetCollection preserves supplied GUIDs, order, and rollback");
 }
