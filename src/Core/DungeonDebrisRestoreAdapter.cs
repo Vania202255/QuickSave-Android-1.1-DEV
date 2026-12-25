@@ -34,6 +34,8 @@ internal sealed class DungeonDebrisRestoreAdapter : IDungeonEntityRestoreAdapter
 
         if (!DungeonEntityStableIdentity.TryParseDebris(saved.Key, out _, out _))
             throw new InvalidDataException("Matched Debris identity does not contain a canonical order and NetCollection GUID.");
+        if (!string.Equals(saved.PayloadFormat, "json", StringComparison.Ordinal))
+            throw new NotSupportedException("Matched Debris CLR payload format is not supported.");
         DungeonDebrisNetFieldsCodec.ValidateFor(debris, saved);
         if (!Matches(debris, saved))
             throw new NotSupportedException(
