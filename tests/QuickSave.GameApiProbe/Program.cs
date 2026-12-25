@@ -632,9 +632,14 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
 
         object roundTrip = captureDebris.Invoke(null, new[] { target })
             ?? throw new InvalidOperationException(label + " round-trip capture returned null.");
-        Require(Read(savedNetFields, "Schema") == Read(roundTrip, "Schema")
-            && Read(savedNetFields, "Payload") == Read(roundTrip, "Payload")
-            && Read(savedNetFields, "Sha256") == Read(roundTrip, "Sha256"),
+        string savedSchema = (string)savedNetFields.GetType().GetProperty("Schema")!.GetValue(savedNetFields)!;
+        string savedPayload = (string)savedNetFields.GetType().GetProperty("Payload")!.GetValue(savedNetFields)!;
+        string savedSha256 = (string)savedNetFields.GetType().GetProperty("Sha256")!.GetValue(savedNetFields)!;
+        string roundTripSchema = (string)roundTrip.GetType().GetProperty("Schema")!.GetValue(roundTrip)!;
+        string roundTripPayload = (string)roundTrip.GetType().GetProperty("Payload")!.GetValue(roundTrip)!;
+        string roundTripSha256 = (string)roundTrip.GetType().GetProperty("Sha256")!.GetValue(roundTrip)!;
+        Require(savedSchema == roundTripSchema && savedPayload == roundTripPayload
+            && savedSha256 == roundTripSha256,
             label + " NetFields payload did not survive a full read/write round-trip.");
 
         object restoredChunkList = debrisType.GetField("chunks", BindingFlags.Instance
