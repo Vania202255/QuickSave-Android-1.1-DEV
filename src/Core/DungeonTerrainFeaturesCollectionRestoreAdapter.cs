@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.TerrainFeatures;
@@ -78,6 +79,7 @@ internal static class DungeonTerrainFeaturesCollectionRestoreAdapter
             // Requiring an exact payload adapter ensures that a collection-only operation
             // cannot make an otherwise unsupported entity type appear restorable.
             _ = registry.GetRequired(state);
+            EnsureBaseLifecycleHooks(location, feature);
 
             if (state.TileX < 0 || state.TileY < 0)
                 throw new InvalidDataException("Terrain feature removal has invalid tile coordinates: " + entry.Identity);
@@ -160,5 +162,20 @@ internal static class DungeonTerrainFeaturesCollectionRestoreAdapter
     {
         if (prepared == null) throw new ArgumentNullException(nameof(prepared));
         return prepared.Removals.Length;
+    }
+
+    private static void EnsureBaseLifecycleHooks(GameLocation location, TerrainFeature feature)
+    {
+        MethodInfo? added = location.GetType().GetMethod("OnTerrainFeatureAdded",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        MethodInfo? removed = location.GetType().GetMethod("OnTerrainFeatureRemoved",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        MethodInfo? featureAdded = feature.GetType().GetMethod("OnAddedToLocation",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (added?.DeclaringType != typeof(GameLocation)
+            || removed?.DeclaringType != typeof(GameLocation)
+            || featureAdded?.DeclaringType != typeof(TerrainFeature))
+            throw new NotSupportedException(
+                "Terrain feature lifecycle callbacks are overridden; collection removal cannot be proven reversible.");
     }
 }
