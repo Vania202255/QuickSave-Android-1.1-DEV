@@ -209,6 +209,17 @@ object itemList = itemsProperty.GetValue(chest) ?? throw new InvalidOperationExc
 MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance | BindingFlags.Public)
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
 addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
+FieldInfo openEventField = typeof(Chest).GetField("openChestEvent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+object mutex = mutexField.GetValue(chest)!;
+object? lockRequest = null;
+for (Type? current = mutex.GetType(); current != null && lockRequest == null; current = current.BaseType)
+{
+    FieldInfo? requestField = current.GetField("lockRequest", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+    if (requestField != null)
+        lockRequest = requestField.GetValue(mutex);
+}
+if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullName, "lockRequest");
 
 static void ProbeRuntimeTypeShape(string typeName)
 {
