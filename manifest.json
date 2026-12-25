@@ -1,8 +1,8 @@
 {
   "Name": "QuickSave Android",
   "Author": "QuickSave Android contributors",
-  "Version": "1.5.1-dev.2",
-  "Description": "Experimental development build. Ordinary world data uses the standard Stardew save; only the player's current generated MineShaft or VolcanoDungeon floor is stored in a separate DTO sidecar. Restore is transactional only for explicitly supported entity, map, and scalar state. Unsupported types or deltas fail closed and may produce a partial load. Not a backup replacement; test on a copied save.",
+  "Version": "1.5.1-dev.3",
+  "Description": "TEST-ONLY development build. Ordinary world data uses the standard Stardew save; only the player's current generated MineShaft, Skull Cavern, or VolcanoDungeon floor is stored in a separate DTO sidecar. Debris/Chunk capture and transactional restore are implemented but not yet Android-runtime-proven. Unsupported types or deltas fail closed. Use only with a disposable save copy; not a backup replacement or production release.",
   "UniqueID": "DLX.QuickSave",
   "EntryDll": "QuickSave.dll",
   "MinimumApiVersion": "4.3.0",
