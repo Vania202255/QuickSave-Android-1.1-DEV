@@ -121,6 +121,44 @@ static void ProbeFloorRandomContracts()
     Console.WriteLine("PASS: exact target runtime exposes per-floor MineShaft/Volcano RNG and persisted Volcano seed/layout fields");
 }
 
+static void ProbeNetLocationRefCallbacks(Assembly quickSave)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    object character = Activator.CreateInstance(typeof(Character))!;
+    FieldInfo locationRefField = typeof(Character).GetField("currentLocationRef", flags)
+        ?? throw new MissingFieldException(typeof(Character).FullName, "currentLocationRef");
+    object locationRef = locationRefField.GetValue(character)!;
+    Type locationRefType = locationRef.GetType();
+    Type codec = quickSave.GetType("QuickSave.Core.DungeonMonsterNetFieldsCodec", throwOnError: true)!;
+    MethodInfo verifier = codec.GetMethod("IsReviewedNetLocationRefCallback", BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(codec.FullName, "IsReviewedNetLocationRefCallback");
+
+    foreach (string fieldName in new[] { "locationName", "isStructure" })
+    {
+        FieldInfo valueField = locationRefType.GetField(fieldName, flags)
+            ?? throw new MissingFieldException(locationRefType.FullName, fieldName);
+        object node = valueField.GetValue(locationRef)!;
+        FieldInfo? callbackField = null;
+        for (Type? current = node.GetType(); current != null && callbackField == null; current = current.BaseType)
+            callbackField = current.GetField("fieldChangeVisibleEvent",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        Require(callbackField != null, "NetLocationRef visible callback metadata is unavailable for " + fieldName);
+        Delegate callbacks = callbackField!.GetValue(node) as Delegate
+            ?? throw new InvalidOperationException("NetLocationRef visible callback is missing for " + fieldName);
+        Delegate callback = callbacks.GetInvocationList().Single(item => ReferenceEquals(item.Target, locationRef));
+        Require(callback.Method.DeclaringType == locationRefType && callback.Method.IsPrivate,
+            "NetLocationRef callback must be a private instance method on its exact owner.");
+        bool allowed = (bool)verifier.Invoke(null, new object[] { node, callback })!;
+        Require(allowed, "QuickSave rejected the reviewed NetLocationRef callback for " + fieldName);
+
+        object otherLocationRef = Activator.CreateInstance(locationRefType)!;
+        object otherNode = valueField.GetValue(otherLocationRef)!;
+        bool crossOwnerAllowed = (bool)verifier.Invoke(null, new object[] { otherNode, callback })!;
+        Require(!crossOwnerAllowed, "QuickSave accepted a NetLocationRef callback on another instance.");
+    }
+    Console.WriteLine("PASS: exact 1.6.15.3 NetLocationRef callbacks are restricted to their own locationName/isStructure fields and _dirty assignment");
+}
+
 static void ProbeVanillaFurniturePassThrough(Assembly quickSave)
 {
     Type dtoType = quickSave.GetType("QuickSave.Core.DungeonEntityDto", throwOnError: true)!;
@@ -295,6 +333,7 @@ Assembly quickSave = Assembly.Load("QuickSave");
 ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 ProbeCharacterSpriteCallbackContract(quickSave);
+    ProbeNetLocationRefCallbacks(quickSave);
 ProbeFloorRandomContracts();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
