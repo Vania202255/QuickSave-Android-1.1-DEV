@@ -9,6 +9,26 @@ static void Require(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+static void DumpXTileType(Type type)
+{
+    for (Type? current = type; current != null; current = current.BaseType)
+    {
+        Console.WriteLine("XTILE TYPE: " + current.FullName);
+        Console.WriteLine("XTILE PROPERTIES: " + string.Join(", ",
+            current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Select(property => property.Name + ":" + property.PropertyType.FullName)));
+        Console.WriteLine("XTILE FIELDS: " + string.Join(", ",
+            current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Select(field => field.Name + ":" + field.FieldType.FullName)));
+        Console.WriteLine("XTILE CTORS: " + string.Join(" | ",
+            current.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Select(ctor => ctor.ToString())));
+    }
+}
+
+DumpXTileType(typeof(xTile.Tiles.StaticTile));
+DumpXTileType(typeof(xTile.Tiles.AnimatedTile));
+
 Assembly quickSave = Assembly.Load("QuickSave");
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
 ConstructorInfo stringPropertyConstructor = propertyValueType.GetConstructor(new[] { typeof(string) })
