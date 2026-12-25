@@ -175,6 +175,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
             throw new InvalidOperationException("Debris NetCollection membership verification failed.");
     }
 
+    public static int CountAdditions(PreparedRestore prepared)
+    {
+        if (prepared == null) throw new ArgumentNullException(nameof(prepared));
+        return prepared.Entries.Count;
+    }
+
     public static bool Verify(PreparedRestore prepared)
     {
         if (prepared == null) throw new ArgumentNullException(nameof(prepared));
