@@ -545,7 +545,7 @@ internal static class FtmSidecarStore
                     if (!IsValidSidecarFileName(Path.GetFileName(full)))
                         continue;
 
-                    string ownerRelative = Path.GetRelativePath(modsRoot, ownerDir).Replace('\\\\', '/');
+                    string ownerRelative = Path.GetRelativePath(modsRoot, ownerDir).Replace('\\', '/');
                     if (ownerRelative == ".")
                         ownerRelative = "_root";
 
