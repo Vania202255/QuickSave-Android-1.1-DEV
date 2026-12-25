@@ -48,6 +48,7 @@
     <Compile Include="../../src/Core/DungeonTerrainFeaturesCollectionRestoreAdapter.cs" Link="Core/DungeonTerrainFeaturesCollectionRestoreAdapter.cs" />
     <Compile Include="../../src/Core/DungeonCharactersCollectionRestoreAdapter.cs" Link="Core/DungeonCharactersCollectionRestoreAdapter.cs" />
     <Compile Include="../../src/Core/DungeonLargeTerrainFeaturesCollectionRestoreAdapter.cs" Link="Core/DungeonLargeTerrainFeaturesCollectionRestoreAdapter.cs" />
+    <Compile Include="../../src/Core/DungeonResourceClumpsCollectionRestoreAdapter.cs" Link="Core/DungeonResourceClumpsCollectionRestoreAdapter.cs" />
     <Compile Include="../../src/Core/DungeonEntityCoverageReport.cs" Link="Core/DungeonEntityCoverageReport.cs" />
     <Compile Include="../../src/Core/DungeonObjectPayloadDelta.cs" Link="Core/DungeonObjectPayloadDelta.cs" />
     <Compile Include="../../src/Core/DungeonEntityRootValue.cs" Link="Core/DungeonEntityRootValue.cs" />
