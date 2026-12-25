@@ -18,11 +18,16 @@ var chest = new Chest();
 FieldInfo lidFrame = typeof(Chest).GetField("currentLidFrame", BindingFlags.Instance | BindingFlags.NonPublic)
     ?? throw new MissingFieldException(typeof(Chest).FullName, "currentLidFrame");
 lidFrame.SetValue(chest, chest.startingLidFrame.Value);
-FieldInfo? itemsField = typeof(Chest).GetField("items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+FieldInfo? itemsField = null;
+for (Type? current = typeof(Chest); current != null && itemsField == null; current = current.BaseType)
+    itemsField = current.GetField("items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
 if (itemsField == null)
 {
-    Console.WriteLine("Chest fields: " + string.Join(", ", typeof(Chest).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(field => field.Name)));
-    Console.WriteLine("Chest properties: " + string.Join(", ", typeof(Chest).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(property => property.Name)));
+    for (Type? current = typeof(Chest); current != null; current = current.BaseType)
+    {
+        Console.WriteLine(current.FullName + " fields: " + string.Join(", ", current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(field => field.Name)));
+        Console.WriteLine(current.FullName + " properties: " + string.Join(", ", current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(property => property.Name)));
+    }
     throw new MissingFieldException(typeof(Chest).FullName, "items");
 }
 object itemList = itemsField.GetValue(chest) ?? throw new InvalidOperationException("Chest item list is null.");
