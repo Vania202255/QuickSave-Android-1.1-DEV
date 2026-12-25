@@ -14,6 +14,7 @@ on:
       - 'manifest.json'
       - 'i18n/**'
       - 'tools/build_and_test.sh'
+      - 'tools/github_tools/**'
       - '.github/workflows/quicksave-1.5.1-ci.yml'
 
 concurrency:
@@ -51,6 +52,12 @@ jobs:
 
       - name: Show SDK
         run: dotnet --info
+
+      - name: Validate mod metadata JSON
+        run: python3 tools/github_tools/check_json.py manifest.json i18n/
+
+      - name: Test vendored package tooling
+        run: python3 -m unittest discover -s tools/github_tools/tests -v
 
       - name: Verify references, compile, run offline tests and Game API probe
         shell: bash
@@ -106,8 +113,9 @@ jobs:
           EOF
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
           ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip"
-          (cd "$PACKAGE_ROOT" && zip -qr "$ZIP" Mods)
+          python3 tools/github_tools/pack_mod.py "$MOD_ROOT" "$ZIP" --prefix "Mods/QuickSave"
           (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
+          unzip -tq "$ZIP"
           unzip -l "$ZIP"
           cat "$ZIP.sha256"
 
