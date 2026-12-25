@@ -1,6 +1,6 @@
 import importlib.util, json, tempfile, unittest, zipfile
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location("pack_mod", ROOT / "tools/github_tools/pack_mod.py")
 pack_mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(pack_mod)
 
