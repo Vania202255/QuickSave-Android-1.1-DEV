@@ -308,23 +308,26 @@ internal static class DungeonDebrisNetFieldsCodec
         Exception? randomFailure = null;
         try
         {
-            if (!ReferenceEquals(Game1.random, random))
-                throw new InvalidOperationException("Game1.random reference changed during Debris NetFields restore.");
-            if (!ReferenceEquals(Game1.recentMultiplayerRandom, recentRandom))
-                throw new InvalidOperationException("Game1.recentMultiplayerRandom reference changed during Debris NetFields restore.");
-
+            // Restore the original RNG objects even if a constructor unexpectedly replaced
+            // a static reference; then fail closed on any reference change.
             DungeonRandomStateAdapter.Restore(random, randomSnapshot);
-            if (!DungeonRandomStateAdapter.Verify(random, randomSnapshot))
-                throw new InvalidOperationException("Game1.random state changed after Debris NetFields restore.");
-
             if (recentRandom != null && !ReferenceEquals(recentRandom, random))
             {
                 DungeonRandomStateDto savedRecentRandom = recentRandomSnapshot
                     ?? throw new InvalidOperationException("recentMultiplayerRandom snapshot is missing.");
                 DungeonRandomStateAdapter.Restore(recentRandom, savedRecentRandom);
-                if (!DungeonRandomStateAdapter.Verify(recentRandom, savedRecentRandom))
-                    throw new InvalidOperationException("Game1.recentMultiplayerRandom state changed after Debris NetFields restore.");
             }
+
+            if (!ReferenceEquals(Game1.random, random))
+                throw new InvalidOperationException("Game1.random reference changed during Debris NetFields restore.");
+            if (!ReferenceEquals(Game1.recentMultiplayerRandom, recentRandom))
+                throw new InvalidOperationException("Game1.recentMultiplayerRandom reference changed during Debris NetFields restore.");
+            if (!DungeonRandomStateAdapter.Verify(random, randomSnapshot))
+                throw new InvalidOperationException("Game1.random state changed after Debris NetFields restore.");
+
+            if (recentRandom != null && !ReferenceEquals(recentRandom, random)
+                && !DungeonRandomStateAdapter.Verify(recentRandom, recentRandomSnapshot!))
+                throw new InvalidOperationException("Game1.recentMultiplayerRandom state changed after Debris NetFields restore.");
         }
         catch (Exception ex)
         {
