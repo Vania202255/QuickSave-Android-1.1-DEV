@@ -18,19 +18,9 @@ var chest = new Chest();
 FieldInfo lidFrame = typeof(Chest).GetField("currentLidFrame", BindingFlags.Instance | BindingFlags.NonPublic)
     ?? throw new MissingFieldException(typeof(Chest).FullName, "currentLidFrame");
 lidFrame.SetValue(chest, chest.startingLidFrame.Value);
-FieldInfo? itemsField = null;
-for (Type? current = typeof(Chest); current != null && itemsField == null; current = current.BaseType)
-    itemsField = current.GetField("items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-if (itemsField == null)
-{
-    for (Type? current = typeof(Chest); current != null; current = current.BaseType)
-    {
-        Console.WriteLine(current.FullName + " fields: " + string.Join(", ", current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(field => field.Name)));
-        Console.WriteLine(current.FullName + " properties: " + string.Join(", ", current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(property => property.Name)));
-    }
-    throw new MissingFieldException(typeof(Chest).FullName, "items");
-}
-object itemList = itemsField.GetValue(chest) ?? throw new InvalidOperationException("Chest item list is null.");
+PropertyInfo itemsProperty = typeof(Chest).GetProperty("Items", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+    ?? throw new MissingMemberException(typeof(Chest).FullName, "Items");
+object itemList = itemsProperty.GetValue(chest) ?? throw new InvalidOperationException("Chest item list is null.");
 MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance | BindingFlags.Public)
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
 addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
@@ -40,7 +30,7 @@ object snapshot = captureForSave.Invoke(null, new object[] { chest })
 var copy = new Chest();
 restore.Invoke(null, new[] { copy, snapshot });
 lidFrame.SetValue(copy, lidFrame.GetValue(chest));
-object copyItemList = itemsField.GetValue(copy) ?? throw new InvalidOperationException("Restored Chest item list is null.");
+object copyItemList = itemsProperty.GetValue(copy) ?? throw new InvalidOperationException("Restored Chest item list is null.");
 object? itemCount = copyItemList.GetType().GetProperty("Count", BindingFlags.Instance | BindingFlags.Public)?.GetValue(copyItemList);
 if (itemCount == null)
     itemCount = copyItemList.GetType().GetMethod("Count", BindingFlags.Instance | BindingFlags.Public)?.Invoke(copyItemList, null);
