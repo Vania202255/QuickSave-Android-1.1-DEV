@@ -123,6 +123,10 @@ foreach (Type nested in typeof(Item).GetNestedTypes(BindingFlags.Public | Bindin
     if (callback != null)
         DumpCallbackIl(callback);
 }
+MethodInfo? itemIdCallback = typeof(Item).GetMethod("<initNetFields>b__56_0",
+    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+if (itemIdCallback != null)
+    DumpCallbackIl(itemIdCallback);
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
 object? lockRequest = null;
