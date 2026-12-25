@@ -11,7 +11,7 @@ Target mod set for compatibility pass: Content Patcher, Farm Type Manager 1.26.1
 - Do not rename, delete, or replace the vanilla save or its backup as part of QuickSave testing.
 - Do not install this development branch over a working mod build unless the test setup is explicitly disposable.
 - Ordinary/non-dungeon/non-cave world state must continue to use the normal vanilla save path. The one-floor rule applies only to generated mine, Skull Cavern, and volcano floors.
-- A generated floor containing an unsupported entity (currently including Debris) must fail closed. Do not mark that scenario as a successful QuickSave round trip or bypass the guard.
+- A generated floor containing an unsupported or unknown entity must fail closed. Debris/Chunk now has source-level capture/restore code, but it is not Android-proven; do not treat it as supported until R8 passes on the device.
 - A test is PASS only when both the observed game state and the corresponding SMAPI/QuickSave log evidence agree. Record FAIL or BLOCKED otherwise.
 
 ## R1 — Runtime and storage preflight
@@ -58,17 +58,23 @@ Target mod set for compatibility pass: Content Patcher, Farm Type Manager 1.26.1
 
 ## R7 — Supported entity and map state
 
-- On disposable generated floors, test each supported entity category present in the scenario: Warp, InteriorDoor, object, HoeDirt, ResourceClump, Grass, Tree, BreakableContainer, Bush, DwarfGate, supported vanilla Monster, and exact unchanged Furniture pass-through.
+- On disposable generated floors, test each supported entity category present in the scenario: Warp, InteriorDoor, object, HoeDirt, ResourceClump, Grass, Tree, BreakableContainer, Bush, DwarfGate, supported vanilla Monster, Debris/Chunk, and exact unchanged Furniture pass-through.
 - Verify map tile/property changes and relevant ladders/doors/warps.
 - Confirm unsupported payload or membership changes are rejected before any mutation.
 - Do not interpret unchanged Furniture pass-through as support for furniture edits or membership changes.
 
-## R8 — Unsupported entity fail-closed behavior
+## R8 — Debris/Chunk full-state round trip and fail-closed behavior
 
-- If Debris is present on the selected generated floor, attempt QuickSave only on a disposable copy.
-- Expected current behavior: save is rejected with an explicit unsupported Debris/Chunk reason; no incomplete generation is promoted; temporary FTM extraction is cleaned/restored and SavedEvent cleanup completes.
-- Verify vanilla save and unrelated world state remain unchanged.
-- Record this as a known compatibility limitation, not a pass for full dungeon support. Do not add a Debris adapter until CLR state, Chunk graph, reference rebinding and membership semantics are implemented and runtime-verified.
+- Use a disposable save and a generated floor containing both resource Debris and item Debris. Prefer at least one Debris with multiple Chunk entries; include a `toHover` Farmer/NPC reference if the game state naturally provides one.
+- QuickSave while on that floor. Confirm the generation records the Debris count, stable GUID/order identity, full NetFields payload, CLR DTO and hover-reference validation.
+- Change the game state after saving, then QuickLoad.
+- Verify the same Debris membership and order are restored, including the original GUID identity, item type/quality/stack, chunk count/order, position/velocity/acceleration, sink timer, color/scale and other NetFields values.
+- Verify CLR-only state: bounce/animation timers, fishable/sinking/movement flags, relative popup position, return-to-player timer, per-Chunk bounce/bob/rotation state, and `toHover` resolving to the exact retained Farmer/NPC object rather than a detached duplicate.
+- After restore, cause a new Debris/Chunk to be added through ordinary gameplay (for example, drop an item). Confirm the new chunk appends after restored chunks and does not overwrite an existing slot.
+- Verify the restore does not perturb either global RNG stream and that a second save/load cycle remains stable.
+- If the factory already produced Debris, confirm exact unchanged matches are accepted; factory removals, replacements, mixed matched-plus-added collections, ambiguous/dangling hover references, unsupported callbacks or unknown runtime types must fail before mutation.
+- If any required codec or reference check rejects the state, confirm the generation is not promoted, no partial Debris collection is applied, rollback restores the prior collection, FTM temporary extraction is cleaned/restored, and vanilla save/backup remain unchanged.
+- Record this test as BLOCKED until it passes on Android. A Linux compile or offline test pass is not evidence of Debris runtime support.
 - Also record any unsupported NPC/FarmAnimal, FruitTree, GiantCrop, mod-assembly Monster or other entity rejection.
 
 ## R9 — FTM 1.26.1 sidecars
@@ -118,6 +124,6 @@ For each run, record:
 
 - Android runtime acceptance has not been executed for this branch.
 - Linux CI skips the Android private-storage probe, live Debris/Chunk NetFields graph probe, and Chest NetFields restore callback.
-- Debris remains unsupported and causes a selected generated-floor snapshot to fail closed.
+- Debris/Chunk capture and transactional collection restore are implemented in source, but Android NetFields/CLR/Item NetRef/toHover/RNG/NetCollection runtime round-trip remains unexecuted and is a release blocker.
 - Chest/Monster live restore, FTM/SVE/Grandpa's Farm integration, current-floor isolation, and vanilla-save preservation still require the Android acceptance run.
-- A successful Linux build and 115 offline tests do not satisfy these device gates.
+- A successful Linux build and 116 offline tests do not satisfy these device gates.
