@@ -240,7 +240,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         object elements = elementsField.GetValue(collection)
             ?? throw new NotSupportedException("NetCollection.elements dictionary is null.");
         MethodInfo add = elements.GetType().GetMethod(
-            "Add", BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(Guid), typeof(Debris) }, null)
+            "Add", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Guid), typeof(Debris) }, null)
             ?? throw new NotSupportedException("NetGuidDictionary.Add(Guid, Debris) method metadata is unavailable.");
 
         try
