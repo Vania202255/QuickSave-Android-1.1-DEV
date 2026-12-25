@@ -401,12 +401,12 @@ static void ProbeDebrisCaptureFailsClosed(Assembly quickSave)
         serialize.Invoke(null, new[] { debris });
     }
     catch (TargetInvocationException ex) when (ex.InnerException is NotSupportedException unsupported
-        && unsupported.Message.Contains("Debris/Chunk", StringComparison.Ordinal))
+        && unsupported.Message.Contains("Debris.Chunks", StringComparison.Ordinal))
     {
         rejected = true;
     }
-    Require(rejected, "Debris payload serializer did not fail closed with an explicit incomplete-state reason.");
-    Console.WriteLine("PASS: entity payload serializer rejects Debris before emitting an incomplete CLR/NetFields payload");
+    Require(rejected, "Debris payload serializer did not fail closed for an uninitialized/incomplete Debris object.");
+    Console.WriteLine("PASS: entity payload serializer rejects uninitialized Debris before emitting an incomplete CLR/NetFields payload");
 }
 
 static void ProbeDebrisAndChunkShape()
