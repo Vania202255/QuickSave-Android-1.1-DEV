@@ -28,18 +28,24 @@ addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
 static void DumpCallbackIl(MethodInfo method)
 {
     byte[] il = method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
-    var opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.FieldType == typeof(OpCode))
-        .Select(field => (OpCode)field.GetValue(null)!)
-        .ToDictionary(opcode => opcode.Value);
+    var opcodes = new Dictionary<short, OpCode>();
+    foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
+    {
+        if (field.FieldType == typeof(OpCode))
+        {
+            OpCode opcode = (OpCode)field.GetValue(null)!;
+            opcodes[opcode.Value] = opcode;
+        }
+    }
     Console.WriteLine("Callback IL: " + method.DeclaringType?.FullName + "." + method.Name);
     int position = 0;
     while (position < il.Length)
     {
         int instructionOffset = position;
-        short value = (short)il[position++];
-        if (value == unchecked((short)0xFE00))
-            value = (short)(0xFE00 | il[position++]);
+        int firstByte = il[position++];
+        short value = firstByte == 0xFE
+            ? (short)(0xFE00 | il[position++])
+            : (short)firstByte;
         OpCode opcode = opcodes[value];
         string operand = string.Empty;
         int operandSize = 0;
