@@ -62,6 +62,7 @@ internal static class Program
         Run("vanilla terrain feature removals preserve callbacks and rollback exact references", TestDungeonTerrainFeaturesCollectionRestoreAdapter);
         Run("vanilla monster removals preserve stable identity and exact list order", TestDungeonCharactersCollectionRestoreAdapter);
         Run("factory characters bind to their owning floor before NetFields capture", TestDungeonCharacterLocationBinding);
+        Run("vanilla Bush removals preserve lifecycle callbacks and original list order", TestDungeonLargeTerrainFeaturesCollectionRestoreAdapter);
         Run("dungeon entity collection mutations preflight and rollback transactionally", TestDungeonEntityCollectionMutationTransaction);
         Run("base object payload gate allows only stack and quality deltas", TestDungeonObjectPayloadDelta);
         Run("primitive entity root values are captured explicitly", TestDungeonEntityRootValue);
@@ -2893,6 +2894,71 @@ internal static class Program
         Assert(notYetBound.currentLocation == null,
             "preflight rejects cross-floor references before binding any new character");
     }
+
+    private static void TestDungeonLargeTerrainFeaturesCollectionRestoreAdapter()
+    {
+        string bushType = typeof(StardewValley.TerrainFeatures.Bush).AssemblyQualifiedName!;
+        var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
+        {
+            new FakeDungeonEntityAdapter("largeTerrainFeatures", bushType)
+        });
+        var location = new StardewValley.GameLocation();
+        var bush = new StardewValley.TerrainFeatures.Bush
+        {
+            currentTileLocation = new Microsoft.Xna.Framework.Vector2(4, 5)
+        };
+        location.largeTerrainFeatures.Add(bush);
+        Assert(ReferenceEquals(location, bush.currentLocation),
+            "GameLocation add callback binds the Bush to its owning floor");
+
+        var state = new DungeonEntityDto
+        {
+            Collection = "largeTerrainFeatures", Key = "bush:4,5#0", TypeId = bushType,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+        DungeonEntityCollectionDeltaPlan plan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(state, bush) });
+        var prepared = DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Prepare(location, plan, registry);
+        AssertEqual(1, DungeonLargeTerrainFeaturesCollectionRestoreAdapter.CountRemovals(prepared),
+            "one exact vanilla Bush removal is planned");
+        DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Apply(prepared);
+        Assert(DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Verify(prepared),
+            "removed Bush is absent from largeTerrainFeatures");
+        Assert(bush.currentLocation == null, "remove callback clears Bush current location");
+        AssertEqual(1, bush.RemovedCallbacks, "remove lifecycle callback ran once");
+
+        DungeonLargeTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(prepared);
+        Assert(location.largeTerrainFeatures.Count == 1
+            && ReferenceEquals(bush, location.largeTerrainFeatures[0]),
+            "rollback restores the exact Bush instance and original list position");
+        Assert(ReferenceEquals(location, bush.currentLocation),
+            "add callback restores Bush current location");
+        AssertEqual(2, bush.AddedCallbacks, "initial add and rollback add callbacks ran");
+
+        var additionPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            new[] { state }, Array.Empty<DungeonEntityRuntimeRecord>());
+        AssertThrows<NotSupportedException>(
+            () => DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Prepare(location, additionPlan, registry),
+            "Bush additions remain fail-closed");
+
+        var derived = new DerivedTestBush();
+        derived.currentTileLocation = new Microsoft.Xna.Framework.Vector2(4, 5);
+        var derivedState = new DungeonEntityDto
+        {
+            Collection = "largeTerrainFeatures", Key = "bush:4,5#0",
+            TypeId = typeof(DerivedTestBush).AssemblyQualifiedName!,
+            TileX = 4, TileY = 5, PayloadFormat = "json", Payload = "{}"
+        };
+        var derivedPlan = DungeonEntityCollectionDeltaPlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(derivedState, derived) });
+        AssertThrows<NotSupportedException>(
+            () => DungeonLargeTerrainFeaturesCollectionRestoreAdapter.Prepare(location, derivedPlan, registry),
+            "derived and modded Bush types remain fail-closed");
+    }
+
+    private sealed class DerivedTestBush : StardewValley.TerrainFeatures.Bush { }
 
     private static void TestDungeonInteriorDoorPayloadDelta()
     {
