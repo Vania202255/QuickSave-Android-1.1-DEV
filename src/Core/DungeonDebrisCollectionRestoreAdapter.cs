@@ -175,6 +175,8 @@ internal static class DungeonDebrisCollectionRestoreAdapter
                     ? target
                     : throw new InvalidDataException("Debris.toHover token was not pre-resolved: " + token));
 
+            // CLR setters may touch NetFields-backed Chunk members; keep the prepared object clean.
+            debris.NetFields.MarkClean();
             DungeonNetFieldsSnapshot restoredNetFields = DungeonDebrisNetFieldsCodec.Capture(debris);
             DungeonNetFieldsSnapshot expectedNetFields = DungeonDebrisNetFieldsCodec.FromDto(saved);
             if (!string.Equals(restoredNetFields.Schema, expectedNetFields.Schema, StringComparison.Ordinal)
