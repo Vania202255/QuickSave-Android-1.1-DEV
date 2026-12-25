@@ -279,7 +279,11 @@ internal sealed class SaveService
                 throw new SaveAbortedException("commit failed: " + commit.Error);
             }
 
-            if (!preserveEmergencyMarker) EmergencyBackupMarker.Clear(store);
+            if (!preserveEmergencyMarker)
+            {
+                try { EmergencyBackupMarker.Clear(store); }
+                catch (Exception markerError) { ModLog.Warn("Could not clear previous Android emergency marker after a new QuickSave: " + markerError.Message); }
+            }
 
             string saveName = payload.Summary.SaveName.Length > 0 ? payload.Summary.SaveName : slot;
             ModLog.Info("[" + attempt + "] SAVE OK slot='" + slot + "' action=" + commit.Action + " nonce=" + nonce + " dataSha256=" + Hashing.Sha256Hex(payload.DataBytes) + " infoSha256=" + Hashing.Sha256Hex(payload.InfoBytes) + " ftmManifestCandidates=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + " ftmActiveOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture) + " ftmFiles=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " durationMs=" + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
@@ -441,7 +445,6 @@ internal sealed class SaveService
             this.pendingTitleLoad = true;
             this.pendingTitleSaveName = marker.SaveName;
             handedOff = true;
-            EmergencyBackupMarker.Clear(this.GetStore()); // one-shot; prevent crash loops
             ModLog.Info("[" + attempt + "] title recovery queued for slot='" + marker.Slot + "' nonce=" + marker.Nonce + ".");
             return true;
         }
@@ -645,6 +648,20 @@ internal sealed class SaveService
         this.pendingSource = string.Empty;
         this.pendingTitleLoad = false;
         this.pendingTitleSaveName = string.Empty;
+
+        if (fromTitle)
+        {
+            if (!this.TryGetValidEmergencyBackup(out EmergencyBackupMarkerData? freshMarker, out LoadSelection? freshSelection, out string freshReason)
+                || freshMarker == null || freshSelection?.Generation == null
+                || !string.Equals(freshMarker.SaveName, titleSaveName, StringComparison.Ordinal)
+                || !string.Equals(freshSelection.Generation.Nonce, selection?.Generation?.Nonce, StringComparison.Ordinal))
+            {
+                ModLog.Error("[" + attempt + "] title emergency marker failed revalidation before staging: " + freshReason);
+                this.busy.Release(token);
+                return;
+            }
+            selection = freshSelection;
+        }
 
         if (selection?.Generation == null || (selection.Kind != "active" && selection.Kind != "previous"))
         {
@@ -856,6 +873,15 @@ internal sealed class SaveService
             else if (generationMineCount + generationVolcanoCount > 0)
             {
                 throw new LoadAbortedException("generated-floor snapshot has no trusted current-floor identity; refusing to clear any dungeon cache");
+            }
+
+            if (fromTitle)
+            {
+                // Consume only after generation, FTM sidecars and staging are prepared.
+                // A crash before this point leaves the prompt available; a crash during
+                // the actual loader cannot create an automatic title-screen crash loop.
+                EmergencyBackupMarker.Clear(this.GetStore());
+                ModLog.Info("[" + attempt + "] title emergency marker consumed immediately before SaveGame.Load.");
             }
 
             ModLog.Info("[" + attempt + "] calling SaveGame.Load('" + tempLoadName + "', emergency=false, backup=false) via staged folder '" + tempLoadDir + "' (originalSaveName='" + (load.OriginalSaveName ?? string.Empty) + "').");
