@@ -613,6 +613,23 @@ internal static class DungeonStateCapture
             }
         }
 
+        HashSet<string> characterIdentities = records
+            .Where(record => string.Equals(record.State.Collection, "characters", StringComparison.Ordinal))
+            .Select(record => record.State.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (DungeonEntityRuntimeRecord debrisRecord in records.Where(record =>
+            string.Equals(record.State.Collection, "debris", StringComparison.Ordinal)))
+        {
+            DungeonDebrisClrState debrisState = DungeonDebrisClrStateCodec.Deserialize(debrisRecord.State.Payload);
+            string? hoverReference = debrisState.HoverReference;
+            if (hoverReference != null
+                && hoverReference.StartsWith("character:", StringComparison.Ordinal)
+                && !characterIdentities.Contains(hoverReference))
+                throw new NotSupportedException(
+                    "Debris.toHover references a Character that is not captured in the same generated floor: "
+                    + hoverReference);
+        }
+
         return records;
     }
 
