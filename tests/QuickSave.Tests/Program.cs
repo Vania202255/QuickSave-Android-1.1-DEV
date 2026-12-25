@@ -1211,7 +1211,7 @@ internal static class Program
         File.WriteAllText(farmFile, "live Grandpa's Farm mutation");
 
         FtmRestoreTransaction restored = FtmSidecarStore.PrepareRestore(
-            store.ActiveDir(Slot), mods, Path.Combine(dir, "quarantine"), Slot + FtmSidecarStore.Suffix, false);
+            store.ActiveDir(Slot), mods, Path.Combine(dir, "quarantine"), owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(3, restored.RestoredCount, "FTM, SVE, and Grandpa's Farm sidecars restore together");
         AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmFile), "FTM sidecar bytes restored");
         AssertEqual("{\"sve\":\"saved\"}", File.ReadAllText(sveFile), "SVE sidecar bytes restored");
@@ -1389,7 +1389,7 @@ internal static class Program
         string normal = Path.Combine(ftmDir, "data", Slot + "_SaveData.save");
         string quarantine = Path.Combine(dir, "quarantine");
 
-        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, Slot + FtmSidecarStore.Suffix, false);
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, quarantine, owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(2, tx.RestoredCount, "restored two sidecars");
         AssertEqual("{\"ftm\":\"saved\"}", File.ReadAllText(ftmSidecar), "ftm sidecar restored");
         AssertEqual("{\"pack\":\"saved\"}", File.ReadAllText(Path.Combine(packData, Slot + "_QuickSave_SaveData.save")), "pack sidecar restored");
@@ -1480,7 +1480,7 @@ internal static class Program
         File.WriteAllText(payload, "{\"ftm\":\"TAMPERED\"}");
         GenerationVerifyResult v = GenerationVerifier.Verify(store.ActiveDir(Slot), Slot);
         Assert(!v.Ok && v.Code == "ftm-invalid", "tampered stored sidecar rejected: " + v.Code);
-        AssertThrows<InvalidOperationException>(() => FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), Slot + FtmSidecarStore.Suffix, false), "PrepareRestore refuses tampered payload");
+        AssertThrows<InvalidOperationException>(() => FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), owners, Slot + FtmSidecarStore.Suffix, false), "PrepareRestore refuses tampered payload");
         AssertEqual(before, File.ReadAllText(Path.Combine(ftmDir, "data", Slot + "_QuickSave_SaveData.save")), "live file unchanged after refused restore");
     }
 
@@ -1531,7 +1531,7 @@ internal static class Program
         var store = new SlotStore(Path.Combine(dir, "saves"));
         Assert(store.Commit(Slot, Build(Slot, "n1", "t1", ftm: captured), "t1", "n1", false).Ok, "commit");
         FileOps.TryDeleteDirectory(Path.Combine(mods, "Packs", "MyPack"));
-        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), Slot + FtmSidecarStore.Suffix, false);
+        FtmRestoreTransaction tx = FtmSidecarStore.PrepareRestore(store.ActiveDir(Slot), mods, Path.Combine(dir, "q"), owners, Slot + FtmSidecarStore.Suffix, false);
         AssertEqual(1, tx.RestoredCount, "only existing owner restored");
         AssertEqual(1, tx.Skipped.Count, "missing owner skipped");
         Assert(tx.Skipped[0].Contains("Packs/MyPack", StringComparison.Ordinal), "skip detail names owner");
