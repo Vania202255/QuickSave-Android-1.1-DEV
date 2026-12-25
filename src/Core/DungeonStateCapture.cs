@@ -352,18 +352,24 @@ internal static class DungeonStateCapture
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
 
-        // Enforce the completeness boundary at the serializer itself so no internal caller
-        // can accidentally emit a partial Debris/Chunk CLR + NetFields payload.
+        // Debris has a dedicated versioned CLR DTO; its full NetFields graph is captured
+        // alongside this JSON payload in CaptureEntityRecords.
         EnsureEntityCaptureSupported(target);
+        if (target.GetType() == typeof(StardewValley.Debris))
+        {
+            DungeonDebrisClrState clr = DungeonDebrisClrStateCodec.Capture(
+                (StardewValley.Debris)target, typeof(StardewValley.Debris), typeof(StardewValley.Chunk),
+                DungeonDebrisHoverReference.Capture);
+            return DungeonDebrisClrStateCodec.Serialize(clr);
+        }
         return JsonSerializer.Serialize(CaptureEntityPayload(target, 0));
     }
 
     internal static void EnsureEntityCaptureSupported(object target)
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
-        if (target is StardewValley.Debris)
-            throw new NotSupportedException(
-                "Debris/Chunk capture is disabled until complete CLR state, NetFields, and toHover reference rebinding are supported.");
+        if (target is StardewValley.Debris && target.GetType() != typeof(StardewValley.Debris))
+            throw new NotSupportedException("Modded Debris runtime subclasses are not supported by the exact vanilla Debris codec.");
     }
 
     private static void CaptureCollections(object location, DungeonFloorDto floor)
@@ -593,6 +599,15 @@ internal static class DungeonStateCapture
                             + state.TypeId + " at " + locationName + "/" + stableIdentity
                             + "; full Chest restore remains unsupported for this generation. " + ex.Message);
                     }
+                }
+                else if (target.GetType() == typeof(StardewValley.Debris))
+                {
+                    DungeonNetFieldsSnapshot network = DungeonDebrisNetFieldsCodec.Capture(
+                        (StardewValley.Debris)target);
+                    state.NetworkStateFormat = DungeonNetFieldsPayloadContract.CurrentFormat;
+                    state.NetworkStateSchema = network.Schema;
+                    state.NetworkStatePayload = network.Payload;
+                    state.NetworkStateSha256 = network.Sha256;
                 }
                 records.Add(new DungeonEntityRuntimeRecord(state, target));
             }
