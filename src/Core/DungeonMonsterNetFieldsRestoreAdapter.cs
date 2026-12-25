@@ -91,7 +91,8 @@ internal sealed class DungeonMonsterNetFieldsRestoreAdapter : IDungeonEntityRest
             || saved.Collection != Collection
             || !string.Equals(saved.TypeId, RuntimeTypeId, StringComparison.Ordinal)
             || saved.PayloadFormat != "json"
-            || !DungeonEntityStableIdentity.IsListIndex(saved.Key))
+            || (!saved.Key.StartsWith("character:", StringComparison.Ordinal)
+                && !DungeonEntityStableIdentity.IsListIndex(saved.Key)))
             throw new NotSupportedException("Monster adapter identity, collection, or payload format mismatch.");
         Monster monster = (Monster)existing;
         EnsureSavedAndCurrentFloor(monster, saved);
