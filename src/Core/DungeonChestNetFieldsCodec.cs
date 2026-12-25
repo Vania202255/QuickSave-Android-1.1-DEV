@@ -11,7 +11,7 @@ namespace QuickSave.Core;
 
 internal sealed class DungeonChestNetFieldsSnapshot
 {
-    public DungeonNetFieldsSnapshot(string schema, string payload, string sha256)
+    public DungeonChestNetFieldsSnapshot(string schema, string payload, string sha256)
     {
         Schema = schema ?? throw new ArgumentNullException(nameof(schema));
         Payload = payload ?? throw new ArgumentNullException(nameof(payload));
@@ -30,7 +30,7 @@ internal sealed class DungeonChestNetFieldsSnapshot
 /// </summary>
 internal static class DungeonChestNetFieldsCodec
 {
-        public static DungeonNetFieldsSnapshot Capture(Chest chest)
+        public static DungeonChestNetFieldsSnapshot Capture(Chest chest)
     {
         if (chest == null) throw new ArgumentNullException(nameof(chest));
         if (chest.GetType().Assembly != typeof(Chest).Assembly)
@@ -48,7 +48,7 @@ internal static class DungeonChestNetFieldsCodec
         if (bytes.Length == 0 || bytes.Length > DungeonNetFieldsPayloadContract.MaximumPayloadBytes)
             throw new NotSupportedException("Chest NetFields payload size is outside the supported bounds.");
 
-        return new DungeonNetFieldsSnapshot(
+        return new DungeonChestNetFieldsSnapshot(
             schema,
             Convert.ToBase64String(bytes),
             DungeonNetFieldsPayloadContract.ComputeSha256(bytes));
@@ -75,7 +75,7 @@ internal static class DungeonChestNetFieldsCodec
             throw new InvalidDataException("Chest NetFields payload is empty at " + saved.Key + ".");
     }
 
-    public static void Restore(Chest chest, DungeonNetFieldsSnapshot snapshot)
+    public static void Restore(Chest chest, DungeonChestNetFieldsSnapshot snapshot)
     {
         if (chest == null) throw new ArgumentNullException(nameof(chest));
         if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
@@ -102,14 +102,14 @@ internal static class DungeonChestNetFieldsCodec
         chest.NetFields.MarkClean();
     }
 
-    public static DungeonNetFieldsSnapshot FromDto(DungeonEntityDto saved)
+    public static DungeonChestNetFieldsSnapshot FromDto(DungeonEntityDto saved)
     {
         if (saved == null) throw new ArgumentNullException(nameof(saved));
         _ = DungeonNetFieldsPayloadContract.Validate(
             saved.NetworkStateFormat, saved.NetworkStateSchema,
             saved.NetworkStatePayload, saved.NetworkStateSha256,
             saved.Collection + "/" + saved.Key);
-        return new DungeonNetFieldsSnapshot(
+        return new DungeonChestNetFieldsSnapshot(
             saved.NetworkStateSchema, saved.NetworkStatePayload, saved.NetworkStateSha256);
     }
 
