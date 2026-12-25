@@ -63,3 +63,60 @@ jobs:
 
       - name: Verify patch whitespace
         run: git diff --check
+
+      - name: Package TEST_ONLY Android mod ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_ROOT="$RUNNER_TEMP/quicksave-test-package"
+          MOD_ROOT="$PACKAGE_ROOT/Mods/QuickSave"
+          OUTPUT_ROOT="$GITHUB_WORKSPACE/bin/Release"
+          mkdir -p "$MOD_ROOT/i18n"
+          test -f "$OUTPUT_ROOT/QuickSave.dll"
+          test -f "$OUTPUT_ROOT/manifest.json"
+          cp "$OUTPUT_ROOT/QuickSave.dll" "$MOD_ROOT/QuickSave.dll"
+          cp "$OUTPUT_ROOT/manifest.json" "$MOD_ROOT/manifest.json"
+          cp "$OUTPUT_ROOT/i18n/default.json" "$MOD_ROOT/i18n/default.json"
+          cp "$OUTPUT_ROOT/i18n/ru.json" "$MOD_ROOT/i18n/ru.json"
+          cat > "$MOD_ROOT/TEST_ONLY_README_RU.txt" <<'EOF'
+          QUICKSAVE ANDROID 1.5.1-dev.3 — TEST ONLY
+
+          Это тестовая сборка для проверки на Android, не production/release.
+          Полное восстановление Debris/Chunk реализовано в исходниках, но ещё не
+          подтверждено живым запуском на Android.
+
+          Установка:
+          1. Сохраните копию текущей папки Mods/QuickSave или установочного ZIP.
+          2. Распакуйте архив так, чтобы итоговый путь был Mods/QuickSave/manifest.json.
+          3. Проверяйте только на отдельной копии сохранения, не на основном слоте.
+          4. Не удаляйте и не изменяйте vanilla save и его резервные копии.
+
+          Проверка Debris:
+          - На сгенерированном этаже шахты/Skull Cavern/вулкана выполните QuickSave.
+          - Затем QuickLoad и проверьте Debris, предметы и несколько Chunk.
+          - В SMAPI log ищите:
+            Generated-floor Debris capture validated
+            Generated-floor Debris preflight passed
+            Generated-floor Debris collection applied (если были additions)
+          - При любой ошибке остановите тест и сохраните полный SMAPI log.
+          - Отсутствие строки apply нормально, если не было новых Debris для добавления.
+
+          Не считать этот ZIP готовым релизом. Android runtime gate остаётся BLOCKED
+          до проверки R8 и повторного штатного vanilla save/reload.
+          EOF
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip"
+          (cd "$PACKAGE_ROOT" && zip -qr "$ZIP" Mods)
+          (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
+          unzip -l "$ZIP"
+          cat "$ZIP.sha256"
+
+      - name: Upload TEST_ONLY Android mod ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuickSave_Android_1.5.1-dev.3_TEST_ONLY
+          path: |
+            artifacts/QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip
+            artifacts/QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
