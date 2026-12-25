@@ -90,16 +90,30 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         // Validate every saved Debris hover reference, including matched Debris that need no
         // collection mutation. A referenced NPC must survive in the saved character collection.
         var hoverTargets = new Dictionary<string, Character>(StringComparer.Ordinal);
-        foreach (DungeonEntityDto savedDebris in debrisEntries
-            .Where(entry => entry.Saved != null)
-            .Select(entry => entry.Saved!))
+        foreach (DungeonEntityMembershipEntry debrisEntry in debrisEntries.Where(entry => entry.Saved != null))
         {
+            DungeonEntityDto savedDebris = debrisEntry.Saved!;
             if (!string.Equals(savedDebris.PayloadFormat, "json", StringComparison.Ordinal))
                 throw new NotSupportedException("Saved Debris CLR payload format is not supported.");
             DungeonDebrisClrState hoverState = DungeonDebrisClrStateCodec.Deserialize(savedDebris.Payload);
-            if (hoverState.HoverReference != null && !hoverTargets.ContainsKey(hoverState.HoverReference))
-                hoverTargets.Add(hoverState.HoverReference,
-                    DungeonDebrisHoverReference.Resolve(hoverState.HoverReference, factoryRecords, membership));
+            Character? hoverTarget = null;
+            if (hoverState.HoverReference != null)
+            {
+                if (!hoverTargets.TryGetValue(hoverState.HoverReference, out hoverTarget))
+                {
+                    hoverTarget = DungeonDebrisHoverReference.Resolve(
+                        hoverState.HoverReference, factoryRecords, membership);
+                    hoverTargets.Add(hoverState.HoverReference, hoverTarget);
+                }
+            }
+
+            if (debrisEntry.Change == DungeonEntityMembershipChange.Matched)
+            {
+                if (debrisEntry.Generated?.Target is not Debris generatedDebris
+                    || !ReferenceEquals(generatedDebris.toHover, hoverTarget))
+                    throw new NotSupportedException(
+                        "Matched Debris.toHover does not reference the exact retained factory Character/Farmer object.");
+            }
         }
 
         if (removals.Length > 0)
