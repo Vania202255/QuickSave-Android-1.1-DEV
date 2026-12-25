@@ -128,6 +128,7 @@ internal static class Program
         Run("load selection prefers active, falls back to previous", TestLoadSelection);
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
+        Run("Mods root resolution finds outer FTM root for nested Mods/Mods/QuickSave", TestModsRootResolutionNestedQuickSave);
         Run("FTM discovery captures the FTM mod and two content-pack owners", TestFtmThreeOwnerDiscovery);
         Run("FTM restore quarantines stale sidecars for newly installed owners", TestFtmNewOwnerSidecarQuarantined);
         Run("FTM empty or missing manifests quarantine all current owner sidecars", TestFtmEmptyOrMissingManifestQuarantinesCurrentOwners);
@@ -1156,6 +1157,37 @@ internal static class Program
         // Selection never repairs or deletes the damaged generations; files stay for inspection.
         Assert(File.ReadAllText(Path.Combine(store.ActiveDir(Slot), GenerationFiles.DataFileName(Slot))) == "corrupt3", "active untouched");
         Assert(File.ReadAllText(Path.Combine(store.PreviousDir(Slot), GenerationFiles.DataFileName(Slot))) == "corrupt2", "previous untouched");
+    }
+
+    private static void TestModsRootResolutionNestedQuickSave()
+    {
+        string dir = NewDir("nested-quicksave-mods-root");
+        string outerMods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(outerMods);
+        MakeFtmTree(outerMods, Slot);
+
+        string innerMods = Path.Combine(outerMods, "Mods");
+        string quickSaveDir = Path.Combine(innerMods, "QuickSave");
+        Directory.CreateDirectory(quickSaveDir);
+
+        string? resolved = ModsRootResolver.Resolve(new[] { innerMods, outerMods }, false);
+        AssertEqual(Path.GetFullPath(outerMods), resolved,
+            "the outer Mods root containing FTM manifests must win over the nearer empty Mods folder");
+
+        string normalMods = Path.Combine(dir, "NormalInstall", "Mods");
+        Directory.CreateDirectory(normalMods);
+        MakeFtmTree(normalMods, Slot);
+        string? normalResolved = ModsRootResolver.Resolve(new[] { normalMods }, false);
+        AssertEqual(Path.GetFullPath(normalMods), normalResolved,
+            "a normal Mods/QuickSave installation must still resolve its single Mods root");
+
+        string emptyInner = Path.Combine(dir, "Empty", "Mods");
+        string emptyOuter = Path.Combine(dir, "Empty", "ParentMods");
+        Directory.CreateDirectory(emptyInner);
+        Directory.CreateDirectory(emptyOuter);
+        string? fallback = ModsRootResolver.Resolve(new[] { emptyInner, emptyOuter }, false);
+        AssertEqual(Path.GetFullPath(emptyInner), fallback,
+            "when no FTM manifests exist, retain nearest existing candidate so the caller's fail-closed guard remains authoritative");
     }
 
     private static void TestFtmDiscovery()
