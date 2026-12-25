@@ -21,10 +21,11 @@
 
 - PR #9: feat/dungeon-tile-dto-hardening -> feat/dungeon-restore-transaction-core, open, not merged. Не закрывать и не менять base/head автоматически.
 - PR #2: временный CI PR для линии 1.3, open/draft. Исторический; не закрывать автоматически.
+- PR #11: документационный ChatGPT/coding-agent workflow, head `chore/chatgpt-workflow-and-navigation` -> base `feat/dungeon-entity-stable-identity`, open; не меняет runtime.
 
 ## Исторические и вспомогательные ветки
 
-Сохранены без изменений: quicksave-1.2-test, quicksave-1.3-ci-base, quicksave-1.3-test, quicksave-1.4* branches, quicksave-1.5.0-dungeon-state-replay, backup/merge-smapi-parts, feature/quicksave-analyzer-standalone, stardew-android-repairer, stardew-mod-diagnostics* и вспомогательные chore/*.
+Сохранены без изменений: quicksave-1.2-test, quicksave-1.3-ci-base, quicksave-1.3-test, quicksave-1.4* branches, quicksave-1.5.0-dungeon-state-replay, backup/merge-smapi-parts, feature/quicksave-analyzer-standalone, stardew-android-repairer, stardew-mod-diagnostics* и вспомогательные chore/*, включая `chore/chatgpt-workflow-and-navigation`.
 
 ## Политика уборки
 
