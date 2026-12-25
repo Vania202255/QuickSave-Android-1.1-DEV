@@ -10,7 +10,7 @@ static void Require(bool condition, string message)
 Assembly quickSave = Assembly.Load("QuickSave");
 Type codec = quickSave.GetType("QuickSave.Core.DungeonChestNetFieldsCodec", throwOnError: true)!;
 Type adapter = quickSave.GetType("QuickSave.Core.DungeonChestRestoreAdapter", throwOnError: true)!;
-MethodInfo captureForSave = adapter.GetMethod("CaptureForSave", BindingFlags.Static | BindingFlags.NonPublic)!;
+MethodInfo capture = codec.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)!;
 MethodInfo restore = codec.GetMethod("Restore", BindingFlags.Static | BindingFlags.Public)!;
 
 var chest = new Chest();
@@ -40,15 +40,23 @@ FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | B
 DumpMembers(openEventField.GetValue(chest)!, "openChestEvent");
 object mutex = mutexField.GetValue(chest)!;
 DumpMembers(mutex, "mutex");
-for (Type? current = mutex.GetType(); current != null; current = current.BaseType)
+object? lockRequest = null;
+for (Type? current = mutex.GetType(); current != null && lockRequest == null; current = current.BaseType)
 {
     FieldInfo? requestField = current.GetField("lockRequest", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-    if (requestField != null && requestField.GetValue(mutex) is object request)
-        DumpMembers(request, "lockRequest");
+    if (requestField != null)
+        lockRequest = requestField.GetValue(mutex);
 }
+if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullName, "lockRequest");
+DumpMembers(lockRequest, "lockRequest");
+MethodInfo hasPending = adapter.GetMethod("HasPendingNetEvent", BindingFlags.Static | BindingFlags.NonPublic)!;
+Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! })!,
+    "fresh Chest open event unexpectedly has pending work");
+Require(!(bool)hasPending.Invoke(null, new[] { lockRequest })!,
+    "fresh Chest mutex event unexpectedly has pending work");
 
-object snapshot = captureForSave.Invoke(null, new object[] { chest })
-    ?? throw new InvalidOperationException("Chest save capture returned null.");
+object snapshot = capture.Invoke(null, new object[] { chest })
+    ?? throw new InvalidOperationException("Chest NetFields capture returned null.");
 MethodInfo computeSchema = codec.GetMethod("ComputeSchema", BindingFlags.Static | BindingFlags.NonPublic)!;
 PropertyInfo netFieldsProperty = typeof(Chest).GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
     ?? throw new MissingMemberException(typeof(Chest).FullName, "NetFields");
@@ -68,8 +76,8 @@ if (itemCount == null)
     itemCount = copyItemList.GetType().GetMethod("Count", BindingFlags.Instance | BindingFlags.Public)?.Invoke(copyItemList, null);
 Require(Convert.ToInt32(itemCount, System.Globalization.CultureInfo.InvariantCulture) == 1,
     "Chest item list was not restored from NetFields.");
-object restoredSnapshot = captureForSave.Invoke(null, new object[] { copy })
-    ?? throw new InvalidOperationException("Restored Chest capture returned null.");
+object restoredSnapshot = capture.Invoke(null, new object[] { copy })
+    ?? throw new InvalidOperationException("Restored Chest NetFields capture returned null.");
 
 string Read(object value, string property) =>
     Convert.ToString(value.GetType().GetProperty(property)!.GetValue(value),
