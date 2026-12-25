@@ -156,6 +156,7 @@ namespace StardewValley
 
     internal sealed class GameLocation
     {
+        public string NameOrUniqueName { get; set; } = "TestLocation";
         public readonly TestNetObjectDictionary netObjects = new();
         public readonly Dictionary<Microsoft.Xna.Framework.Vector2, Object> overlayObjects = new();
         public TestOverlaidDictionary Objects { get; }
