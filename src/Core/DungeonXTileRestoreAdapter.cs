@@ -297,9 +297,9 @@ internal static class DungeonXTileRestoreAdapter
                 "System.String" => typeof(string),
                 _ => throw new InvalidDataException("Unsupported xTile property type: " + typeName)
             };
-            if (pair.Value == null)
-                throw new NotSupportedException("Null xTile property values are not safe to materialize until the runtime PropertyValue implementation is verified: " + pair.Key);
-            object? native = typeName switch
+            if (pair.Value == null && typeName != "System.String")
+                throw new InvalidDataException("Only System.String xTile properties may have a null value: " + pair.Key);
+            object? native = pair.Value == null ? null : typeName switch
             {
                 "System.Boolean" => bool.Parse(pair.Value),
                 "System.Int32" => int.Parse(pair.Value, CultureInfo.InvariantCulture),
@@ -309,7 +309,7 @@ internal static class DungeonXTileRestoreAdapter
             };
             ConstructorInfo valueConstructor = propertyValueType.GetConstructor(new[] { nativeType })
                 ?? throw new MissingMethodException(propertyValueType.FullName, ".ctor(" + nativeType.FullName + ")");
-            dictionary[pair.Key] = valueConstructor.Invoke(new[] { native });
+            dictionary[pair.Key] = valueConstructor.Invoke(new object?[] { native });
         }
     }
 
