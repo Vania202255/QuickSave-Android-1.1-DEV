@@ -18,12 +18,14 @@ var chest = new Chest();
 FieldInfo lidFrame = typeof(Chest).GetField("currentLidFrame", BindingFlags.Instance | BindingFlags.NonPublic)
     ?? throw new MissingFieldException(typeof(Chest).FullName, "currentLidFrame");
 lidFrame.SetValue(chest, chest.startingLidFrame.Value);
+chest.items.Add(new StardewValley.Object());
 
 object snapshot = captureForSave.Invoke(null, new object[] { chest })
     ?? throw new InvalidOperationException("Chest save capture returned null.");
 var copy = new Chest();
 restore.Invoke(null, new[] { copy, snapshot });
 lidFrame.SetValue(copy, lidFrame.GetValue(chest));
+Require(copy.items.Count == 1, "Chest item list was not restored from NetFields.");
 object restoredSnapshot = captureForSave.Invoke(null, new object[] { copy })
     ?? throw new InvalidOperationException("Restored Chest capture returned null.");
 
