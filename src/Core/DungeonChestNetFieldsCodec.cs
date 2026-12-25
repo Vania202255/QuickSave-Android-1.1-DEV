@@ -308,20 +308,30 @@ internal static class DungeonChestNetFieldsCodec
         if (field.GetValue(node) is not Delegate callbacks)
             return;
 
+        object? nodeName = node.GetType().GetProperty("Name",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node);
+        Type? itemClosure = typeof(Item).GetNestedType("<>c", BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
         foreach (Delegate callback in callbacks.GetInvocationList())
         {
             Type? owner = callback.Method.DeclaringType;
-            bool allowed = owner == typeof(Chest)
+            bool allowedChestCallback = owner == typeof(Chest)
                 && callback.Method.Name.StartsWith("<initNetFields>", StringComparison.Ordinal);
-            if (!allowed)
-            {
-                object? nodeName = node.GetType().GetProperty("Name",
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node);
+            // Stardew's Item.initNetFields attaches this exact fallback to Item.netName:
+            // if the incoming value is null, it changes it to "Error Item"; otherwise it
+            // leaves the value untouched. Scratch restore + payload equality rejects the
+            // fallback case, so it cannot silently replace a valid saved item name.
+            bool allowedNullNameFallback = owner == itemClosure
+                && string.Equals(callback.Method.Name, "<initNetFields>b__56_1", StringComparison.Ordinal)
+                && node is NetString
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: netName", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            if (!allowedChestCallback && !allowedNullNameFallback)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
                         System.Globalization.CultureInfo.InvariantCulture) + "]." + fieldName + ": "
                     + (owner?.FullName ?? "unknown") + "." + callback.Method.Name);
-            }
         }
     }
+
 }
