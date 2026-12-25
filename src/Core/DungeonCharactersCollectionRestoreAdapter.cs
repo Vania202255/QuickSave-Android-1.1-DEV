@@ -51,6 +51,21 @@ internal static class DungeonCharactersCollectionRestoreAdapter
         if (membership == null) throw new ArgumentNullException(nameof(membership));
         if (registry == null) throw new ArgumentNullException(nameof(registry));
 
+        bool hasCharacterMembershipChanges = membership.Entries.Any(entry =>
+            entry.Change != DungeonEntityMembershipChange.Matched
+            && string.Equals(entry.Saved?.Collection ?? entry.Generated?.State.Collection,
+                "characters", StringComparison.Ordinal));
+        if (hasCharacterMembershipChanges && membership.Entries.Any(entry =>
+        {
+            if (!string.Equals(entry.Saved?.Collection ?? entry.Generated?.State.Collection,
+                "characters", StringComparison.Ordinal))
+                return false;
+            string? key = entry.Saved?.Key ?? entry.Generated?.State.Key;
+            return key == null || key.StartsWith("list-index:", StringComparison.Ordinal);
+        }))
+            throw new NotSupportedException(
+                "Character membership changes require stable semantic identities for every character in the collection.");
+
         IList<NPC> characters = location.characters;
         int initialCount = characters.Count;
         var removals = new List<Removal>();
@@ -75,7 +90,7 @@ internal static class DungeonCharactersCollectionRestoreAdapter
             if (generated.Target is not Monster monster
                 || generated.Target.GetType().Assembly != typeof(Monster).Assembly
                 || !string.Equals(state.TypeId, generated.Target.GetType().AssemblyQualifiedName, StringComparison.Ordinal)
-                || !state.Key.StartsWith("monster:", StringComparison.Ordinal))
+                || !state.Key.StartsWith("character:", StringComparison.Ordinal))
                 throw new NotSupportedException(
                     "Character membership removal requires a vanilla monster with stable spawn identity: " + entry.Identity);
 
