@@ -351,6 +351,10 @@ internal static class DungeonStateCapture
     internal static string CaptureEntityPayloadJson(object target)
     {
         if (target == null) throw new ArgumentNullException(nameof(target));
+
+        // Enforce the completeness boundary at the serializer itself so no internal caller
+        // can accidentally emit a partial Debris/Chunk CLR + NetFields payload.
+        EnsureEntityCaptureSupported(target);
         return JsonSerializer.Serialize(CaptureEntityPayload(target, 0));
     }
 
