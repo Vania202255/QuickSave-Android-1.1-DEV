@@ -210,7 +210,7 @@ static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     Console.WriteLine("=== GENERATED FLOOR FACTORY ROUTER / LIFECYCLE REFERENCES ===");
-    FieldInfo lookupField = typeof(Game1).GetField("_locationLookup", BindingFlags.Static | BindingFlags.NonPublic)
+    FieldInfo lookupField = typeof(Game1).GetField("_locationLookup", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
         ?? throw new MissingFieldException(typeof(Game1).FullName, "_locationLookup");
     Require(lookupField.FieldType == typeof(Dictionary<string, GameLocation>),
         "Game1._locationLookup runtime type changed; targeted cache invalidation must fail closed.");
