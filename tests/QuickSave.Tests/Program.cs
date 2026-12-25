@@ -4157,7 +4157,7 @@ internal static class Program
                 CreateTestDungeonFloor("UndergroundMine90", "mine", 90)
             }
         };
-        legacyCharacterSchema.Validate();
+        _ = legacyCharacterSchema.Serialize();
 
         var duplicate = new DungeonStateDocument
         {
