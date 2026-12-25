@@ -18,6 +18,7 @@
     <Compile Include="NetcodeNetFieldStub.cs" />
     <Compile Include="StardewMonsterNetFieldsStub.cs" />
     <Compile Include="StardewObjectCollectionStub.cs" />
+    <Compile Include="DungeonChestRestoreAdapterStub.cs" />
     <Compile Include="../../src/Core/DungeonMonsterNetFieldsCodec.cs" Link="Core/DungeonMonsterNetFieldsCodec.cs" />
     <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
