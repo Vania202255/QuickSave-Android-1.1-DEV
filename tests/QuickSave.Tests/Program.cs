@@ -2946,9 +2946,11 @@ internal static class Program
 
     private static void TestDungeonEntityCoverageReport()
     {
+        const string monsterTypeId = "StardewValley.Monsters.GreenSlime, Stardew Valley";
         var registry = new DungeonEntityAdapterRegistry(new IDungeonEntityRestoreAdapter[]
         {
-            new FakeDungeonEntityAdapter()
+            new FakeDungeonEntityAdapter(),
+            new FakeDungeonEntityAdapter("characters", monsterTypeId)
         });
         DungeonEntityDto Entity(string collection, string typeId, string key) => new DungeonEntityDto
         {
@@ -2963,20 +2965,22 @@ internal static class Program
             new[]
             {
                 Entity("objects", "StardewValley.Object", "1,1"),
-                Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:0"),
-                Entity("characters", "StardewValley.Monsters.GreenSlime", "list-index:1"),
+                Entity("characters", monsterTypeId, "list-index:0"),
+                Entity("characters", monsterTypeId, "list-index:1"),
+                Entity("characters", monsterTypeId,
+                    DungeonEntityStableIdentity.CreateCharacter(monsterTypeId, "Green Slime", 128f, 192f)),
                 Entity("debris", "StardewValley.Debris", "list-index:0")
             },
             registry);
 
-        AssertEqual(2, unsupported.Count, "coverage report groups all unsupported collection/type pairs");
-        AssertEqual("characters | StardewValley.Monsters.GreenSlime | count=2", unsupported[0],
-            "coverage report aggregates repeated unsupported monster types");
-        AssertEqual("debris | StardewValley.Debris | count=1", unsupported[1],
-            "coverage report includes unsupported debris types");
-        AssertEqual("all entity types have registered adapters",
+        AssertEqual(2, unsupported.Count, "coverage report groups unsupported adapter and identity coverage pairs");
+        AssertEqual("characters | " + monsterTypeId + " | reason=identity-unverified | count=3", unsupported[0],
+            "coverage report marks registered monster types PARTIAL when identity is unverified");
+        AssertEqual("debris | StardewValley.Debris | reason=adapter-missing | count=1", unsupported[1],
+            "coverage report includes unsupported debris adapter types");
+        AssertEqual("all entity types have registered adapters and stable identities",
             DungeonEntityCoverageReport.Format(Array.Empty<string>()),
-            "empty unsupported set has a positive diagnostic");
+            "empty unsupported set has a positive identity-aware diagnostic");
         Assert(DungeonEntityCoverageReport.Format(unsupported).Contains("StardewValley.Debris", StringComparison.Ordinal),
             "formatted report retains every unsupported type");
         AssertThrows<InvalidOperationException>(() => DungeonEntityCoverageReport.FindUnsupported(

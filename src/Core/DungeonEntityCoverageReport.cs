@@ -28,12 +28,26 @@ internal static class DungeonEntityCoverageReport
         }
 
         return validated
-            .Where(entity => !registry.TryGet(entity, out _))
-            .GroupBy(entity => new { entity.Collection, entity.TypeId })
+            .Select(entity =>
+            {
+                bool missingAdapter = !registry.TryGet(entity, out _);
+                bool unverifiedCharacterIdentity = string.Equals(entity.Collection, "characters", StringComparison.Ordinal)
+                    && (DungeonEntityStableIdentity.IsListIndex(entity.Key)
+                        || DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(entity.Key));
+                if (!missingAdapter && !unverifiedCharacterIdentity)
+                    return null;
+                string reason = missingAdapter && unverifiedCharacterIdentity
+                    ? "adapter-missing+identity-unverified"
+                    : unverifiedCharacterIdentity ? "identity-unverified" : "adapter-missing";
+                return new { entity.Collection, entity.TypeId, Reason = reason };
+            })
+            .Where(item => item != null)
+            .GroupBy(item => new { item!.Collection, item.TypeId, item.Reason })
             .OrderBy(group => group.Key.Collection, StringComparer.Ordinal)
             .ThenBy(group => group.Key.TypeId, StringComparer.Ordinal)
-            .Select(group => group.Key.Collection + " | " + group.Key.TypeId + " | count="
-                + group.Count().ToString(CultureInfo.InvariantCulture))
+            .ThenBy(group => group.Key.Reason, StringComparer.Ordinal)
+            .Select(group => group.Key.Collection + " | " + group.Key.TypeId + " | reason="
+                + group.Key.Reason + " | count=" + group.Count().ToString(CultureInfo.InvariantCulture))
             .ToArray();
     }
 
@@ -64,7 +78,7 @@ internal static class DungeonEntityCoverageReport
     public static string Format(IReadOnlyList<string> unsupported)
     {
         if (unsupported == null) throw new ArgumentNullException(nameof(unsupported));
-        if (unsupported.Count == 0) return "all entity types have registered adapters";
+        if (unsupported.Count == 0) return "all entity types have registered adapters and stable identities";
         return string.Join("; ", unsupported);
     }
 }
