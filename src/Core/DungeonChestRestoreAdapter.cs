@@ -101,7 +101,19 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
     {
         if (chest == null) throw new ArgumentNullException(nameof(chest));
         ValidateSafeChestState(chest);
-        return DungeonChestNetFieldsCodec.Capture(chest);
+        DungeonChestNetFieldsSnapshot snapshot = DungeonChestNetFieldsCodec.Capture(chest);
+
+        // Prove that the captured state can be restored into a fresh vanilla Chest before
+        // allowing the save generation to commit.
+        var scratch = new Chest();
+        DungeonChestNetFieldsCodec.Restore(scratch, snapshot);
+        SetCurrentLidFrame(scratch, ReadCurrentLidFrame(chest));
+        ValidateSafeChestState(scratch);
+        if (!string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(scratch),
+            DungeonStateCapture.CaptureEntityPayloadJson(chest), StringComparison.Ordinal))
+            throw new NotSupportedException("Chest NetFields snapshot failed scratch round-trip verification.");
+
+        return snapshot;
     }
 
     internal static void ValidateForRemoval(Chest chest)
