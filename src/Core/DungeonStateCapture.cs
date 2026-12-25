@@ -490,7 +490,7 @@ internal static class DungeonStateCapture
                 {
                     duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
-                    if ((isSemanticCharacter || isSemanticBush) && duplicateOrdinal > 0)
+                    if ((isSemanticCharacter || isSemanticBush || isSemanticResourceClump) && duplicateOrdinal > 0)
                         throw new InvalidOperationException("Ambiguous semantic entity identity at "
                             + locationName + ": " + keyText);
                 }
