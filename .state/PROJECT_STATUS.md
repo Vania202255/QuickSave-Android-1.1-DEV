@@ -1,30 +1,28 @@
 # Текущее состояние QuickSave Android
 
-- Версия кода: source head `163a6aadeacb7d7761915650fee511f333fc5b4d` в `feat/dungeon-entity-stable-identity`.
-- Последний упакованный install ZIP остаётся dev.8 от более раннего commit; он НЕ содержит targeted location lookup cache fix. Следующую тестовую сборку выпускать как dev.9 после floor adapter stage.
+- Версия кода: source HEAD `2b40e5ab9ddb2202630ac636ad394eb55838a2ec` в `feat/dungeon-entity-stable-identity`.
+- Последняя TEST_ONLY упаковка: `QuickSave_Android_1.5.1-dev.8_TEST_ONLY`, artifact ID `17879101708`, SHA-256 `04202093304ca2eea6d8a5b279ff95173f031ab1b247febce2c0a92ffd9143d2`. Это dev.8 artifact с cache lookup и brownSpots fixes; он всё ещё не содержит floor adapter registry.
 - Состояние: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO.
 - Защищённые ветки и утверждённая рабочая база 1.1 не изменялись.
 
 ## Последняя успешная проверка source/test
 
-- CI [run 51863619133](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51863619133) на commit `163a6aadeacb7d7761915650fee511f333fc5b4d`: **SUCCESS**.
-- Build succeeded; offline tests: `PASSED=128`, `FAILED=0`; exact target Game API probe, runtime assembly extractor, whitespace check and TEST_ONLY packaging passed.
-- Game API probe подтвердил точный `Game1._locationLookup` тип `Dictionary<string,GameLocation>`; `flushLocationLookup` очищает весь словарь.
-- `Game1.getLocationFromNameInLocationsList` dispatches to `MineShaft.GetMine(name)` and `VolcanoDungeon.GetLevel(name,isStructure)`, then registers the returned floor in `Game1.locations` and `_locationLookup`.
-- `MineShaft.GetMine` creates a missing MineShaft, calls `generateContents()`, then adds it to `activeMines`. `VolcanoDungeon.GetLevel` creates a missing VolcanoDungeon, calls `GenerateContents(Boolean)`, then adds it to `activeLevels`.
-- Exact vanilla Monster constructor inventory was emitted by Game API probe; 29 concrete vanilla monster types were inspected. Most expose parameterless and Vector2 constructors; several require mineLevel/mineArea/direction/variant parameters.
-- New `DungeonLocationLookupCache` snapshots/restores the exact lookup dictionary and removes only entries for the target floor name or references to its exact instances. Rollback no longer calls global `Game1.flushLocationLookup`.
-- `ClearGeneratedCachesForLoad` now removes only target floor entries from `Game1.locations`, `MineShaft.activeMines`, `VolcanoDungeon.activeLevels`, and lookup dictionary. It also detaches a stale `Game1.currentLocation` reference to the target floor before lookup can return the previous instance.
-- Character identity remains fail-closed; character list-index mutations disabled. NetLocationRef callback guard remains exact. Startup isolated System.Random probe still needs Android SMAPI log.
+- CI [run 51864776445](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51864776445) на commit `2b40e5ab9ddb2202630ac636ad394eb55838a2ec`: **SUCCESS**.
+- Build succeeded; offline tests: `PASSED=128`, `FAILED=0`; exact target Game API probe, Android runtime assembly extractor self-test, whitespace check and TEST_ONLY packaging passed.
+- Exact Game API probe confirms `MineShaft.brownSpots` is `List<Vector2>`, `mineRandom` is `System.Random`, `forceLayout` is nullable int, `loadedMapNumber` is int; Volcano seed/layout and per-floor Random fields are present.
+- `DungeonMineMutableStateCodec` now parses the captured `brownSpots` JSON array of coordinate strings, preserves order and duplicates, and rejects malformed/out-of-map values. `DungeonMineMutableStateRestoreAdapter` restores the exact list transactionally and verifies/rolls it back.
+- BrownSpots were already captured in floor scalars; the gap was that the Mine mutable-state adapter did not restore them. The adapter now handles this scalar so factory-generated BrownSpots do not cause false scalar mismatches.
+- Location lookup remains scoped: `DungeonLocationLookupCache` snapshots/restores exact `Dictionary<string,GameLocation>`; load removes only target floor entries and detaches stale target `Game1.currentLocation`. No global flush in this path.
+- Standard router still regenerates floors: `MineShaft.GetMine` calls `generateContents`; `VolcanoDungeon.GetLevel` calls `GenerateContents(Boolean)`. Specialized floor adapters are not yet implemented.
+- Character composite identity remains fail-closed; snapshot-only monster creation remains unsupported. Startup isolated System.Random probe still needs Android SMAPI log.
 
 ## Current correctness blockers / next implementation
 
-- Replace the normal generated-floor router with `IDungeonFloorAdapter`/`DungeonFloorAdapterRegistry`.
-- MineShaft custom factory candidate: `new MineShaft(level, savedLoadedMapNumber)`, register manually, call `loadLevel` and `chooseLevelType`, do NOT call `GetMine`/`generateContents`/ `findLadder`/ `populateLevel`; restore map/entity DTO. BrownSpots and all loadLevel side effects need explicit capture/validation.
-- Volcano custom factory candidate: `new VolcanoDungeon(level)`, set saved `generationSeed/layoutIndex`, call `GenerateLevel` directly, not `GetLevel`/`GenerateContents`. Scope `Game1.currentLocation` and isolate the observed Game1.random Bat-variant draw without rewinding global RNG.
-- Add CollectionIndex/schema migration, deterministic factory fingerprint, typed monster/entity creation adapters, and transactional rollback before enabling snapshot-only membership changes.
+- Implement `IDungeonFloorAdapter`/`DungeonFloorAdapterRegistry`, then specialized MineShaft and Volcano factories that bypass normal regenerating routers.
+- MineShaft candidate: direct constructor with saved `loadedMapNumber/forceLayout`, register manually, call `loadLevel`/`chooseLevelType`, skip `GetMine/generateContents/findLadder/populateLevel`; BrownSpots are now restored. Audit all remaining loadLevel side effects and scalar fields.
+- Volcano candidate: direct constructor, set saved `generationSeed/layoutIndex`, call `GenerateLevel` directly; bypass `GetLevel/GenerateContents/activeLevels`. Validate generationRandom state and scope currentLocation.
+- Add CollectionIndex/schema migration, deterministic character factory fingerprint, typed monster/entity creation adapters, and transaction rollback before enabling snapshot-only membership changes.
 - Debris/Chunk restore remains narrow; Android E2E QuickSave → QuickLoad and R1–R12 are not performed. Linux CI/decompilation are not Android device validation.
-- Do not install the earlier dev.8 ZIP as the current build; it predates the targeted lookup cache changes. Next package is dev.9.
 
 ## Исторические проверки source/test (не использовать как текущий статус)
 

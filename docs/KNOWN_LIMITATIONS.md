@@ -2,18 +2,16 @@
 
 Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT_COMPLETE: NO. TEST_ONLY artifacts may be built for disposable Android validation; this is not release approval.
 
-## Current verified source status (2026-12-26, branch source HEAD 163a6aade)
+## Current verified source status (2026-12-26, dev.8 artifact)
 
-- CI [run 51863619133](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51863619133): build succeeded; 128 offline tests passed; 0 failed; exact target Game API probe and TEST_ONLY packaging passed.
-- Target runtime Game1._locationLookup is Dictionary<string,GameLocation>; global flushLocationLookup clears it. QuickSave now snapshots/restores this exact dictionary during factory rollback and removes only target-floor name/reference entries during load.
-- ClearGeneratedCachesForLoad now detaches a stale Game1.currentLocation reference to the target floor, then removes only that floor from Game1.locations, MineShaft.activeMines, VolcanoDungeon.activeLevels and lookup dictionary. Other floors remain.
-- Exact factory router: Game1.getLocationFromNameInLocationsList calls MineShaft.GetMine or VolcanoDungeon.GetLevel. MineShaft.GetMine calls generateContents; VolcanoDungeon.GetLevel calls GenerateContents(Boolean). These normal paths regenerate floor contents and cannot be used unchanged for deterministic current-floor restore.
-- Character identity remains fail-closed; no monster membership restore claimed. Target Character.sprite and NetLocationRef callbacks pass structural IL guards.
-- Startup isolated System.Random probe is implemented but no Android SMAPI log observed yet. Android RNG compatibility remains UNKNOWN.
-- Candidate Mine adapter: direct MineShaft constructor with saved loadedMapNumber, then loadLevel/chooseLevelType; skip GetMine/generateContents/findLadder/populateLevel and restore DTO. Audit brownSpots and loadLevel side effects.
-- Candidate Volcano adapter: direct VolcanoDungeon constructor, set saved generationSeed/layoutIndex, call GenerateLevel; bypass GetLevel/GenerateContents/activeLevels. Scope currentLocation and isolate Game1.random draw without rewinding global RNG.
-- Game API probe inventories 29 vanilla Monster subtypes and constructor signatures. Typed creation adapters remain to be implemented.
-- Latest install ZIP dev.8 predates lookup-cache fix; do not treat it as current. Package dev.9 after adapter stage. Android E2E/R1–R12 still unverified.
+- CI [run 51864776445](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51864776445): build succeeded; 128 offline tests passed; 0 failed; exact target Game API probe, runtime assembly extractor, whitespace check and TEST_ONLY packaging passed.
+- Artifact ID 17879101708, install ZIP SHA-256 `04202093304ca2eea6d8a5b279ff95173f031ab1b247febce2c0a92ffd9143d2`.
+- MineShaft.brownSpots is List<Vector2> and was already captured as a structured scalar; it is now parsed/restored/verified by DungeonMineMutableStateCodec and DungeonMineMutableStateRestoreAdapter. Duplicates/order are preserved; malformed and out-of-map points fail closed.
+- MineShaft.mineRandom is System.Random; forceLayout is nullable int; loadedMapNumber is int. Volcano generationSeed/layoutIndex and per-floor generationRandom are present in target API.
+- Targeted location lookup invalidation/rollback remains active; no global flushLocationLookup in QuickSave path.
+- Standard generated-floor router still regenerates floors (GetMine -> generateContents; GetLevel -> GenerateContents). Specialized adapters remain the next stage.
+- Character identity remains fail-closed; no snapshot-only monster creation. Android RNG startup marker and Android E2E/R1–R12 remain unverified.
+- Artifact is dev.8 and does not contain the future floor adapter registry. Do not treat Linux CI as Android validation.
 
 ## Blocking correctness gaps
 
