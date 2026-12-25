@@ -362,7 +362,8 @@ internal static class DungeonStateCapture
             floor.Collections.Add(record.State);
     }
 
-    internal static IReadOnlyList<DungeonEntityRuntimeRecord> CaptureEntityRecords(GameLocation location)
+    internal static IReadOnlyList<DungeonEntityRuntimeRecord> CaptureEntityRecords(
+        GameLocation location, bool legacyCharacterIdentity = false)
     {
         if (location == null) throw new ArgumentNullException(nameof(location));
         string locationName = location.NameOrUniqueName;
@@ -440,7 +441,8 @@ internal static class DungeonStateCapture
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.Bush);
                 bool isSemanticResourceClump = string.Equals(collectionName, "resourceClumps", StringComparison.Ordinal)
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.ResourceClump);
-                bool isSemanticCharacter = string.Equals(collectionName, "characters", StringComparison.Ordinal)
+                bool isSemanticCharacter = !legacyCharacterIdentity
+                    && string.Equals(collectionName, "characters", StringComparison.Ordinal)
                     && target is StardewValley.NPC
                     && ReadMember(target, "DefaultPosition") != null
                     && !string.IsNullOrWhiteSpace(ReadString(target, "Name") ?? ReadString(target, "name"));
