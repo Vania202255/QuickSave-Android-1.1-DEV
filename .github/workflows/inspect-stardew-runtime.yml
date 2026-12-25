@@ -73,6 +73,8 @@ jobs:
           "$ILSPY" --referencepath lib --type 'Netcode.NetField`2' "$DLL" > "$OUT/NetField.cs"
           "$ILSPY" --referencepath lib --type 'Netcode.NetObjectList`1' "$DLL" > "$OUT/NetObjectList.cs"
           "$ILSPY" --list c "$DLL" | grep -E 'NetCollection|NetList' > "$OUT/NetCollectionTypeIndex.txt" || true
+          "$ILSPY" --referencepath lib --type 'Netcode.NetCollection`1' "$DLL" > "$OUT/NetCollection.cs"
+          "$ILSPY" --referencepath lib --type 'Netcode.NetList`2' "$DLL" > "$OUT/NetList.cs"
 
           {
             echo "Target: Stardew Valley Android runtime assembly"
@@ -83,7 +85,7 @@ jobs:
             echo "Decompiled type files:"
             wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
-              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" "$OUT/NetExtendableRef.cs" "$OUT/NetField.cs" "$OUT/NetObjectList.cs"
+              "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" "$OUT/NetExtendableRef.cs" "$OUT/NetField.cs" "$OUT/NetObjectList.cs" "$OUT/NetCollectionTypeIndex.txt" "$OUT/NetCollection.cs" "$OUT/NetList.cs"
           } > "$OUT/INSPECTION.txt"
           cat "$OUT/INSPECTION.txt"
 
@@ -107,6 +109,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/NetExtendableRef.cs
             ${{ runner.temp }}/runtime-inspection/NetField.cs
             ${{ runner.temp }}/runtime-inspection/NetObjectList.cs
+            ${{ runner.temp }}/runtime-inspection/NetCollection.cs
+            ${{ runner.temp }}/runtime-inspection/NetList.cs
             ${{ runner.temp }}/runtime-inspection/NetCollectionTypeIndex.txt
             ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
           if-no-files-found: error
