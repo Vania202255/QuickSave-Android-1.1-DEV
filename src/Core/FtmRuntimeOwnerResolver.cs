@@ -15,12 +15,39 @@ internal sealed class FtmRuntimeOwnerResolution
     public string Error { get; set; } = string.Empty;
 }
 
-internal static class FtmRuntimeOwnerResolver
+/// <summary>
+/// Supplies FTM's live FarmDataList. Kept behind a narrow boundary so owner mapping
+/// and the reflected FarmData/Pack/Manifest shape can be tested without loading FTM.
+/// </summary>
+internal interface IFtmRuntimeOwnerSource
+{
+    IEnumerable? GetFarmDataList();
+}
+
+internal sealed class FtmReflectionRuntimeOwnerSource : IFtmRuntimeOwnerSource
 {
     private const string FtmAssemblyName = "FarmTypeManager";
     private const string UtilityTypeName = "FarmTypeManager.ModEntry+Utility";
     private const string FarmDataListFieldName = "FarmDataList";
 
+    public IEnumerable? GetFarmDataList()
+    {
+        Assembly? assembly = AppDomain.CurrentDomain.GetAssemblies()
+            .FirstOrDefault(candidate => string.Equals(candidate.GetName().Name, FtmAssemblyName, StringComparison.Ordinal));
+        if (assembly == null)
+            throw new InvalidOperationException("FarmTypeManager assembly is not loaded.");
+
+        Type utilityType = assembly.GetType(UtilityTypeName, false, false)
+            ?? throw new MissingMemberException("FTM Utility runtime type was not found.");
+        FieldInfo field = utilityType.GetField(FarmDataListFieldName, BindingFlags.Public | BindingFlags.Static)
+            ?? throw new MissingFieldException(UtilityTypeName, FarmDataListFieldName);
+        return field.GetValue(null) as IEnumerable
+            ?? throw new InvalidOperationException("FTM FarmDataList is null or is not enumerable.");
+    }
+}
+
+internal static class FtmRuntimeOwnerResolver
+{
     private static object? ReadProperty(object instance, string name)
     {
         Type type = instance.GetType();
@@ -38,29 +65,40 @@ internal static class FtmRuntimeOwnerResolver
         throw new MissingMemberException(type.FullName, name);
     }
 
-    public static FtmRuntimeOwnerResolution Resolve(string modsRoot, IReadOnlyList<string> discoveredOwnerPaths, bool diagnostics)
+    public static FtmRuntimeOwnerResolution Resolve(
+        string modsRoot,
+        IReadOnlyList<string> discoveredOwnerPaths,
+        bool diagnostics)
+    {
+        return Resolve(modsRoot, discoveredOwnerPaths, new FtmReflectionRuntimeOwnerSource(), diagnostics);
+    }
+
+    internal static FtmRuntimeOwnerResolution Resolve(
+        string modsRoot,
+        IReadOnlyList<string> discoveredOwnerPaths,
+        IFtmRuntimeOwnerSource runtimeSource,
+        bool diagnostics)
     {
         var result = new FtmRuntimeOwnerResolution();
         try
         {
             if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
                 throw new InvalidOperationException("Mods root is unavailable.");
+            if (discoveredOwnerPaths == null)
+                throw new ArgumentNullException(nameof(discoveredOwnerPaths));
+            if (runtimeSource == null)
+                throw new ArgumentNullException(nameof(runtimeSource));
 
-            Assembly? assembly = AppDomain.CurrentDomain.GetAssemblies()
-                .FirstOrDefault(candidate => string.Equals(candidate.GetName().Name, FtmAssemblyName, StringComparison.Ordinal));
-            if (assembly == null)
-                throw new InvalidOperationException("FarmTypeManager assembly is not loaded.");
-
-            Type utilityType = assembly.GetType(UtilityTypeName, false, false)
-                ?? throw new MissingMemberException("FTM Utility runtime type was not found.");
-            FieldInfo field = utilityType.GetField(FarmDataListFieldName, BindingFlags.Public | BindingFlags.Static)
-                ?? throw new MissingFieldException(UtilityTypeName, FarmDataListFieldName);
-            if (field.GetValue(null) is not IEnumerable farmDataList)
+            IEnumerable? farmDataList = runtimeSource.GetFarmDataList();
+            if (farmDataList == null)
                 throw new InvalidOperationException("FTM FarmDataList is null or is not enumerable.");
 
             var ownerByUniqueId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string owner in discoveredOwnerPaths.Distinct(StringComparer.Ordinal))
             {
+                if (!FtmSidecarStore.IsValidOwner(owner))
+                    throw new InvalidDataException("FTM owner path is unsafe: " + owner);
+
                 string directory = owner == FtmSidecarStore.OwnerRoot
                     ? Path.GetFullPath(modsRoot)
                     : Path.GetFullPath(Path.Combine(modsRoot, owner.Replace('/', Path.DirectorySeparatorChar)));
@@ -71,6 +109,7 @@ internal static class FtmRuntimeOwnerResolver
                 if (!manifest.RootElement.TryGetProperty("UniqueID", out JsonElement idElement)
                     || idElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(idElement.GetString()))
                     throw new InvalidDataException("FTM owner manifest has no valid UniqueID: " + owner);
+
                 string id = idElement.GetString()!;
                 if (ownerByUniqueId.ContainsKey(id))
                     throw new InvalidDataException("Multiple FTM owner manifests share UniqueID '" + id + "'.");
@@ -81,21 +120,30 @@ internal static class FtmRuntimeOwnerResolver
             {
                 if (farmData == null)
                     throw new InvalidDataException("FTM FarmDataList contains a null entry.");
+
                 object? pack = ReadProperty(farmData, "Pack");
+                string uniqueId;
                 if (pack == null)
                 {
-                    if (!ownerByUniqueId.TryGetValue(FtmSidecarStore.FtmUniqueId, out string? localOwnerPath))
-                        throw new InvalidDataException("Active FTM local FarmData has no matching FTM manifest.");
-                    result.ActiveOwnerPaths.Add(localOwnerPath);
-                    continue;
+                    uniqueId = FtmSidecarStore.FtmUniqueId;
+                }
+                else
+                {
+                    object manifestObject = ReadProperty(pack, "Manifest")
+                        ?? throw new InvalidDataException("Active FTM content pack has no manifest.");
+                    uniqueId = ReadProperty(manifestObject, "UniqueID") as string
+                        ?? throw new InvalidDataException("Active FTM content pack has an invalid UniqueID.");
+                    if (string.IsNullOrWhiteSpace(uniqueId))
+                        throw new InvalidDataException("Active FTM content pack has an empty UniqueID.");
                 }
 
-                object manifestObject = ReadProperty(pack, "Manifest")
-                    ?? throw new InvalidDataException("Active FTM content pack has no manifest.");
-                string uniqueId = ReadProperty(manifestObject, "UniqueID") as string
-                    ?? throw new InvalidDataException("Active FTM content pack has an invalid UniqueID.");
                 if (!ownerByUniqueId.TryGetValue(uniqueId, out string? ownerPath))
-                    throw new InvalidDataException("Active FTM content pack has no installed owner manifest: " + uniqueId);
+                {
+                    throw new InvalidDataException(
+                        "Active FTM " + (pack == null ? "local runtime" : "content pack")
+                        + " has no installed owner manifest: " + uniqueId);
+                }
+
                 result.ActiveOwnerPaths.Add(ownerPath);
             }
 

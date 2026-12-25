@@ -24,11 +24,7 @@
 
 ## Исторические и вспомогательные ветки
 
-Сохранены без изменений: quicksave-1.2-test, quicksave-1.3-ci-base, quicksave-1.3-test, quicksave-1.4* branches, quicksave-1.5.0-dungeon-state-replay, backup/merge-smapi-parts, feature/quicksave-analyzer-standalone, stardew-android-repairer, stardew-mod-diagnostics* и вспомогательные chore/*, включая `chore/chatgpt-workflow-and-navigation`.
-
-## Недавние организационные изменения
-
-- PR #11 (`chore/chatgpt-workflow-and-navigation` -> `feat/dungeon-entity-stable-identity`) merged as `1ee3fe9faf8b0e7c7f1db98658bfc9ed1c0d6e37`; documentation/templates only, no runtime source changes.
+Сохранены без изменений: quicksave-1.2-test, quicksave-1.3-ci-base, quicksave-1.3-test, quicksave-1.4* branches, quicksave-1.5.0-dungeon-state-replay, backup/merge-smapi-parts, feature/quicksave-analyzer-standalone, stardew-android-repairer, stardew-mod-diagnostics* и вспомогательные chore/*.
 
 ## Политика уборки
 

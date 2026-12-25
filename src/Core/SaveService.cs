@@ -778,9 +778,7 @@ internal sealed class SaveService
                 currentOwnerPaths: currentFtmOwnerPaths,
                 restoredSidecarCount: ftm?.RestoredCount ?? 0,
                 skippedSidecarCount: ftm?.Skipped.Count ?? 0,
-                ftmRuntimeLoaded: this.IsFtmRuntimeLoaded(),
-                activeOwnersResolved: !this.IsFtmRuntimeLoaded(),
-                compareOwnerPaths: false
+                ftmRuntimeLoaded: this.IsFtmRuntimeLoaded()
             );
             load.FtmStateComplete = ftmAssessment.IsComplete;
             load.FtmStateError = ftmAssessment.Reason;
@@ -971,20 +969,8 @@ internal sealed class SaveService
                 // Reapply after every DayStarted subscriber has run. This prevents a mod's
                 // day-start initialization from leaving the player at the vanilla bed/6 AM.
                 this.ApplyRuntimeSnapshotState(load, "after DayStarted");
-                // FTM reloads FarmDataList in its low-priority DayStarted handler,
-                // after Content Patcher token updates. Compare against active packs, not all installed manifests.
-                try
-                {
-                    this.AssessFtmRuntimeOwnersAfterDayStarted(load);
-                }
-                catch (Exception ftmAuditEx)
-                {
-                    load.FtmStateComplete = false;
-                    load.FtmStateError = "post-DayStarted FTM owner audit failed: " + ShortReason(ftmAuditEx);
-                    ModLog.Warn("[" + attempt + "] " + load.FtmStateError);
-                }
-
-                // Re-audit generated floors only after all DayStarted handlers ran.
+                // FTM 1.26.1 restores its _QuickSave sidecar from its low-priority DayStarted
+                // handler. Re-audit generated floors only after all DayStarted handlers ran.
                 try
                 {
                     this.AssessDynamicLocationState(load, DynamicLocationSnapshot.CaptureCurrentGeneratedLocations(load.RuntimeState?.LocationName ?? string.Empty));
@@ -1480,55 +1466,6 @@ internal sealed class SaveService
             this.recoveryNotifyPending = false;
             this.Show("notify.recovered", false);
         }
-    }
-
-    private void AssessFtmRuntimeOwnersAfterDayStarted(ActiveLoad load)
-    {
-        if (!this.config.EnableFtmSidecarSnapshots)
-            return;
-
-        string? modsRoot = this.modsRootProvider();
-        bool modsRootAvailable = !string.IsNullOrWhiteSpace(modsRoot) && Directory.Exists(modsRoot);
-        List<string> discoveredOwners = modsRootAvailable
-            ? FtmSidecarStore.FindFtmOwners(modsRoot!, this.Diagnostics)
-            : new List<string>();
-        bool ftmRuntimeLoaded = this.IsFtmRuntimeLoaded();
-        FtmRuntimeOwnerResolution resolution = ftmRuntimeLoaded && modsRootAvailable
-            ? FtmRuntimeOwnerResolver.Resolve(modsRoot!, discoveredOwners, this.Diagnostics)
-            : new FtmRuntimeOwnerResolution { IsResolved = !ftmRuntimeLoaded };
-
-        Dictionary<string, string> meta = load.Selection.Generation?.Meta ?? new Dictionary<string, string>();
-        int savedOwnerCount = KeyValueFile.GetInt(meta, "ftmOwnerCount", -1);
-        int expectedSidecarCount = load.Ftm?.ExpectedCount ?? KeyValueFile.GetInt(meta, "ftmCount", 0);
-        var savedOwnerPaths = new List<string>();
-        if (savedOwnerCount >= 0)
-        {
-            for (int i = 0; i < savedOwnerCount; i++)
-                savedOwnerPaths.Add(KeyValueFile.Get(meta, "ftmOwner." + i.ToString(CultureInfo.InvariantCulture)));
-        }
-
-        FtmStateAssessment assessment = FtmStateVerifier.Assess(
-            enabled: this.config.EnableFtmSidecarSnapshots,
-            modsRootAvailable: modsRootAvailable,
-            savedOwnerPaths: savedOwnerPaths,
-            savedOwnerCount: savedOwnerCount,
-            expectedSidecarCount: expectedSidecarCount,
-            currentOwnerPaths: discoveredOwners,
-            restoredSidecarCount: load.Ftm?.RestoredCount ?? 0,
-            skippedSidecarCount: load.Ftm?.Skipped.Count ?? 0,
-            ftmRuntimeLoaded: ftmRuntimeLoaded,
-            currentActiveOwnerPaths: resolution.ActiveOwnerPaths,
-            activeOwnersResolved: resolution.IsResolved,
-            compareOwnerPaths: true);
-
-        load.FtmStateComplete = assessment.IsComplete;
-        load.FtmStateError = assessment.Reason;
-        ModLog.Info("[" + load.Attempt + "] post-DayStarted FTM owner audit: resolved="
-            + resolution.IsResolved.ToString(CultureInfo.InvariantCulture)
-            + ", activeOwners=[" + string.Join(",", resolution.ActiveOwnerPaths) + "]"
-            + ", installedCandidates=[" + string.Join(",", discoveredOwners) + "]"
-            + ", complete=" + assessment.IsComplete.ToString(CultureInfo.InvariantCulture)
-            + (assessment.Reason.Length == 0 ? "." : ", reason=" + assessment.Reason));
     }
 
     public void OnDayStarted()

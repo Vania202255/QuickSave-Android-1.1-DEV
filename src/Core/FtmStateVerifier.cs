@@ -27,10 +27,7 @@ internal static class FtmStateVerifier
         IReadOnlyList<string> currentOwnerPaths,
         int restoredSidecarCount,
         int skippedSidecarCount,
-        bool ftmRuntimeLoaded = true,
-        IReadOnlyList<string>? currentActiveOwnerPaths = null,
-        bool activeOwnersResolved = true,
-        bool compareOwnerPaths = true)
+        bool ftmRuntimeLoaded = true)
     {
         var reasons = new List<string>();
 
@@ -87,17 +84,9 @@ internal static class FtmStateVerifier
             reasons.Add("generation contains FTM sidecars, but no FTM owners are installed at load time.");
         }
 
-        if (!activeOwnersResolved)
+        if (savedOwnerCount >= 0 && !savedOwnerPaths.SequenceEqual(currentOwnerPaths, StringComparer.Ordinal))
         {
-            reasons.Add("FTM active owners could not be verified from the runtime FarmDataList.");
-        }
-
-        IReadOnlyList<string> ownersToCompare = currentActiveOwnerPaths ?? currentOwnerPaths;
-        if (compareOwnerPaths && activeOwnersResolved && savedOwnerCount >= 0
-            && !savedOwnerPaths.SequenceEqual(ownersToCompare, StringComparer.Ordinal))
-        {
-            reasons.Add("FTM active owner paths changed: saved=[" + string.Join(",", savedOwnerPaths)
-                + "], currentActive=[" + string.Join(",", ownersToCompare) + "].");
+            reasons.Add("FTM owner paths changed: saved=[" + string.Join(",", savedOwnerPaths) + "], current=[" + string.Join(",", currentOwnerPaths) + "].");
         }
 
         return new FtmStateAssessment

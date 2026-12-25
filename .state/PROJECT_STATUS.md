@@ -1,6 +1,6 @@
 # Текущее состояние QuickSave Android
 
-- Версия: 1.5.1-dev.6 (TEST_ONLY).
+- Версия: 1.5.1-dev.3 (TEST_ONLY).
 - Рабочая ветка: `feat/dungeon-entity-stable-identity`.
 - Состояние: активная разработка; `PROJECT_COMPLETE: NO`.
 - Ветка не является release-ready.
@@ -9,19 +9,12 @@
 
 ## Последняя проверка source/test
 
-- Последний проверенный source/test commit на рабочей ветке: `aa3435da20ef26a3b4df2040413fbd337c0da0b2` (FTM manifest discovery with SMAPI trailing commas).
-- CI run [51851069063 / run #101](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51851069063) на этом точном commit — **SUCCESS**; build-and-test job завершился успешно, включая metadata JSON, package tooling, .NET build/offline tests/Game API probe, runtime assembly extractor self-test, whitespace check и TEST_ONLY packaging/upload.
-- Artifact: `QuickSave_Android_1.5.1-dev.6_TEST_ONLY`, artifact ID `17873457408`, digest загруженного GitHub artifact: `sha256:509e197ecb77debfe4120b9fff83ea8dd601ad9712632a1491be6ea3c797211c`. Это digest контейнера GitHub Actions artifact, не SHA-256 внутреннего mod ZIP.
-- Этот CI SUCCESS не подтверждает Android runtime. Все Android-only live checks остаются BLOCKED до проверки на устройстве.
-- Предыдущий commit `109295ae13f802072f9edcf2d7dbc6e179abe618` и его подробные количественные результаты сохранены ниже как отдельная предыдущая проверка; не переносить её test counts на commit `aa3435d`.
-
-
-- Последний проверенный source/test + tooling commit: `109295ae13f802072f9edcf2d7dbc6e179abe618`.
-- CI: [run 51845417077](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51845417077) — **SUCCESS**.
-- .NET 9 build: 0 warnings, 0 errors; offline tests: `PASSED=122`, `FAILED=0`. Metadata JSON, vendored package tooling, runtime assembly extractor self-test and whitespace check passed. Game API probe compiled; Android-only live checks still require the device.
+- Последний проверенный source/test + tooling commit: `d501e1d0d29d2e47215f516b08d9ff5484fddbcb`.
+- CI: [run 51749547903](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51749547903) — **SUCCESS**.
+- .NET SDK 9.0.321; мод build: 0 warnings, 0 errors; offline tests: `PASSED=116`, `FAILED=0`. Metadata JSON: 3 files, 0 errors. Vendored package tests: 2 passed. Runtime assembly extractor self-test and `git diff --check` passed.
 - Game API probe собран. Linux runner пропускает Android-only live Stardew object checks, включая Debris/Chunk NetFields graph, Item NetRef, CLR DTO для resource/item Debris, оба RNG streams, append cursor и NetCollection runtime behavior. В SMAPI добавлены log markers успешного Debris capture/preflight/apply.
-- Test-only ZIP: `QuickSave_Android_1.5.1-dev.6_TEST_ONLY.zip`; artifact [run 51845417077](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51845417077), artifact ID `17871935775`.
-- SHA-256 installable ZIP: `9c02546f7f1dfda477bd906cfbbdac4676616ad36cc2bb3989ddaf91a6f67be8`. ZIP structure verified: `Mods/QuickSave/manifest.json`, `QuickSave.dll`, `i18n/default.json`, `i18n/ru.json`, `TEST_ONLY_README_RU.txt`.
+- Test-only ZIP: `QuickSave_Android_1.5.1-dev.3_TEST_ONLY.zip`; artifact [run 51749547903](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51749547903), artifact ID `17833004734`, срок хранения до 2027-01-08.
+- SHA-256 installable ZIP: `8ce9d810786070093b344a3aa30c3f9a2c5eceef291f968ec97a7674b22a4a27`. ZIP structure verified: `Mods/QuickSave/manifest.json`, `QuickSave.dll`, `i18n/default.json`, `i18n/ru.json`, `TEST_ONLY_README_RU.txt`.
 - В этот commit интегрированы безопасные JSON/ZIP package tools; обычный world-save/dungeon runtime source не изменялся. Android-only checks по-прежнему не выполнялись на Linux.
 
 ## Реальная Android runtime DLL
@@ -62,7 +55,7 @@
 - Обычный игровой мир сохраняется стандартным vanilla save path.
 - One-floor scope касается только текущего сгенерированного MineShaft / Skull Cavern / VolcanoDungeon этажа, не всего мира.
 - Vanilla save и резервные копии не изменять.
-- FTM sidecars должны покрывать все активные FTM `FarmDataList` owners; установленные, но неактивные content packs не считаются активными. Неопределённость runtime owner resolution остаётся fail-closed.
+- FTM sidecars должны покрывать всех обнаруженных owners.
 - Неподдерживаемые состояния не сохранять частично и не выдавать за успех.
 
 ## Рабочие правила

@@ -1,13 +1,6 @@
 # Индекс документации QuickSave Android 1.5.1
 
-## ChatGPT и coding agents
-- ../CHATGPT_WORKFLOW_RU.md - полный регламент ChatGPT/OpenCode: источники истины, рабочий цикл, Git safety, уровни доказательств и handoff.
-- ../AGENTS.md - обязательные правила проекта.
-- ../.github/copilot-instructions.md - краткие инструкции coding agents.
-- CONNECTED_REPOSITORIES_RU.md - границы и назначение связанных GitHub-репозиториев.
-
 ## Начать работу
-- ../AGENT_START_HERE_RU.md - короткая точка входа для нового чата/агента.
 - ../AGENTS.md - правила работы, ограничения Git и критерии доказательств.
 - ../.state/PROJECT_STATUS.md - актуальный статус ветки и проверок.
 - KNOWN_LIMITATIONS.md - известные ограничения и блокеры.

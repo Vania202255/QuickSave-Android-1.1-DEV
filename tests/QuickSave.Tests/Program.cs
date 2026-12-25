@@ -23,6 +23,41 @@ internal static class Program
     private static int passed;
     private static string baseDir = string.Empty;
 
+    private sealed class FtmFarmDataStub
+    {
+        public FtmPackStub? Pack { get; set; }
+    }
+
+    private sealed class FtmPackStub
+    {
+        public FtmManifestStub? Manifest { get; set; }
+    }
+
+    private sealed class FtmManifestStub
+    {
+        public string UniqueID { get; set; } = string.Empty;
+    }
+
+    private sealed class FtmRuntimeOwnerSourceStub : IFtmRuntimeOwnerSource
+    {
+        private readonly IEnumerable? farmDataList;
+
+        public FtmRuntimeOwnerSourceStub(IEnumerable? farmDataList)
+        {
+            this.farmDataList = farmDataList;
+        }
+
+        public IEnumerable? GetFarmDataList() => this.farmDataList;
+    }
+
+    private sealed class FtmRuntimeOwnerSourceFailureStub : IFtmRuntimeOwnerSource
+    {
+        public IEnumerable? GetFarmDataList()
+        {
+            throw new InvalidOperationException("Injected FarmDataList access failure.");
+        }
+    }
+
     private static int Main()
     {
         // Every test run gets a private unique temp root. Never delete a fixed/shared directory.
@@ -129,6 +164,9 @@ internal static class Program
         Run("load selection prefers active, falls back to previous", TestLoadSelection);
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
+        Run("FTM runtime owner resolver maps only active FarmData entries", TestFtmRuntimeOwnerResolverActiveOwners);
+        Run("FTM runtime owner resolver fails closed on unknown or malformed owners", TestFtmRuntimeOwnerResolverFailClosed);
+        Run("FTM runtime owner resolver deduplicates repeated FarmData owners", TestFtmRuntimeOwnerResolverDeduplicates);
         Run("FTM capture distinguishes fresh active sidecars from stale inactive owner files", TestFtmFreshSidecarCapture);
         Run("FTM capture rejects empty and malformed freshly written sidecars", TestFtmFreshSidecarRejectsInvalidJson);
         Run("Mods root resolution finds outer FTM root for nested Mods/Mods/QuickSave", TestModsRootResolutionNestedQuickSave);
@@ -1240,6 +1278,128 @@ internal static class Program
         AssertEqual("Packs/MyPack", set.Entries[1].Owner, "entry 1 owner");
         Assert(set.Entries[0].Sha256.Length == 64, "sha recorded");
         AssertEqual(0, FtmSidecarStore.FindFtmOwners(Path.Combine(dir, "does-not-exist"), false).Count, "missing root");
+    }
+
+    private static void TestFtmRuntimeOwnerResolverActiveOwners()
+    {
+        string dir = NewDir("ftm-runtime-active-owners");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+
+        string inactive = Path.Combine(mods, "Packs", "InactivePack");
+        Directory.CreateDirectory(inactive);
+        File.WriteAllText(Path.Combine(inactive, "manifest.json"),
+            "{\"Name\":\"Inactive pack\",\"UniqueID\":\"tester.Inactive\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"},}");
+
+        List<string> discovered = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(3, discovered.Count, "FTM core and both installed packs are discovered");
+
+        var runtime = new FtmRuntimeOwnerSourceStub(new[]
+        {
+            new FtmFarmDataStub { Pack = null },
+            new FtmFarmDataStub
+            {
+                Pack = new FtmPackStub
+                {
+                    Manifest = new FtmManifestStub { UniqueID = "TESTER.MYPACK" }
+                }
+            }
+        });
+        FtmRuntimeOwnerResolution resolution = FtmRuntimeOwnerResolver.Resolve(mods, discovered, runtime, false);
+        Assert(resolution.IsResolved, "runtime owner mapping resolves: " + resolution.Error);
+        AssertEqual(2, resolution.ActiveOwnerPaths.Count, "only two active FarmData owners are returned");
+        AssertEqual("FarmTypeManager", resolution.ActiveOwnerPaths[0], "local FTM FarmData maps to FTM manifest");
+        AssertEqual("Packs/MyPack", resolution.ActiveOwnerPaths[1], "active content pack maps by manifest UniqueID");
+        Assert(!resolution.ActiveOwnerPaths.Contains("Packs/InactivePack"), "installed but inactive pack is excluded");
+
+        FtmStateAssessment assessment = FtmStateVerifier.Assess(
+            enabled: true,
+            modsRootAvailable: true,
+            savedOwnerPaths: resolution.ActiveOwnerPaths,
+            savedOwnerCount: 2,
+            expectedSidecarCount: 2,
+            currentOwnerPaths: discovered,
+            restoredSidecarCount: 2,
+            skippedSidecarCount: 0,
+            ftmRuntimeLoaded: true,
+            currentActiveOwnerPaths: resolution.ActiveOwnerPaths,
+            activeOwnersResolved: resolution.IsResolved,
+            compareOwnerPaths: true);
+        Assert(assessment.IsComplete, "runtime-active owner set can verify complete sidecar coverage: " + assessment.Reason);
+    }
+
+    private static void TestFtmRuntimeOwnerResolverFailClosed()
+    {
+        string dir = NewDir("ftm-runtime-owner-fail-closed");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> discovered = FtmSidecarStore.FindFtmOwners(mods, false);
+
+        var unknownOwner = new FtmRuntimeOwnerSourceStub(new[]
+        {
+            new FtmFarmDataStub
+            {
+                Pack = new FtmPackStub
+                {
+                    Manifest = new FtmManifestStub { UniqueID = "tester.NotInstalled" }
+                }
+            }
+        });
+        FtmRuntimeOwnerResolution missing = FtmRuntimeOwnerResolver.Resolve(mods, discovered, unknownOwner, false);
+        Assert(!missing.IsResolved, "active owner without an installed manifest is unresolved");
+        AssertEqual(0, missing.ActiveOwnerPaths.Count, "unresolved owner paths are cleared");
+        Assert(missing.Error.Contains("tester.NotInstalled", StringComparison.Ordinal), "missing UniqueID is diagnosed");
+
+        var malformed = new FtmRuntimeOwnerSourceStub(new object?[] { null });
+        FtmRuntimeOwnerResolution nullEntry = FtmRuntimeOwnerResolver.Resolve(mods, discovered, malformed, false);
+        Assert(!nullEntry.IsResolved, "null FarmData entry is unresolved");
+        Assert(nullEntry.Error.Contains("null entry", StringComparison.Ordinal), "null FarmData failure is diagnosed");
+
+        FtmRuntimeOwnerResolution sourceFailure = FtmRuntimeOwnerResolver.Resolve(
+            mods, discovered, new FtmRuntimeOwnerSourceFailureStub(), false);
+        Assert(!sourceFailure.IsResolved, "runtime source exceptions are unresolved");
+        Assert(sourceFailure.Error.Contains("Injected FarmDataList access failure", StringComparison.Ordinal),
+            "runtime source failure is retained");
+
+        FtmRuntimeOwnerResolution missingRoot = FtmRuntimeOwnerResolver.Resolve(
+            Path.Combine(dir, "missing"), discovered, new FtmRuntimeOwnerSourceStub(Array.Empty<FtmFarmDataStub>()), false);
+        Assert(!missingRoot.IsResolved, "missing Mods root is unresolved");
+    }
+
+    private static void TestFtmRuntimeOwnerResolverDeduplicates()
+    {
+        string dir = NewDir("ftm-runtime-owner-deduplicate");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+        List<string> discovered = FtmSidecarStore.FindFtmOwners(mods, false);
+        var runtime = new FtmRuntimeOwnerSourceStub(new[]
+        {
+            new FtmFarmDataStub { Pack = null },
+            new FtmFarmDataStub { Pack = null },
+            new FtmFarmDataStub
+            {
+                Pack = new FtmPackStub
+                {
+                    Manifest = new FtmManifestStub { UniqueID = "tester.MyPack" }
+                }
+            },
+            new FtmFarmDataStub
+            {
+                Pack = new FtmPackStub
+                {
+                    Manifest = new FtmManifestStub { UniqueID = "tester.MyPack" }
+                }
+            }
+        });
+
+        FtmRuntimeOwnerResolution resolution = FtmRuntimeOwnerResolver.Resolve(mods, discovered, runtime, false);
+        Assert(resolution.IsResolved, "duplicate FarmData entries don't break resolution: " + resolution.Error);
+        AssertEqual(2, resolution.ActiveOwnerPaths.Count, "owner paths are unique");
+        AssertEqual("FarmTypeManager", resolution.ActiveOwnerPaths[0], "local owner remains first");
+        AssertEqual("Packs/MyPack", resolution.ActiveOwnerPaths[1], "content pack remains once");
     }
 
     private static void TestFtmFreshSidecarCapture()

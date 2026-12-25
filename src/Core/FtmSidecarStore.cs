@@ -156,20 +156,11 @@ internal static class FtmSidecarStore
         }
     }
 
-    // SMAPI content-pack manifests may contain trailing commas. Keep the same
-    // manifest parsing contract for discovery and runtime owner resolution.
-    internal static JsonDocument ReadManifest(string manifestPath)
-    {
-        return JsonDocument.Parse(
-            File.ReadAllText(manifestPath, Encoding.UTF8),
-            new JsonDocumentOptions { AllowTrailingCommas = true });
-    }
-
     private static string? ClassifyModDirectory(string modsRoot, string directory, string manifestPath, bool diagnostics)
     {
         try
         {
-            using JsonDocument manifest = ReadManifest(manifestPath);
+            using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath, Encoding.UTF8));
             JsonElement root = manifest.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
