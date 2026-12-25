@@ -436,6 +436,16 @@ internal static class DynamicLocationSnapshot
                 foreach (DungeonXTileRestoreAdapter.PreparedRestore preparedMap in preparedMaps)
                     DungeonXTileRestoreAdapter.Apply(preparedMap);
 
+                // Remove missing terrain features before restoring retained feature payloads.
+                // Flooring/HoeDirt removal callbacks update neighboring draw masks; applying
+                // saved payloads afterwards re-establishes the exact snapshot state.
+                foreach (DungeonTerrainFeaturesCollectionRestoreAdapter.PreparedRestore terrainFeatureCollection in preparedTerrainFeatureCollections)
+                {
+                    DungeonTerrainFeaturesCollectionRestoreAdapter.Apply(terrainFeatureCollection);
+                    if (!DungeonTerrainFeaturesCollectionRestoreAdapter.Verify(terrainFeatureCollection))
+                        throw new InvalidOperationException("Dungeon TerrainFeature collection membership verification failed.");
+                }
+
                 foreach (var entry in entityRollback)
                 {
                     entry.Operation.Adapter.Apply(entry.Operation.Target, entry.Operation.Saved);
@@ -481,13 +491,6 @@ internal static class DynamicLocationSnapshot
                         throw new InvalidOperationException("Dungeon Object collection membership verification failed.");
                 }
 
-                foreach (DungeonTerrainFeaturesCollectionRestoreAdapter.PreparedRestore terrainFeatureCollection in preparedTerrainFeatureCollections)
-                {
-                    DungeonTerrainFeaturesCollectionRestoreAdapter.Apply(terrainFeatureCollection);
-                    if (!DungeonTerrainFeaturesCollectionRestoreAdapter.Verify(terrainFeatureCollection))
-                        throw new InvalidOperationException("Dungeon TerrainFeature collection membership verification failed.");
-                }
-
                 // Re-capture the complete DTO while rollback is still available. This validates
                 // the final map, scalar, RNG and entity state together, not just adapter-local writes.
                 DungeonStateDocument actualDocument = DungeonStateCapture.Capture(
@@ -510,13 +513,8 @@ internal static class DynamicLocationSnapshot
             catch (Exception applyError)
             {
                 var rollbackErrors = new List<Exception>();
-                // Reverse the mutation order: TerrainFeature and object collections, Warp collection,
-                // volcano grids, mine counters/pointers, mine RNG, entity payloads, then map cells.
-                for (int i = preparedTerrainFeatureCollections.Count - 1; i >= 0; i--)
-                {
-                    try { DungeonTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(preparedTerrainFeatureCollections[i]); }
-                    catch (Exception terrainFeatureRollbackError) { rollbackErrors.Add(terrainFeatureRollbackError); }
-                }
+                // Reverse the mutation order: object collections, Warp collection, volcano grids,
+                // mine counters/pointers, mine RNG, entity payloads, TerrainFeatures, then map cells.
                 for (int i = preparedObjectCollections.Count - 1; i >= 0; i--)
                 {
                     try { DungeonObjectsCollectionRestoreAdapter.RestoreRollback(preparedObjectCollections[i]); }
@@ -550,6 +548,11 @@ internal static class DynamicLocationSnapshot
                             entityRollback[i].Operation.Target, entityRollback[i].Snapshot);
                     }
                     catch (Exception entityRollbackError) { rollbackErrors.Add(entityRollbackError); }
+                }
+                for (int i = preparedTerrainFeatureCollections.Count - 1; i >= 0; i--)
+                {
+                    try { DungeonTerrainFeaturesCollectionRestoreAdapter.RestoreRollback(preparedTerrainFeatureCollections[i]); }
+                    catch (Exception terrainFeatureRollbackError) { rollbackErrors.Add(terrainFeatureRollbackError); }
                 }
                 for (int i = rollback.Length - 1; i >= 0; i--)
                 {
