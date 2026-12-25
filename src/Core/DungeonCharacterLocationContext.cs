@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Linq;
+using StardewValley;
 
 namespace QuickSave.Core;
 
@@ -11,6 +13,54 @@ namespace QuickSave.Core;
 /// </summary>
 internal static class DungeonCharacterLocationContext
 {
+    /// <summary>
+    /// Factory-created characters are present in GameLocation.characters before their first
+    /// update tick. Bind their NetLocationRef to the owning floor before capturing or validating
+    /// monster NetFields; reject cross-floor references and roll back partial binding failures.
+    /// </summary>
+    public static void BindFactoryCharacters(GameLocation location)
+    {
+        if (location == null) throw new ArgumentNullException(nameof(location));
+        NPC[] characters = location.characters.ToArray();
+        GameLocation?[] previous = characters.Select(character => character.currentLocation).ToArray();
+
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (previous[i] != null && !ReferenceEquals(previous[i], location))
+                throw new NotSupportedException("Factory character is already bound to a different location: "
+                    + location.NameOrUniqueName);
+        }
+
+        try
+        {
+            for (int i = 0; i < characters.Length; i++)
+            {
+                if (previous[i] == null)
+                    characters[i].currentLocation = location;
+                if (!ReferenceEquals(characters[i].currentLocation, location))
+                    throw new InvalidOperationException("Factory character location binding did not persist: "
+                        + location.NameOrUniqueName);
+            }
+        }
+        catch (Exception bindError)
+        {
+            var rollbackErrors = new System.Collections.Generic.List<Exception>();
+            for (int i = characters.Length - 1; i >= 0; i--)
+            {
+                try
+                {
+                    if (!ReferenceEquals(characters[i].currentLocation, previous[i]))
+                        characters[i].currentLocation = previous[i];
+                }
+                catch (Exception rollbackError) { rollbackErrors.Add(rollbackError); }
+            }
+            if (rollbackErrors.Count > 0)
+                throw new AggregateException("Factory character binding failed and rollback was incomplete.",
+                    new[] { bindError }.Concat(rollbackErrors));
+            throw;
+        }
+    }
+
     public static void ValidateCurrentLocation(string? currentLocationName, string expectedFloorName)
     {
         if (string.IsNullOrWhiteSpace(expectedFloorName))
