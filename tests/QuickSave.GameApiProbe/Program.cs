@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Collections;
 using xTile.Dimensions;
 using xTile.Layers;
@@ -204,6 +205,7 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
+ProbeDebrisCaptureFailsClosed(quickSave);
 ProbeDebrisAndChunkShape();
 ProbeDebrisChunkNetFieldsGraph();
 ProbeVanillaFurniturePassThrough(quickSave);
@@ -383,6 +385,28 @@ static void ProbeLargeTerrainRuntimeShape()
     RequirePlainField(resourceClumpType, "texture");
     RequireNetField(giantCropType, "netId");
     Console.WriteLine("PASS: Stardew 1.6.15.3 FruitTree/GiantCrop audit confirms non-NetField state and GiantCrop inheritance");
+}
+
+static void ProbeDebrisCaptureFailsClosed(Assembly quickSave)
+{
+    Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
+    object debris = RuntimeHelpers.GetUninitializedObject(debrisType);
+    Type captureType = quickSave.GetType("QuickSave.Core.DungeonStateCapture", throwOnError: true)!;
+    MethodInfo guard = captureType.GetMethod("EnsureEntityCaptureSupported",
+        BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(captureType.FullName, "EnsureEntityCaptureSupported");
+    bool rejected = false;
+    try
+    {
+        guard.Invoke(null, new[] { debris });
+    }
+    catch (TargetInvocationException ex) when (ex.InnerException is NotSupportedException unsupported
+        && unsupported.Message.Contains("Debris/Chunk", StringComparison.Ordinal))
+    {
+        rejected = true;
+    }
+    Require(rejected, "Debris capture did not fail closed with an explicit incomplete-state reason.");
+    Console.WriteLine("PASS: Debris capture is rejected before emitting an incomplete CLR/NetFields payload");
 }
 
 static void ProbeDebrisAndChunkShape()
