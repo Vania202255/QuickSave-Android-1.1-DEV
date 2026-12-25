@@ -225,39 +225,36 @@ if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullNam
 
 static void ProbeNpcRuntimeShape()
 {
-    Assembly gameAssembly = typeof(Game1).Assembly;
-    Type characterType = gameAssembly.GetType("StardewValley.Character", throwOnError: true)!;
-    Type monsterType = gameAssembly.GetType("StardewValley.Monsters.Monster", throwOnError: true)!;
-    Type farmerType = gameAssembly.GetType("StardewValley.Farmer", throwOnError: true)!;
-    Type[] gameTypes;
-    try
+    Type characterType = typeof(Game1).Assembly.GetType("StardewValley.Character", throwOnError: true)!;
+    Type npcType = typeof(Game1).Assembly.GetType("StardewValley.NPC", throwOnError: true)!;
+    Type farmAnimalType = typeof(Game1).Assembly.GetType("StardewValley.FarmAnimal", throwOnError: true)!;
+    Type monsterType = typeof(Game1).Assembly.GetType("StardewValley.Monsters.Monster", throwOnError: true)!;
+    Require(typeof(Character).IsAssignableFrom(npcType), "NPC must derive from Character.");
+    Require(!monsterType.IsAssignableFrom(npcType), "NPC audit unexpectedly selected Monster.");
+
+    static void RequirePlainField(Type type, string name)
     {
-        gameTypes = gameAssembly.GetTypes();
+        FieldInfo? field = null;
+        for (Type? current = type; current != null && field == null; current = current.BaseType)
+            field = current.GetField(name, BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        Require(field != null, type.FullName + " is missing audited field " + name + ".");
+        Require(field!.FieldType.FullName != null
+            && !field.FieldType.FullName.StartsWith("Netcode.", StringComparison.Ordinal),
+            type.FullName + "." + name + " unexpectedly resolves to a NetField.");
     }
-    catch (ReflectionTypeLoadException ex)
-    {
-        gameTypes = ex.Types.OfType<Type>().ToArray();
-        Console.WriteLine("NPC AUDIT PARTIAL TYPE LOAD: " + ex.LoaderExceptions.Length
-            + " runtime types require unavailable platform assemblies.");
-    }
-    foreach (Type type in gameTypes
-        .Where(type => characterType.IsAssignableFrom(type)
-            && !monsterType.IsAssignableFrom(type)
-            && !farmerType.IsAssignableFrom(type))
-        .OrderBy(type => type.FullName, StringComparer.Ordinal))
-    {
-        Console.WriteLine("NPC AUDIT TYPE: " + type.FullName);
-        for (Type? current = type; current != null && current != typeof(object); current = current.BaseType)
-        {
-            foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
-                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
-            {
-                string? fieldType = field.FieldType.FullName;
-                if (fieldType == null || !fieldType.StartsWith("Netcode.", StringComparison.Ordinal))
-                    Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
-            }
-        }
-    }
+
+    foreach (string name in new[]
+        { "controller", "currentLocationRef", "cachedTile", "whoToFace", "xVelocity", "yVelocity" })
+        RequirePlainField(characterType, name);
+    foreach (string name in new[]
+        { "schedule", "TemporaryDialogue", "temporaryController", "directionsToNewLocation",
+          "textAboveHeadTimer", "currentScheduleDelay" })
+        RequirePlainField(npcType, name);
+    foreach (string name in new[]
+        { "_followTarget", "foundGrass", "netHomeInterior", "pauseTimer", "hopOffset", "nextRipple" })
+        RequirePlainField(farmAnimalType, name);
+    Console.WriteLine("PASS: Stardew 1.6.15.3 NPC/Character/FarmAnimal state includes non-NetField references and runtime fields");
 }
 
 static void ProbeDebrisAndChunkShape()
