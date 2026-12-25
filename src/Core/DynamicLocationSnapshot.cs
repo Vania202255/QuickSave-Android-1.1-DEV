@@ -128,6 +128,16 @@ internal static class DynamicLocationSnapshot
                 && !string.IsNullOrWhiteSpace(entity.NetworkStateSha256);
         }
 
+        string debrisTypeId = typeof(StardewValley.Debris).AssemblyQualifiedName
+            ?? throw new InvalidOperationException("Vanilla Debris has no assembly-qualified identity.");
+        DungeonEntityDto[] debrisEntities = document.Floors
+            .SelectMany(floor => floor.Collections)
+            .Where(entity => string.Equals(entity.Collection, "debris", StringComparison.Ordinal)
+                && string.Equals(entity.TypeId, debrisTypeId, StringComparison.Ordinal))
+            .ToArray();
+        if (debrisEntities.Length > 0 && debrisEntities.All(HasCompleteNetworkState))
+            adapters.Add(new DungeonDebrisRestoreAdapter());
+
         string chestTypeId = typeof(StardewValley.Objects.Chest).AssemblyQualifiedName
             ?? throw new InvalidOperationException("Vanilla Chest has no assembly-qualified identity.");
         DungeonEntityDto[] chestEntities = document.Floors
