@@ -128,6 +128,8 @@ internal static class Program
         Run("load selection prefers active, falls back to previous", TestLoadSelection);
         Run("load selection reports nosave and corrupt", TestLoadSelectionFailure);
         Run("FTM discovery finds mod and content pack only", TestFtmDiscovery);
+        Run("FTM capture distinguishes fresh active sidecars from stale inactive owner files", TestFtmFreshSidecarCapture);
+        Run("FTM capture rejects empty and malformed freshly written sidecars", TestFtmFreshSidecarRejectsInvalidJson);
         Run("Mods root resolution finds outer FTM root for nested Mods/Mods/QuickSave", TestModsRootResolutionNestedQuickSave);
         Run("FTM discovery captures the FTM mod and two content-pack owners", TestFtmThreeOwnerDiscovery);
         Run("FTM restore quarantines stale sidecars for newly installed owners", TestFtmNewOwnerSidecarQuarantined);
@@ -1210,6 +1212,67 @@ internal static class Program
         AssertEqual("Packs/MyPack", set.Entries[1].Owner, "entry 1 owner");
         Assert(set.Entries[0].Sha256.Length == 64, "sha recorded");
         AssertEqual(0, FtmSidecarStore.FindFtmOwners(Path.Combine(dir, "does-not-exist"), false).Count, "missing root");
+    }
+
+    private static void TestFtmFreshSidecarCapture()
+    {
+        string dir = NewDir("ftm-fresh-sidecar");
+        string mods = Path.Combine(dir, "Mods");
+        Directory.CreateDirectory(mods);
+        MakeFtmTree(mods, Slot);
+
+        string ftmFile = Path.Combine(mods, "FarmTypeManager", "data", Slot + FtmSidecarStore.Suffix);
+        string packFile = Path.Combine(mods, "Packs", "MyPack", "data", Slot + FtmSidecarStore.Suffix);
+        string newOwnerDir = Path.Combine(mods, "NewActivePack");
+        Directory.CreateDirectory(Path.Combine(newOwnerDir, "data"));
+        File.WriteAllText(Path.Combine(newOwnerDir, "manifest.json"),
+            "{\"Name\":\"New active pack\",\"UniqueID\":\"tester.NewActive\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+
+        DateTime oldWrite = DateTime.UtcNow.AddMinutes(-10);
+        File.SetLastWriteTimeUtc(ftmFile, oldWrite);
+        File.SetLastWriteTimeUtc(packFile, oldWrite);
+        List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(3, owners.Count, "FTM core and both content pack owners discovered");
+
+        string expectedName = Slot + FtmSidecarStore.Suffix;
+        FtmSidecarBaseline baseline = FtmSidecarStore.CaptureBaseline(mods, owners, expectedName, false);
+
+        // FTM uses File.WriteAllText even when serialized JSON is identical; the write time
+        // must change, while an inactive pack's stale sidecar remains untouched.
+        File.WriteAllText(ftmFile, "{\"ftm\":\"saved\"}");
+        File.SetLastWriteTimeUtc(ftmFile, oldWrite.AddMinutes(1));
+        File.WriteAllText(Path.Combine(newOwnerDir, "data", expectedName), "{\"newOwner\":\"saved\"}");
+
+        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, expectedName, baseline, false);
+        AssertEqual(2, captured.Entries.Count, "only freshly written active-owner sidecars are captured");
+        Assert(captured.Entries.Any(entry => entry.Owner == "FarmTypeManager"), "rewritten FTM core sidecar is captured");
+        Assert(captured.Entries.Any(entry => entry.Owner == "NewActivePack"), "newly created active sidecar is captured");
+        Assert(captured.UnchangedOwners.Contains("Packs/MyPack"), "unchanged stale sidecar is classified as inactive/unwritten");
+        AssertEqual(0, captured.MissingOwners.Count, "no owner sidecar is missing after the event");
+    }
+
+    private static void TestFtmFreshSidecarRejectsInvalidJson()
+    {
+        foreach (string invalidPayload in new[] { string.Empty, "{not-json" })
+        {
+            string dir = NewDir("ftm-invalid-fresh-sidecar");
+            string mods = Path.Combine(dir, "Mods");
+            Directory.CreateDirectory(mods);
+            MakeFtmTree(mods, Slot);
+
+            List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+            string expectedName = Slot + FtmSidecarStore.Suffix;
+            string ftmFile = Path.Combine(mods, "FarmTypeManager", "data", expectedName);
+            DateTime oldWrite = DateTime.UtcNow.AddMinutes(-10);
+            File.SetLastWriteTimeUtc(ftmFile, oldWrite);
+            FtmSidecarBaseline baseline = FtmSidecarStore.CaptureBaseline(mods, owners, expectedName, false);
+
+            File.WriteAllText(ftmFile, invalidPayload);
+            File.SetLastWriteTimeUtc(ftmFile, oldWrite.AddMinutes(1));
+            AssertThrows<InvalidDataException>(
+                () => FtmSidecarStore.CaptureLive(mods, owners, expectedName, baseline, false),
+                "empty or malformed FTM JSON must not be captured as a valid active sidecar");
+        }
     }
 
     private static void TestFtmThreeOwnerDiscovery()
