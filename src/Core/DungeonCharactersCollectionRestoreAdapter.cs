@@ -106,6 +106,8 @@ internal static class DungeonCharactersCollectionRestoreAdapter
                 throw new NotSupportedException("Vanilla monster NetFields snapshot is unavailable: " + entry.Identity);
 
             _ = registry.GetRequired(state);
+            if (!ReferenceEquals(monster.currentLocation, location))
+                throw new InvalidOperationException("Factory monster is not bound to its owning floor: " + entry.Identity);
             if (!seenReferences.Add(monster))
                 throw new InvalidOperationException("The same monster reference appears more than once: " + entry.Identity);
 
