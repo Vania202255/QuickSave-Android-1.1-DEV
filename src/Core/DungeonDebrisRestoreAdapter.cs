@@ -31,6 +31,8 @@ internal sealed class DungeonDebrisRestoreAdapter : IDungeonEntityRestoreAdapter
         if (existing is not Debris debris || debris.GetType() != typeof(Debris))
             throw new NotSupportedException("Debris restore requires the exact vanilla Debris runtime type.");
 
+        if (!DungeonEntityStableIdentity.TryParseDebris(saved.Key, out _, out _))
+            throw new InvalidDataException("Matched Debris identity does not contain a canonical order and NetCollection GUID.");
         DungeonDebrisNetFieldsCodec.ValidateFor(debris, saved);
         if (!Matches(debris, saved))
             throw new NotSupportedException(
