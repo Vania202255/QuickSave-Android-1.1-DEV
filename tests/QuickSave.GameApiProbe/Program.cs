@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Collections;
 using xTile.Dimensions;
@@ -102,6 +103,166 @@ static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
     bool wrongFieldAllowed = (bool)verifier.Invoke(null, new object[] { netFields, callback, character })!;
     Require(!wrongFieldAllowed, "QuickSave accepted the Character callback on a non-sprite NetFields node.");
     Console.WriteLine("PASS: exact 1.6.15.3 Character sprite callback IL and runtime delegate target are structurally validated");
+}
+
+static void PrintMethodReferences(MethodBase method)
+{
+    var opcodeMap = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(field => field.FieldType == typeof(OpCode))
+        .Select(field => (OpCode)field.GetValue(null)!)
+        .ToDictionary(opcode => opcode.Value);
+    var calls = new SortedSet<string>(StringComparer.Ordinal);
+    var fields = new SortedSet<string>(StringComparer.Ordinal);
+    byte[] il = method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
+    int offset = 0;
+    Type[]? typeArguments = method.DeclaringType?.GetGenericArguments();
+    Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+
+    while (offset < il.Length)
+    {
+        short value = il[offset++];
+        if (value == 0xFE)
+        {
+            if (offset >= il.Length) break;
+            value = (short)(0xFE00 | il[offset++]);
+        }
+        if (!opcodeMap.TryGetValue(value, out OpCode opcode))
+            break;
+
+        int token = 0;
+        int operandStart = offset;
+        switch (opcode.OperandType)
+        {
+            case OperandType.InlineMethod:
+            case OperandType.InlineField:
+            case OperandType.InlineType:
+            case OperandType.InlineTok:
+            case OperandType.InlineString:
+            case OperandType.InlineSig:
+            case OperandType.InlineI:
+            case OperandType.InlineBrTarget:
+                if (offset + 4 > il.Length) { offset = il.Length; continue; }
+                token = BitConverter.ToInt32(il, offset);
+                offset += 4;
+                break;
+            case OperandType.ShortInlineBrTarget:
+            case OperandType.ShortInlineI:
+            case OperandType.ShortInlineVar:
+                offset += 1;
+                break;
+            case OperandType.InlineVar:
+                offset += 2;
+                break;
+            case OperandType.InlineI8:
+            case OperandType.InlineR:
+                offset += 8;
+                break;
+            case OperandType.ShortInlineR:
+                offset += 4;
+                break;
+            case OperandType.InlineSwitch:
+                if (offset + 4 > il.Length) { offset = il.Length; continue; }
+                int count = BitConverter.ToInt32(il, offset);
+                offset += 4 + (count * 4);
+                break;
+        }
+        if (offset > il.Length) break;
+
+        if (token == 0) continue;
+        try
+        {
+            if (opcode.OperandType == OperandType.InlineMethod)
+            {
+                MethodBase? target = method.Module.ResolveMethod(token, typeArguments, methodArguments);
+                if (target != null)
+                    calls.Add((target.DeclaringType?.FullName ?? "<global>") + "." + target);
+            }
+            else if (opcode.OperandType == OperandType.InlineField)
+            {
+                FieldInfo? target = method.Module.ResolveField(token, typeArguments, methodArguments);
+                if (target != null)
+                    fields.Add((target.DeclaringType?.FullName ?? "<global>") + "." + target.Name
+                        + ":" + target.FieldType.FullName);
+            }
+            else if (opcode.OperandType == OperandType.InlineTok)
+            {
+                MemberInfo? target = method.Module.ResolveMember(token, typeArguments, methodArguments);
+                if (target is MethodBase targetMethod)
+                    calls.Add((targetMethod.DeclaringType?.FullName ?? "<global>") + "." + targetMethod);
+                else if (target is FieldInfo targetField)
+                    fields.Add((targetField.DeclaringType?.FullName ?? "<global>") + "." + targetField.Name
+                        + ":" + targetField.FieldType.FullName);
+            }
+        }
+        catch
+        {
+            // A generic token which cannot be resolved is still visible in the exact DLL metadata.
+            calls.Add(opcode.Name + " token=0x" + token.ToString("X8"));
+        }
+    }
+
+    Console.WriteLine("METHOD " + (method.DeclaringType?.FullName ?? "<global>") + "." + method);
+    Console.WriteLine("  CALLS: " + (calls.Count == 0 ? "<none>" : string.Join(" || ", calls)));
+    Console.WriteLine("  FIELDS: " + (fields.Count == 0 ? "<none>" : string.Join(" || ", fields)));
+}
+
+static void ProbeGeneratedFloorFactoryMethods()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Console.WriteLine("=== GENERATED FLOOR FACTORY ROUTER / LIFECYCLE REFERENCES ===");
+    foreach (MethodInfo method in typeof(Game1).GetMethods(flags)
+        .Where(method => method.Name.Contains("LocationFromName", StringComparison.OrdinalIgnoreCase)
+            || method.Name.Equals("flushLocationLookup", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(method => method.Name, StringComparer.Ordinal)
+        .ThenBy(method => method.GetParameters().Length))
+        PrintMethodReferences(method);
+
+    foreach (Type type in new[] { typeof(MineShaft), typeof(VolcanoDungeon) })
+    {
+        Console.WriteLine("FLOOR_TYPE " + type.FullName);
+        foreach (ConstructorInfo constructor in type.GetConstructors(flags).OrderBy(item => item.GetParameters().Length))
+            Console.WriteLine("  CTOR " + constructor);
+        string[] names = type == typeof(MineShaft)
+            ? new[] { "generateContents", "loadLevel", "chooseLevelType", "findLadder", "populateLevel" }
+            : new[] { "GenerateContents", "GenerateLevel" };
+        foreach (MethodInfo method in type.GetMethods(flags | BindingFlags.DeclaredOnly)
+            .Where(method => names.Contains(method.Name, StringComparer.Ordinal))
+            .OrderBy(method => method.Name, StringComparer.Ordinal))
+            PrintMethodReferences(method);
+    }
+    Console.WriteLine("PASS: exact target generated-floor factory method/call/field inventory completed");
+}
+
+static void ProbeMonsterConstructorInventory()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+    Type monsterBase = typeof(StardewValley.Monsters.Monster);
+    Console.WriteLine("=== VANILLA MONSTER CONSTRUCTOR INVENTORY ===");
+    IEnumerable<Type> types;
+    try
+    {
+        types = monsterBase.Assembly.GetTypes();
+    }
+    catch (ReflectionTypeLoadException ex)
+    {
+        types = ex.Types.OfType<Type>();
+    }
+    foreach (Type type in types.Where(type => type != monsterBase && monsterBase.IsAssignableFrom(type) && !type.IsAbstract)
+        .OrderBy(type => type.FullName, StringComparer.Ordinal))
+    {
+        string constructors = string.Join(" || ", type.GetConstructors(flags)
+            .OrderBy(ctor => ctor.GetParameters().Length)
+            .Select(ctor => (ctor.IsPublic ? "public " : ctor.IsFamily ? "protected " : "nonpublic ")
+                + type.Name + "(" + string.Join(", ", ctor.GetParameters()
+                    .Select(parameter => (parameter.ParameterType.FullName ?? parameter.ParameterType.Name)
+                        + " " + parameter.Name)) + ")"));
+        string fields = string.Join(", ", type.GetFields(flags)
+            .Where(field => new[] { "defaultPosition", "health", "whichVariant", "variant", "id", "guid", "spawnId" }
+                .Contains(field.Name, StringComparer.OrdinalIgnoreCase))
+            .Select(field => field.Name + ":" + field.FieldType.FullName));
+        Console.WriteLine("MONSTER " + type.FullName + " | CTORS=" + constructors + " | FIELDS=" + fields);
+    }
+    Console.WriteLine("PASS: exact target vanilla Monster subtype/constructor inventory completed");
 }
 
 static void ProbeFloorRandomContracts()
@@ -335,6 +496,8 @@ ProbeGeneratedFloorClassifier();
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
 ProbeFloorRandomContracts();
+ProbeGeneratedFloorFactoryMethods();
+ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisCaptureFailsClosed(quickSave);
