@@ -1,4 +1,5 @@
 name: QuickSave Android 1.5.1 DEV - build and tests
+# Explicit branch-local validation trigger for Diagnostics 2.0 integration.
 
 on:
   workflow_dispatch:
