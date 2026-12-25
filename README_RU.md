@@ -1,7 +1,7 @@
 # QuickSave Android - 1.5.1 DEV
 
 Активная ветка: feat/dungeon-entity-stable-identity
-Версия исходников: 1.5.1-dev.2
+Версия исходников: 1.5.1-dev.3
 Статус: активная разработка; текущая ветка не является готовым установочным выпуском.
 
 ## Сначала прочитать
@@ -19,7 +19,18 @@
 
 Скрипт проверяет девять reference DLL и их SHA-256, собирает мод, запускает автономные тесты и Game API probe. Нужен .NET 9 SDK и точные Android references Stardew Valley 1.6.15.3 Build 26177 / SMAPI Android 4.3.2.5.
 
-Основной GitHub Actions workflow: .github/workflows/quicksave-1.5.1-ci.yml. Он выполняет проверки, но не создаёт установочный ZIP.
+## Подключённые инструменты github-tools
+
+В `tools/github_tools/` vendored небольшой dependency-free набор из приватного репозитория `Vania202255/github-tools`:
+- `check_json.py` проверяет manifest и JSON локализаций перед сборкой.
+- `pack_mod.py` проверяет обязательные поля SMAPI manifest, исключает секреты/мусор, отклоняет symlinks, создаёт ZIP атомарно и проверяет CRC.
+- `tests/` проверяет структуру `Mods/QuickSave/` и исключение секретных файлов.
+
+GitHub Actions запускает эти проверки до сборки, а для TEST_ONLY artifact использует тот же ZIP builder вместо ручной команды zip. Код скопирован намеренно: публичный QuickSave workflow не должен получать секреты или доступ к приватному репозиторию инструментов. Источник и инструкции синхронизации указаны в `tools/github_tools/README.md`.
+
+Дополнительные Termux-скрипты (безопасный push с подтверждением, sparse download, поиск ID, проверка PNG, безопасное объединение JSON) остаются в отдельном репозитории `github-tools`; они не входят в runtime мода.
+
+Основной GitHub Actions workflow: `.github/workflows/quicksave-1.5.1-ci.yml`. Он выполняет проверки и создаёт только TEST_ONLY artifact, не GitHub Release.
 
 ## Ключевые инварианты
 
@@ -32,6 +43,6 @@
 
 ## Статус проверки
 
-CI run 51726868952 проверил commit 84012eb2ff27f18b729ef6dd5c084a0c845bfb09: build successful, 0 warnings, 0 errors, PASSED=115, FAILED=0. Game API probe completed successfully. Linux пропустил Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. После этого commit изменялись только README и документация, не исходники или тесты.
+Последний ранее подтверждённый source/test commit: `adc340ed933728f87334721d1dc0e9d2fb4f4b75`; CI run 51737964674: build successful, 0 warnings, 0 errors, PASSED=116, FAILED=0. Новые package-tool проверки и обновлённый workflow должны пройти отдельно на текущем commit. Linux пропускает Android-only private-storage, Debris/Chunk live graph и Chest restore проверки. Android runtime для текущей ветки не подтверждён.
 
-Подробный отчёт: reports/CI_20261225_0446_84012.md. Android runtime для текущей ветки не подтверждён. Не устанавливать и не публиковать текущий исходник как готовый мод.
+Подробный отчёт: reports/CI_20261225_0446_84012.md. Не устанавливать и не публиковать текущий исходник как готовый мод.
