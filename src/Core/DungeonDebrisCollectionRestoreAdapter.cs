@@ -200,6 +200,9 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         if (!prepared.HasChanges) return;
         if (prepared.Location.debris.Count != 0)
             throw new InvalidOperationException("Debris NetCollection changed after preflight.");
+        if (prepared.ElementsCountProperty == null || prepared.Elements == null
+            || (int)(prepared.ElementsCountProperty.GetValue(prepared.Elements) ?? -1) != 0)
+            throw new InvalidOperationException("Debris NetGuidDictionary changed after preflight.");
 
         for (int i = 0; i < prepared.Entries.Count; i++)
         {
