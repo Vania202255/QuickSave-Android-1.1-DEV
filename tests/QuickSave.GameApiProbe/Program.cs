@@ -452,8 +452,7 @@ static void ProbeDebrisChunkNetFieldsGraph()
 {
     Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
     Type chunkType = typeof(Game1).Assembly.GetType("StardewValley.Chunk", throwOnError: true)!;
-    Type serializableType = typeof(Game1).Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!
-        .Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!;
+    Type serializableType = typeof(Game1).Assembly.GetType("Netcode.INetSerializable", throwOnError: true)!;
 
     static void Audit(object root, string label, Type serializable)
     {
@@ -499,23 +498,16 @@ static void ProbeDebrisChunkNetFieldsGraph()
             var children = new List<object>();
             try
             {
-                childrenMethod.Invoke(node, new object[]
-                {
-                    Delegate.CreateDelegate(childrenMethod.GetParameters()[0].ParameterType,
-                    new Action<object>(child => { if (child != null) children.Add(child); }).Target!,
-                    new Action<object>(child => { if (child != null) children.Add(child); }).Method)
-                });
-            }
-            catch (ArgumentException)
-            {
-                var parameterType = childrenMethod.GetParameters().Single().ParameterType;
-                Type callbackType = parameterType.GetGenericArguments().Length == 0
-                    ? parameterType
-                    : typeof(Action<>).MakeGenericType(parameterType.GetGenericArguments()[0]);
-                Delegate visitor = Delegate.CreateDelegate(callbackType,
-                    typeof(ProbeHelpers).GetMethod(nameof(ProbeHelpers.AddChild),
-                        BindingFlags.Static | BindingFlags.Public)!.MakeGenericMethod(
-                            callbackType.GetGenericArguments()[0]), throwOnBindFailure: true);
+                Type callbackType = childrenMethod.GetParameters().Single().ParameterType;
+                Type childType = callbackType.GetGenericArguments().Single();
+                var parameter = System.Linq.Expressions.Expression.Parameter(childType, "child");
+                MethodInfo add = typeof(List<object>).GetMethod(nameof(List<object>.Add))!;
+                var body = System.Linq.Expressions.Expression.Call(
+                    System.Linq.Expressions.Expression.Constant(children),
+                    add,
+                    System.Linq.Expressions.Expression.Convert(parameter, typeof(object)));
+                Delegate visitor = System.Linq.Expressions.Expression.Lambda(
+                    callbackType, body, parameter).Compile();
                 childrenMethod.Invoke(node, new object[] { visitor });
             }
             catch (TargetInvocationException ex)
@@ -534,14 +526,6 @@ static void ProbeDebrisChunkNetFieldsGraph()
         }
         Console.WriteLine("NETGRAPH_SUMMARY " + label + " nodes=" + nodeCount
             + " callbacks=" + delegateCount);
-    }
-
-    static class ProbeHelpers
-    {
-        public static void AddChild<T>(T child, List<object> target)
-        {
-            if (child != null) target.Add(child!);
-        }
     }
 
     object debris = Activator.CreateInstance(debrisType)!;
