@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 
 namespace QuickSave.Core;
 
@@ -99,4 +98,5 @@ internal static class StorageResolver
                 throw new IOException("Could not remove the QuickSave-owned storage probe directory.", ex);
             }
         }
-    }}
+    }
+}
