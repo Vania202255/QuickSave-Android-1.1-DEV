@@ -1,0 +1,84 @@
+name: Inspect exact Stardew Android runtime types
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/dungeon-entity-stable-identity
+    paths:
+      - '.github/workflows/inspect-stardew-runtime.yml'
+      - 'tools/extract_android_runtime_assembly.py'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout only the required runtime package part and references
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/extract_android_runtime_assembly.py
+            /reference/android-runtime-package-parts/abc.smapi.gameloader.part_000
+            /lib/
+
+      - name: Install .NET 10 for the current ILSpy command-line tool
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Extract and verify exact Stardew Valley runtime assembly
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/runtime-inspection"
+          python3 tools/extract_android_runtime_assembly.py \
+            --output "$RUNNER_TEMP/runtime-inspection/StardewValley.dll"
+
+      - name: Install ILSpy command-line decompiler
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          dotnet tool install ilspycmd --tool-path "$RUNNER_TEMP/ilspy"
+          "$RUNNER_TEMP/ilspy/ilspycmd" --version
+
+      - name: Decompile Debris and Chunk source plus IL
+        shell: bash
+        run: |
+          set -euo pipefail
+          DLL="$RUNNER_TEMP/runtime-inspection/StardewValley.dll"
+          OUT="$RUNNER_TEMP/runtime-inspection"
+          ILSPY="$RUNNER_TEMP/ilspy/ilspycmd"
+
+          "$ILSPY" --referencepath lib --type StardewValley.Debris "$DLL" > "$OUT/Debris.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Debris "$DLL" > "$OUT/Debris.il"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.il"
+
+          {
+            echo "Target: Stardew Valley Android runtime assembly"
+            echo "Expected game version: 1.6.15.3 (Build 26177)"
+            echo "Assembly SHA-256:"
+            sha256sum "$DLL"
+            echo
+            echo "Decompiled type files:"
+            wc -l "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/Debris.il" "$OUT/Chunk.il"
+          } > "$OUT/INSPECTION.txt"
+          cat "$OUT/INSPECTION.txt"
+
+      - name: Upload decompiled type evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: stardew-runtime-debris-chunk-inspection
+          path: |
+            ${{ runner.temp }}/runtime-inspection/Debris.cs
+            ${{ runner.temp }}/runtime-inspection/Chunk.cs
+            ${{ runner.temp }}/runtime-inspection/Debris.il
+            ${{ runner.temp }}/runtime-inspection/Chunk.il
+            ${{ runner.temp }}/runtime-inspection/INSPECTION.txt
+          if-no-files-found: error
+          retention-days: 7
