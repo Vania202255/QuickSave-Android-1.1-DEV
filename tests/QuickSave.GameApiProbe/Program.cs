@@ -37,7 +37,7 @@ static void DumpCallbackIl(MethodInfo method)
             opcodes[opcode.Value] = opcode;
         }
     }
-    Console.WriteLine("Callback IL: " + method.DeclaringType?.FullName + "." + method.Name);
+    Console.WriteLine("Callback IL: " + method);
     int position = 0;
     while (position < il.Length)
     {
@@ -96,11 +96,8 @@ static void DumpCallbackIl(MethodInfo method)
                 operand = "switch[" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
                 break;
         }
-        if (opcode == OpCodes.Call || opcode == OpCodes.Callvirt || opcode == OpCodes.Newobj
-            || opcode == OpCodes.Ldstr || opcode == OpCodes.Ldfld || opcode == OpCodes.Stfld
-            || opcode == OpCodes.Ldsfld || opcode == OpCodes.Stsfld)
-            Console.WriteLine(instructionOffset.ToString("X4", System.Globalization.CultureInfo.InvariantCulture)
-                + " " + opcode.Name + " " + operand);
+        Console.WriteLine(instructionOffset.ToString("X4", System.Globalization.CultureInfo.InvariantCulture)
+            + " " + opcode.Name + (operand.Length == 0 ? string.Empty : " " + operand));
         position += operandSize;
     }
 }
