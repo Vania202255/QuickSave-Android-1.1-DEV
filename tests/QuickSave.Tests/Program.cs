@@ -2514,6 +2514,27 @@ internal static class Program
         Assert(character != DungeonEntityStableIdentity.CreateCharacter(
             "StardewValley.Monsters.GreenSlime, Stardew Valley", "Blue Slime", 128f, 192f),
             "different character names must produce different identities");
+
+        Guid debrisGuid = Guid.ParseExact("0123456789abcdef0123456789abcdef", "N");
+        string debrisKey = DungeonEntityStableIdentity.CreateDebris(3, debrisGuid);
+        AssertEqual("debris:0000000003:0123456789abcdef0123456789abcdef#0", debrisKey,
+            "Debris identity includes fixed-width collection order and exact NetCollection GUID");
+        Assert(DungeonEntityStableIdentity.TryParseDebris(debrisKey, out int debrisOrder, out Guid parsedGuid),
+            "Debris identity token must parse");
+        AssertEqual(3, debrisOrder, "Debris collection order survives identity parsing");
+        AssertEqual(debrisGuid, parsedGuid, "Debris NetCollection GUID survives identity parsing");
+        string tenthDebrisKey = DungeonEntityStableIdentity.CreateDebris(10, Guid.ParseExact(
+            "fedcba9876543210fedcba9876543210", "N"));
+        Assert(string.CompareOrdinal(debrisKey, tenthDebrisKey) < 0,
+            "lexicographic entity planner order must preserve numeric Debris collection order");
+        Assert(!DungeonEntityStableIdentity.TryParseDebris("debris:3:" + debrisGuid.ToString("N") + "#0",
+            out _, out _), "non-canonical Debris order widths must be rejected");
+        Assert(!DungeonEntityStableIdentity.TryParseDebris(debrisKey.Replace("#0", "#1", StringComparison.Ordinal),
+            out _, out _), "non-zero duplicate ordinals must be rejected for GUID-keyed Debris");
+        AssertThrows<ArgumentOutOfRangeException>(() => DungeonEntityStableIdentity.CreateDebris(-1, debrisGuid),
+            "negative Debris collection order must be rejected");
+        AssertThrows<ArgumentException>(() => DungeonEntityStableIdentity.CreateDebris(0, Guid.Empty),
+            "empty Debris collection GUID must be rejected");
     }
 
     private static void TestDungeonEntityInventory()
