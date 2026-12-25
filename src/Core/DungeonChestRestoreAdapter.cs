@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Xna.Framework;
@@ -84,7 +86,7 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         DungeonChestNetFieldsCodec.Restore(chest, state.Network);
         SetCurrentLidFrame(chest, state.CurrentLidFrame);
         ValidateSafeChestState(chest);
-        DungeonNetFieldsSnapshot verified = DungeonChestNetFieldsCodec.Capture(chest);
+        DungeonChestNetFieldsSnapshot verified = DungeonChestNetFieldsCodec.Capture(chest);
         if (!string.Equals(verified.Schema, state.Network.Schema, StringComparison.Ordinal)
             || !string.Equals(verified.Payload, state.Network.Payload, StringComparison.Ordinal)
             || !string.Equals(verified.Sha256, state.Network.Sha256, StringComparison.Ordinal)
@@ -124,7 +126,7 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
             throw new NotSupportedException("Only the exact vanilla Chest runtime type is supported.");
         if (chest.SpecialChestType != Chest.SpecialChestTypes.None
             || chest.playerChest.Value || chest.fridge.Value || chest.giftbox.Value
-            || chest.separateWalletItems.Count != 0 || chest.dropContents.Value
+            || chest.separateWalletItems.Any() || chest.dropContents.Value
             || chest.synchronized.Value)
             throw new NotSupportedException("Special, player-owned, synchronized, or wallet Chest variants are unsupported.");
         if (chest.GetMutex().IsLocked())
