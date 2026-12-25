@@ -314,9 +314,14 @@ internal static class DungeonChestNetFieldsCodec
             bool allowed = owner == typeof(Chest)
                 && callback.Method.Name.StartsWith("<initNetFields>", StringComparison.Ordinal);
             if (!allowed)
+            {
+                object? nodeName = node.GetType().GetProperty("Name",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node);
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
-                    + node.GetType().FullName + "." + fieldName + ": "
+                    + node.GetType().FullName + "[" + Convert.ToString(nodeName,
+                        System.Globalization.CultureInfo.InvariantCulture) + "]." + fieldName + ": "
                     + (owner?.FullName ?? "unknown") + "." + callback.Method.Name);
+            }
         }
     }
 }
