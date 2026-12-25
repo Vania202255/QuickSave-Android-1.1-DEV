@@ -34,8 +34,7 @@ namespace StardewValley
 {
     internal class NPC
     {
-        public int RemovedCallbacks { get; set; }
-        public virtual void Removed() => RemovedCallbacks++;
+        public virtual void Removed() { }
     }
 
     internal class Object { }
@@ -88,6 +87,7 @@ namespace StardewValley
         private readonly List<NPC> values = new();
         public NPC this[int index] { get => values[index]; set => values[index] = value; }
         public int Count => values.Count;
+        public int RemovalCallbacks { get; private set; }
         public bool IsReadOnly => false;
         public void Add(NPC item) => values.Add(item);
         public void Clear() => values.Clear();
@@ -108,6 +108,7 @@ namespace StardewValley
         {
             NPC item = values[index];
             values.RemoveAt(index);
+            RemovalCallbacks++;
             item.Removed();
         }
     }
