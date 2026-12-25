@@ -455,6 +455,16 @@ internal static class DungeonStateCapture
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.Bush);
                 bool isSemanticResourceClump = string.Equals(collectionName, "resourceClumps", StringComparison.Ordinal)
                     && target.GetType() == typeof(StardewValley.TerrainFeatures.ResourceClump);
+                bool isSemanticDebris = string.Equals(collectionName, "debris", StringComparison.Ordinal)
+                    && target.GetType() == typeof(StardewValley.Debris);
+                Guid debrisCollectionGuid = Guid.Empty;
+                if (isSemanticDebris)
+                {
+                    debrisCollectionGuid = location.debris.GuidOf((StardewValley.Debris)target);
+                    if (debrisCollectionGuid == Guid.Empty)
+                        throw new InvalidOperationException("Debris is missing its NetCollection GUID at "
+                            + locationName + "/" + currentIndex.ToString(CultureInfo.InvariantCulture));
+                }
                 bool isSemanticCharacter = !legacyCharacterIdentity
                     && string.Equals(collectionName, "characters", StringComparison.Ordinal)
                     && target is StardewValley.NPC
@@ -483,6 +493,13 @@ internal static class DungeonStateCapture
                         + ReadInt(target, "width").ToString(CultureInfo.InvariantCulture) + "x"
                         + ReadInt(target, "height").ToString(CultureInfo.InvariantCulture);
                 }
+                else if (isSemanticDebris)
+                {
+                    // NetCollection identity is GUID-based; prefix its original list order because
+                    // the membership planner sorts stable keys lexicographically.
+                    keyText = "debris:" + currentIndex.ToString("D10", CultureInfo.InvariantCulture)
+                        + ":" + debrisCollectionGuid.ToString("N");
+                }
                 else if (isSemanticCharacter)
                 {
                     // Character Position changes during gameplay; DefaultPosition plus exact
@@ -504,7 +521,8 @@ internal static class DungeonStateCapture
                 {
                     duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
-                    if ((isSemanticCharacter || isSemanticBush || isSemanticResourceClump) && duplicateOrdinal > 0)
+                    if ((isSemanticCharacter || isSemanticBush || isSemanticResourceClump || isSemanticDebris)
+                        && duplicateOrdinal > 0)
                         throw new InvalidOperationException("Ambiguous semantic entity identity at "
                             + locationName + ": " + keyText);
                 }
@@ -516,12 +534,14 @@ internal static class DungeonStateCapture
                             ? DungeonEntityStableIdentity.CreateResourceClump(tileX, tileY,
                                 ReadInt(target, "parentSheetIndex"), ReadInt(target, "width"),
                                 ReadInt(target, "height"), duplicateOrdinal)
-                            : isSemanticCharacter
-                                ? DungeonEntityStableIdentity.CreateCharacter(target.GetType().AssemblyQualifiedName!,
-                                    ReadString(target, "Name") ?? ReadString(target, "name")!,
-                                    ReadFloat(ReadMember(target, "DefaultPosition"), "X"),
-                                    ReadFloat(ReadMember(target, "DefaultPosition"), "Y"))
-                                : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
+                            : isSemanticDebris
+                                ? DungeonEntityStableIdentity.CreateDebris(currentIndex, debrisCollectionGuid)
+                                : isSemanticCharacter
+                                    ? DungeonEntityStableIdentity.CreateCharacter(target.GetType().AssemblyQualifiedName!,
+                                        ReadString(target, "Name") ?? ReadString(target, "name")!,
+                                        ReadFloat(ReadMember(target, "DefaultPosition"), "X"),
+                                        ReadFloat(ReadMember(target, "DefaultPosition"), "Y"))
+                                    : DungeonEntityStableIdentity.Create(keyText, currentIndex, duplicateOrdinal);
 
                 var state = new DungeonEntityDto
                 {
