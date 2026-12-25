@@ -41,6 +41,7 @@ internal static class Program
         Run("dungeon restore verification compares complete floor hashes", TestDungeonFloorRestoreVerification);
         Run("dungeon restore transaction rolls back all changed floors", TestDungeonRestoreTransactionCore);
         Run("global dungeon rollback journal reverses touched steps and continues after failures", TestDungeonRollbackJournal);
+        Run("global dungeon rollback journal restores a partially applied failing step", TestDungeonRollbackJournalPartialApplyFailure);
         Run("dungeon restore transaction rejects null rollback snapshots before mutation", TestDungeonRestoreTransactionRejectsNullSnapshot);
         Run("dungeon restore transaction freezes mutable step lists", TestDungeonRestoreTransactionFreezesSteps);
         Run("dungeon entity stable identity ignores mutable payload", TestDungeonEntityStableIdentity);
@@ -2018,6 +2019,41 @@ internal static class Program
             "a rollback journal cannot be executed twice");
         AssertThrows<InvalidOperationException>(() => journal.Enlist("late", () => { }),
             "a rollback journal cannot accept new actions after execution");
+    }
+
+    private static void TestDungeonRollbackJournalPartialApplyFailure()
+    {
+        var world = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["map"] = "before-map",
+            ["entity"] = "before-entity",
+            ["untouched-collection"] = "before-collection"
+        };
+        var order = new List<string>();
+        var journal = new DungeonRollbackJournal();
+
+        try
+        {
+            // The integration contract is enlist-before-mutate, so even an Apply method
+            // which changes state and then throws has a rollback action already recorded.
+            journal.Enlist("map", () => { order.Add("map"); world["map"] = "before-map"; });
+            world["map"] = "after-map";
+            journal.Enlist("entity", () => { order.Add("entity"); world["entity"] = "before-entity"; });
+            world["entity"] = "partially-applied-entity";
+            throw new InvalidOperationException("injected failure after partial entity mutation");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("partial entity mutation", StringComparison.Ordinal))
+        {
+            IReadOnlyList<Exception> failures = journal.Rollback();
+            AssertEqual(0, failures.Count, "partial-apply rollback has no failures");
+        }
+
+        AssertEqual("before-map", world["map"], "earlier map mutation is restored");
+        AssertEqual("before-entity", world["entity"], "partially applied failing entity is restored");
+        AssertEqual("before-collection", world["untouched-collection"],
+            "a collection not yet reached by the restore pipeline is not mutated");
+        AssertEqual("entity,map", string.Join(",", order),
+            "only reached mutation phases are rolled back in reverse order");
     }
 
     private static void TestDungeonRestoreTransactionCore()
