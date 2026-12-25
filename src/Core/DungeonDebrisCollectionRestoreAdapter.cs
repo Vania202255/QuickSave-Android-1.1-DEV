@@ -39,7 +39,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         public FieldInfo? ElementsField { get; }
         public object? Elements { get; }
         public MethodInfo? AddMethod { get; }
-        public PropertyInfo? ElementsCountProperty { get; }
+        public MethodInfo? ElementsCountMethod { get; }
         public int AttemptedCount { get; set; }
         public bool HasChanges => Entries.Count > 0;
 
@@ -49,14 +49,14 @@ internal static class DungeonDebrisCollectionRestoreAdapter
             FieldInfo? elementsField,
             object? elements,
             MethodInfo? addMethod,
-            PropertyInfo? elementsCountProperty)
+            MethodInfo? elementsCountMethod)
         {
             Location = location ?? throw new ArgumentNullException(nameof(location));
             Entries = entries ?? throw new ArgumentNullException(nameof(entries));
             ElementsField = elementsField;
             Elements = elements;
             AddMethod = addMethod;
-            ElementsCountProperty = elementsCountProperty;
+            ElementsCountMethod = elementsCountMethod;
         }
     }
 
@@ -153,10 +153,10 @@ internal static class DungeonDebrisCollectionRestoreAdapter
                 throw new InvalidDataException("Saved Debris collection contains a duplicate NetCollection GUID.");
         }
 
-        (FieldInfo elementsField, object elements, MethodInfo addMethod, PropertyInfo elementsCountProperty) =
+        (FieldInfo elementsField, object elements, MethodInfo addMethod, MethodInfo elementsCountMethod) =
             ResolveAddWithGuid(location.debris);
-        if ((int)(elementsCountProperty.GetValue(elements)
-            ?? throw new NotSupportedException("NetGuidDictionary.Count returned null.")) != 0)
+        if ((int)(elementsCountMethod.Invoke(elements, null)
+            ?? throw new NotSupportedException("NetGuidDictionary.Count() returned null.")) != 0)
             throw new NotSupportedException("Debris NetCollection dictionary is not empty although its public list is empty.");
         var prepared = new List<PreparedEntry>(parsed.Count);
         foreach ((int order, Guid guid, DungeonEntityDto saved) in parsed)
@@ -191,7 +191,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         }
 
         return new PreparedRestore(location, Array.AsReadOnly(prepared.ToArray()),
-            elementsField, elements, addMethod, elementsCountProperty);
+            elementsField, elements, addMethod, elementsCountMethod);
     }
 
     public static void Apply(PreparedRestore prepared)
@@ -200,8 +200,8 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         if (!prepared.HasChanges) return;
         if (prepared.Location.debris.Count != 0)
             throw new InvalidOperationException("Debris NetCollection changed after preflight.");
-        if (prepared.ElementsCountProperty == null || prepared.Elements == null
-            || (int)(prepared.ElementsCountProperty.GetValue(prepared.Elements) ?? -1) != 0)
+        if (prepared.ElementsCountMethod == null || prepared.Elements == null
+            || (int)(prepared.ElementsCountMethod.Invoke(prepared.Elements, null) ?? -1) != 0)
             throw new InvalidOperationException("Debris NetGuidDictionary changed after preflight.");
 
         for (int i = 0; i < prepared.Entries.Count; i++)
@@ -232,12 +232,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         if (!prepared.HasChanges) return true;
         if (prepared.Location.debris.Count != prepared.Entries.Count)
             return false;
-        PropertyInfo elementsCountProperty = prepared.ElementsCountProperty
-            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count metadata was not preflighted.");
+        MethodInfo elementsCountMethod = prepared.ElementsCountMethod
+            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count() metadata was not preflighted.");
         object elements = prepared.Elements
             ?? throw new InvalidOperationException("Debris NetGuidDictionary was not preflighted.");
-        if ((int)(elementsCountProperty.GetValue(elements)
-            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count returned null.")) != prepared.Entries.Count)
+        if ((int)(elementsCountMethod.Invoke(elements, null)
+            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count() returned null.")) != prepared.Entries.Count)
             return false;
 
         for (int i = 0; i < prepared.Entries.Count; i++)
@@ -270,12 +270,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
 
         if (prepared.Location.debris.Count != 0)
             throw new InvalidOperationException("Debris NetCollection rollback did not restore the original empty collection.");
-        PropertyInfo elementsCountProperty = prepared.ElementsCountProperty
-            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count metadata was not preflighted.");
+        MethodInfo elementsCountMethod = prepared.ElementsCountMethod
+            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count() metadata was not preflighted.");
         object elements = prepared.Elements
             ?? throw new InvalidOperationException("Debris NetGuidDictionary was not preflighted.");
-        if ((int)(elementsCountProperty.GetValue(elements)
-            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count returned null.")) != 0)
+        if ((int)(elementsCountMethod.Invoke(elements, null)
+            ?? throw new InvalidOperationException("Debris NetGuidDictionary.Count() returned null.")) != 0)
             throw new InvalidOperationException("Debris NetGuidDictionary rollback left hidden entries behind.");
         foreach (PreparedEntry entry in prepared.Entries)
         {
@@ -290,12 +290,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
         if (prepared == null) throw new ArgumentNullException(nameof(prepared));
         if (!prepared.HasChanges) return true;
         if (prepared.Location.debris.Count != 0) return false;
-        if (prepared.ElementsCountProperty == null || prepared.Elements == null) return false;
-        if ((int)(prepared.ElementsCountProperty.GetValue(prepared.Elements) ?? -1) != 0) return false;
+        if (prepared.ElementsCountMethod == null || prepared.Elements == null) return false;
+        if ((int)(prepared.ElementsCountMethod.Invoke(prepared.Elements, null) ?? -1) != 0) return false;
         return prepared.Entries.All(entry => !prepared.Location.debris.ContainsGuid(entry.Guid));
     }
 
-    private static (FieldInfo ElementsField, object Elements, MethodInfo AddMethod, PropertyInfo ElementsCountProperty) ResolveAddWithGuid(
+    private static (FieldInfo ElementsField, object Elements, MethodInfo AddMethod, MethodInfo ElementsCountMethod) ResolveAddWithGuid(
         Netcode.NetCollection<Debris> collection)
     {
         Type collectionType = collection.GetType();
@@ -308,11 +308,12 @@ internal static class DungeonDebrisCollectionRestoreAdapter
             "Add", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
             null, new[] { typeof(Guid), typeof(Debris) }, null)
             ?? throw new NotSupportedException("NetGuidDictionary.Add(Guid, Debris) method metadata is unavailable.");
-        PropertyInfo elementsCount = elements.GetType().GetProperty(
-            "Count", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-            ?? throw new NotSupportedException("NetGuidDictionary.Count property metadata is unavailable.");
-        if (elementsCount.PropertyType != typeof(int))
-            throw new NotSupportedException("NetGuidDictionary.Count property type changed.");
+        MethodInfo elementsCount = elements.GetType().GetMethod(
+            "Count", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            null, Type.EmptyTypes, null)
+            ?? throw new NotSupportedException("NetGuidDictionary.Count() method metadata is unavailable.");
+        if (elementsCount.ReturnType != typeof(int))
+            throw new NotSupportedException("NetGuidDictionary.Count() return type changed.");
         return (elementsField, elements, add, elementsCount);
     }
 
