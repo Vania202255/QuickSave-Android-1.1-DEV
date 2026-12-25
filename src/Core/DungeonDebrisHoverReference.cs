@@ -36,12 +36,15 @@ internal static class DungeonDebrisHoverReference
 
     public static Character Resolve(
         string token,
-        IReadOnlyList<DungeonEntityRuntimeRecord> factoryCharacters)
+        IReadOnlyList<DungeonEntityRuntimeRecord> factoryCharacters,
+        DungeonEntityCollectionDeltaPlan membership)
     {
         if (string.IsNullOrWhiteSpace(token))
             throw new ArgumentException("Debris.toHover token is empty.", nameof(token));
         if (factoryCharacters == null)
             throw new ArgumentNullException(nameof(factoryCharacters));
+        if (membership == null)
+            throw new ArgumentNullException(nameof(membership));
 
         if (token.StartsWith("farmer:", StringComparison.Ordinal))
         {
@@ -57,6 +60,14 @@ internal static class DungeonDebrisHoverReference
                 throw new NotSupportedException("Debris.toHover Farmer UID did not resolve to exactly one player.");
             return farmers[0];
         }
+
+        bool isInSavedCharacterCollection = membership.Entries.Any(entry =>
+            entry.Saved != null
+            && string.Equals(entry.Saved.Collection, "characters", StringComparison.Ordinal)
+            && string.Equals(entry.Saved.Key, token, StringComparison.Ordinal));
+        if (!isInSavedCharacterCollection)
+            throw new NotSupportedException(
+                "Debris.toHover NPC is not part of the saved character collection and cannot be rebound safely.");
 
         DungeonEntityRuntimeRecord[] matches = factoryCharacters
             .Where(record => string.Equals(record.State.Collection, "characters", StringComparison.Ordinal)
