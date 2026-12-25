@@ -2892,6 +2892,10 @@ internal static class Program
         Assert(character != DungeonEntityStableIdentity.CreateCharacter(
             "StardewValley.Monsters.GreenSlime, Stardew Valley", "Blue Slime", 128f, 192f),
             "different character names must produce different identities");
+        Assert(DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(character),
+            "assembly-qualified character composites are diagnostic only until deterministic floor identity is proven");
+        Assert(!DungeonEntityStableIdentity.IsUnverifiedCharacterComposite("character:fake:Green Slime:128,192#0"),
+            "synthetic test keys are not mistaken for runtime assembly-qualified composites");
 
         Guid debrisGuid = Guid.ParseExact("0123456789abcdef0123456789abcdef", "N");
         string debrisKey = DungeonEntityStableIdentity.CreateDebris(3, debrisGuid);
@@ -3997,6 +4001,32 @@ internal static class Program
                 new DungeonEntityAdapterRegistry(Array.Empty<IDungeonEntityRestoreAdapter>())),
             "unknown entity types must fail closed even when their payloads match");
 
+        var compositeAdapter = new FakeDungeonEntityAdapter("characters",
+            "StardewValley.Monsters.GreenSlime, Stardew Valley");
+        var compositeRegistry = new DungeonEntityAdapterRegistry(new[] { compositeAdapter });
+        string compositeKey = DungeonEntityStableIdentity.CreateCharacter(
+            compositeAdapter.RuntimeTypeId, "Green Slime", 128f, 192f);
+        var compositeEntity = new DungeonEntityDto
+        {
+            Collection = "characters", Key = compositeKey, TypeId = compositeAdapter.RuntimeTypeId,
+            PositionX = 640f, PositionY = 768f, TileX = 10, TileY = 12,
+            PayloadFormat = "json", Payload = "{}"
+        };
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
+            new[] { compositeEntity },
+            new[] { new DungeonEntityRuntimeRecord(compositeEntity, new object()) },
+            compositeRegistry, allowMembershipChanges: true),
+            "assembly-qualified character composites must fail closed until deterministic factory identity is proven");
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
+            new[] { compositeEntity }, Array.Empty<DungeonEntityRuntimeRecord>(),
+            compositeRegistry, allowMembershipChanges: true),
+            "saved-only character composites must fail closed before membership mutation");
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
+            Array.Empty<DungeonEntityDto>(),
+            new[] { new DungeonEntityRuntimeRecord(compositeEntity, new object()) },
+            compositeRegistry, allowMembershipChanges: true),
+            "factory-only character composites must fail closed before membership mutation");
+
         var listSaved = new DungeonEntityDto
         {
             Collection = "debris", Key = "list-index:0", TypeId = "StardewValley.Debris",
@@ -4034,12 +4064,11 @@ internal static class Program
             PositionX = characterSaved.PositionX, PositionY = characterSaved.PositionY, TileX = characterSaved.TileX, TileY = characterSaved.TileY,
             PayloadFormat = characterSaved.PayloadFormat, Payload = "{\"Health\":\"5\",\"MaxHealth\":\"10\"}"
         };
-        IReadOnlyList<DungeonEntityRestoreOperation> characterPlan = DungeonEntityRestorePlanner.CreatePlan(
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
             new[] { characterSaved },
             new[] { new DungeonEntityRuntimeRecord(characterCurrent, new object()) },
-            characterRegistry);
-        AssertEqual(1, characterPlan.Count,
-            "character list-index health delta is deferred to the exact runtime adapter");
+            characterRegistry),
+            "character health changes must not be matched by list index even if an adapter opts in");
 
         var changedCharacterPosition = new DungeonEntityDto
         {
@@ -4048,11 +4077,11 @@ internal static class Program
             TileX = characterSaved.TileX + 1, TileY = characterSaved.TileY,
             PayloadFormat = characterSaved.PayloadFormat, Payload = characterSaved.Payload
         };
-        AssertEqual(1, DungeonEntityRestorePlanner.CreatePlan(
+        AssertThrows<NotSupportedException>(() => DungeonEntityRestorePlanner.CreatePlan(
             new[] { characterSaved },
             new[] { new DungeonEntityRuntimeRecord(changedCharacterPosition, new object()) },
-            characterRegistry).Count,
-            "only an adapter explicitly permitting position changes can restore a moved character");
+            characterRegistry),
+            "character movement cannot be restored when the only identity is a collection index");
 
         var missingNetworkCapture = new DungeonEntityDto
         {

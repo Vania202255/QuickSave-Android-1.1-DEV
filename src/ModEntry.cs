@@ -34,6 +34,7 @@ public sealed class ModEntry : Mod
         // Console logging is available immediately; file logging starts at GameLaunched
         // once the game's saves folder is known.
         ModLog.Configure(null, this.WriteConsole);
+        this.LogLocalRandomRuntimeCapability();
 
         this.service = new SaveService(
             this.config,
@@ -63,7 +64,36 @@ public sealed class ModEntry : Mod
         helper.Events.Specialized.LoadStageChanged += this.OnLoadStageChanged;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
 
-        this.Monitor.Log("QuickSave Android 1.5.1-dev.6 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+        this.Monitor.Log("QuickSave Android 1.5.1-dev.8 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+    }
+
+    /// <summary>
+    /// Probes the active runtime's local System.Random adapter using an isolated instance.
+    /// This never reads, advances, or rewinds Game1.random or any floor RNG.
+    /// </summary>
+    private void LogLocalRandomRuntimeCapability()
+    {
+        try
+        {
+            var probe = new Random(0x5153);
+            DungeonRandomStateDto state = DungeonRandomStateAdapter.Capture(probe);
+            int expectedFirst = probe.Next();
+            int expectedSecond = probe.Next();
+            DungeonRandomStateAdapter.Restore(probe, state);
+            int actualFirst = probe.Next();
+            int actualSecond = probe.Next();
+            if (expectedFirst != actualFirst || expectedSecond != actualSecond)
+                throw new InvalidOperationException("isolated System.Random state round-trip mismatch");
+
+            ModLog.Info("Local System.Random capability: algorithm=" + state.Algorithm
+                + ", isolated round-trip=PASS, runtimeType=" + typeof(Random).AssemblyQualifiedName
+                + ". Game1.random was not accessed.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Local System.Random capability UNKNOWN; floor RNG capture/restore must remain fail-closed: "
+                + ex.GetType().Name + ": " + ex.Message);
+        }
     }
 
     /// <summary>Exposes the compatibility API to Farm Type Manager and other mods.</summary>

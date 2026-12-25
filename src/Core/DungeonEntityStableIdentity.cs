@@ -5,15 +5,30 @@ namespace QuickSave.Core;
 
 /// <summary>
 /// Produces entity keys independent of mutable payload fields.
-/// Dictionary-backed collections use their stable key; semantic list-backed entities
-/// (Warp, Bush, ResourceClump, and Character) use reviewed stable anchors. Other list-backed
-/// collections retain factory indices and cannot safely accept membership changes.
+/// Dictionary-backed collections use their stable key; Warp, Bush, and ResourceClump
+/// use reviewed anchors. Character type/name/DefaultPosition composites are provisional only:
+/// they are not accepted for restore until a floor adapter proves deterministic factory identity.
+/// Other list-backed collections retain factory indices and cannot safely accept membership changes.
 /// </summary>
 internal static class DungeonEntityStableIdentity
 {
     public static bool IsListIndex(string key)
     {
         return key != null && key.StartsWith("list-index:", StringComparison.Ordinal);
+    }
+
+    public static bool IsUnverifiedCharacterComposite(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || !key.StartsWith("character:", StringComparison.Ordinal))
+            return false;
+        int typeStart = "character:".Length;
+        int typeEnd = key.IndexOf(':', typeStart);
+        if (typeEnd <= typeStart)
+            return false;
+        string runtimeTypeId = key.Substring(typeStart, typeEnd - typeStart);
+        // Runtime capture uses AssemblyQualifiedName. The assembly-qualified composite is
+        // useful for diagnostics but not a proven factory-spawn identity.
+        return runtimeTypeId.IndexOf(',', StringComparison.Ordinal) >= 0;
     }
 
     public static string CreateWarp(int tileX, int tileY, int duplicateOrdinal)

@@ -29,7 +29,7 @@ internal sealed class DungeonMonsterNetFieldsRestoreAdapter : IDungeonEntityRest
     public string RuntimeTypeId => runtimeType.AssemblyQualifiedName
         ?? throw new InvalidOperationException("Monster runtime type has no assembly-qualified identity.");
     public bool AllowsPositionDelta => true;
-    public bool AllowsListIndexPayloadDelta => true;
+    public bool AllowsListIndexPayloadDelta => false;
 
     public void Preflight(object existing, DungeonEntityDto saved)
     {

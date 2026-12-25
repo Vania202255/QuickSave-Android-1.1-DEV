@@ -59,6 +59,12 @@ internal static class DungeonEntityRestorePlanner
         {
             bool hasSaved = savedByKey.TryGetValue(key, out DungeonEntityDto? savedEntity);
             bool hasGenerated = generatedByKey.TryGetValue(key, out DungeonEntityRuntimeRecord? generatedRecord);
+            if (hasSaved && savedEntity!.Collection == "characters"
+                && DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(savedEntity.Key))
+                throw new NotSupportedException("Character composite identity is not proven deterministic for this floor: " + key);
+            if (hasGenerated && generatedRecord!.State.Collection == "characters"
+                && DungeonEntityStableIdentity.IsUnverifiedCharacterComposite(generatedRecord.State.Key))
+                throw new NotSupportedException("Factory character composite identity is not proven deterministic for this floor: " + key);
             if (!hasSaved || !hasGenerated)
             {
                 if (allowMembershipChanges)
@@ -88,6 +94,9 @@ internal static class DungeonEntityRestorePlanner
                     || !string.Equals(expected.NetworkStateSha256, current.NetworkStateSha256, StringComparison.Ordinal));
             if (positionChanged && !adapter.AllowsPositionDelta)
                 throw new InvalidOperationException("Dungeon entity position changed at " + key);
+            if (expected.Collection == "characters" && DungeonEntityStableIdentity.IsListIndex(expected.Key)
+                && (payloadChanged || positionChanged || networkStateChanged))
+                throw new NotSupportedException("Character payload/position changes cannot be matched by collection index: " + key);
             if (DungeonEntityStableIdentity.IsListIndex(expected.Key)
                 && (payloadChanged || positionChanged || networkStateChanged)
                 && !adapter.AllowsListIndexPayloadDelta)

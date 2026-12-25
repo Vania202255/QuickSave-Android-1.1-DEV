@@ -508,9 +508,9 @@ internal static class DungeonStateCapture
                 }
                 else if (isSemanticCharacter)
                 {
-                    // Character Position changes during gameplay; DefaultPosition plus exact
-                    // runtime type and Name forms a stable spawn/home anchor. Duplicate anchors
-                    // are rejected rather than disambiguated by mutable list order.
+                    // Provisional diagnostic anchor only. DefaultPosition/type/name is not
+                    // proof of deterministic factory identity; the restore planner rejects it
+                    // until the active floor adapter can certify the same spawn identity.
                     object defaultPosition = ReadMember(target, "DefaultPosition")!;
                     string characterName = ReadString(target, "Name") ?? ReadString(target, "name")!;
                     float spawnX = ReadFloat(defaultPosition, "X");
