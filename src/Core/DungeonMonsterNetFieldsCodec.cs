@@ -33,12 +33,6 @@ internal sealed class DungeonNetFieldsSnapshot
 /// </summary>
 internal static class DungeonMonsterNetFieldsCodec
 {
-    private static readonly string[] AllowedFieldChangeHandlers =
-    {
-        "OnLocationNameChanged",
-        "OnStructureValueChanged"
-    };
-
     public static DungeonNetFieldsSnapshot Capture(Monster monster)
     {
         if (monster == null) throw new ArgumentNullException(nameof(monster));
@@ -255,6 +249,57 @@ internal static class DungeonMonsterNetFieldsCodec
     }
 
     /// <summary>
+    /// Stardew 1.6.15.3 NetLocationRef callbacks are safe only on the exact
+    /// locationName/isStructure NetField owned by the same NetLocationRef instance.
+    /// Their IL must only set that instance's _dirty flag to true.
+    /// </summary>
+    private static bool IsReviewedNetLocationRefCallback(INetSerializable node, Delegate callback)
+    {
+        if (callback.Target == null || callback.Target.GetType() != typeof(NetLocationRef))
+            return false;
+        var locationRef = (NetLocationRef)callback.Target;
+        bool isLocationName = node.GetType() == typeof(NetString)
+            && ReferenceEquals(locationRef.locationName, node);
+        bool isStructure = node.GetType() == typeof(NetBool)
+            && ReferenceEquals(locationRef.isStructure, node);
+        if (!isLocationName && !isStructure)
+            return false;
+
+        MethodInfo method = callback.Method;
+        if (method.DeclaringType != typeof(NetLocationRef) || method.IsStatic || !method.IsPrivate
+            || method.ReturnType != typeof(void)
+            || !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            return false;
+
+        ParameterInfo[] parameters = method.GetParameters();
+        Type fieldType = isLocationName ? typeof(NetString) : typeof(NetBool);
+        Type valueType = isLocationName ? typeof(string) : typeof(bool);
+        if (parameters.Length != 3 || parameters[0].ParameterType != fieldType
+            || parameters[1].ParameterType != valueType || parameters[2].ParameterType != valueType)
+            return false;
+
+        MethodBody? body = method.GetMethodBody();
+        byte[]? il = body?.GetILAsByteArray();
+        // ldarg.0; ldc.i4.1; stfld NetLocationRef._dirty; ret.
+        if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
+            || il == null || il.Length != 8
+            || il[0] != 0x02 || il[1] != 0x17 || il[2] != 0x7d || il[7] != 0x2a)
+            return false;
+
+        try
+        {
+            FieldInfo? dirty = method.Module.ResolveField(BitConverter.ToInt32(il, 3)) as FieldInfo;
+            return dirty != null && dirty.DeclaringType == typeof(NetLocationRef)
+                && dirty.Name == "_dirty" && dirty.FieldType == typeof(bool) && !dirty.IsStatic;
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
+            || ex is BadImageFormatException || ex is NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// The 1.6.15.3 Character sprite callback is safe only for its exact sprite NetRef,
     /// when the compiler-generated delegate is bound to this same Monster instance and
     /// its IL does nothing beyond assigning AnimatedSprite.Owner and clearing that
@@ -340,9 +385,9 @@ internal static class DungeonMonsterNetFieldsCodec
         foreach (Delegate callback in callbacks.GetInvocationList())
         {
             Type? callbackOwner = callback.Method.DeclaringType;
-            bool allowed = callbackOwner == typeof(NetLocationRef)
-                && Array.IndexOf(AllowedFieldChangeHandlers, callback.Method.Name) >= 0;
-            if (!allowed)
+            bool allowed = fieldName == "fieldChangeVisibleEvent"
+                && IsReviewedNetLocationRefCallback(node, callback);
+            if (!allowed && fieldName == "fieldChangeEvent")
                 allowed = IsReviewedCharacterSpriteCallback(node, callback, rootOwner);
             if (!allowed)
                 throw new NotSupportedException("Monster NetFields contains an unreviewed callback: "

@@ -82,7 +82,10 @@ namespace Netcode
                 T oldValue = this.value;
                 this.value = value;
                 if (!EqualityComparer<T>.Default.Equals(oldValue, value))
+                {
                     fieldChangeEvent?.DynamicInvoke((TSelf)this, oldValue, value);
+                    fieldChangeVisibleEvent?.DynamicInvoke((TSelf)this, oldValue, value);
+                }
             }
         }
         public void AddVisibleHandler(Delegate handler) => fieldChangeVisibleEvent = Delegate.Combine(fieldChangeVisibleEvent, handler);
@@ -103,6 +106,20 @@ namespace Netcode
         public NetInt(int value) => Value = value;
         public override void WriteFull(BinaryWriter writer) => writer.Write(Value);
         public override void ReadFull(BinaryReader reader, NetVersion version) => Value = reader.ReadInt32();
+    }
+
+    internal sealed class NetString : NetFieldBase<string, NetString>
+    {
+        public NetString(string value = "") => Value = value;
+        public override void WriteFull(BinaryWriter writer) => writer.Write(Value ?? string.Empty);
+        public override void ReadFull(BinaryReader reader, NetVersion version) => Value = reader.ReadString();
+    }
+
+    internal sealed class NetBool : NetFieldBase<bool, NetBool>
+    {
+        public NetBool(bool value = false) => Value = value;
+        public override void WriteFull(BinaryWriter writer) => writer.Write(Value);
+        public override void ReadFull(BinaryReader reader, NetVersion version) => Value = reader.ReadBoolean();
     }
 
     internal sealed class NetRef<T> : NetRefBase<T, NetRef<T>> where T : class
@@ -148,7 +165,25 @@ namespace StardewValley.Network
 {
     internal sealed class NetLocationRef
     {
-        private void OnLocationNameChanged() { }
-        private void OnStructureValueChanged() { }
+        private bool _dirty = true;
+        public readonly Netcode.NetString locationName = new Netcode.NetString();
+        public readonly Netcode.NetBool isStructure = new Netcode.NetBool();
+        public Netcode.NetFields NetFields { get; } = new Netcode.NetFields("NetLocationRef");
+        public bool Dirty { get => _dirty; set => _dirty = value; }
+
+        public NetLocationRef()
+        {
+            NetFields.SetOwner(this)
+                .AddField(locationName, "locationName")
+                .AddField(isStructure, "isStructure");
+            locationName.AddVisibleHandler((Netcode.NetString field, string oldValue, string newValue) =>
+            {
+                _dirty = true;
+            });
+            isStructure.AddVisibleHandler((Netcode.NetBool field, bool oldValue, bool newValue) =>
+            {
+                _dirty = true;
+            });
+        }
     }
 }

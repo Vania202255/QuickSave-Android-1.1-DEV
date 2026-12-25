@@ -2252,12 +2252,22 @@ internal static class Program
     private static void TestDungeonMonsterNetFieldsCodec()
     {
         var monster = new StardewValley.Monsters.Monster();
+        monster.currentLocationRef.locationName.Value = "UndergroundMine121";
+        monster.currentLocationRef.isStructure.Value = false;
         monster.health.Value = 9;
         DungeonNetFieldsSnapshot saved = DungeonMonsterNetFieldsCodec.Capture(monster);
         monster.health.Value = 2;
+        monster.currentLocationRef.Dirty = false;
+        monster.currentLocationRef.locationName.Value = "DifferentLocation";
+        monster.currentLocationRef.isStructure.Value = true;
+        Assert(monster.currentLocationRef.Dirty, "NetLocationRef visible callbacks mark only their own dirty state");
+        monster.currentLocationRef.Dirty = false;
         monster.sprite.Value = new StardewValley.AnimatedSprite();
         DungeonMonsterNetFieldsCodec.Restore(monster, saved);
         AssertEqual(9, monster.health.Value, "full NetFields restore must recover the exact captured health value");
+        AssertEqual("UndergroundMine121", monster.currentLocationRef.locationName.Value, "NetLocationRef name restores from snapshot");
+        Assert(!monster.currentLocationRef.isStructure.Value, "NetLocationRef structure flag restores from snapshot");
+        Assert(monster.currentLocationRef.Dirty, "reviewed NetLocationRef callbacks mark dirty during NetFields restore");
         DungeonNetFieldsSnapshot verified = DungeonMonsterNetFieldsCodec.Capture(monster);
         AssertEqual(saved.Schema, verified.Schema, "NetFields schema remains stable after restore");
         AssertEqual(saved.Sha256, verified.Sha256, "NetFields binary payload round-trips exactly");

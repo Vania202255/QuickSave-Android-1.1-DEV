@@ -52,6 +52,7 @@ namespace StardewValley
         public Microsoft.Xna.Framework.Vector2 DefaultPosition { get; set; }
         public Netcode.NetFields NetFields { get; }
         public Netcode.NetRef<AnimatedSprite> sprite = new Netcode.NetRef<AnimatedSprite>();
+        public StardewValley.Network.NetLocationRef currentLocationRef = new StardewValley.Network.NetLocationRef();
 
         public Character()
         {
@@ -61,7 +62,9 @@ namespace StardewValley
 
         private void initNetFields()
         {
-            NetFields.SetOwner(this).AddField(sprite, "sprite");
+            NetFields.SetOwner(this)
+                .AddField(sprite, "sprite")
+                .AddField(currentLocationRef.NetFields, "currentLocationRef.NetFields");
         }
     }
 
