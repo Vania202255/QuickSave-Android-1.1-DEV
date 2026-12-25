@@ -207,7 +207,7 @@ ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisCaptureFailsClosed(quickSave);
 ProbeDebrisAndChunkShape();
-ProbeDebrisChunkNetFieldsGraph();
+ProbeDebrisChunkNetFieldsGraph(quickSave);
 ProbeVanillaFurniturePassThrough(quickSave);
 ProbeXTileTileRestore(quickSave);
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
@@ -472,7 +472,7 @@ static void ProbeDebrisAndChunkShape()
     Console.WriteLine("PASS: Stardew 1.6.15.3 Debris/Chunk audit confirms gameplay state outside NetFields");
 }
 
-static void ProbeDebrisChunkNetFieldsGraph()
+static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
 {
     if (!OperatingSystem.IsAndroid())
     {
@@ -599,6 +599,101 @@ static void ProbeDebrisChunkNetFieldsGraph()
     {
         object chunk = actualChunks[i];
         Audit(chunkNetFields.GetValue(chunk)!, "Debris.Chunk[" + i + "]", serializableType);
+    }
+
+    Type debrisCodec = quickSave.GetType("QuickSave.Core.DungeonDebrisNetFieldsCodec", throwOnError: true)!;
+    MethodInfo captureDebris = debrisCodec.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)
+        ?? throw new MissingMethodException(debrisCodec.FullName, "Capture");
+    MethodInfo restoreDebris = debrisCodec.GetMethod("Restore", BindingFlags.Static | BindingFlags.Public)
+        ?? throw new MissingMethodException(debrisCodec.FullName, "Restore");
+    Type randomAdapter = quickSave.GetType("QuickSave.Core.DungeonRandomStateAdapter", throwOnError: true)!;
+    MethodInfo captureRandom = randomAdapter.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)!;
+    MethodInfo verifyRandom = randomAdapter.GetMethod("Verify", BindingFlags.Static | BindingFlags.Public)!;
+
+    void RoundTripDebrisNetFields(object source, string label)
+    {
+        object savedRandom = captureRandom.Invoke(null, new object[] { Game1.random })!;
+        object savedNetFields = captureDebris.Invoke(null, new[] { source })
+            ?? throw new InvalidOperationException(label + " NetFields capture returned null.");
+        object target = Activator.CreateInstance(debrisType)
+            ?? throw new InvalidOperationException("Default Debris constructor returned null.");
+        restoreDebris.Invoke(null, new[] { target, savedNetFields });
+        Require((bool)verifyRandom.Invoke(null, new[] { Game1.random, savedRandom })!,
+            label + " NetFields restore changed Game1.random.");
+
+        object roundTrip = captureDebris.Invoke(null, new[] { target })
+            ?? throw new InvalidOperationException(label + " round-trip capture returned null.");
+        Require(Read(savedNetFields, "Schema") == Read(roundTrip, "Schema")
+            && Read(savedNetFields, "Payload") == Read(roundTrip, "Payload")
+            && Read(savedNetFields, "Sha256") == Read(roundTrip, "Sha256"),
+            label + " NetFields payload did not survive a full read/write round-trip.");
+
+        object restoredChunkList = debrisType.GetField("chunks", BindingFlags.Instance
+            | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(target)!;
+        object restoredArray = restoredChunkList.GetType().GetField("array", BindingFlags.Instance
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!.GetValue(restoredChunkList)!;
+        FieldInfo appendPositionField = restoredArray.GetType().GetField("appendPosition",
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)!;
+        int appendPosition = (int)appendPositionField.GetValue(restoredArray)!;
+        int physicalCount = (int)restoredArray.GetType().GetProperty("Count",
+            BindingFlags.Instance | BindingFlags.Public)!.GetValue(restoredArray)!;
+        Require(appendPosition == physicalCount,
+            label + " NetArray appendPosition was not normalized to the physical slot count.");
+
+        object firstChunk = ((IEnumerable)restoredChunkList).Cast<object>().First();
+        object extraChunk = Activator.CreateInstance(chunkType)!;
+        object randomBeforeAppend = captureRandom.Invoke(null, new object[] { Game1.random })!;
+        try
+        {
+            MethodInfo addChunk = restoredChunkList.GetType().GetMethod("Add",
+                BindingFlags.Instance | BindingFlags.Public, null, new[] { chunkType }, null)
+                ?? throw new MissingMethodException(restoredChunkList.GetType().FullName, "Add(Chunk)");
+            addChunk.Invoke(restoredChunkList, new[] { extraChunk });
+            object[] afterAdd = ((IEnumerable)restoredChunkList).Cast<object>().ToArray();
+            Require(afterAdd.Length == actualChunks.Length + 1 && ReferenceEquals(afterAdd[0], firstChunk),
+                label + " adding a Chunk after restore overwrote an existing slot.");
+            MethodInfo removeChunk = restoredChunkList.GetType().GetMethod("RemoveAt",
+                BindingFlags.Instance | BindingFlags.Public, null, new[] { typeof(int) }, null)
+                ?? throw new MissingMethodException(restoredChunkList.GetType().FullName, "RemoveAt(Int32)");
+            removeChunk.Invoke(restoredChunkList, new object[] { afterAdd.Length - 1 });
+        }
+        finally
+        {
+            MethodInfo restoreRandom = randomAdapter.GetMethod("Restore", BindingFlags.Static | BindingFlags.Public)!;
+            restoreRandom.Invoke(null, new[] { Game1.random, randomBeforeAppend });
+        }
+        Console.WriteLine("PASS: " + label + " Debris NetFields full round-trip, RNG preservation, and Chunk append cursor");
+    }
+
+    RoundTripDebrisNetFields(debris, "resource-debris");
+
+    // Exercise the dynamic NetRef<Item> target graph as well as the variable Chunk collection.
+    try
+    {
+        Type itemRegistry = typeof(Game1).Assembly.GetType("StardewValley.ItemRegistry", throwOnError: true)!;
+        MethodInfo createItem = itemRegistry.GetMethods(BindingFlags.Static | BindingFlags.Public)
+            .First(method => method.Name == "Create" && method.GetParameters().Length > 0
+                && method.GetParameters()[0].ParameterType == typeof(string));
+        ParameterInfo[] createParameters = createItem.GetParameters();
+        object?[] createArguments = new object?[createParameters.Length];
+        createArguments[0] = "(O)388";
+        for (int i = 1; i < createParameters.Length; i++)
+            createArguments[i] = createParameters[i].HasDefaultValue
+                ? createParameters[i].DefaultValue
+                : createParameters[i].ParameterType.IsValueType
+                    ? Activator.CreateInstance(createParameters[i].ParameterType) : null;
+        object item = createItem.Invoke(null, createArguments)
+            ?? throw new InvalidOperationException("ItemRegistry.Create returned null for (O)388.");
+        ConstructorInfo itemDebrisConstructor = debrisType.GetConstructor(new[]
+            { typeof(Item), vectorType, vectorType })
+            ?? throw new MissingMethodException(debrisType.FullName, ".ctor(Item, Vector2, Vector2)");
+        object itemDebris = itemDebrisConstructor.Invoke(new[] { item, origin, playerPosition });
+        RoundTripDebrisNetFields(itemDebris, "item-debris");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine("DEBRIS_ITEM_NETREF_PROBE_FAILED " + ex.GetType().FullName + ": " + ex.Message);
+        throw;
     }
 }
 
