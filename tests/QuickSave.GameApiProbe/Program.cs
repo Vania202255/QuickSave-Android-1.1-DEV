@@ -10,6 +10,16 @@ static void Require(bool condition, string message)
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
+ConstructorInfo stringPropertyConstructor = propertyValueType.GetConstructor(new[] { typeof(string) })
+    ?? throw new MissingMethodException(propertyValueType.FullName, ".ctor(String)");
+object nullStringProperty = stringPropertyConstructor.Invoke(new object?[] { null });
+Type propertyCodec = quickSave.GetType("QuickSave.Core.XTilePropertyValueCodec", throwOnError: true)!;
+MethodInfo unwrapPropertyValue = propertyCodec.GetMethod("Unwrap", BindingFlags.Static | BindingFlags.Public)!;
+Require(unwrapPropertyValue.Invoke(null, new[] { nullStringProperty }) == null,
+    "xTile PropertyValue did not preserve a null System.String value.");
+Console.WriteLine("PASS: nullable xTile System.String PropertyValue round-trip");
+
 Type codec = quickSave.GetType("QuickSave.Core.DungeonChestNetFieldsCodec", throwOnError: true)!;
 Type adapter = quickSave.GetType("QuickSave.Core.DungeonChestRestoreAdapter", throwOnError: true)!;
 MethodInfo capture = codec.GetMethod("Capture", BindingFlags.Static | BindingFlags.Public)!;
