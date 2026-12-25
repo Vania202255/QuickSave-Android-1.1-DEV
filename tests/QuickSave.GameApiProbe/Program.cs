@@ -24,6 +24,29 @@ MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance |
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
 addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
 
+static void DumpMembers(object value, string label)
+{
+    Console.WriteLine(label + " type: " + value.GetType().FullName);
+    for (Type? current = value.GetType(); current != null; current = current.BaseType)
+    {
+        Console.WriteLine(label + " " + current.FullName + " fields: "
+            + string.Join(", ", current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(field => field.Name)));
+        Console.WriteLine(label + " " + current.FullName + " properties: "
+            + string.Join(", ", current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(property => property.Name)));
+    }
+}
+FieldInfo openEventField = typeof(Chest).GetField("openChestEvent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+DumpMembers(openEventField.GetValue(chest)!, "openChestEvent");
+object mutex = mutexField.GetValue(chest)!;
+DumpMembers(mutex, "mutex");
+foreach (Type? current = mutex.GetType(); current != null; current = current.BaseType)
+{
+    FieldInfo? requestField = current.GetField("lockRequest", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+    if (requestField != null && requestField.GetValue(mutex) is object request)
+        DumpMembers(request, "lockRequest");
+}
+
 object snapshot = captureForSave.Invoke(null, new object[] { chest })
     ?? throw new InvalidOperationException("Chest save capture returned null.");
 var copy = new Chest();
