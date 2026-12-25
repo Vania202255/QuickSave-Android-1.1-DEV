@@ -64,6 +64,79 @@ static void ProbeXTileTileRestore(Assembly quickSave)
     Require((bool)verifyTile.Invoke(null, new[] { animatedTile, dto })!,
         "xTile AnimatedTile restore did not preserve nullable frame properties.");
     Console.WriteLine("PASS: xTile AnimatedTile materialization and verification");
+
+    var originalA = new StaticTile(layer, sheet, BlendMode.Alpha, 0);
+    var originalB = new StaticTile(layer, sheet, BlendMode.Alpha, 3);
+    layer.Tiles[0, 0] = originalA;
+    layer.Tiles[1, 0] = originalB;
+
+    Type changeType = adapter.GetNestedType("CellChange", BindingFlags.NonPublic)!;
+    Type preparedType = adapter.GetNestedType("PreparedRestore", BindingFlags.NonPublic)!;
+    Type changesType = typeof(List<>).MakeGenericType(changeType);
+    PropertyInfo cellIndexer = layer.Tiles.GetType().GetProperty("Item",
+        BindingFlags.Instance | BindingFlags.Public, null, null,
+        new[] { typeof(int), typeof(int) }, null)
+        ?? throw new MissingMemberException(layer.Tiles.GetType().FullName, "Item[Int32,Int32]");
+
+    object CreateChange(int x, object before, object after)
+    {
+        object change = Activator.CreateInstance(changeType, nonPublic: true)!;
+        Set(change, "Layer", layer);
+        Set(change, "Tiles", layer.Tiles);
+        Set(change, "Indexer", cellIndexer);
+        Set(change, "X", x);
+        Set(change, "Y", 0);
+        Set(change, "Before", before);
+        Set(change, "After", after);
+        Set(change, "Expected", dto);
+        return change;
+    }
+
+    object Prepare(params object[] changes)
+    {
+        IList list = (IList)Activator.CreateInstance(changesType)!;
+        foreach (object change in changes) list.Add(change);
+        ConstructorInfo constructor = preparedType.GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, null,
+            new[] { typeof(string), changesType }, null)
+            ?? throw new MissingMethodException(preparedType.FullName, ".ctor(String, List<CellChange>)");
+        return constructor.Invoke(new object[] { "QuickSaveProbe", list });
+    }
+
+    MethodInfo applyPrepared = adapter.GetMethod("Apply", BindingFlags.Static | BindingFlags.Public,
+        null, new[] { preparedType }, null)!;
+    object brokenPrepared = Prepare(
+        CreateChange(0, originalA, staticTile),
+        CreateChange(1, originalB, "not-an-xTile-tile"));
+    bool applyFailed = false;
+    try
+    {
+        applyPrepared.Invoke(null, new[] { brokenPrepared });
+    }
+    catch (TargetInvocationException ex) when (ex.InnerException is InvalidOperationException)
+    {
+        applyFailed = true;
+    }
+    Require(applyFailed, "xTile apply did not reject an invalid replacement tile.");
+    Require(ReferenceEquals(layer.Tiles[0, 0], originalA)
+        && ReferenceEquals(layer.Tiles[1, 0], originalB),
+        "xTile apply failure did not roll back every touched cell reference.");
+    Console.WriteLine("PASS: xTile partial apply failure restores exact original cell references");
+
+    object successfulPrepared = Prepare(CreateChange(0, originalA, staticTile));
+    applyPrepared.Invoke(null, new[] { successfulPrepared });
+    Require(ReferenceEquals(layer.Tiles[0, 0], staticTile),
+        "xTile apply did not install the prepared tile.");
+    MethodInfo captureRollback = adapter.GetMethod("CaptureRollback",
+        BindingFlags.Static | BindingFlags.Public, null, new[] { preparedType }, null)!;
+    object rollback = captureRollback.Invoke(null, new[] { successfulPrepared })!;
+    Type rollbackType = adapter.GetNestedType("RollbackSnapshot", BindingFlags.NonPublic)!;
+    MethodInfo restoreRollback = adapter.GetMethod("RestoreRollback",
+        BindingFlags.Static | BindingFlags.Public, null, new[] { rollbackType }, null)!;
+    restoreRollback.Invoke(null, new[] { rollback });
+    Require(ReferenceEquals(layer.Tiles[0, 0], originalA),
+        "xTile explicit rollback did not restore the exact original cell reference.");
+    Console.WriteLine("PASS: xTile successful apply and explicit rollback preserve exact cell references");
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
