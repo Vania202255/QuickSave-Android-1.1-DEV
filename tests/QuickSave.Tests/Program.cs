@@ -115,6 +115,7 @@ internal static class Program
         Run("dungeon entity collection counts compare both directions", TestDungeonEntityCountCompatibility);
         Run("dungeon entities require exact factory payload equality", TestDungeonEntityPayloadCompatibility);
         Run("dungeon factory collection snapshots restore scratch state", TestDungeonCollectionSnapshot);
+        Run("generated floor lookup invalidation removes only target entries and restores exact index", TestDungeonLocationLookupCache);
         Run("volcano water tile snapshots preserve dimensions and visibility", TestDungeonWaterTileSnapshot);
         Run("volcano mutable-state codec validates water and cooled-lava payloads", TestDungeonVolcanoMutableStateCodec);
         Run("mine mutable-state codec validates counters and tile pointers", TestDungeonMineMutableStateCodec);
@@ -4533,6 +4534,46 @@ internal static class Program
         AssertEqual(1, missing.Count, "missing generated entity must be rejected");
         Assert(missing[0].StartsWith("missing-from-factory:", StringComparison.Ordinal),
             "missing entity diagnostic must identify its direction");
+    }
+
+    private static void TestDungeonLocationLookupCache()
+    {
+        object farm = new object();
+        object targetFloor = new object();
+        object volcanoFloor = new object();
+        var lookup = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Farm"] = farm,
+            ["UndergroundMine121"] = targetFloor,
+            ["MineAlias"] = targetFloor,
+            ["VolcanoDungeon0"] = volcanoFloor
+        };
+
+        Dictionary<string, object> snapshot = DungeonLocationLookupCache.Capture(lookup);
+        Assert(lookup.Comparer.Equals(snapshot.Comparer), "lookup snapshot preserves the original key comparer");
+        int removed = DungeonLocationLookupCache.RemoveTargetEntries(
+            lookup, "UndergroundMine121", new[] { targetFloor });
+        AssertEqual(2, removed, "only target floor name and aliases pointing at its exact instance are removed");
+        AssertEqual(2, lookup.Count, "other floor lookup entries remain intact");
+        Assert(ReferenceEquals(farm, lookup["Farm"]), "farm lookup entry remains the exact same instance");
+        Assert(ReferenceEquals(volcanoFloor, lookup["VolcanoDungeon0"]), "other generated floor lookup entry remains intact");
+
+        lookup["Transient"] = new object();
+        DungeonLocationLookupCache.Restore(lookup, snapshot);
+        AssertEqual(4, lookup.Count, "rollback restores the exact pre-factory lookup entry count");
+        Assert(ReferenceEquals(targetFloor, lookup["UndergroundMine121"]), "rollback restores target lookup reference");
+        Assert(ReferenceEquals(targetFloor, lookup["MineAlias"]), "rollback restores target aliases");
+        Assert(!lookup.ContainsKey("Transient"), "rollback removes factory-only lookup entries");
+
+        var staleNameOnly = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["undergroundmine121"] = new object(),
+            ["Farm"] = farm
+        };
+        AssertEqual(1, DungeonLocationLookupCache.RemoveTargetEntries(
+            staleNameOnly, "UndergroundMine121", Array.Empty<object>()),
+            "target name is removed even when the lookup value is a stale different instance");
+        AssertEqual(1, staleNameOnly.Count, "name-only invalidation retains unrelated locations");
     }
 
     private static void TestDungeonCollectionSnapshot()

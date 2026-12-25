@@ -25,6 +25,7 @@
     <!-- The pure logic layers of the mod are compiled directly from src/ so the tests
          exercise the exact shipped source without loading SMAPI or the game assembly. -->
     <Compile Include="../../src/Core/DungeonCacheDisposal.cs" Link="Core/DungeonCacheDisposal.cs" />
+    <Compile Include="../../src/Core/DungeonLocationLookupCache.cs" Link="Core/DungeonLocationLookupCache.cs" />
     <Compile Include="../../src/Core/DungeonFloorOrdering.cs" Link="Core/DungeonFloorOrdering.cs" />
     <Compile Include="../../src/Core/DungeonCurrentFloorContract.cs" Link="Core/DungeonCurrentFloorContract.cs" />
     <Compile Include="../../src/Core/DungeonNetFieldsPayloadContract.cs" Link="Core/DungeonNetFieldsPayloadContract.cs" />

@@ -811,33 +811,62 @@ internal static class DynamicLocationSnapshot
         VolcanoDungeon[] removedVolcanoLevels = VolcanoDungeon.activeLevels
             .Where(level => string.Equals(level.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
             .ToArray();
-
-        // Resolve and dispose only the target instance's map content before unlinking it.
-        // If the exact runtime field or Dispose method is unavailable, abort without
-        // clearing any cache entry or removing the location from Game1.locations.
-        FieldInfo? mineContentField = removedMineLevels.Length == 0 ? null
-            : typeof(MineShaft).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-        FieldInfo? volcanoContentField = removedVolcanoLevels.Length == 0 ? null
-            : typeof(VolcanoDungeon).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic);
-        foreach (MineShaft level in removedMineLevels)
-            DisposeOnlyTargetContent(level, mineContentField, targetFloorName);
-        foreach (VolcanoDungeon level in removedVolcanoLevels)
-            DisposeOnlyTargetContent(level, volcanoContentField, targetFloorName);
-
         GameLocation[] matches = Game1.locations
             .Where(location => IsGeneratedLocation(location)
                 && string.Equals(location.NameOrUniqueName, targetFloorName, StringComparison.Ordinal))
             .ToArray();
-        foreach (GameLocation location in matches)
+
+        GameLocation? oldCurrentLocation = Game1.currentLocation;
+        bool currentIsTarget = oldCurrentLocation != null && IsGeneratedLocation(oldCurrentLocation)
+            && string.Equals(oldCurrentLocation.NameOrUniqueName, targetFloorName, StringComparison.Ordinal);
+        GameLocation? safeCurrentLocation = null;
+        if (currentIsTarget)
+        {
+            safeCurrentLocation = Game1.locations.FirstOrDefault(location => location != null
+                && !IsGeneratedLocation(location)
+                && !string.Equals(location.NameOrUniqueName, targetFloorName, StringComparison.Ordinal));
+            if (safeCurrentLocation == null)
+                throw new InvalidOperationException("Cannot detach the stale current generated floor because no non-target location is available.");
+
+        }
+
+        var targetInstances = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        foreach (GameLocation location in matches) targetInstances.Add(location);
+        foreach (MineShaft level in removedMineLevels) targetInstances.Add(level);
+        foreach (VolcanoDungeon level in removedVolcanoLevels) targetInstances.Add(level);
+        if (currentIsTarget && oldCurrentLocation != null) targetInstances.Add(oldCurrentLocation);
+
+        FieldInfo? mineContentField = targetInstances.Any(location => location is MineShaft)
+            ? typeof(MineShaft).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic)
+            : null;
+        FieldInfo? volcanoContentField = targetInstances.Any(location => location is VolcanoDungeon)
+            ? typeof(VolcanoDungeon).GetField("mapContent", BindingFlags.Instance | BindingFlags.NonPublic)
+            : null;
+
+        // Dispose only exact target instances; unrelated floor maps and content managers remain live.
+        foreach (GameLocation location in targetInstances)
+        {
+            if (location is MineShaft mine)
+                DisposeOnlyTargetContent(mine, mineContentField, targetFloorName);
+            else if (location is VolcanoDungeon volcano)
+                DisposeOnlyTargetContent(volcano, volcanoContentField, targetFloorName);
+        }
+
+        foreach (GameLocation location in targetInstances)
             Game1.locations.Remove(location);
         foreach (MineShaft level in removedMineLevels)
             MineShaft.activeMines.Remove(level);
         foreach (VolcanoDungeon level in removedVolcanoLevels)
             VolcanoDungeon.activeLevels.Remove(level);
 
-        // Flush only the name lookup index; do not clear the other active floor lists.
-        Game1.flushLocationLookup();
+        int removedLookupEntries = DungeonLocationLookupCache.RemoveRuntimeTargetEntries(
+            typeof(Game1), targetFloorName, targetInstances);
+        if (currentIsTarget && safeCurrentLocation != null)
+            Game1.currentLocation = safeCurrentLocation;
+
         ModLog.Info("QuickLoad cache invalidation scoped to current floor only: " + targetFloorName
+            + "; removedLookupEntries=" + removedLookupEntries
+            + "; detachedStaleCurrentLocation=" + currentIsTarget
             + "; other generated floors were retained.");
     }
 
