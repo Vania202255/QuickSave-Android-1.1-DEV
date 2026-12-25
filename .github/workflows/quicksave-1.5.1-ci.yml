@@ -56,5 +56,10 @@ jobs:
         shell: bash
         run: bash tools/build_and_test.sh
 
+      - name: Verify Android runtime assembly extractor
+        run: |
+          python3 -m py_compile tools/extract_android_runtime_assembly.py
+          python3 tools/extract_android_runtime_assembly.py --self-test
+
       - name: Verify patch whitespace
         run: git diff --check
