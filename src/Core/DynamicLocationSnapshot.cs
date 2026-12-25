@@ -311,7 +311,8 @@ internal static class DynamicLocationSnapshot
                         && !string.Equals(collection, "terrainFeatures", StringComparison.Ordinal)
                         && !string.Equals(collection, "characters", StringComparison.Ordinal)
                         && !string.Equals(collection, "largeTerrainFeatures", StringComparison.Ordinal)
-                        && !string.Equals(collection, "resourceClumps", StringComparison.Ordinal);
+                        && !string.Equals(collection, "resourceClumps", StringComparison.Ordinal)
+                        && !string.Equals(collection, "debris", StringComparison.Ordinal);
                 })
                 .Select(entry => entry.Identity)
                 .ToArray();
@@ -364,6 +365,7 @@ internal static class DynamicLocationSnapshot
             var preparedCharacterCollections = new List<DungeonCharactersCollectionRestoreAdapter.PreparedRestore>();
             var preparedLargeTerrainFeatureCollections = new List<DungeonLargeTerrainFeaturesCollectionRestoreAdapter.PreparedRestore>();
             var preparedResourceClumpCollections = new List<DungeonResourceClumpsCollectionRestoreAdapter.PreparedRestore>();
+            var preparedDebrisCollections = new List<DungeonDebrisCollectionRestoreAdapter.PreparedRestore>();
             foreach (var target in targets)
             {
                 DungeonEntityDto[] savedWarps = target.Saved.Collections
@@ -405,6 +407,13 @@ internal static class DynamicLocationSnapshot
                         membershipPlans[target.Saved.Name], entityRegistry);
                 if (resourceClumpRestore.HasChanges)
                     preparedResourceClumpCollections.Add(resourceClumpRestore);
+
+                DungeonDebrisCollectionRestoreAdapter.PreparedRestore debrisRestore =
+                    DungeonDebrisCollectionRestoreAdapter.Prepare(target.Location,
+                        membershipPlans[target.Saved.Name], entityRegistry,
+                        runtimeEntitiesByFloor[target.Saved.Name]);
+                if (debrisRestore.HasChanges)
+                    preparedDebrisCollections.Add(debrisRestore);
             }
 
             // Factory output may contain incidental generated entities even when the DTO
@@ -425,7 +434,8 @@ internal static class DynamicLocationSnapshot
                         && !mismatch.StartsWith("terrainFeatures:", StringComparison.Ordinal)
                         && !mismatch.StartsWith("characters:", StringComparison.Ordinal)
                         && !mismatch.StartsWith("largeTerrainFeatures:", StringComparison.Ordinal)
-                        && !mismatch.StartsWith("resourceClumps:", StringComparison.Ordinal))
+                        && !mismatch.StartsWith("resourceClumps:", StringComparison.Ordinal)
+                        && !mismatch.StartsWith("debris:", StringComparison.Ordinal))
                     .ToArray();
                 if (nonMutationCountMismatches.Length > 0)
                     throw new InvalidOperationException("Factory-generated entity counts differ from saved DTO at "
@@ -487,6 +497,19 @@ internal static class DynamicLocationSnapshot
                     throw new InvalidOperationException("Planned ResourceClump membership does not match the saved count at "
                         + target.Saved.Name + ": saved=" + savedResourceClumpCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
                         + ", planned=" + plannedResourceClumpCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+
+                DungeonDebrisCollectionRestoreAdapter.PreparedRestore? debrisCollection =
+                    preparedDebrisCollections.FirstOrDefault(prepared => ReferenceEquals(prepared.Location, target.Location));
+                savedCounts.TryGetValue("debris", out int savedDebrisCount);
+                generated.Counts.TryGetValue("debris", out int generatedDebrisCount);
+                int plannedDebrisCount = generatedDebrisCount
+                    + (debrisCollection == null ? 0 : DungeonDebrisCollectionRestoreAdapter.CountAdditions(debrisCollection))
+                    - membership.Removals.Count(entry => string.Equals(
+                        entry.Generated?.State.Collection, "debris", StringComparison.Ordinal));
+                if (savedDebrisCount != plannedDebrisCount)
+                    throw new InvalidOperationException("Planned Debris membership does not match the saved count at "
+                        + target.Saved.Name + ": saved=" + savedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        + ", planned=" + plannedDebrisCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
 
                 savedCounts.TryGetValue("warps", out int savedWarpCount);
                 generated.Counts.TryGetValue("warps", out int generatedWarpCount);
@@ -653,6 +676,16 @@ internal static class DynamicLocationSnapshot
                     DungeonObjectsCollectionRestoreAdapter.Apply(objectCollection);
                     if (!DungeonObjectsCollectionRestoreAdapter.Verify(objectCollection))
                         throw new InvalidOperationException("Dungeon Object collection membership verification failed.");
+                }
+
+                foreach (DungeonDebrisCollectionRestoreAdapter.PreparedRestore debrisCollection in preparedDebrisCollections)
+                {
+                    var prepared = debrisCollection;
+                    rollbackJournal.Enlist("Debris collection", () =>
+                        DungeonDebrisCollectionRestoreAdapter.RestoreRollback(prepared));
+                    DungeonDebrisCollectionRestoreAdapter.Apply(debrisCollection);
+                    if (!DungeonDebrisCollectionRestoreAdapter.Verify(debrisCollection))
+                        throw new InvalidOperationException("Dungeon Debris collection membership/GUID/order verification failed.");
                 }
 
                 // Re-capture the complete DTO while rollback is still available. This validates
