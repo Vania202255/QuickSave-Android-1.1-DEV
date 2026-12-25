@@ -61,7 +61,7 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         try
         {
             ValidateSafeChestState(chest);
-            DungeonNetFieldsSnapshot actual = DungeonChestNetFieldsCodec.Capture(chest);
+            DungeonChestNetFieldsSnapshot actual = DungeonChestNetFieldsCodec.Capture(chest);
             return string.Equals(actual.Schema, saved.NetworkStateSchema, StringComparison.Ordinal)
                 && string.Equals(actual.Payload, saved.NetworkStatePayload, StringComparison.Ordinal)
                 && string.Equals(actual.Sha256, saved.NetworkStateSha256, StringComparison.Ordinal)
