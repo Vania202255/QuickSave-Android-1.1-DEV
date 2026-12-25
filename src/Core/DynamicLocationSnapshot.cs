@@ -226,6 +226,7 @@ internal static class DynamicLocationSnapshot
             var entityAdapters = new List<IDungeonEntityRestoreAdapter>
             {
                 new DungeonObjectRestoreAdapter(),
+                new DungeonChestRestoreAdapter(),
                 new DungeonHoeDirtRestoreAdapter(),
                 new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
                 new DungeonInteriorDoorRestoreAdapter(),
