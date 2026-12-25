@@ -120,12 +120,37 @@ internal static class DungeonChestNetFieldsCodec
         var builder = new StringBuilder();
         var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
         allowedTypeNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (Type vanillaType in typeof(Chest).Assembly.GetTypes())
-            AddAllowedType(vanillaType, builder, allowedTypeNames, includeInSchema: false);
-        foreach (Type netcodeType in typeof(NetFields).Assembly.GetTypes())
-            AddAllowedType(netcodeType, builder, allowedTypeNames, includeInSchema: false);
+        AddAssemblyAllowedTypes(typeof(Chest).Assembly, builder, allowedTypeNames);
+        AddAssemblyAllowedTypes(typeof(NetFields).Assembly, builder, allowedTypeNames);
         Visit(fields, builder, visited, allowedTypeNames, 0, includeInSchema: true);
         return DungeonNetFieldsPayloadContract.ComputeSha256(Encoding.UTF8.GetBytes(builder.ToString()));
+    }
+
+    private static void AddAssemblyAllowedTypes(
+        Assembly assembly, StringBuilder builder, HashSet<string> allowedTypeNames)
+    {
+        try
+        {
+            foreach (Type type in assembly.GetTypes())
+                AddAllowedType(type, builder, allowedTypeNames, includeInSchema: false);
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            foreach (Type? type in ex.Types)
+            {
+                if (type != null)
+                    AddAllowedType(type, builder, allowedTypeNames, includeInSchema: false);
+            }
+        }
+        catch (FileNotFoundException)
+        {
+            // The probe runner may not have Android-only reference assemblies. Runtime capture
+            // still validates every type actually present in the Chest NetFields graph.
+        }
+        catch (FileLoadException)
+        {
+            // Same conservative fallback as above; actual nested graph validation remains strict.
+        }
     }
 
     private static void Visit(
