@@ -47,6 +47,10 @@ internal sealed class SaveService
     private string pendingToken = string.Empty;
     private string pendingSource = string.Empty;
     private string pendingAttempt = string.Empty;
+    private bool pendingTitleLoad;
+    private string pendingTitleSaveName = string.Empty;
+    private string lastPauseSaveSignature = string.Empty;
+    private long lastPauseSaveAtMs;
 
     private ActiveLoad? activeLoad;
     private bool recoveryNotifyPending;
@@ -121,7 +125,7 @@ internal sealed class SaveService
     // Save
     // ------------------------------------------------------------------
 
-    public bool TryManualSave(string source)
+    public bool TryManualSave(string source, bool preserveEmergencyMarker = false)
     {
         string attempt = this.NextAttempt("save");
         if (!this.TryReserveBusy("save", out string token))
@@ -275,6 +279,8 @@ internal sealed class SaveService
                 throw new SaveAbortedException("commit failed: " + commit.Error);
             }
 
+            if (!preserveEmergencyMarker) EmergencyBackupMarker.Clear(store);
+
             string saveName = payload.Summary.SaveName.Length > 0 ? payload.Summary.SaveName : slot;
             ModLog.Info("[" + attempt + "] SAVE OK slot='" + slot + "' action=" + commit.Action + " nonce=" + nonce + " dataSha256=" + Hashing.Sha256Hex(payload.DataBytes) + " infoSha256=" + Hashing.Sha256Hex(payload.InfoBytes) + " ftmManifestCandidates=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture) + " ftmActiveOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture) + " ftmFiles=" + ftmSet.Entries.Count.ToString(CultureInfo.InvariantCulture) + " durationMs=" + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture));
             this.Show("button.save.done", false, new { save = saveName });
@@ -346,6 +352,201 @@ internal sealed class SaveService
 
             ModLog.Info("[" + attempt + "] save attempt finished in " + watch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + " ms.");
         }
+    }
+
+
+    // Android pause callback runs synchronously on MonoGame's game worker thread.
+    public bool TrySaveForAndroidPause()
+    {
+        try
+        {
+            if (!this.CanSaveForAndroidPause(out string signature)) return false;
+            long now = Environment.TickCount64;
+            if (string.Equals(signature, this.lastPauseSaveSignature, StringComparison.Ordinal) && now - this.lastPauseSaveAtMs < 10000)
+                return false;
+
+            string slot = this.ResolveSlot();
+            if (!this.TryManualSave("SMAPI Android worker-thread pause backup", preserveEmergencyMarker: true))
+                return false;
+
+            SlotStore store = this.GetStore();
+            LoadSelection selection = store.SelectForLoad(slot, this.Diagnostics);
+            if (selection.Kind != "active" || selection.Generation == null)
+            {
+                ModLog.Error("Android pause backup committed but active generation failed re-verification; no marker written.");
+                return false;
+            }
+
+            Dictionary<string, string> meta = selection.Generation.Meta ?? new Dictionary<string, string>();
+            string saveName = KeyValueFile.Get(meta, "saveName");
+            if (string.IsNullOrWhiteSpace(saveName)
+                || !ulong.TryParse(KeyValueFile.Get(meta, "uniqueId"), NumberStyles.None, CultureInfo.InvariantCulture, out ulong uniqueId)
+                || uniqueId == 0)
+                return false;
+
+            var marker = new EmergencyBackupMarkerData
+            {
+                Slot = slot, Nonce = selection.Generation.Nonce, SaveName = saveName, UniqueId = uniqueId,
+                CreatedUtcTicks = DateTime.UtcNow.Ticks, Day = Game1.dayOfMonth, Season = Game1.currentSeason ?? string.Empty,
+                Year = Game1.year, TimeOfDay = Game1.timeOfDay, LocationName = Game1.currentLocation?.NameOrUniqueName ?? string.Empty,
+            };
+            EmergencyBackupMarker.Write(store, marker);
+            this.lastPauseSaveSignature = signature;
+            this.lastPauseSaveAtMs = Environment.TickCount64;
+            ModLog.Info("ANDROID_PAUSE_BACKUP_READY slot='" + slot + "' nonce=" + marker.Nonce + ".");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn("Android pause backup failed safely: " + ex);
+            return false;
+        }
+    }
+
+    public bool HasValidEmergencyBackup()
+    {
+        try { return this.TryGetValidEmergencyBackup(out _, out _, out _); }
+        catch (Exception ex) { ModLog.Warn("Emergency backup validation failed: " + ex.Message); return false; }
+    }
+
+    public void DiscardEmergencyBackup()
+    {
+        try { EmergencyBackupMarker.Clear(this.GetStore()); }
+        catch (Exception ex) { ModLog.Warn("Could not discard emergency marker: " + ex.Message); }
+    }
+
+    public bool TryLoadFromTitle()
+    {
+        string attempt = this.NextAttempt("title-recovery");
+        if (Context.IsWorldReady || Game1.gameMode == 3 || Game1.currentLoader != null || Game1.exitToTitle)
+            return false;
+        if (!this.TryReserveBusy("title-recovery", out string token)) return false;
+
+        bool handedOff = false;
+        try
+        {
+            if (!this.TryGetValidEmergencyBackup(out EmergencyBackupMarkerData? marker, out LoadSelection? selection, out string reason)
+                || marker == null || selection == null)
+            {
+                ModLog.Warn("[" + attempt + "] emergency recovery unavailable: " + reason);
+                return false;
+            }
+
+            this.loadPending = true;
+            this.pendingSelection = selection;
+            this.pendingSlot = marker.Slot;
+            this.pendingToken = token;
+            this.pendingSource = "SMAPI Android title-screen emergency recovery";
+            this.pendingAttempt = attempt;
+            this.pendingTitleLoad = true;
+            this.pendingTitleSaveName = marker.SaveName;
+            handedOff = true;
+            EmergencyBackupMarker.Clear(this.GetStore()); // one-shot; prevent crash loops
+            ModLog.Info("[" + attempt + "] title recovery queued for slot='" + marker.Slot + "' nonce=" + marker.Nonce + ".");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("[" + attempt + "] title recovery request failed: " + ex);
+            return false;
+        }
+        finally
+        {
+            if (!handedOff) this.busy.Release(token);
+        }
+    }
+
+    public void OnVanillaSaved()
+    {
+        try
+        {
+            EmergencyBackupMarker.Clear(this.GetStore());
+            this.lastPauseSaveSignature = string.Empty;
+            this.lastPauseSaveAtMs = 0;
+            ModLog.Info("Android emergency marker cleared after vanilla Saved event.");
+        }
+        catch (Exception ex) { ModLog.Warn("Could not clear emergency marker after vanilla save: " + ex.Message); }
+    }
+
+    private bool CanSaveForAndroidPause(out string signature)
+    {
+        signature = string.Empty;
+        if (!Context.IsWorldReady || !Context.IsMainPlayer || Context.IsMultiplayer
+            || Context.HasRemotePlayers || Context.IsSplitScreen || Game1.player == null || Game1.currentLocation == null
+            || Game1.exitToTitle || Game1.gameMode != 3 || Game1.currentLoader != null
+            || SaveGame.saveInProgress || SaveGame.IsProcessing || Game1.isFestival() || Game1.eventUp
+            || Game1.CurrentEvent != null || Game1.farmEvent != null || Game1.isWarping || Game1.newDay
+            || Game1.player.isInBed.Value)
+            return false;
+        if (Game1.options != null && !Game1.options.autoSave) return false;
+        if (Game1.activeClickableMenu != null
+            && Game1.activeClickableMenu is not StardewValley.Menus.GameMenu
+            && Game1.activeClickableMenu is not StardewValley.Menus.OptionsPage)
+            return false;
+
+        signature = Game1.uniqueIDForThisGame.ToString(CultureInfo.InvariantCulture) + ":"
+            + Game1.year.ToString(CultureInfo.InvariantCulture) + ":" + Game1.currentSeason + ":"
+            + Game1.dayOfMonth.ToString(CultureInfo.InvariantCulture) + ":" + Game1.timeOfDay.ToString(CultureInfo.InvariantCulture) + ":"
+            + Game1.currentLocation.NameOrUniqueName + ":" + Game1.player.TilePoint.X.ToString(CultureInfo.InvariantCulture)
+            + "," + Game1.player.TilePoint.Y.ToString(CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private bool TryGetValidEmergencyBackup(out EmergencyBackupMarkerData? marker, out LoadSelection? selection, out string reason)
+    {
+        marker = null; selection = null; reason = string.Empty;
+        SlotStore store = this.GetStore();
+        if (!EmergencyBackupMarker.TryRead(store, out EmergencyBackupMarkerData? candidate, out reason) || candidate == null)
+            return false;
+
+        GenerationVerifyResult active = GenerationVerifier.Verify(store.ActiveDir(candidate.Slot), candidate.Slot);
+        GenerationVerifyResult previous = GenerationVerifier.Verify(store.PreviousDir(candidate.Slot), candidate.Slot);
+        GenerationVerifyResult? match = active.Ok && active.Nonce == candidate.Nonce ? active
+            : previous.Ok && previous.Nonce == candidate.Nonce ? previous : null;
+        string kind = ReferenceEquals(match, active) && match != null ? "active" : "previous";
+        if (match == null)
+        {
+            reason = "marker nonce doesn't match a verified active or previous generation";
+            EmergencyBackupMarker.Clear(store);
+            return false;
+        }
+
+        Dictionary<string, string> meta = match.Meta ?? new Dictionary<string, string>();
+        if (KeyValueFile.Get(meta, "saveName") != candidate.SaveName
+            || KeyValueFile.Get(meta, "uniqueId") != candidate.UniqueId.ToString(CultureInfo.InvariantCulture))
+        {
+            reason = "marker identity doesn't match generation metadata";
+            EmergencyBackupMarker.Clear(store);
+            return false;
+        }
+
+        string folder = SaveGame.FilterFileName(candidate.SaveName) + "_" + candidate.UniqueId.ToString(CultureInfo.InvariantCulture);
+        if (string.IsNullOrWhiteSpace(folder) || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || Path.GetFileName(folder) != folder)
+        {
+            reason = "marker resolves to an unsafe vanilla save folder";
+            EmergencyBackupMarker.Clear(store);
+            return false;
+        }
+        string vanillaFile = Path.Combine(Path.GetFullPath(this.savesRootProvider()), folder, folder);
+        if (!File.Exists(vanillaFile))
+        {
+            reason = "original vanilla save file is missing";
+            EmergencyBackupMarker.Clear(store);
+            return false;
+        }
+        DateTime markerTime = new DateTime(candidate.CreatedUtcTicks, DateTimeKind.Utc);
+        if (File.GetLastWriteTimeUtc(vanillaFile) > markerTime.AddSeconds(2))
+        {
+            reason = "regular vanilla save is newer than emergency snapshot";
+            EmergencyBackupMarker.Clear(store);
+            return false;
+        }
+
+        marker = candidate;
+        selection = new LoadSelection { Kind = kind, Generation = match };
+        reason = "verified";
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -434,12 +635,16 @@ internal sealed class SaveService
         string token = this.pendingToken;
         string attempt = this.pendingAttempt;
         string source = this.pendingSource;
+        bool fromTitle = this.pendingTitleLoad;
+        string titleSaveName = this.pendingTitleSaveName;
         this.loadPending = false;
         this.pendingSelection = null;
         this.pendingSlot = string.Empty;
         this.pendingToken = string.Empty;
         this.pendingAttempt = string.Empty;
         this.pendingSource = string.Empty;
+        this.pendingTitleLoad = false;
+        this.pendingTitleSaveName = string.Empty;
 
         if (selection?.Generation == null || (selection.Kind != "active" && selection.Kind != "previous"))
         {
@@ -458,6 +663,8 @@ internal sealed class SaveService
             Token = token,
             Selection = selection,
             Source = source,
+            FromTitle = fromTitle,
+            OriginalSaveName = fromTitle ? titleSaveName : null,
             StartMs = Environment.TickCount64,
         };
         if (RuntimeSnapshotState.TryRead(selection.Generation.Meta, out RuntimeSnapshotState? runtimeState, out bool legacyState, out string runtimeStateError))
@@ -476,14 +683,18 @@ internal sealed class SaveService
 
         try
         {
-            // Re-check game state: the world may have changed while the load was deferred.
-            if (!this.CheckGameReady(isSave: false, out string denyKey))
+            // Re-check state after the one-tick handoff. Title recovery is allowed only
+            // while no world is loaded; ordinary QuickLoad still requires a live world.
+            if (fromTitle)
             {
-                throw new LoadAbortedException("game state changed before load started: " + denyKey);
+                if (Context.IsWorldReady || Game1.gameMode == 3 || Game1.currentLoader != null || Game1.exitToTitle)
+                    throw new LoadAbortedException("title screen changed before emergency recovery started");
             }
+            else if (!this.CheckGameReady(isSave: false, out string denyKey))
+                throw new LoadAbortedException("game state changed before load started: " + denyKey);
 
-            // The title screen / menus would interfere with SaveGame.Load's loader.
-            if (Game1.activeClickableMenu != null)
+            // Keep the title menu alive for native Continue recovery.
+            if (!fromTitle && Game1.activeClickableMenu != null)
             {
                 ModLog.Debug(this.Diagnostics, "[" + attempt + "] closing the active menu before loading.");
                 Game1.exitActiveMenu();
@@ -597,7 +808,14 @@ internal sealed class SaveService
             string tempLoadDir = Path.Combine(savesRoot, tempLoadName);
             string capturedOriginal = Game1.GetSaveGameName(set_value: false) ?? string.Empty;
             string? pendingOriginal = this.pendingSaveNameRestore;
-            if (!IsKnownTempLoadName(capturedOriginal))
+            if (fromTitle)
+            {
+                if (string.IsNullOrWhiteSpace(load.OriginalSaveName) || IsKnownTempLoadName(load.OriginalSaveName))
+                    throw new LoadAbortedException("title recovery has no trusted original save name");
+                this.pendingSaveNameRestore = null;
+                ModLog.Info("[" + attempt + "] title recovery will restore original save name '" + load.OriginalSaveName + "'.");
+            }
+            else if (!IsKnownTempLoadName(capturedOriginal))
             {
                 // Current name is a real slot name; this is the authoritative value to restore.
                 load.OriginalSaveName = capturedOriginal;
@@ -1247,6 +1465,8 @@ internal sealed class SaveService
             this.pendingToken = string.Empty;
             this.pendingAttempt = string.Empty;
             this.pendingSource = string.Empty;
+            this.pendingTitleLoad = false;
+            this.pendingTitleSaveName = string.Empty;
             ModLog.Warn("[" + attempt + "] scheduled load cancelled: game returned to title before it started.");
             this.busy.Release(token);
         }
@@ -1327,6 +1547,8 @@ internal sealed class SaveService
             this.pendingToken = string.Empty;
             this.pendingAttempt = string.Empty;
             this.pendingSource = string.Empty;
+            this.pendingTitleLoad = false;
+            this.pendingTitleSaveName = string.Empty;
 
             if (stuckLoad != null)
             {
@@ -1736,6 +1958,8 @@ internal sealed class SaveService
         public string Token = string.Empty;
 
         public string Source = string.Empty;
+
+        public bool FromTitle;
 
         public LoadSelection Selection = new LoadSelection();
 
