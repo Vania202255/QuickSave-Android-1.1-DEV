@@ -31,7 +31,7 @@ static void ProbeGeneratedFloorClassifier()
 }
 
 
-static void ProbeCharacterSpriteCallbackContract()
+static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
     MethodInfo method = typeof(Character).GetMethod("<initNetFields>b__156_0", flags)
@@ -68,7 +68,36 @@ static void ProbeCharacterSpriteCallbackContract()
         && clearCachedPosition.Name == "ClearCachedPosition"
         && clearCachedPosition.GetParameters().Length == 0,
         "Character sprite callback must only clear the same Character's cached position.");
-    Console.WriteLine("PASS: exact 1.6.15.3 Character sprite callback IL is limited to same-owner binding and cache invalidation");
+    object character = Activator.CreateInstance(typeof(Character))!;
+    FieldInfo spriteFieldInfo = typeof(Character).GetField("sprite",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        ?? throw new MissingFieldException(typeof(Character).FullName, "sprite");
+    object sprite = spriteFieldInfo.GetValue(character)!;
+    FieldInfo? callbackField = null;
+    for (Type? current = sprite.GetType(); current != null && callbackField == null; current = current.BaseType)
+        callbackField = current.GetField("fieldChangeEvent",
+            BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+    Require(callbackField != null, "Character sprite NetRef fieldChangeEvent metadata is unavailable.");
+    Delegate callbacks = callbackField!.GetValue(sprite) as Delegate
+        ?? throw new InvalidOperationException("Character sprite NetRef has no field-change callback.");
+    Delegate callback = callbacks.GetInvocationList().Single(item => item.Method == method);
+    Require(ReferenceEquals(callback.Target, character),
+        "Character sprite callback target must be the exact Character instance.");
+
+    Type codec = quickSave.GetType("QuickSave.Core.DungeonMonsterNetFieldsCodec", throwOnError: true)!;
+    MethodInfo verifier = codec.GetMethod("IsReviewedCharacterSpriteCallback",
+        BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(codec.FullName, "IsReviewedCharacterSpriteCallback");
+    bool allowed = (bool)verifier.Invoke(null, new object[] { sprite, callback, character })!;
+    Require(allowed, "QuickSave did not accept the exact reviewed same-instance Character sprite callback.");
+    object otherOwner = Activator.CreateInstance(typeof(Character))!;
+    bool wrongOwnerAllowed = (bool)verifier.Invoke(null, new object[] { sprite, callback, otherOwner })!;
+    Require(!wrongOwnerAllowed, "QuickSave accepted the Character sprite callback for a different owner.");
+    object netFields = typeof(Character).GetProperty("NetFields",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(character)!;
+    bool wrongFieldAllowed = (bool)verifier.Invoke(null, new object[] { netFields, callback, character })!;
+    Require(!wrongFieldAllowed, "QuickSave accepted the Character callback on a non-sprite NetFields node.");
+    Console.WriteLine("PASS: exact 1.6.15.3 Character sprite callback IL and runtime delegate target are structurally validated");
 }
 
 static void ProbeFloorRandomContracts()
@@ -261,7 +290,7 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 Assembly quickSave = Assembly.Load("QuickSave");
 ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
-ProbeCharacterSpriteCallbackContract();
+ProbeCharacterSpriteCallbackContract(quickSave);
 ProbeFloorRandomContracts();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();

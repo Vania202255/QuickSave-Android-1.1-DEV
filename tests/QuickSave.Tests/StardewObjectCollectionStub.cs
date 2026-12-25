@@ -52,7 +52,6 @@ namespace StardewValley
         public Microsoft.Xna.Framework.Vector2 DefaultPosition { get; set; }
         public Netcode.NetFields NetFields { get; }
         public Netcode.NetRef<AnimatedSprite> sprite = new Netcode.NetRef<AnimatedSprite>();
-        public int ClearCachedPositionCalls { get; private set; }
 
         public Character()
         {
@@ -63,23 +62,6 @@ namespace StardewValley
         private void initNetFields()
         {
             NetFields.SetOwner(this).AddField(sprite, "sprite");
-            sprite.AddHiddenHandler((Netcode.NetRef<AnimatedSprite> field,
-                AnimatedSprite value, AnimatedSprite newValue) =>
-            {
-                newValue?.SetOwner(this);
-                ClearCachedPosition();
-            });
-        }
-
-        private void ClearCachedPosition() => ClearCachedPositionCalls++;
-
-        public void AddUnsafeSpriteCallback() => sprite.AddHiddenHandler(UnsafeSpriteCallback);
-
-        private void UnsafeSpriteCallback(Netcode.NetRef<AnimatedSprite> field,
-            AnimatedSprite value, AnimatedSprite newValue)
-        {
-            newValue?.SetOwner(this);
-            ClearCachedPosition();
         }
     }
 
