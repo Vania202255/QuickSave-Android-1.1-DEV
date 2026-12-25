@@ -490,8 +490,8 @@ internal static class DungeonStateCapture
                 {
                     duplicateOrdinals.TryGetValue(keyText, out duplicateOrdinal);
                     duplicateOrdinals[keyText] = duplicateOrdinal + 1;
-                    if (isSemanticCharacter && duplicateOrdinal > 0)
-                        throw new InvalidOperationException("Ambiguous character spawn identity at "
+                    if ((isSemanticCharacter || isSemanticBush) && duplicateOrdinal > 0)
+                        throw new InvalidOperationException("Ambiguous semantic entity identity at "
                             + locationName + ": " + keyText);
                 }
                 string stableIdentity = isSemanticWarp
