@@ -533,10 +533,34 @@ static void ProbeDebrisChunkNetFieldsGraph()
             + " callbacks=" + delegateCount);
     }
 
-    object debris = Activator.CreateInstance(debrisType)!;
+    Type vectorType = Type.GetType("Microsoft.Xna.Framework.Vector2, MonoGame.Framework", throwOnError: true)!;
+    ConstructorInfo debrisCtor = debrisType.GetConstructor(new[]
+    {
+        typeof(int), typeof(int), vectorType, vectorType, typeof(float)
+    }) ?? throw new MissingMethodException(debrisType.FullName,
+        ".ctor(Int32, Int32, Vector2, Vector2, Single)");
+    object origin = Activator.CreateInstance(vectorType)!;
+    object playerPosition = Activator.CreateInstance(vectorType)!;
+    object debris = debrisCtor.Invoke(new[] { (object)0, 2, origin, playerPosition, 1f });
+    FieldInfo toHover = debrisType.GetField("toHover", BindingFlags.Instance | BindingFlags.Public
+        | BindingFlags.NonPublic) ?? throw new MissingFieldException(debrisType.FullName, "toHover");
+    if (Game1.player == null)
+        throw new InvalidOperationException("Debris reference audit requires an initialized local player.");
+    toHover.SetValue(debris, Game1.player);
+    Require(ReferenceEquals(toHover.GetValue(debris), Game1.player),
+        "Debris.toHover did not retain the supplied live Character reference.");
+
     object chunk = Activator.CreateInstance(chunkType)!;
     PropertyInfo netFields = debrisType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
     PropertyInfo chunkNetFields = chunkType.GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)!;
+    object? chunks = debrisType.GetField("chunks", BindingFlags.Instance | BindingFlags.Public
+        | BindingFlags.NonPublic)!.GetValue(debris);
+    int chunkCount = chunks is IEnumerable chunkEntries ? chunkEntries.Cast<object?>().Count() : -1;
+    Require(chunkCount == 2,
+        "Debris constructor did not materialize the expected two nested Chunk objects; observed " + chunkCount);
+    Console.WriteLine("NETGRAPH_REFERENCE Debris.toHover target="
+        + Game1.player.GetType().AssemblyQualifiedName);
+    Console.WriteLine("NETGRAPH_CHUNKS Debris count=" + chunkCount);
     Audit(netFields.GetValue(debris)!, "Debris", serializableType);
     Audit(chunkNetFields.GetValue(chunk)!, "Chunk", serializableType);
 }
