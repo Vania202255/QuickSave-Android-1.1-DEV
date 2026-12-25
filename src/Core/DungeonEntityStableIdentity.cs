@@ -32,6 +32,19 @@ internal static class DungeonEntityStableIdentity
             + "," + tileY.ToString(CultureInfo.InvariantCulture), 0, duplicateOrdinal);
     }
 
+    public static string CreateMonster(string runtimeTypeId, float defaultX, float defaultY)
+    {
+        if (string.IsNullOrWhiteSpace(runtimeTypeId))
+            throw new ArgumentException("Monster runtime type identity is required.", nameof(runtimeTypeId));
+        if (float.IsNaN(defaultX) || float.IsInfinity(defaultX))
+            throw new ArgumentOutOfRangeException(nameof(defaultX));
+        if (float.IsNaN(defaultY) || float.IsInfinity(defaultY))
+            throw new ArgumentOutOfRangeException(nameof(defaultY));
+        return Create("monster:" + runtimeTypeId + ":"
+            + defaultX.ToString("R", CultureInfo.InvariantCulture) + ","
+            + defaultY.ToString("R", CultureInfo.InvariantCulture), 0, 0);
+    }
+
     public static string CreateResourceClump(
         int tileX, int tileY, int parentSheetIndex, int width, int height, int duplicateOrdinal)
     {
