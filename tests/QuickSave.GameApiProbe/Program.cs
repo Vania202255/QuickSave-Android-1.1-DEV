@@ -3,10 +3,8 @@ using System.Collections;
 using xTile.Dimensions;
 using xTile.Layers;
 using xTile.Tiles;
-using System.Reflection.Emit;
 using StardewValley;
 using StardewValley.Objects;
-using Netcode;
 
 static void Require(bool condition, string message)
 {
@@ -177,13 +175,13 @@ static void ProbeXTileTileRestore(Assembly quickSave)
     Type rollbackType = adapter.GetNestedType("RollbackSnapshot", BindingFlags.NonPublic)!;
     MethodInfo restoreRollback = adapter.GetMethod("RestoreRollback",
         BindingFlags.Static | BindingFlags.Public, null, new[] { rollbackType }, null)!;
-    restoreRollback.Invoke(null, new[] { rollback });
-    Require(ReferenceEquals(layer.Tiles[0, 0], originalA),
+    restoreRollback.Invoke(null, new[] { rollback });    Require(ReferenceEquals(layer.Tiles[0, 0], originalA),
         "xTile explicit rollback did not restore the exact original cell reference.");
     Console.WriteLine("PASS: xTile successful apply and explicit rollback preserve exact cell references");
 }
 
 Assembly quickSave = Assembly.Load("QuickSave");
+ProbeDebrisAndChunkShape();
 ProbeVanillaFurniturePassThrough(quickSave);
 ProbeXTileTileRestore(quickSave);
 Type propertyValueType = typeof(xTile.ObjectModel.PropertyValue);
@@ -212,164 +210,34 @@ MethodInfo addItem = itemList.GetType().GetMethod("Add", BindingFlags.Instance |
     ?? throw new MissingMethodException(itemList.GetType().FullName, "Add");
 addItem.Invoke(itemList, new object[] { new StardewValley.Object() });
 
-static void DumpCallbackIl(MethodInfo method)
+static void ProbeRuntimeTypeShape(string typeName)
 {
-    byte[] il = method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
-    var opcodes = new Dictionary<short, OpCode>();
-    foreach (FieldInfo field in typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static))
-    {
-        if (field.FieldType == typeof(OpCode))
-        {
-            OpCode opcode = (OpCode)field.GetValue(null)!;
-            opcodes[opcode.Value] = opcode;
-        }
-    }
-    Console.WriteLine("Callback IL: " + method);
-    int position = 0;
-    while (position < il.Length)
-    {
-        int instructionOffset = position;
-        int firstByte = il[position++];
-        short value = firstByte == 0xFE
-            ? (short)(0xFE00 | il[position++])
-            : (short)firstByte;
-        OpCode opcode = opcodes[value];
-        string operand = string.Empty;
-        int operandSize = 0;
-        switch (opcode.OperandType)
-        {
-            case OperandType.InlineMethod:
-            case OperandType.InlineField:
-            case OperandType.InlineType:
-            case OperandType.InlineTok:
-            case OperandType.InlineSig:
-            case OperandType.InlineString:
-                int token = BitConverter.ToInt32(il, position);
-                operandSize = 4;
-                try
-                {
-                    if (opcode.OperandType == OperandType.InlineString)
-                        operand = method.Module.ResolveString(token);
-                    else
-                        operand = method.Module.ResolveMember(token,
-                            method.DeclaringType?.GetGenericArguments(),
-                            method.IsGenericMethod ? method.GetGenericArguments() : null)?.ToString() ?? token.ToString("X8");
-                }
-                catch { operand = token.ToString("X8"); }
-                break;
-            case OperandType.InlineI:
-            case OperandType.InlineBrTarget:
-            case OperandType.ShortInlineR:
-                operandSize = 4;
-                operand = BitConverter.ToInt32(il, position).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                break;
-            case OperandType.InlineI8:
-            case OperandType.InlineR:
-                operandSize = 8;
-                break;
-            case OperandType.ShortInlineI:
-            case OperandType.ShortInlineBrTarget:
-            case OperandType.ShortInlineVar:
-                operandSize = 1;
-                operand = il[position].ToString(System.Globalization.CultureInfo.InvariantCulture);
-                break;
-            case OperandType.InlineVar:
-                operandSize = 2;
-                operand = BitConverter.ToUInt16(il, position).ToString(System.Globalization.CultureInfo.InvariantCulture);
-                break;
-            case OperandType.InlineSwitch:
-                int count = BitConverter.ToInt32(il, position);
-                operandSize = 4 + count * 4;
-                operand = "switch[" + count.ToString(System.Globalization.CultureInfo.InvariantCulture) + "]";
-                break;
-        }
-        Console.WriteLine(instructionOffset.ToString("X4", System.Globalization.CultureInfo.InvariantCulture)
-            + " " + opcode.Name + (operand.Length == 0 ? string.Empty : " " + operand));
-        position += operandSize;
-    }
-}
-
-static void DumpCallbacks(INetSerializable node, HashSet<object> visited)
-{
-    if (!visited.Add(node))
-        return;
-    string nodeName = Convert.ToString(node.GetType().GetProperty("Name",
-        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(node),
-        System.Globalization.CultureInfo.InvariantCulture) ?? "<unnamed>";
-    for (Type? current = node.GetType(); current != null; current = current.BaseType)
+    Type type = typeof(Game1).Assembly.GetType(typeName, throwOnError: true)!;
+    Console.WriteLine("RUNTIME SHAPE: " + type.FullName);
+    for (Type? current = type; current != null; current = current.BaseType)
     {
         foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
-            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-        {
-            if (field.Name != "fieldChangeEvent" && field.Name != "fieldChangeVisibleEvent")
-                continue;
-            if (field.GetValue(node) is Delegate callbacks)
-            {
-                foreach (Delegate callback in callbacks.GetInvocationList())
-                {
-                    Console.WriteLine("NETFIELD CALLBACK: " + node.GetType().FullName + "["
-                        + nodeName + "]." + field.Name + " -> " + callback.Method.DeclaringType?.FullName
-                        + "." + callback.Method.Name);
-                    DumpCallbackIl(callback.Method);
-                }
-            }
-        }
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
+            Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
+        foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
+            Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
     }
-    MethodInfo? forEach = null;
-    for (Type? current = node.GetType(); current != null && forEach == null; current = current.BaseType)
-        forEach = current.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-            .FirstOrDefault(method => method.Name == "ForEachChild"
-                && method.GetParameters().Length == 1
-                && method.GetParameters()[0].ParameterType == typeof(Action<INetSerializable>));
-    if (forEach != null)
-        forEach.Invoke(node, new object[] { new Action<INetSerializable>(child => DumpCallbacks(child, visited)) });
+    foreach (ConstructorInfo constructor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public
+        | BindingFlags.NonPublic).OrderBy(constructor => constructor.GetParameters().Length))
+        Console.WriteLine("  CTOR " + constructor);
+    foreach (MethodInfo method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public
+        | BindingFlags.NonPublic).Where(method => method.Name == "initNetFields"
+            || method.Name == "initSharedState").OrderBy(method => method.Name, StringComparer.Ordinal))
+        Console.WriteLine("  METHOD " + method);
 }
 
-static void DumpMembers(object value, string label)
+static void ProbeDebrisAndChunkShape()
 {
-    Console.WriteLine(label + " type: " + value.GetType().FullName);
-    for (Type? current = value.GetType(); current != null; current = current.BaseType)
-    {
-        Console.WriteLine(label + " " + current.FullName + " fields: "
-            + string.Join(", ", current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(field => field.Name)));
-        Console.WriteLine(label + " " + current.FullName + " properties: "
-            + string.Join(", ", current.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(property => property.Name)));
-    }
+    ProbeRuntimeTypeShape("StardewValley.Debris");
+    ProbeRuntimeTypeShape("StardewValley.Chunk");
 }
-FieldInfo openEventField = typeof(Chest).GetField("openChestEvent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
-FieldInfo mutexField = typeof(Chest).GetField("mutex", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
-DumpMembers(openEventField.GetValue(chest)!, "openChestEvent");
-foreach (Type nested in typeof(Item).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
-{
-    MethodInfo? callback = nested.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-        .FirstOrDefault(method => method.Name == "<initNetFields>b__56_1");
-    if (callback != null)
-        DumpCallbackIl(callback);
-}
-MethodInfo? itemIdCallback = typeof(Item).GetMethod("<initNetFields>b__56_0",
-    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-if (itemIdCallback != null)
-    DumpCallbackIl(itemIdCallback);
-MethodInfo? qualityCallback = typeof(Item).GetMethod("<initNetFields>b__56_2",
-    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-if (qualityCallback != null)
-    DumpCallbackIl(qualityCallback);
-foreach (MethodInfo callback in typeof(StardewValley.Object).GetMethods(
-    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-    .Where(method => method.Name.StartsWith("<initNetFields>b__246_", StringComparison.Ordinal)))
-    DumpCallbackIl(callback);
-DumpCallbacks(chest.NetFields, new HashSet<object>());
-object mutex = mutexField.GetValue(chest)!;
-DumpMembers(mutex, "mutex");
-object? lockRequest = null;
-for (Type? current = mutex.GetType(); current != null && lockRequest == null; current = current.BaseType)
-{
-    FieldInfo? requestField = current.GetField("lockRequest", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-    if (requestField != null)
-        lockRequest = requestField.GetValue(mutex);
-}
-if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullName, "lockRequest");
-DumpMembers(lockRequest, "lockRequest");
+
 MethodInfo hasPending = adapter.GetMethod("HasPendingNetEvent", BindingFlags.Static | BindingFlags.NonPublic)!;
 Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! })!,
     "fresh Chest open event unexpectedly has pending work");
