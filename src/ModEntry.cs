@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using QuickSave.API;
 using QuickSave.Core;
@@ -363,21 +364,24 @@ public sealed class ModEntry : Mod
 
         try
         {
+            var candidates = new List<string>();
             var current = new DirectoryInfo(this.Helper.DirectoryPath);
-            DirectoryInfo? parent = current.Parent;
-            for (int level = 0; level < 4 && parent != null; level++, parent = parent.Parent)
+            for (int level = 0; level < 8 && current != null; level++, current = current.Parent)
             {
-                if (string.Equals(parent.Name, "Mods", StringComparison.OrdinalIgnoreCase))
-                {
-                    return parent.FullName;
-                }
+                if (string.Equals(current.Name, "Mods", StringComparison.OrdinalIgnoreCase))
+                    candidates.Add(current.FullName);
             }
 
-            // No ancestor literally named "Mods": siblings of this mod still live in its parent folder.
-            if (current.Parent != null && Directory.Exists(current.Parent.FullName))
+            string? resolved = ModsRootResolver.Resolve(candidates, this.config.EnableDiagnostics);
+            if (resolved != null)
+                return resolved;
+
+            // No ancestor literally named 'Mods': siblings of this mod still live in its parent folder.
+            var modDirectory = new DirectoryInfo(this.Helper.DirectoryPath);
+            if (modDirectory.Parent != null && Directory.Exists(modDirectory.Parent.FullName))
             {
                 ModLog.Warn("No ancestor named 'Mods' was found for '" + this.Helper.DirectoryPath + "'; using the parent folder for Farm Type Manager discovery.");
-                return current.Parent.FullName;
+                return modDirectory.Parent.FullName;
             }
         }
         catch (Exception ex)
@@ -386,5 +390,4 @@ public sealed class ModEntry : Mod
         }
 
         return null;
-    }
-}
+    }}
