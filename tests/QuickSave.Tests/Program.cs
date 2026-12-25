@@ -2614,6 +2614,40 @@ internal static class Program
                 new FakeDungeonEntityCollectionMutationAdapter("objects", new List<string>())
             }),
             "duplicate collection mutation adapters are rejected");
+
+        DungeonEntityCollectionDeltaPlan multiCollectionPlan =
+            DungeonEntityCollectionDeltaPlanner.CreatePlan(
+                new[]
+                {
+                    Entity("objects", "object-keep"), Entity("objects", "object-add"),
+                    Entity("terrainFeatures", "terrain-keep"), Entity("terrainFeatures", "terrain-add")
+                },
+                new[]
+                {
+                    new DungeonEntityRuntimeRecord(Entity("objects", "object-keep"), new object()),
+                    new DungeonEntityRuntimeRecord(Entity("objects", "object-remove"), new object()),
+                    new DungeonEntityRuntimeRecord(Entity("terrainFeatures", "terrain-keep"), new object()),
+                    new DungeonEntityRuntimeRecord(Entity("terrainFeatures", "terrain-remove"), new object())
+                });
+        var objectMembers = new List<string> { "object-keep", "object-remove" };
+        var terrainMembers = new List<string> { "terrain-keep", "terrain-remove" };
+        var objectAdapter = new FakeDungeonEntityCollectionMutationAdapter("objects", objectMembers);
+        var terrainAdapter = new FakeDungeonEntityCollectionMutationAdapter("terrainFeatures", terrainMembers)
+        {
+            FailAfterFirstMutation = true
+        };
+        AssertThrows<DungeonRestoreTransactionException>(() =>
+            DungeonEntityCollectionMutationTransaction.Execute(multiCollectionPlan,
+                new IDungeonEntityCollectionMutationAdapter[] { terrainAdapter, objectAdapter }),
+            "failure in a later collection aborts the complete multi-collection transaction");
+        Assert(objectMembers.SequenceEqual(new[] { "object-keep", "object-remove" }),
+            "an earlier successfully applied collection is rolled back after a later collection fails");
+        Assert(terrainMembers.SequenceEqual(new[] { "terrain-keep", "terrain-remove" }),
+            "the partially applied failing collection is also rolled back");
+        AssertEqual(1, objectAdapter.CaptureCalls,
+            "the earlier collection rollback snapshot is captured before any apply");
+        AssertEqual(1, terrainAdapter.CaptureCalls,
+            "the failing collection rollback snapshot is captured before any apply");
     }
 
     private static void TestDungeonCollectionEntryEnumerator()
