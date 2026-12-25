@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract the Stardew Valley runtime DLL from split ZIP part_000.
 
-The target ZIP entry is fully contained in part_000; the other 17 parts and a
+The target entry is fully contained in part_000, so the other 17 parts and a
 full 445 MB reassembly aren't needed. Source parts are read-only.
 """
 from __future__ import annotations
@@ -75,8 +75,12 @@ def extract_entry(part: Path, wanted: str) -> tuple[bytes, dict[str, int | str]]
                     f"CRC {crc_actual:08x}/{crc_expected:08x}"
                 )
             return payload, {
-                "entry": name, "offset": offset, "method": method,
-                "compressed_size": compressed_size, "size": size, "crc32": crc_actual,
+                "entry": name,
+                "offset": offset,
+                "method": method,
+                "compressed_size": compressed_size,
+                "size": size,
+                "crc32": crc_actual,
             }
 
     raise ArchiveEntryError(f"entry {wanted!r} wasn't found in {part}")
@@ -86,7 +90,7 @@ def self_test() -> None:
     expected = b"QuickSave ZIP extraction self-test\n" * 2048 + bytes(range(256))
     with tempfile.TemporaryDirectory(prefix="quicksave-zip-test-") as temp:
         archive = Path(temp) / "sample.zip"
-        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zj:
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.writestr("sample/", b"")
             zf.writestr("sample/runtime.bin", expected)
         actual, meta = extract_entry(archive, "sample/runtime.bin")
@@ -102,17 +106,18 @@ def main() -> int:
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+
     if args.self_test:
         self_test()
         return 0
     if not args.part.is_file():
         parser.error(f"runtime package part not found: {args.part}")
 
-    source = args.part.resolve()
-    destination = args.output.resolve()
-    if destination == source or (
-        destination.parent == source.parent
-        and destination.name.startswith("abc.smapi.gameloader.part_")
+    source_path = args.part.resolve()
+    output_path = args.output.resolve()
+    if output_path == source_path or (
+        output_path.parent == source_path.parent
+        and output_path.name.startswith("abc.smapi.gameloader.part_")
     ):
         parser.error("output must not overwrite any source runtime package part")
     if args.output.exists() and not args.overwrite:
@@ -126,8 +131,11 @@ def main() -> int:
     temp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="wb", prefix=args.output.name + ".", suffix=".tmp",
-            dir=args.output.parent, delete=False,
+            mode="wb",
+            prefix=args.output.name + ".",
+            suffix=".tmp",
+            dir=args.output.parent,
+            delete=False,
         ) as temp_file:
             temp_path = Path(temp_file.name)
             temp_file.write(payload)
