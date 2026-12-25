@@ -34,6 +34,7 @@ namespace StardewValley
 {
     internal class NPC
     {
+        public GameLocation? currentLocation { get; set; }
         public virtual void Removed() { }
     }
 
