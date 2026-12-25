@@ -84,10 +84,9 @@ internal static class FtmRuntimeOwnerResolver
                 object? pack = ReadProperty(farmData, "Pack");
                 if (pack == null)
                 {
-                    if (!ownerByUniqueId.TryGetValue(FtmSidecarStore.FtmUniqueId, out string? rootOwner)
-                        || rootOwner != FtmSidecarStore.OwnerRoot)
-                        throw new InvalidDataException("Active FTM local FarmData has no matching root manifest.");
-                    result.ActiveOwnerPaths.Add(rootOwner);
+                    if (!ownerByUniqueId.TryGetValue(FtmSidecarStore.FtmUniqueId, out string? localOwnerPath))
+                        throw new InvalidDataException("Active FTM local FarmData has no matching FTM manifest.");
+                    result.ActiveOwnerPaths.Add(localOwnerPath);
                     continue;
                 }
 
