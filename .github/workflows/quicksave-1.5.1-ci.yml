@@ -86,7 +86,7 @@ jobs:
           cp "$OUTPUT_ROOT/i18n/default.json" "$MOD_ROOT/i18n/default.json"
           cp "$OUTPUT_ROOT/i18n/ru.json" "$MOD_ROOT/i18n/ru.json"
           cat > "$MOD_ROOT/TEST_ONLY_README_RU.txt" <<'EOF'
-          QUICKSAVE ANDROID 1.5.1-dev.4 — TEST ONLY
+          QUICKSAVE ANDROID 1.5.1-dev.5 — TEST ONLY
 
           Это тестовая сборка для проверки на Android, не production/release.
           Debris/Chunk capture реализован; восстановление ограничено:
@@ -113,13 +113,17 @@ jobs:
           - При любой ошибке остановите тест и сохраните полный SMAPI log.
           - Отсутствие строки apply нормально, если не было новых Debris для добавления.
 
+          FTM sidecar capture использует baseline до SavingEvent и проверяет, какие
+          sidecar действительно были переписаны FTM; старые файлы неактивных owners
+          не считаются новыми данными. На загрузке несовпадение owner inventory остаётся
+          partial/unknown, пока активный набор не подтверждён.
           Дополнительно подтвердите FTM root discovery (FTM + SVE + Grandpa's Farm owner IDs)
           и sidecar coverage. Не считать CI-проверки доказательством Android runtime.
           Не считать этот ZIP готовым релизом. Android runtime gate остаётся BLOCKED
           до проверки R8, FTM lifecycle/coverage и повторного штатного vanilla save/reload.
           EOF
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
-          ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.4_TEST_ONLY.zip"
+          ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.5_TEST_ONLY.zip"
           python3 tools/github_tools/pack_mod.py "$MOD_ROOT" "$ZIP" --prefix "Mods/QuickSave"
           (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
           unzip -tq "$ZIP"
@@ -129,9 +133,9 @@ jobs:
       - name: Upload TEST_ONLY Android mod ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: QuickSave_Android_1.5.1-dev.4_TEST_ONLY
+          name: QuickSave_Android_1.5.1-dev.5_TEST_ONLY
           path: |
-            artifacts/QuickSave_Android_1.5.1-dev.4_TEST_ONLY.zip
-            artifacts/QuickSave_Android_1.5.1-dev.4_TEST_ONLY.zip.sha256
+            artifacts/QuickSave_Android_1.5.1-dev.5_TEST_ONLY.zip
+            artifacts/QuickSave_Android_1.5.1-dev.5_TEST_ONLY.zip.sha256
           if-no-files-found: error
           retention-days: 14
