@@ -1340,16 +1340,63 @@ internal static class Program
         string mods = Path.Combine(dir, "Mods");
         Directory.CreateDirectory(mods);
         MakeFtmTree(mods, Slot);
+
+        // Mirror the archived Android generation: three FTM owners, one current-save
+        // sidecar and six stale QuickSaveAndroidLoadTemp sidecars per owner (21 files).
+        string sveOwner = Path.Combine("SVE", "[FTM] SVE");
+        string sveData = Path.Combine(mods, sveOwner, "data");
+        Directory.CreateDirectory(sveData);
+        File.WriteAllText(Path.Combine(mods, sveOwner, "manifest.json"),
+            "{\\"Name\\":\\"SVE FTM Pack\\",\\"UniqueID\\":\\"tester.SVE\\",\\"ContentPackFor\\":{\\"UniqueID\\":\\"Esca.FarmTypeManager\\"}}");
+        File.WriteAllText(Path.Combine(sveData, Slot + FtmSidecarStore.Suffix), "{\\"sve\\":\\"saved\\"}");
+
         List<string> owners = FtmSidecarStore.FindFtmOwners(mods, false);
+        AssertEqual(3, owners.Count, "FTM, Grandpa-style content pack and SVE content pack owners are discovered");
 
-        string ftmData = Path.Combine(mods, "FarmTypeManager", "data");
-        string staleName = "QuickSaveAndroidLoadTemp96c9d9d01606404aa2523dc24c2cbce2_1234567890" + FtmSidecarStore.Suffix;
-        File.WriteAllText(Path.Combine(ftmData, staleName), "stale temporary sidecar");
+        string[] temporaryPrefixes =
+        {
+            "QuickSaveAndroidLoadTemp448037d4b62e42cab8a9182ae4b4c90f_1234567890",
+            "QuickSaveAndroidLoadTemp4939281b2292409aaae3e846d8ad103d_1234567890",
+            "QuickSaveAndroidLoadTemp6e88cf8ca2574e1b8429036bc8406252_1234567890",
+            "QuickSaveAndroidLoadTemp_1234567890",
+            "QuickSaveAndroidLoadTempd2b833aeb282420580ae9793f7cc8b51_1234567890",
+            "QuickSaveAndroidLoadTempf63ab4c307be4f0a98fc77b8eb5ee745_1234567890"
+        };
 
-        FtmSidecarSet captured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
-        AssertEqual(2, captured.Entries.Count, "only one current-save sidecar per owner is captured");
-        Assert(!captured.Entries.Any(entry => entry.FileName.StartsWith("QuickSaveAndroidLoadTemp", StringComparison.Ordinal)),
-            "temporary staging sidecar must not enter the generation");
+        foreach (string owner in owners)
+        {
+            string ownerData = Path.Combine(mods, owner.Replace('/', Path.DirectorySeparatorChar), "data");
+            foreach (string prefix in temporaryPrefixes)
+                File.WriteAllText(Path.Combine(ownerData, prefix + FtmSidecarStore.Suffix), "stale temporary sidecar");
+        }
+
+        int activeCandidateCount = owners.Sum(owner => Directory.GetFiles(
+            Path.Combine(mods, owner.Replace('/', Path.DirectorySeparatorChar), "data"),
+            "*" + FtmSidecarStore.Suffix).Length);
+        AssertEqual(21, activeCandidateCount, "archived active generation shape has 21 candidate sidecars");
+
+        FtmSidecarSet activeCaptured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(3, activeCaptured.Entries.Count, "only the three exact current-save sidecars are captured");
+        Assert(activeCaptured.Entries.All(entry => entry.FileName == Slot + FtmSidecarStore.Suffix),
+            "no temporary staging filename enters the active generation");
+
+        // The archived previous generation had 18 candidates; remove one stale temp
+        // file per owner and prove capture still returns exactly the same three owners.
+        foreach (string owner in owners)
+        {
+            string ownerData = Path.Combine(mods, owner.Replace('/', Path.DirectorySeparatorChar), "data");
+            File.Delete(Path.Combine(ownerData, temporaryPrefixes[5] + FtmSidecarStore.Suffix));
+        }
+
+        int previousCandidateCount = owners.Sum(owner => Directory.GetFiles(
+            Path.Combine(mods, owner.Replace('/', Path.DirectorySeparatorChar), "data"),
+            "*" + FtmSidecarStore.Suffix).Length);
+        AssertEqual(18, previousCandidateCount, "archived previous generation shape has 18 candidate sidecars");
+
+        FtmSidecarSet previousCaptured = FtmSidecarStore.CaptureLive(mods, owners, Slot + FtmSidecarStore.Suffix, false);
+        AssertEqual(3, previousCaptured.Entries.Count, "previous generation capture still keeps one sidecar per owner");
+        Assert(previousCaptured.Entries.All(entry => entry.FileName == Slot + FtmSidecarStore.Suffix),
+            "previous generation excludes every stale temporary sidecar");
     }
 
     private static void TestFtmMissingSidecarAssessment()
