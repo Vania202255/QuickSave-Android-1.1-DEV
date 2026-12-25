@@ -714,6 +714,10 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
             ?? throw new MissingMethodException(debrisType.FullName, ".ctor(Item, Vector2, Vector2)");
         object itemDebris = itemDebrisConstructor.Invoke(new[] { item, origin, playerPosition });
         RoundTripDebrisNetFields(itemDebris, "item-debris");
+        string itemClrPayload = (string)captureClrPayload.Invoke(null, new[] { itemDebris })!;
+        _ = deserializeClr.Invoke(null, new object[] { itemClrPayload })
+            ?? throw new InvalidOperationException("Item Debris CLR payload could not be deserialized.");
+        Console.WriteLine("PASS: item Debris versioned CLR DTO capture and validation");
     }
     catch (Exception ex)
     {
