@@ -61,6 +61,18 @@ Runtime DLL извлечена из сохранённого Android package par
 
 `randomOffset` — свойство-псевдоним `netDebrisType.Value`, отдельным CLR-полем не является. Количество и порядок Chunk входят в состояние `Debris.chunks`; нельзя сохранять только NetFields родителя, игнорируя CLR-поля каждого вложенного Chunk.
 
+## Дополнительный runtime-аудит Netcode primitives
+
+Повторная декомпиляция той же `StardewValley.dll` подтвердила:
+
+- `NetObjectShrinkList<T>` хранит элементы через `NetArray<T, NetRef<T>>`; `ReadFull` и `WriteFull` делегируют полному массиву. Это переменная коллекция реальных Chunk, а не фиксированный набор двух полей.
+- `NetFarmerRef` содержит только `defined` и `uid`. Его `Value` ищет Farmer через `Game1.getAllFarmers()` по `UniqueMultiplayerID`. Ссылка `Debris.player` поэтому восстанавливается через штатный NetFields UID-путь.
+- `NetRefBase<T, TSelf>.ReadFull` читает тип из payload и создаёт объект через `Activator.CreateInstance(type)`, затем читает его полный NetFields state. Следовательно, embedded type manifest обязателен и должен быть проверен до вызова `ReadFull`; неизвестные/modded runtime-типы недопустимы.
+- `NetRefBase.Serializer` может включать XML serialization; такой путь не должен разрешаться. `OnConflictResolve` callbacks тоже должны быть пустыми или иметь точную reviewed allow-list.
+- `NetFields.ReadFull` читает фиксированные поля в порядке регистрации, а `WriteFull` пишет их в том же порядке. Schema fingerprint должен описывать фиксированную структуру, а не текущее количество Chunk или наличие/отсутствие dynamic NetRef target.
+
+Это подтверждает, что factory-safe restore должен сначала создать пустой точный vanilla Debris, проверить root schema, embedded type names и callbacks, затем прочитать полный NetFields payload. После этого CLR codec проверяет совпадение количества Chunk и восстанавливает обычные поля. Фактическая способность NetArray восстановить пустую коллекцию из полного payload всё ещё требует live Android round-trip.
+
 ## Вывод для реализации
 
 Безопасный контракт Debris должен состоять из трёх согласованных частей:
