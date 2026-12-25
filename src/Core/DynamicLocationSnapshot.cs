@@ -202,6 +202,12 @@ internal static class DynamicLocationSnapshot
                 targets.Add((location, floor));
             }
 
+            // GameLocation.addCharacter only inserts into the NetCollection; the character's
+            // NetLocationRef is assigned on its first update tick. QuickLoad may restore before
+            // that tick, so bind factory-created characters to this floor before NetFields capture.
+            foreach (var target in targets)
+                DungeonCharacterLocationContext.BindFactoryCharacters(target.Location);
+
             // Build the fixed adapter allow-list, then register an exact adapter for each
             // vanilla Monster type present in the one saved floor. Full NetFields is preferred;
             // if capture was conservatively unavailable, only health-only deltas are allowed.
