@@ -333,7 +333,15 @@ internal static class DungeonChestNetFieldsCodec
                 && string.Equals(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture), "Item: itemId", StringComparison.Ordinal)
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
-            if (!allowedChestCallback && !allowedNullNameFallback && !allowedItemIdCacheInvalidation)
+            // Item.quality changes only invalidate the derived context-tag cache.
+            bool allowedQualityCacheInvalidation = owner == typeof(Item)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__56_2", StringComparison.Ordinal)
+                && node is NetInt
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: quality", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            if (!allowedChestCallback && !allowedNullNameFallback
+                && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
                         System.Globalization.CultureInfo.InvariantCulture) + "]." + fieldName + ": "
