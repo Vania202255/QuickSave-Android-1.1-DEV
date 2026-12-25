@@ -21,6 +21,23 @@ internal static class FtmRuntimeOwnerResolver
     private const string UtilityTypeName = "FarmTypeManager.ModEntry+Utility";
     private const string FarmDataListFieldName = "FarmDataList";
 
+    private static object? ReadProperty(object instance, string name)
+    {
+        Type type = instance.GetType();
+        PropertyInfo? property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance);
+        if (property != null)
+            return property.GetValue(instance);
+
+        foreach (Type contract in type.GetInterfaces())
+        {
+            property = contract.GetProperty(name);
+            if (property != null)
+                return property.GetValue(instance);
+        }
+
+        throw new MissingMemberException(type.FullName, name);
+    }
+
     public static FtmRuntimeOwnerResolution Resolve(string modsRoot, IReadOnlyList<string> discoveredOwnerPaths, bool diagnostics)
     {
         var result = new FtmRuntimeOwnerResolution();
@@ -64,9 +81,7 @@ internal static class FtmRuntimeOwnerResolver
             {
                 if (farmData == null)
                     throw new InvalidDataException("FTM FarmDataList contains a null entry.");
-                PropertyInfo packProperty = farmData.GetType().GetProperty("Pack", BindingFlags.Public | BindingFlags.Instance)
-                    ?? throw new MissingMemberException(farmData.GetType().FullName, "Pack");
-                object? pack = packProperty.GetValue(farmData);
+                object? pack = ReadProperty(farmData, "Pack");
                 if (pack == null)
                 {
                     if (!ownerByUniqueId.TryGetValue(FtmSidecarStore.FtmUniqueId, out string? rootOwner)
@@ -76,13 +91,9 @@ internal static class FtmRuntimeOwnerResolver
                     continue;
                 }
 
-                PropertyInfo manifestProperty = pack.GetType().GetProperty("Manifest", BindingFlags.Public | BindingFlags.Instance)
-                    ?? throw new MissingMemberException(pack.GetType().FullName, "Manifest");
-                object manifestObject = manifestProperty.GetValue(pack)
+                object manifestObject = ReadProperty(pack, "Manifest")
                     ?? throw new InvalidDataException("Active FTM content pack has no manifest.");
-                PropertyInfo uniqueIdProperty = manifestObject.GetType().GetProperty("UniqueID", BindingFlags.Public | BindingFlags.Instance)
-                    ?? throw new MissingMemberException(manifestObject.GetType().FullName, "UniqueID");
-                string uniqueId = uniqueIdProperty.GetValue(manifestObject) as string
+                string uniqueId = ReadProperty(manifestObject, "UniqueID") as string
                     ?? throw new InvalidDataException("Active FTM content pack has an invalid UniqueID.");
                 if (!ownerByUniqueId.TryGetValue(uniqueId, out string? ownerPath))
                     throw new InvalidDataException("Active FTM content pack has no installed owner manifest: " + uniqueId);
