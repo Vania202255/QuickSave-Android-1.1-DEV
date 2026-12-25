@@ -30,6 +30,11 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         DungeonChestNetFieldsCodec.Restore(scratch, snapshot);
         SetCurrentLidFrame(scratch, ReadSavedCurrentLidFrame(saved.Payload));
         ValidateSafeChestState(scratch);
+        DungeonChestNetFieldsSnapshot restoredNetwork = DungeonChestNetFieldsCodec.Capture(scratch);
+        if (!string.Equals(restoredNetwork.Schema, snapshot.Schema, StringComparison.Ordinal)
+            || !string.Equals(restoredNetwork.Payload, snapshot.Payload, StringComparison.Ordinal)
+            || !string.Equals(restoredNetwork.Sha256, snapshot.Sha256, StringComparison.Ordinal))
+            throw new NotSupportedException("Chest NetFields payload failed scratch restore verification: " + saved.Key);
 
         string scratchPayload = DungeonStateCapture.CaptureEntityPayloadJson(scratch);
         if (!string.Equals(scratchPayload, saved.Payload, StringComparison.Ordinal))
@@ -109,6 +114,11 @@ internal sealed class DungeonChestRestoreAdapter : IDungeonEntityRestoreAdapter
         DungeonChestNetFieldsCodec.Restore(scratch, snapshot);
         SetCurrentLidFrame(scratch, ReadCurrentLidFrame(chest));
         ValidateSafeChestState(scratch);
+        DungeonChestNetFieldsSnapshot restored = DungeonChestNetFieldsCodec.Capture(scratch);
+        if (!string.Equals(restored.Schema, snapshot.Schema, StringComparison.Ordinal)
+            || !string.Equals(restored.Payload, snapshot.Payload, StringComparison.Ordinal)
+            || !string.Equals(restored.Sha256, snapshot.Sha256, StringComparison.Ordinal))
+            throw new NotSupportedException("Chest NetFields capture failed scratch restore verification.");
         if (!string.Equals(DungeonStateCapture.CaptureEntityPayloadJson(scratch),
             DungeonStateCapture.CaptureEntityPayloadJson(chest), StringComparison.Ordinal))
             throw new NotSupportedException("Chest NetFields snapshot failed scratch round-trip verification.");
