@@ -340,8 +340,16 @@ internal static class DungeonChestNetFieldsCodec
                 && string.Equals(Convert.ToString(nodeName,
                     System.Globalization.CultureInfo.InvariantCulture), "Item: quality", StringComparison.Ordinal)
                 && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
+            // Object.bigCraftable changes invalidate only the derived qualified-ID/context-tag caches.
+            bool allowedBigCraftableCacheInvalidation = owner == typeof(StardewValley.Object)
+                && string.Equals(callback.Method.Name, "<initNetFields>b__246_2", StringComparison.Ordinal)
+                && node is NetBool
+                && string.Equals(Convert.ToString(nodeName,
+                    System.Globalization.CultureInfo.InvariantCulture), "Item: bigCraftable", StringComparison.Ordinal)
+                && string.Equals(fieldName, "fieldChangeVisibleEvent", StringComparison.Ordinal);
             if (!allowedChestCallback && !allowedNullNameFallback
-                && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation)
+                && !allowedItemIdCacheInvalidation && !allowedQualityCacheInvalidation
+                && !allowedBigCraftableCacheInvalidation)
                 throw new NotSupportedException("Chest NetFields contains an unreviewed callback on "
                     + node.GetType().FullName + "[" + Convert.ToString(nodeName,
                         System.Globalization.CultureInfo.InvariantCulture) + "]." + fieldName + ": "
