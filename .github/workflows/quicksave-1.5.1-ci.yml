@@ -86,23 +86,28 @@ jobs:
           cp "$OUTPUT_ROOT/i18n/default.json" "$MOD_ROOT/i18n/default.json"
           cp "$OUTPUT_ROOT/i18n/ru.json" "$MOD_ROOT/i18n/ru.json"
           cat > "$MOD_ROOT/TEST_ONLY_README_RU.txt" <<'EOF'
-          QUICKSAVE ANDROID 1.5.1-dev.7 — TEST ONLY
+          QUICKSAVE ANDROID 1.5.1-dev.8 — TEST ONLY
 
           Статус: тестовая сборка, не production/release. Обычное сохранение всего игрового мира остаётся на штатном vanilla save path. Дополнительный DTO предназначен только для одного текущего сгенерированного этажа.
 
           Что подтверждено:
           - Linux CI: build succeeded, 127 offline tests passed, 0 failed.
-          - Game API probe проверил точный Character sprite callback из Stardew Valley 1.6.15.3 build 26177: same-instance target и IL body/call targets.
-          - FTM capture сверяет runtime FarmDataList owners с sidecars, действительно переписанными во время SavingEvent; отсутствующие, устаревшие, неактивные или неопределённые owners fail-closed.
-          Эти проверки не являются Android device test. Реальный QuickSave → QuickLoad на Android ещё не подтверждён.
+          - Game API probe проверил точный Character.sprite callback и оба NetLocationRef callback из Stardew Valley 1.6.15.3 build 26177: same-instance target, точное поле, сигнатура и IL.
+          - FTM capture сверяет runtime FarmDataList owners с sidecars, действительно переписанными во время SavingEvent; missing/stale/inactive/unresolved owners fail-closed.
+          - При старте QuickSave выполняет изолированный System.Random capture/restore probe. Он не читает и не изменяет Game1.random.
+
+          ПРОВЕРЬТЕ В SMAPI LOG:
+            Local System.Random capability: algorithm=..., isolated round-trip=PASS
+          Эта строка подтверждает поддержку алгоритма System.Random в текущем runtime для отдельного тестового экземпляра. Если вместо неё UNKNOWN, локальный RNG этажей остаётся неподдержанным и должен fail-closed. Сам тест не подтверждает Android QuickSave → QuickLoad.
 
           ВАЖНЫЕ ОГРАНИЧЕНИЯ:
-          - MineShaft.mineRandom — отдельный per-floor System.Random, используемый генерацией и игровым процессом. Factory может создать другое случайное содержимое этажа.
-          - Текущий monster collection adapter не умеет создавать отсутствующих в factory монстров из snapshot. Несовпадение коллекций остаётся fail-closed.
-          - VolcanoDungeon.GenerateContents заново вычисляет generationSeed/layoutIndex; выбор раскладки зависит от activeLevels. Восстановление одного этажа может не совпасть, если предыдущих этажей нет в кэше.
-          - Проверенный Character sprite callback разрешён для NetFields, но это НЕ означает, что полное восстановление состава монстров уже реализовано.
+          - Character type/name/DefaultPosition composite пока только диагностический. Он НЕ считается доказанной стабильной identity. Восстановление изменений персонажей/монстров по этому ключу и по list-index запрещено до появления доказанного deterministic floor adapter.
+          - Character.sprite и NetLocationRef callbacks прошли точную проверку, поэтому NetFields capture может пройти; это НЕ означает, что membership/health монстров уже полностью восстанавливается.
+          - MineShaft.mineRandom — отдельный per-floor System.Random, используемый генерацией и игровым процессом. Текущая factory не воспроизводит исходный поток генерации.
+          - VolcanoDungeon.GenerateContents пересчитывает generationSeed/layoutIndex; выбор раскладки зависит от activeLevels. Восстановление одного этажа может не совпасть, если предыдущих этажей нет в кэше.
+          - Текущий monster collection adapter не умеет создавать отсутствующих в factory монстров из snapshot.
           - Debris/Chunk: capture реализован; restore допускает только vanilla Debris additions в пустую factory-коллекцию. Изменения matched Debris, удаления, замены и смешанные additions fail-closed.
-          - Android runtime не подтверждён. Не использовать основной слот; только отдельная копия сохранения. Эта сборка не заменяет резервные копии.
+          - Android runtime end-to-end не подтверждён. Не использовать основной слот; только отдельную копию сохранения. Эта сборка не заменяет резервные копии.
 
           Установка:
           1. Сохраните копию текущей Mods/QuickSave и отдельную копию игрового сохранения.
@@ -113,21 +118,13 @@ jobs:
           Безопасные сценарии проверки:
           - Обычное сохранение/загрузка мира и отсутствие побочных изменений vanilla save.
           - FTM owner discovery и sidecar coverage с FTM 1.26.1, SVE и Grandpa's Farm.
-          - Debris additions только в контролируемом сценарии с пустой factory-коллекцией.
+          - Изолированный System.Random capability marker в SMAPI log.
           - Не считать mine/volcano/monster restore успешным, если pipeline сообщает PARTIAL/UNKNOWN/FAILED. При отказе сохраните полный SMAPI log и остановите тест.
-
-          В SMAPI log для Debris ищите:
-            Generated-floor Debris capture validated
-            Generated-floor Debris preflight passed
-            Generated-floor Debris collection applied (если были additions)
-          Отсутствие строки apply нормально, если additions не было.
-
-          FTM sidecar coverage сверяется с активным runtime owner inventory; старые sidecars неактивных content packs не считаются свежими данными. При missing/partial owner coverage QuickSave обязан оставить статус PARTIAL/UNKNOWN.
 
           Linux CI, decompilation и Game API probe не заменяют Android R1–R12. Не считать этот ZIP готовым релизом.
           EOF
           mkdir -p "$GITHUB_WORKSPACE/artifacts"
-          ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.7_TEST_ONLY.zip"
+          ZIP="$GITHUB_WORKSPACE/artifacts/QuickSave_Android_1.5.1-dev.8_TEST_ONLY.zip"
           python3 tools/github_tools/pack_mod.py "$MOD_ROOT" "$ZIP" --prefix "Mods/QuickSave"
           (cd "$GITHUB_WORKSPACE/artifacts" && sha256sum "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
           unzip -tq "$ZIP"
@@ -137,9 +134,9 @@ jobs:
       - name: Upload TEST_ONLY Android mod ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: QuickSave_Android_1.5.1-dev.7_TEST_ONLY
+          name: QuickSave_Android_1.5.1-dev.8_TEST_ONLY
           path: |
-            artifacts/QuickSave_Android_1.5.1-dev.7_TEST_ONLY.zip
-            artifacts/QuickSave_Android_1.5.1-dev.7_TEST_ONLY.zip.sha256
+            artifacts/QuickSave_Android_1.5.1-dev.8_TEST_ONLY.zip
+            artifacts/QuickSave_Android_1.5.1-dev.8_TEST_ONLY.zip.sha256
           if-no-files-found: error
           retention-days: 14
