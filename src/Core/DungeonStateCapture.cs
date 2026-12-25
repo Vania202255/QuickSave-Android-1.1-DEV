@@ -427,7 +427,7 @@ internal static class DungeonStateCapture
                 // FTM entities are captured/restored by their own versioned sidecars.
                 if (SaveGraphInspector.IsFtmType(target))
                     continue;
-                // Never emit a deceptively partial payload for Debris/Chunk's mixed CLR/NetFields graph.
+                // Debris is captured through its exact vanilla CLR DTO and a separate full NetFields payload.
                 EnsureEntityCaptureSupported(target);
                 object? position = ReadMember(target, "Position") ?? ReadMember(target, "position");
                 bool positionIsTile = target.GetType() == typeof(StardewValley.InteriorDoor);
