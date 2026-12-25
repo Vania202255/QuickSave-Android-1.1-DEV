@@ -120,20 +120,6 @@ internal static class DynamicLocationSnapshot
             new DungeonDwarfGatePassThroughAdapter()
         };
 
-
-            new DungeonExactPassThroughEntityAdapter("doors", typeof(string)),
-            new DungeonInteriorDoorRestoreAdapter(),
-            new DungeonWarpRestoreAdapter(),
-            new DungeonResourceClumpRestoreAdapter(),
-            new DungeonGrassRestoreAdapter(),
-            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.Flooring)),
-            new DungeonTreeRestoreAdapter(),
-            new DungeonExactPassThroughEntityAdapter("terrainFeatures", typeof(StardewValley.TerrainFeatures.CosmeticPlant)),
-            new DungeonBushRestoreAdapter(),
-            new DungeonBreakableContainerRestoreAdapter(),
-            new DungeonDwarfGatePassThroughAdapter()
-        };
-
         static bool HasCompleteNetworkState(DungeonEntityDto entity)
         {
             return string.Equals(entity.NetworkStateFormat, DungeonNetFieldsPayloadContract.CurrentFormat, StringComparison.Ordinal)
