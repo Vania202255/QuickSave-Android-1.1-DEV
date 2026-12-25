@@ -2,16 +2,16 @@
 
 Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT_COMPLETE: NO. TEST_ONLY artifacts may be built for disposable Android validation; this is not release approval.
 
-## Current verified blockers (2026-12-26)
+## Current verified blockers (2026-12-26, dev.8)
 
-- Latest successful CI: [run 51860074145](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51860074145), branch HEAD `603ac998fc05cc24e9e6083f74a848ff7b64f747`; build succeeded, `PASSED=127`, `FAILED=0`, exact target Game API probe passed, TEST_ONLY package created. Install ZIP SHA-256: `ec3152d7cc463158d47191764edf86de1bb48cce996b6a22865b6b1ee09e27ec`.
-- Exact Android StardewValley.dll 1.6.15.3 build 26177 SHA-256: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`.
-- `MineShaft.mineRandom` is an independent per-instance `System.Random` used in generation and gameplay. The current factory does not reproduce the original random generation stream; generated contents can differ. Do not mark MineShaft restore COMPLETE on the basis of factory generation.
-- `VolcanoDungeon.GenerateContents` recomputes `generationSeed/layoutIndex`, and layout selection depends on `activeLevels`. Current-floor-only restore must not assume previous floors remain cached.
-- `DungeonCharactersCollectionRestoreAdapter` currently removes factory-only monsters but cannot create snapshot-only monsters. Membership mismatches must remain fail-closed until exact vanilla typed creation adapters and transactional rollback are implemented.
-- The Character sprite NetFields callback is now checked against the exact 1.6.15.3 IL, same-instance delegate target, exact sprite NetRef and call targets. This is not complete monster restore.
-- FTM save-time verification compares live runtime FarmDataList owners against sidecars freshly written in the same SavingEvent. Missing/stale/unknown coverage remains PARTIAL/UNKNOWN.
-- No Android device round-trip has been run. Linux CI and decompilation do not satisfy Android acceptance R1–R12.
+- Latest successful CI [run 51862247524](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51862247524): build succeeded; 127 offline tests passed; 0 failed; exact target Character.sprite and NetLocationRef callback probes passed; TEST_ONLY dev.8 package uploaded.
+- Install ZIP SHA-256: `c17564d26f15382426c5b286b8b60687dea53ec9e799053ebe273c744658931e`.
+- Character composite type/name/DefaultPosition keys are diagnostic only. The restore planner rejects them until a floor adapter proves deterministic identity; character list-index payload/position mutations are also rejected. Coverage marks these identities PARTIAL even if a NetFields adapter is registered.
+- The NetLocationRef callbacks in target 1.6.15.3 are compiler-generated methods that only set the owning instance's `_dirty` flag. QuickSave validates same-instance ownership, exact `locationName`/`isStructure` NetField, signature and IL; no callback-name-only allowlist remains.
+- Startup's isolated `System.Random` probe is implemented but still needs a real Android SMAPI log. It never accesses `Game1.random`. Android RNG compatibility is UNKNOWN until the marker is observed.
+- `MineShaft.mineRandom` generation stream is not reproduced by the current factory. `VolcanoDungeon.GenerateContents` recomputes layout selection using `activeLevels`; current-floor-only restoration must use a specialized factory path.
+- Snapshot-only monsters cannot yet be created; Debris/Chunk restore remains additions-only into an empty factory collection.
+- No Android device round-trip or R1–R12 acceptance has been completed. Linux CI is not Android verification.
 
 ## Blocking correctness gaps
 

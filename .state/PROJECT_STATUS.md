@@ -1,30 +1,30 @@
 # Текущее состояние QuickSave Android
 
-- Версия: 1.5.1-dev.7 (TEST_ONLY).
+- Версия: 1.5.1-dev.8 (TEST_ONLY).
 - Рабочая ветка: `feat/dungeon-entity-stable-identity`.
-- Текущий branch HEAD: `603ac998fc05cc24e9e6083f74a848ff7b64f747`.
-- Последний runtime-код commit: `4056abf1d9381f25ea1b66139e5542e9c317f8f9`; HEAD после него содержит только metadata/TEST_ONLY документацию и packaging.
+- Текущий branch HEAD / последний runtime-код commit: `8619bfb0323bdfa7503321a03c7f9f0e2c7828f4`.
 - Состояние: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO.
 - Защищённые ветки и утверждённая рабочая база 1.1 не изменялись.
 
 ## Последняя успешная проверка source/test
 
-- CI [run 51860074145](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51860074145) на commit `603ac998fc05cc24e9e6083f74a848ff7b64f747`: **SUCCESS**.
-- Build succeeded; offline tests: `PASSED=127`, `FAILED=0`; metadata JSON, package tooling, Game API probe, Android runtime assembly extractor self-test, whitespace check и TEST_ONLY packaging/upload прошли.
-- Game API probe подтвердил точный Character sprite callback IL и runtime delegate target для Stardew Valley 1.6.15.3 build 26177, а также наличие per-floor MineShaft/Volcano RNG и Volcano seed/layout NetFields.
-- TEST_ONLY artifact: [QuickSave_Android_1.5.1-dev.7_TEST_ONLY](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51860074145), artifact ID `17876144739`.
-- SHA-256 внутреннего install ZIP: `ec3152d7cc463158d47191764edf86de1bb48cce996b6a22865b6b1ee09e27ec`. SHA-256 GitHub artifact container: `a459f65fd3418e739e7262950c49b7ccada1c99fe1edab84a851cfcf553d31ee`.
+- CI [run 51862247524](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51862247524) на commit `8619bfb0323bdfa7503321a03c7f9f0e2c7828f4`: **SUCCESS**.
+- Build succeeded; offline tests: `PASSED=127`, `FAILED=0`; Game API probe, Android runtime assembly extractor self-test, whitespace check and TEST_ONLY packaging passed.
+- Game API probe на точной Stardew Valley 1.6.15.3 build 26177 подтвердил Character sprite callback и оба NetLocationRef callback: exact same-instance target, точный NetField, сигнатура и IL.
+- TEST_ONLY artifact: `QuickSave_Android_1.5.1-dev.8_TEST_ONLY`, artifact ID `17878366107`.
+- SHA-256 внутреннего install ZIP: `c17564d26f15382426c5b286b8b60687dea53ec9e799053ebe273c744658931e`. SHA-256 GitHub artifact container: `949baf7c3bf55aafc6de84c944e681a833d28420e9d4b5d0b44b92eaff0edbe4`.
 - Exact Android StardewValley.dll 1.6.15.3 build 26177 SHA-256: `498a7f316c6cec8f0f89e8b91e99b810849614f03ea9c536f3e58b82a9a7c8a8`.
-- FTM save-time coverage compares live runtime `FarmDataList` owners with sidecars freshly written during the same `SavingEvent`; missing, stale/inactive, duplicate or unresolved owner sets fail closed.
-- Character sprite callback is accepted only for the exact `NetRef<AnimatedSprite>`, same Character/Monster owner, reviewed signature and exact IL call targets. This enables safe callback handling for the NetFields graph; it does NOT implement complete monster collection membership restore.
+- FTM capture verifies live runtime `FarmDataList` owners against sidecars freshly written during the same `SavingEvent`; missing, stale/inactive, duplicate or unresolved owner sets fail closed.
+- Character type/name/DefaultPosition composite identity is provisional. Character list-index payload changes are disabled; the restore planner rejects unproven character composites. Coverage reports identity gaps as PARTIAL even when a NetFields adapter exists.
+- Startup runs an isolated `System.Random` capture/restore self-test and logs the runtime algorithm. It does not access or mutate `Game1.random`. This Android log probe has not yet been observed on-device.
 
 ## Current correctness blockers
 
-- `MineShaft.mineRandom` is an independent per-floor `System.Random` used during floor generation and later gameplay. The current factory isolates `Game1.random` but does not reproduce the original `mineRandom` generation stream; factory-created mine contents may differ.
-- Current `DungeonCharactersCollectionRestoreAdapter` can remove factory-only monsters but cannot instantiate snapshot-only monsters. Any membership mismatch remains fail-closed.
-- `VolcanoDungeon.GenerateContents` recomputes `generationSeed/layoutIndex`; layout selection depends on `activeLevels`. A one-floor-only reconstruction may choose a different layout if the previous floor is not cached.
+- `MineShaft.mineRandom` is an independent per-floor `System.Random` used in generation and gameplay. The current factory does not reproduce the original generation stream; mine contents can differ.
+- `VolcanoDungeon.GenerateContents` selects `layoutIndex` using `activeLevels`, then calls `GenerateLevel`. A one-floor-only factory using normal `GenerateContents` may choose a different layout when previous floors are not cached.
+- `DungeonCharactersCollectionRestoreAdapter` cannot create snapshot-only monsters. Until a floor adapter proves deterministic identity or uses an empty-content factory with typed creation, character restore remains fail-closed.
 - Debris/Chunk restore remains narrow: vanilla Debris additions only into an empty factory collection; matched changes, removals, replacements and mixed membership remain fail-closed.
-- No Android end-to-end QuickSave → QuickLoad or R1–R12 device acceptance has been performed. Linux CI and exact-DLL inspection are not Android runtime validation. Use only TEST_ONLY on a disposable save copy; do not replace the approved 1.1 baseline or use the primary save.
+- Android end-to-end QuickSave → QuickLoad and R1–R12 device acceptance have not been performed. Linux CI and exact-DLL inspection are not Android runtime validation. Use only TEST_ONLY on a disposable save copy; do not replace the approved 1.1 baseline or use the primary save.
 
 ## Исторические проверки source/test (не использовать как текущий статус)
 
