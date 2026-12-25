@@ -704,6 +704,32 @@ static void ProbeDebrisChunkNetFieldsGraph(Assembly quickSave)
         Console.WriteLine("DEBRIS_ITEM_NETREF_PROBE_FAILED " + ex.GetType().FullName + ": " + ex.Message);
         throw;
     }
+
+    var guidCollection = new Netcode.NetCollection<StardewValley.Debris>();
+    FieldInfo elementsField = guidCollection.GetType().GetField("elements",
+        BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+        ?? throw new MissingFieldException(guidCollection.GetType().FullName, "elements");
+    object elements = elementsField.GetValue(guidCollection)!;
+    MethodInfo addWithGuid = elements.GetType().GetMethod("Add",
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+        null, new[] { typeof(Guid), debrisType }, null)
+        ?? throw new MissingMethodException(elements.GetType().FullName, "Add(Guid, Debris)");
+    Guid firstGuid = Guid.ParseExact("11111111111141118111111111111111", "N");
+    Guid secondGuid = Guid.ParseExact("22222222222242228222222222222222", "N");
+    object firstDebris = Activator.CreateInstance(debrisType)!;
+    object secondDebris = Activator.CreateInstance(debrisType)!;
+    addWithGuid.Invoke(elements, new[] { (object)firstGuid, firstDebris });
+    addWithGuid.Invoke(elements, new[] { (object)secondGuid, secondDebris });
+    Require(guidCollection.Count == 2
+        && ReferenceEquals(guidCollection[0], firstDebris)
+        && ReferenceEquals(guidCollection[1], secondDebris)
+        && guidCollection.GuidOf((StardewValley.Debris)firstDebris) == firstGuid
+        && guidCollection.GuidOf((StardewValley.Debris)secondDebris) == secondGuid,
+        "NetCollection must preserve supplied GUIDs and insertion order.");
+    Require(guidCollection.Remove(secondGuid) && guidCollection.Remove(firstGuid)
+        && guidCollection.Count == 0,
+        "NetCollection rollback by GUID must restore the original empty membership.");
+    Console.WriteLine("PASS: Debris NetCollection preserves supplied GUIDs, order, and rollback");
 }
 
 
