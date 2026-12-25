@@ -157,8 +157,8 @@ internal static class DungeonObjectsCollectionRestoreAdapter
         for (int i = prepared.AttemptedCount - 1; i >= 0; i--)
         {
             Removal removal = prepared.Removals[i];
-            bool inNet = prepared.Location.netObjects.TryGetValue(removal.Key, out StardewValley.Object netValue);
-            bool inOverlay = prepared.Location.overlayObjects.TryGetValue(removal.Key, out StardewValley.Object overlayValue);
+            bool inNet = prepared.Location.netObjects.TryGetValue(removal.Key, out StardewValley.Object? netValue);
+            bool inOverlay = prepared.Location.overlayObjects.TryGetValue(removal.Key, out StardewValley.Object? overlayValue);
 
             if (inNet || inOverlay)
             {
