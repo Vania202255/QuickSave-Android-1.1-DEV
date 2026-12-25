@@ -133,7 +133,7 @@ internal static class DungeonDebrisCollectionRestoreAdapter
                 && !hoverTargets.ContainsKey(clrState.HoverReference))
             {
                 hoverTargets.Add(clrState.HoverReference,
-                    DungeonDebrisHoverReference.Resolve(clrState.HoverReference, factoryRecords));
+                    DungeonDebrisHoverReference.Resolve(clrState.HoverReference, factoryRecords, membership));
             }
 
             DungeonDebrisNetFieldsCodec.Restore(debris, DungeonDebrisNetFieldsCodec.FromDto(saved));
