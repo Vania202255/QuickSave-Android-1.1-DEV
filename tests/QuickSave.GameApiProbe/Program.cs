@@ -221,33 +221,50 @@ for (Type? current = mutex.GetType(); current != null && lockRequest == null; cu
 }
 if (lockRequest == null) throw new MissingFieldException(mutex.GetType().FullName, "lockRequest");
 
-static void ProbeRuntimeTypeShape(string typeName)
-{
-    Type type = typeof(Game1).Assembly.GetType(typeName, throwOnError: true)!;
-    Console.WriteLine("RUNTIME SHAPE: " + type.FullName);
-    for (Type? current = type; current != null; current = current.BaseType)
-    {
-        foreach (FieldInfo field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
-            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(field => field.Name, StringComparer.Ordinal))
-            Console.WriteLine("  FIELD " + current.Name + "." + field.Name + " : " + field.FieldType.FullName);
-        foreach (PropertyInfo property in current.GetProperties(BindingFlags.Instance | BindingFlags.Public
-            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(property => property.Name, StringComparer.Ordinal))
-            Console.WriteLine("  PROPERTY " + current.Name + "." + property.Name + " : " + property.PropertyType.FullName);
-    }
-    foreach (ConstructorInfo constructor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public
-        | BindingFlags.NonPublic).OrderBy(constructor => constructor.GetParameters().Length))
-        Console.WriteLine("  CTOR " + constructor);
-    foreach (MethodInfo method in type.GetMethods(BindingFlags.Instance | BindingFlags.Public
-        | BindingFlags.NonPublic).Where(method => method.Name == "initNetFields"
-            || method.Name == "initSharedState").OrderBy(method => method.Name, StringComparer.Ordinal))
-        Console.WriteLine("  METHOD " + method);
-}
-
 static void ProbeDebrisAndChunkShape()
 {
-    ProbeRuntimeTypeShape("StardewValley.Debris");
-    ProbeRuntimeTypeShape("StardewValley.Chunk");
+    Version? gameVersion = typeof(Game1).Assembly.GetName().Version;
+    Require(gameVersion == new Version(1, 6, 15, 3),
+        "Debris runtime audit must run against Stardew Valley 1.6.15.3 references.");
+    Type debrisType = typeof(Game1).Assembly.GetType("StardewValley.Debris", throwOnError: true)!;
+    Type chunkType = typeof(Game1).Assembly.GetType("StardewValley.Chunk", throwOnError: true)!;
+
+    static void RequireField(Type type, string name, Type expectedType)
+    {
+        FieldInfo? field = null;
+        for (Type? current = type; current != null && field == null; current = current.BaseType)
+            field = current.GetField(name, BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        Require(field != null, type.FullName + " is missing required state field " + name + ".");
+        Require(field!.FieldType == expectedType, type.FullName + "." + name
+            + " has unexpected type " + field.FieldType.FullName + ".");
+        Require(!field.FieldType.FullName!.StartsWith("Netcode.", StringComparison.Ordinal),
+            type.FullName + "." + name + " was expected to be ordinary CLR state, not a NetField.");
+    }
+
+    RequireField(debrisType, "animationTimer", typeof(float));
+    RequireField(debrisType, "isFishable", typeof(bool));
+    RequireField(debrisType, "movingFinalYLevel", typeof(bool));
+    RequireField(debrisType, "movingUp", typeof(bool));
+    RequireField(debrisType, "relativeXPosition", typeof(float));
+    RequireField(debrisType, "timeBeforeReturnToDroppingPlayer", typeof(int));
+    RequireField(debrisType, "timeSinceDoneBouncing", typeof(float));
+    RequireField(debrisType, "toHover", typeof(Character));
+
+    RequireField(chunkType, "bob", typeof(float));
+    RequireField(chunkType, "bounces", typeof(int));
+    RequireField(chunkType, "hitWall", typeof(bool));
+    RequireField(chunkType, "rotation", typeof(float));
+    RequireField(chunkType, "rotationVelocity", typeof(float));
+    PropertyInfo randomOffset = chunkType.GetProperty("randomOffset", BindingFlags.Instance
+        | BindingFlags.Public | BindingFlags.NonPublic)
+        ?? throw new MissingMemberException(chunkType.FullName, "randomOffset");
+    Require(randomOffset.PropertyType == typeof(int),
+        "Chunk.randomOffset has an unexpected runtime type.");
+    Console.WriteLine("PASS: Stardew 1.6.15.3 Debris/Chunk audit confirms gameplay state outside NetFields");
 }
+
+ProbeDebrisAndChunkShape();
 
 MethodInfo hasPending = adapter.GetMethod("HasPendingNetEvent", BindingFlags.Static | BindingFlags.NonPublic)!;
 Require(!(bool)hasPending.Invoke(null, new[] { openEventField.GetValue(chest)! })!,
