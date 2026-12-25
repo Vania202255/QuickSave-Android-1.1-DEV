@@ -165,3 +165,80 @@ internal static class FtmRuntimeOwnerResolver
         return result;
     }
 }
+
+
+internal sealed class FtmRuntimeOwnerCoverageAssessment
+{
+    public bool IsComplete { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public List<string> MissingOwners { get; } = new List<string>();
+    public List<string> UnexpectedOwners { get; } = new List<string>();
+}
+
+/// <summary>
+/// Compares FTM's live FarmDataList with the sidecars actually rewritten during this
+/// SavingEvent. Installed-but-inactive content packs must not be counted as owners,
+/// and stale files must not stand in for a missing active owner's current state.
+/// </summary>
+internal static class FtmRuntimeOwnerCoverage
+{
+    public static FtmRuntimeOwnerCoverageAssessment Assess(
+        FtmRuntimeOwnerResolution runtime,
+        IEnumerable<string> freshlyWrittenOwnerPaths)
+    {
+        if (runtime == null) throw new ArgumentNullException(nameof(runtime));
+        if (freshlyWrittenOwnerPaths == null) throw new ArgumentNullException(nameof(freshlyWrittenOwnerPaths));
+
+        var result = new FtmRuntimeOwnerCoverageAssessment();
+        if (!runtime.IsResolved)
+        {
+            result.Reason = "FTM runtime owners are unresolved: "
+                + (string.IsNullOrWhiteSpace(runtime.Error) ? "unknown runtime owner error." : runtime.Error);
+            return result;
+        }
+
+        List<string> active = Normalize(runtime.ActiveOwnerPaths, "runtime FarmDataList", result);
+        List<string> fresh = Normalize(freshlyWrittenOwnerPaths, "fresh sidecar set", result);
+        if (result.Reason.Length > 0)
+            return result;
+
+        var activeSet = new HashSet<string>(active, StringComparer.Ordinal);
+        var freshSet = new HashSet<string>(fresh, StringComparer.Ordinal);
+        result.MissingOwners.AddRange(activeSet.Except(freshSet, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal));
+        result.UnexpectedOwners.AddRange(freshSet.Except(activeSet, StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal));
+
+        if (result.MissingOwners.Count > 0 || result.UnexpectedOwners.Count > 0)
+        {
+            result.Reason = "FTM active-owner/sidecar mismatch: missing=["
+                + string.Join(",", result.MissingOwners) + "], unexpected=["
+                + string.Join(",", result.UnexpectedOwners) + "].";
+            return result;
+        }
+
+        result.IsComplete = true;
+        return result;
+    }
+
+    private static List<string> Normalize(
+        IEnumerable<string> paths, string label, FtmRuntimeOwnerCoverageAssessment result)
+    {
+        var normalized = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string? path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !FtmSidecarStore.IsValidOwner(path))
+            {
+                result.Reason = "FTM " + label + " contains an unsafe or empty owner path.";
+                return normalized;
+            }
+            if (!seen.Add(path))
+            {
+                result.Reason = "FTM " + label + " contains a duplicate owner path: " + path;
+                return normalized;
+            }
+            normalized.Add(path);
+        }
+        normalized.Sort(StringComparer.Ordinal);
+        return normalized;
+    }
+}

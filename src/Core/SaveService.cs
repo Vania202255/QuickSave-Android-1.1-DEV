@@ -228,6 +228,21 @@ internal sealed class SaveService
                     .Distinct(StringComparer.Ordinal)
                     .OrderBy(owner => owner, StringComparer.Ordinal)
                     .ToArray();
+                if (ftmRuntimeLoaded)
+                {
+                    FtmRuntimeOwnerResolution runtimeOwners =
+                        FtmRuntimeOwnerResolver.Resolve(modsRoot, ftmOwners, this.Diagnostics);
+                    FtmRuntimeOwnerCoverageAssessment coverage =
+                        FtmRuntimeOwnerCoverage.Assess(runtimeOwners, ftmActiveOwners);
+                    ModLog.Info("[" + attempt + "] FTM save-time runtime owner coverage: resolved="
+                        + runtimeOwners.IsResolved.ToString(CultureInfo.InvariantCulture)
+                        + ", runtimeOwners=[" + string.Join(",", runtimeOwners.ActiveOwnerPaths) + "]"
+                        + ", freshSidecars=[" + string.Join(",", ftmActiveOwners) + "]"
+                        + ", complete=" + coverage.IsComplete.ToString(CultureInfo.InvariantCulture)
+                        + (coverage.Reason.Length == 0 ? "." : ", reason=" + coverage.Reason));
+                    if (!coverage.IsComplete)
+                        throw new SaveAbortedException("FTM runtime owner/sidecar coverage is incomplete: " + coverage.Reason);
+                }
                 ModLog.Info("[" + attempt + "] FTM active-owner sidecar writes: discoveredManifests=" + ftmOwners.Count.ToString(CultureInfo.InvariantCulture)
                     + ", freshlyWrittenOwners=" + ftmActiveOwners.Length.ToString(CultureInfo.InvariantCulture)
                     + " [" + string.Join(",", ftmActiveOwners) + "]"

@@ -167,6 +167,8 @@ internal static class Program
         Run("FTM runtime owner resolver maps only active FarmData entries", TestFtmRuntimeOwnerResolverActiveOwners);
         Run("FTM runtime owner resolver fails closed on unknown or malformed owners", TestFtmRuntimeOwnerResolverFailClosed);
         Run("FTM runtime owner resolver deduplicates repeated FarmData owners", TestFtmRuntimeOwnerResolverDeduplicates);
+        Run("FTM save-time sidecar coverage matches runtime owners exactly", TestFtmRuntimeOwnerCoverage);
+        Run("FTM save-time sidecar coverage rejects missing stale and unresolved owners", TestFtmRuntimeOwnerCoverageFailClosed);
         Run("FTM capture distinguishes fresh active sidecars from stale inactive owner files", TestFtmFreshSidecarCapture);
         Run("FTM capture rejects empty and malformed freshly written sidecars", TestFtmFreshSidecarRejectsInvalidJson);
         Run("Mods root resolution finds outer FTM root for nested Mods/Mods/QuickSave", TestModsRootResolutionNestedQuickSave);
@@ -1400,6 +1402,50 @@ internal static class Program
         AssertEqual(2, resolution.ActiveOwnerPaths.Count, "owner paths are unique");
         AssertEqual("FarmTypeManager", resolution.ActiveOwnerPaths[0], "local owner remains first");
         AssertEqual("Packs/MyPack", resolution.ActiveOwnerPaths[1], "content pack remains once");
+    }
+
+    private static void TestFtmRuntimeOwnerCoverage()
+    {
+        var runtime = new FtmRuntimeOwnerResolution { IsResolved = true };
+        runtime.ActiveOwnerPaths.Add("FarmTypeManager");
+        runtime.ActiveOwnerPaths.Add("Packs/MyPack");
+
+        FtmRuntimeOwnerCoverageAssessment exact = FtmRuntimeOwnerCoverage.Assess(
+            runtime, new[] { "Packs/MyPack", "FarmTypeManager" });
+        Assert(exact.IsComplete, "fresh sidecar set exactly covers runtime FarmData owners: " + exact.Reason);
+        AssertEqual(0, exact.MissingOwners.Count, "exact coverage has no missing owners");
+        AssertEqual(0, exact.UnexpectedOwners.Count, "exact coverage has no unexpected owners");
+    }
+
+    private static void TestFtmRuntimeOwnerCoverageFailClosed()
+    {
+        var runtime = new FtmRuntimeOwnerResolution { IsResolved = true };
+        runtime.ActiveOwnerPaths.Add("FarmTypeManager");
+        runtime.ActiveOwnerPaths.Add("Packs/MyPack");
+
+        FtmRuntimeOwnerCoverageAssessment missing = FtmRuntimeOwnerCoverage.Assess(
+            runtime, new[] { "FarmTypeManager" });
+        Assert(!missing.IsComplete, "missing active owner sidecar is incomplete");
+        AssertEqual(1, missing.MissingOwners.Count, "one active owner sidecar is missing");
+        AssertEqual("Packs/MyPack", missing.MissingOwners[0], "missing owner path is precise");
+
+        FtmRuntimeOwnerCoverageAssessment stale = FtmRuntimeOwnerCoverage.Assess(
+            runtime, new[] { "FarmTypeManager", "Packs/InactivePack" });
+        Assert(!stale.IsComplete, "fresh sidecar from an inactive installed pack is rejected");
+        AssertEqual("Packs/InactivePack", stale.UnexpectedOwners.Single(), "unexpected stale owner path is precise");
+
+        FtmRuntimeOwnerCoverageAssessment unresolved = FtmRuntimeOwnerCoverage.Assess(
+            new FtmRuntimeOwnerResolution { IsResolved = false, Error = "injected reflection failure" },
+            new[] { "FarmTypeManager", "Packs/MyPack" });
+        Assert(!unresolved.IsComplete, "unresolved runtime FarmDataList is incomplete");
+        Assert(unresolved.Reason.Contains("injected reflection failure", StringComparison.Ordinal),
+            "runtime resolution failure is retained");
+
+        FtmRuntimeOwnerCoverageAssessment duplicate = FtmRuntimeOwnerCoverage.Assess(
+            runtime, new[] { "FarmTypeManager", "FarmTypeManager", "Packs/MyPack" });
+        Assert(!duplicate.IsComplete, "duplicate sidecar owner entries are rejected");
+        Assert(duplicate.Reason.Contains("duplicate owner path", StringComparison.Ordinal),
+            "duplicate owner failure is diagnosed");
     }
 
     private static void TestFtmFreshSidecarCapture()
