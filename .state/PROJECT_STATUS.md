@@ -1,21 +1,19 @@
 # Текущее состояние QuickSave Android
 
-- Repository: `Vania202255/QuickSave-Android-1.1-DEV`; active branch: `feat/dungeon-entity-stable-identity`.
-- Verified implementation commit: `1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2`.
-- CI [run 51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) на точном implementation commit `1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2` — **SUCCESS**.
-- .NET 9 build succeeded; 6 existing nullable warnings in `src/Core/DungeonMonsterNetFieldsCodec.cs`; FTM engine introduced no new warnings.
-- Offline tests: `PASSED=144`, `FAILED=0`.
-- Game API probe, runtime assembly extractor self-test, JSON/package tooling, `git diff --check` и TEST_ONLY ZIP packaging/upload passed.
-- Linux runner skipped Android-only private-storage probe, live Debris/Chunk NetFields graph and Chest NetFields restore callback. Android runtime / R1–R12 remain **BLOCKED**; no Android E2E acceptance is claimed.
-- TEST_ONLY artifact ID `17915278591`; uploaded artifact digest `sha256:9f93a189ba182bbe6aaa8b5fcd54da7f26086c7914ebf3bff66ffa4f50c6a877`; internal install ZIP SHA-256 `b7555840d99afb585d1bba021d99a33b76a292023be84a683aa2eab854874926`. Not a production release.
+- Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
+- Current source HEAD: \`333c466107fd13cd6d9e37ae6eee42c32a226c08\`.
+- Latest World Save engine CI [run 51958691567](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51958691567) на точном commit \`333c466107fd13cd6d9e37ae6eee42c32a226c08\` — **SUCCESS**.
+- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; World Save module introduced no warnings.
+- Offline tests: \`PASSED=165\`, \`FAILED=0\`.
+- Game API probe, runtime assembly extractor self-test, JSON/package tooling, \`git diff --check\`, TEST_ONLY packaging/upload passed.
+- TEST_ONLY artifact ID \`17915769815\`; uploaded artifact digest \`sha256:f9d3d6a166dc00666318bf5f959d70f0de87f2d50aee92b5ee985923b02960c8\`. Not a production release.
 - Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
-- Stage 2 **World Save — NOT STARTED**: remains an independent engine task. No vanilla save/load path migration has been performed.
-- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: `src/Core/FtmIntegrationEngine.cs` orchestrates owner discovery, FarmDataList resolution, pre/post-SavingEvent fresh sidecar capture, exact active-owner coverage, manifest/hash persistence, restore preflight, path/reparse-point checks, quarantine, live read-back SHA-256 verification and rollback.
-- Five new FTM orchestration tests pass, including inactive installed owner exclusion, missing/unresolved fail-closed, FarmDataList re-resolution after SavingEvent, read-only restore preflight and exact restore rollback.
-- FTM engine is deliberately not connected to QuickSaveCore, ModEntry, SaveService or SMAPI/game lifecycle. Existing SaveService FTM pipeline is unchanged.
-- The experimental Lifecycle Bridge from commit `a689d6d` was removed from the current source tree; ModEntry direct SaveService callbacks are restored. Do not treat that bridge commit or its ZIP as current.
-- Vanilla save path, `saveWholeBackup`, `emergencyBackup`, FTM event order, main/protected branches and production releases were not changed.
-- TEST_ONLY artifact is for disposable Android validation only. No Android runtime validation is claimed.
+- Stage 2 **World Save — IN PROGRESS**: separate project \`modules/WorldSave\`; versioned vanilla document, stable identity/calendar metadata, fail-closed coverage gate, secure SaveGame/Farmer XML validation, SHA-256, immutable load plan and post-load identity/calendar validation. Latest implementation commit \`333c466107fd13cd6d9e37ae6eee42c32a226c08\`; CI 51958691567 SUCCESS (165 passed, 0 failed). Stardew runtime capture/load adapters and full runtime graph coverage are still pending; stage is NOT complete.
+- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed). Owner discovery, FarmDataList resolution, fresh sidecar capture, exact owner coverage, restore preflight, reparse-point checks, quarantine, live read-back hashes and rollback are covered.
+- FTM engine and World Save engine are not connected to QuickSaveCore, ModEntry, SaveService or game lifecycle.
+- Experimental Lifecycle Bridge from commit \`a689d6d\` was removed from current source; direct SaveService callbacks are restored. Do not reintroduce it before final integration.
+- Existing vanilla save path, \`saveWholeBackup\`, \`emergencyBackup\`, FTM event order, main/protected branches and production releases were not changed.
+- Android R1–R12, runtime round-trip and release readiness remain **BLOCKED**. Linux CI is not Android acceptance.
 
 ## Исторические и технические сведения
 

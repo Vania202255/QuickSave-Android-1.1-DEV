@@ -1,6 +1,6 @@
 # Центральное ядро и общие контракты QuickSave Android 1.5.1
 
-Статус: Foundation завершён; автономное FTM Integration (этап 3) реализовано и прошло Linux CI. World Save (этап 2) ещё не начат. Специализированные ядра не интегрируются друг с другом до заключительного этапа; Android runtime не принят.
+Статус: Foundation завершён; автономное FTM Integration (этап 3) прошло Linux CI. World Save (этап 2) начат как отдельный проект, но runtime adapters ещё не реализованы. Специализированные ядра не интегрируются друг с другом до заключительного этапа; Android runtime не принят.
 
 ## Цель
 
@@ -62,7 +62,7 @@
 - Неизвестные/неполные данные обрабатываются fail-closed.
 - Diagnostics остаётся пассивным наблюдателем.
 - Ни один модуль не должен напрямую вызывать внутренние классы другого модуля; обмен — через общие контракты и узкие адаптеры.
-- Stage 2 — World Save остаётся отдельной автономной задачей и ещё не реализован. Vanilla save/load path не переносился и не изменялся.
+- Stage 2 — World Save реализуется автономно в отдельном проекте modules/WorldSave. Контрактный engine, secure XML/hash/identity/coverage preflight, immutable load plan и post-load validation готовы; runtime capture/load adapters ещё не реализованы. CI run 51958691567 на commit 333c466 — SUCCESS (165 passed, 0 failed). Vanilla save/load path не переносился и не изменялся.
 - Stage 3 — FTM Integration реализован отдельно в `src/Core/FtmIntegrationEngine.cs`; ядро не зависит от QuickSaveCore, ModEntry, SaveService, SMAPI или Stardew runtime objects.
 - FTM engine выполняет discovery installed owner manifests, разрешает active owners через FarmDataList, снимает sidecar baseline до SavingEvent и повторно разрешает FarmDataList после SavingEvent.
 - Capture принимает только sidecar-файлы, переписанные в текущем событии; сравнивает точный набор active owners и отказывает при missing, stale/unchanged, duplicate, unexpected или unresolved owner coverage.

@@ -29,4 +29,4 @@ Stardew runtime capture/load adapters пока не реализованы. Ко
 
 ## Проверки
 
-Первый CI на engine contracts: run 51958301743, commit 28565e6f35b384ae8a8b72d0f706979e8ce5caf6 — SUCCESS; build 0 errors, 6 существующих nullable warnings в DungeonMonsterNetFieldsCodec.cs; offline tests 164 passed, 0 failed; package/tooling/Game API probe и TEST_ONLY packaging прошли. Это не Android runtime acceptance.
+Последняя проверка: CI run 51958691567 на точном commit 333c466107fd13cd6d9e37ae6eee42c32a226c08 — SUCCESS; .NET 9 build 0 errors, 6 существующих nullable warnings в DungeonMonsterNetFieldsCodec.cs; offline tests 165 passed, 0 failed; Game API probe, package/tooling, whitespace check и TEST_ONLY packaging/upload прошли. Artifact ID 17915769815, digest sha256:f9d3d6a166dc00666318bf5f959d70f0de87f2d50aee92b5ee985923b02960c8. Это не Android runtime acceptance.
