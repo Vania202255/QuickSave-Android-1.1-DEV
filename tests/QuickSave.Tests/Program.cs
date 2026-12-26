@@ -4793,6 +4793,17 @@ internal static class Program
         AssertEqual(expectedNext, runtimeRandom.Next(),
             "actual .NET runtime Random must resume at the exact next value");
 
+        var runtimeSeededRandom = new Random(123456789);
+        DungeonRandomStateDto seededState = DungeonRandomStateAdapter.Capture(runtimeSeededRandom);
+        AssertEqual("dotnet-net5-compat-subtractive-v1", seededState.Algorithm,
+            "seeded .NET 9 Random must identify its Net5CompatSeedImpl state");
+        int expectedSeededNext = runtimeSeededRandom.Next();
+        DungeonRandomStateAdapter.Restore(runtimeSeededRandom, seededState);
+        Assert(DungeonRandomStateAdapter.Verify(runtimeSeededRandom, seededState),
+            "seeded .NET runtime Random state must verify after restoration");
+        AssertEqual(expectedSeededNext, runtimeSeededRandom.Next(),
+            "seeded .NET runtime Random must resume at the exact next value");
+
         DungeonRandomStateDto invalid = new DungeonRandomStateDto
         {
             Algorithm = "dotnet-xoshiro256**-v1",
