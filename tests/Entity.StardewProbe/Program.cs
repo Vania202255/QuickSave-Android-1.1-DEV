@@ -67,7 +67,8 @@ Test("monster fields", () =>
 });
 Test("unmapped state rejected", () =>
 {
-    var entity = new StardewValley.Object { Name = "Unmapped" };
+    var entity = new StardewValley.Object();
+    typeof(StardewValley.Object).GetField("health", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!.SetValue(entity, 123456);
     keys.Add(entity, "object:unmapped");
     Reject(() => engine.Capture(scope, new[] { entity }));
 });
@@ -92,6 +93,17 @@ Test("duplicate stable keys rejected", () =>
     var a = new NPC(); var b = new NPC();
     keys.Add(a, "npc:duplicate"); keys.Add(b, "npc:duplicate");
     Reject(() => engine.Capture(scope, new object[] { a, b }));
+});
+Test("additional network scalar", () =>
+{
+    var entity = new StardewValley.Object();
+    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+    object slot = typeof(StardewValley.Object).GetField("bigCraftable", flags)!.GetValue(entity)!;
+    for (Type? t = slot.GetType(); t is not null; t = t.BaseType)
+        foreach (string name in new[] { "value", "previousValue", "targetValue" })
+            if (t.GetField(name, flags | System.Reflection.BindingFlags.DeclaredOnly) is { } field)
+                field.SetValue(slot, true);
+    RoundTrip(entity, "object:scalar");
 });
 Test("held item graph and cycle", () =>
 {

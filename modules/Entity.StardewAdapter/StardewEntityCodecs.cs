@@ -14,6 +14,7 @@ public sealed class ObjectState
     public required float X { get; init; }
     public required float Y { get; init; }
     public required StardewStateFingerprint Fingerprint { get; init; }
+    public required List<NetScalarState> Scalars { get; init; }
 }
 
 public sealed class ActorState
@@ -23,6 +24,7 @@ public sealed class ActorState
     public required float Y { get; init; }
     public required int? Health { get; init; }
     public required StardewStateFingerprint Fingerprint { get; init; }
+    public required List<NetScalarState> Scalars { get; init; }
 }
 
 /// <summary>
@@ -92,7 +94,8 @@ public static class StardewEntityCodecs
         {
             Vector2 pos = StardewRawFields.ObjectPosition(entity);
             var state = new ObjectState { ItemId = StardewRawFields.ItemId(entity), Stack = StardewRawFields.Stack(entity), Quality = StardewRawFields.Quality(entity),
-                X = pos.X, Y = pos.Y, Fingerprint = StardewEntityStateAudit.Inspect(entity) };
+                X = pos.X, Y = pos.Y, Fingerprint = StardewEntityStateAudit.Inspect(entity),
+                Scalars = StardewScalarFields.Read(entity) };
             CheckPayload(state);
             _ = Build(state); // Prove the projection is complete before accepting a capture.
             return state;
@@ -100,6 +103,7 @@ public static class StardewEntityCodecs
         protected override void CheckPayload(ObjectState p)
         {
             Check(p.X, p.Y, p.Fingerprint, ObjectSchema);
+            StardewScalarFields.Validate(p.Scalars);
             if (p.ItemId is { Length: > 512 } || p.ItemId?.Any(char.IsControl) == true
                 || p.Stack < 0 || p.Quality is not (0 or 1 or 2 or 4))
                 throw new InvalidDataException("Invalid object fields.");
@@ -107,6 +111,7 @@ public static class StardewEntityCodecs
         private static StardewValley.Object Build(ObjectState p)
         {
             var entity = new StardewValley.Object();
+            StardewScalarFields.Apply(entity, p.Scalars);
             StardewRawFields.SetObject(entity, p.ItemId, p.Stack, p.Quality, new Vector2(p.X, p.Y));
             Verify(entity, p.Fingerprint);
             return entity;
@@ -139,7 +144,7 @@ public static class StardewEntityCodecs
     {
         Vector2 pos = StardewRawFields.ActorPosition(entity);
         return new ActorState { Name = StardewRawFields.ActorName(entity), X = pos.X, Y = pos.Y, Health = health,
-            Fingerprint = StardewEntityStateAudit.Inspect(entity) };
+            Fingerprint = StardewEntityStateAudit.Inspect(entity), Scalars = StardewScalarFields.Read(entity) };
     }
 
     private static void SetActor(NPC entity, ActorState p)
@@ -150,6 +155,7 @@ public static class StardewEntityCodecs
     private static void CheckActor(ActorState p, string schema, bool monster)
     {
         Check(p.X, p.Y, p.Fingerprint, schema);
+        StardewScalarFields.Validate(p.Scalars);
         if (p.Name is { Length: > 512 } || p.Name?.Any(char.IsControl) == true
             || (monster ? p.Health is null or < 0 : p.Health is not null))
             throw new InvalidDataException("Invalid actor fields.");
@@ -163,6 +169,7 @@ public static class StardewEntityCodecs
             ActorState state = ReadActor(entity, null);
             CheckPayload(state);
             var probe = new NPC();
+            StardewScalarFields.Apply(probe, state.Scalars);
             SetActor(probe, state);
             Verify(probe, state.Fingerprint);
             return state;
@@ -171,6 +178,7 @@ public static class StardewEntityCodecs
         protected override NPC CreateDetached(EntityId id, ActorState p)
         {
             var entity = new NPC();
+            StardewScalarFields.Apply(entity, p.Scalars);
             SetActor(entity, p);
             Verify(entity, p.Fingerprint);
             Assign(entity, id);
@@ -186,6 +194,7 @@ public static class StardewEntityCodecs
             ActorState state = ReadActor(entity, StardewRawFields.Health(entity));
             CheckPayload(state);
             var probe = new Monster();
+            StardewScalarFields.Apply(probe, state.Scalars);
             SetActor(probe, state);
             StardewRawFields.SetHealth(probe, state.Health!.Value);
             Verify(probe, state.Fingerprint);
@@ -195,6 +204,7 @@ public static class StardewEntityCodecs
         protected override Monster CreateDetached(EntityId id, ActorState p)
         {
             var entity = new Monster();
+            StardewScalarFields.Apply(entity, p.Scalars);
             SetActor(entity, p);
             StardewRawFields.SetHealth(entity, p.Health!.Value);
             Verify(entity, p.Fingerprint);
