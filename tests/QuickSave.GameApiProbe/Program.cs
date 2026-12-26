@@ -449,6 +449,79 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveFieldTypesAndLocationGraph()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    foreach (string name in new[]
+    {
+        "player", "farmhands", "locations", "broadcastedMail", "globalInventories",
+        "lastAppliedSaveFix", "weddingsToday", "raccoonBundles", "farmerFriendships"
+    })
+    {
+        FieldInfo field = typeof(SaveGame).GetField(name, flags)
+            ?? throw new MissingFieldException(typeof(SaveGame).FullName, name);
+        Console.WriteLine("WORLD_SAVE_FIELD_TYPE " + name + " " + field.FieldType.FullName);
+    }
+
+    Type buildingType = typeof(StardewValley.Buildings.Building);
+    foreach (MemberInfo indoors in buildingType.GetMember("indoors", flags))
+    {
+        Type? memberType = indoors switch
+        {
+            FieldInfo field => field.FieldType,
+            PropertyInfo property => property.PropertyType,
+            _ => null
+        };
+        bool ignored = indoors.IsDefined(typeof(XmlIgnoreAttribute), inherit: true);
+        Console.WriteLine("WORLD_SAVE_BUILDING_INDOORS " + indoors.MemberType + " " + memberType?.FullName
+            + " XmlIgnore=" + ignored.ToString());
+    }
+
+    PropertyInfo? locationsProperty = typeof(Game1).GetProperty("locations", flags);
+    FieldInfo? locationsField = typeof(Game1).GetField("locations", flags);
+    Console.WriteLine("WORLD_SAVE_GAME1_LOCATIONS " + (locationsProperty?.PropertyType.FullName
+        ?? locationsField?.FieldType.FullName ?? "<missing>"));
+
+    Type closure = typeof(SaveGame).GetNestedTypes(flags)
+        .FirstOrDefault(type => type.Name.Contains("<>c", StringComparison.Ordinal))
+        ?? throw new MissingMemberException(typeof(SaveGame).FullName, "<>c");
+    foreach (MethodInfo method in closure.GetMethods(flags)
+        .Where(method => method.Name.Contains("getSaveEnumerator", StringComparison.Ordinal))
+        .OrderBy(method => method.Name, StringComparer.Ordinal))
+    {
+        if (method.Name.EndsWith("_0", StringComparison.Ordinal)
+            || method.Name.EndsWith("_1", StringComparison.Ordinal)
+            || method.Name.EndsWith("_6", StringComparison.Ordinal))
+        {
+            PrintMethodReferences(method);
+            var decoded = DecodeInstructions(method);
+            Console.WriteLine("WORLD_SAVE_LAMBDA_IL " + method.Name + " :: "
+                + string.Join(" ; ", decoded.Select(item => item.Offset.ToString("X4") + ":" + item.Text)));
+        }
+    }
+}
+
+static void ProbeWorldSaveAnimatedTileShape()
+{
+    Type type = typeof(AnimatedTile);
+    Console.WriteLine("WORLD_SAVE_ANIMATED_TILE_TYPE " + type.FullName);
+    foreach (ConstructorInfo constructor in type.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        Console.WriteLine("WORLD_SAVE_ANIMATED_TILE_CTOR " + constructor);
+    foreach (MemberInfo member in type.GetMembers(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        .Where(member => member.Name.Contains("frame", StringComparison.OrdinalIgnoreCase)
+            || member.Name.Contains("tile", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(member => member.Name, StringComparer.Ordinal))
+    {
+        Type? memberType = member switch
+        {
+            FieldInfo field => field.FieldType,
+            PropertyInfo property => property.PropertyType,
+            _ => null
+        };
+        Console.WriteLine("WORLD_SAVE_ANIMATED_TILE_MEMBER " + member.MemberType + " " + member.Name + " " + (memberType?.FullName ?? "<method>"));
+    }
+}
+
 static void ProbeWorldSaveLocationIdentityMembers()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -988,8 +1061,10 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
+ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
+ProbeWorldSaveAnimatedTileShape();
 ProbeWorldSaveMapFingerprint(worldSaveAdapter);
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
