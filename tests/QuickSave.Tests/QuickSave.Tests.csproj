@@ -27,6 +27,7 @@
     <Compile Include="../../src/Core/DungeonCacheDisposal.cs" Link="Core/DungeonCacheDisposal.cs" />
     <Compile Include="../../src/Core/DungeonLocationLookupCache.cs" Link="Core/DungeonLocationLookupCache.cs" />
     <Compile Include="../../src/Core/DungeonFloorOrdering.cs" Link="Core/DungeonFloorOrdering.cs" />
+    <Compile Include="../../src/Core/DungeonFloorAdapterRegistry.cs" Link="Core/DungeonFloorAdapterRegistry.cs" />
     <Compile Include="../../src/Core/DungeonCurrentFloorContract.cs" Link="Core/DungeonCurrentFloorContract.cs" />
     <Compile Include="../../src/Core/DungeonNetFieldsPayloadContract.cs" Link="Core/DungeonNetFieldsPayloadContract.cs" />
     <Compile Include="../../src/Core/DungeonCharacterLocationContext.cs" Link="Core/DungeonCharacterLocationContext.cs" />
