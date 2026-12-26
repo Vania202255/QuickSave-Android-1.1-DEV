@@ -16,6 +16,7 @@ public sealed class ModEntry : Mod
     private ModConfig config = new ModConfig();
     private readonly QuickSaveApi api = new QuickSaveApi();
     private SaveService? service;
+    private QuickSaveCore? core;
     private StorageResolution? storageResolution;
     private bool fileLoggingConfigured;
 
@@ -46,6 +47,7 @@ public sealed class ModEntry : Mod
             this.Translate,
             this.ShowHud);
         Lib.Main.Initialize(this.service);
+        this.InitializeCore();
 
         helper.ConsoleCommands.Add(
             "quicksave_manual",
@@ -65,6 +67,65 @@ public sealed class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
 
         this.Monitor.Log("QuickSave Android 1.5.1-dev.8 build ready. Config: diagnostics=" + this.config.EnableDiagnostics.ToString() + ", verifySnapshotRoundTrip=" + this.config.VerifySnapshotRoundTrip.ToString() + ", ftmSidecarSnapshots=" + this.config.EnableFtmSidecarSnapshots.ToString() + ". Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", LogLevel.Info);
+    }
+
+    private void InitializeCore()
+    {
+        try
+        {
+            var registry = new QuickSaveModuleRegistry();
+            registry.Register(new SaveServiceLifecycleModule(
+                () => this.service?.RecoverOnStartup(),
+                () => this.service?.OnSaveLoaded(),
+                () => this.service?.OnReturnedToTitle()));
+
+            this.core = new QuickSaveCore(
+                registry,
+                new QuickSaveCoreContext((moduleId, error) =>
+                    ModLog.Error("QuickSaveCore module '" + moduleId + "' reported "
+                        + error.Code + " at " + (error.Stage ?? "unknown stage") + ": " + error.Message)));
+
+            QuickSaveOperationResult result = this.core.Initialize();
+            if (!result.Succeeded)
+            {
+                ModLog.Error("QuickSaveCore initialization failed: "
+                    + (result.Error?.Code.ToString() ?? "unknown") + ": "
+                    + (result.Error?.Message ?? "no details")
+                    + ". Existing SaveService lifecycle callbacks will use the compatibility fallback.");
+                this.core = null;
+                return;
+            }
+
+            ModLog.Info("QuickSaveCore initialized. Registered modules: "
+                + string.Join(",", this.core.ModuleOrder) + ".");
+        }
+        catch (Exception ex)
+        {
+            this.core = null;
+            ModLog.Error("QuickSaveCore integration failed; preserving direct SaveService lifecycle callbacks: " + ex);
+        }
+    }
+
+    private void DispatchLifecycleEvent(
+        QuickSaveLifecycleEvent lifecycleEvent,
+        Action compatibilityFallback,
+        string eventName)
+    {
+        QuickSaveCore? activeCore = this.core;
+        if (activeCore == null || activeCore.State != QuickSaveCoreState.Ready)
+        {
+            compatibilityFallback();
+            return;
+        }
+
+        QuickSaveOperationResult result = activeCore.DispatchLifecycle(lifecycleEvent);
+        if (!result.Succeeded)
+        {
+            QuickSaveError? error = result.Error;
+            ModLog.Error("QuickSaveCore lifecycle dispatch failed for " + eventName + ": "
+                + (error?.Code.ToString() ?? "unknown") + ": "
+                + (error?.Message ?? "no details"));
+        }
     }
 
     /// <summary>
@@ -108,7 +169,10 @@ public sealed class ModEntry : Mod
         {
             this.ConfigureFileLogging();
             this.LogCompatibilityDependencies();
-            this.service?.RecoverOnStartup();
+            this.DispatchLifecycleEvent(
+                QuickSaveLifecycleEvent.GameLaunched,
+                () => this.service?.RecoverOnStartup(),
+                "GameLaunched");
         }
         catch (Exception ex)
         {
@@ -171,7 +235,10 @@ public sealed class ModEntry : Mod
     {
         try
         {
-            this.service?.OnSaveLoaded();
+            this.DispatchLifecycleEvent(
+                QuickSaveLifecycleEvent.SaveLoaded,
+                () => this.service?.OnSaveLoaded(),
+                "SaveLoaded");
         }
         catch (Exception ex)
         {
@@ -201,7 +268,10 @@ public sealed class ModEntry : Mod
     {
         try
         {
-            this.service?.OnReturnedToTitle();
+            this.DispatchLifecycleEvent(
+                QuickSaveLifecycleEvent.ReturnedToTitle,
+                () => this.service?.OnReturnedToTitle(),
+                "ReturnedToTitle");
         }
         catch (Exception ex)
         {
