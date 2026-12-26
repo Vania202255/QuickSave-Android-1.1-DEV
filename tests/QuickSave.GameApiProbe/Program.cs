@@ -832,7 +832,7 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         "World Save location audit no longer covers HoeDirt.crop or NPC.DirectionsToNewLocation.");
 
     Require(HasField(placedRefs.Fields, "StardewValley.Objects.Chest", "separateWalletItems")
-        && HasField(placedRefs.Fields, "StardewValley.Objects.Chest", "lastInputItem")
+        && HasField(placedRefs.Fields, "StardewValley.Object", "lastInputItem")
         && HasField(placedRefs.Fields, "StardewValley.Objects.StorageFurniture", "heldItems"),
         "World Save placed-object audit no longer covers chest wallet/input and storage furniture contents.");
     Require(HasField(orderRefs.Fields, "StardewValley.SpecialOrders.SpecialOrder", "objectives")
