@@ -327,6 +327,81 @@ static void ProbeNetLocationRefCallbacks(Assembly quickSave)
     Console.WriteLine("PASS: exact 1.6.15.3 NetLocationRef callbacks are restricted to their own locationName/isStructure fields and _dirty assignment");
 }
 
+static void ProbeNetPositionCallbacks(Assembly quickSave)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    object monster = Activator.CreateInstance(typeof(StardewValley.Monsters.RockCrab))!;
+    object otherMonster = Activator.CreateInstance(typeof(StardewValley.Monsters.RockCrab))!;
+    FieldInfo positionField = typeof(Character).GetField("position", flags)
+        ?? throw new MissingFieldException(typeof(Character).FullName, "position");
+    object position = positionField.GetValue(monster)!;
+    FieldInfo? netVectorField = null;
+    for (Type? current = position.GetType(); current != null && netVectorField == null; current = current.BaseType)
+        netVectorField = current.GetField("Field", flags | BindingFlags.DeclaredOnly);
+    object netVector = netVectorField?.GetValue(position)
+        ?? throw new MissingFieldException(position.GetType().FullName, "Field");
+    FieldInfo movingField = position.GetType().GetField("moving", flags)
+        ?? throw new MissingFieldException(position.GetType().FullName, "moving");
+    object moving = movingField.GetValue(position)!;
+
+    FieldInfo changedEvent = position.GetType().GetField("fieldChangeEvent", flags | BindingFlags.DeclaredOnly)
+        ?? throw new MissingFieldException(position.GetType().FullName, "fieldChangeEvent");
+    FieldInfo visibleEvent = position.GetType().GetField("fieldChangeVisibleEvent", flags | BindingFlags.DeclaredOnly)
+        ?? throw new MissingFieldException(position.GetType().FullName, "fieldChangeVisibleEvent");
+    Require(changedEvent.GetValue(position) == null && visibleEvent.GetValue(position) == null,
+        "Fresh vanilla NetPosition unexpectedly has external forwarding-event subscribers.");
+
+    static FieldInfo FindCallbackField(object node, string name)
+    {
+        for (Type? current = node.GetType(); current != null; current = current.BaseType)
+        {
+            FieldInfo? field = current.GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (field != null) return field;
+        }
+        throw new MissingFieldException(node.GetType().FullName, name);
+    }
+
+    Type codec = quickSave.GetType("QuickSave.Core.DungeonMonsterNetFieldsCodec", throwOnError: true)!;
+    MethodInfo verifier = codec.GetMethod("IsReviewedNetPositionCallback", BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(codec.FullName, "IsReviewedNetPositionCallback");
+
+    var cases = new[]
+    {
+        (Node: netVector, FieldName: "fieldChangeEvent", MethodName: "<initNetFields>b__21_0"),
+        (Node: netVector, FieldName: "fieldChangeVisibleEvent", MethodName: "<initNetFields>b__21_1"),
+        (Node: moving, FieldName: "fieldChangeEvent", MethodName: "<initNetFields>b__21_2")
+    };
+    foreach (var item in cases)
+    {
+        FieldInfo callbackField = FindCallbackField(item.Node, item.FieldName);
+        Delegate callbacks = callbackField.GetValue(item.Node) as Delegate
+            ?? throw new InvalidOperationException("NetPosition callback is missing: " + item.FieldName);
+        Delegate callback = callbacks.GetInvocationList().Single(candidate =>
+            ReferenceEquals(candidate.Target, position) && candidate.Method.Name == item.MethodName);
+        Require(callback.Method.DeclaringType == position.GetType()
+            && callback.Method.IsPrivate && !callback.Method.IsStatic
+            && callback.Method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false),
+            "NetPosition callback metadata changed: " + item.MethodName);
+        bool allowed = (bool)verifier.Invoke(null,
+            new object[] { (Netcode.INetSerializable)item.Node, callback, monster, item.FieldName })!;
+        Require(allowed, "QuickSave rejected the exact reviewed NetPosition callback: " + item.MethodName);
+        bool wrongOwnerAllowed = (bool)verifier.Invoke(null,
+            new object[] { (Netcode.INetSerializable)item.Node, callback, otherMonster, item.FieldName })!;
+        Require(!wrongOwnerAllowed, "QuickSave accepted a NetPosition callback for a different Character owner.");
+    }
+
+    bool wrongFieldAllowed = (bool)verifier.Invoke(null,
+        new object[] { (Netcode.INetSerializable)netVector,
+            FindCallbackField(netVector, "fieldChangeEvent").GetValue(netVector) is Delegate list
+                ? list.GetInvocationList().Single(candidate => ReferenceEquals(candidate.Target, position))
+                : throw new InvalidOperationException("NetPosition vector callback is missing."),
+            monster, "fieldChangeVisibleEvent" })!;
+    Require(!wrongFieldAllowed, "QuickSave accepted the NetPosition change callback under the visible-event field.");
+
+    Console.WriteLine("PASS: exact 1.6.15.3 NetPosition callbacks are restricted to the same Character.position NetFields and empty forwarding events");
+}
+
 static void ProbeVanillaFurniturePassThrough(Assembly quickSave)
 {
     Type dtoType = quickSave.GetType("QuickSave.Core.DungeonEntityDto", throwOnError: true)!;
@@ -502,6 +577,7 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
+    ProbeNetPositionCallbacks(quickSave);
 ProbeFloorRandomContracts();
 ProbeGeneratedFloorFactoryMethods();
 ProbeMonsterConstructorInventory();
