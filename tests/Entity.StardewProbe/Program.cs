@@ -102,6 +102,27 @@ Test("missing CLR field rejected", () =>
     snapshot.Entities[0] = snapshot.Entities[0] with { Payload = System.Text.Json.JsonSerializer.SerializeToElement(node) };
     Reject(() => engine.Restore(snapshot, scope));
 });
+Test("nullable enum network scalar", () =>
+{
+    var entity = new StardewValley.Object();
+    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+        | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+    object? slot = null;
+    for (Type? t = entity.GetType(); t is not null && slot is null; t = t.BaseType)
+        foreach (var field in t.GetFields(flags))
+            if (field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition().FullName == "Netcode.NetNullableEnum`1")
+                slot = field.GetValue(entity);
+    Require(slot is not null, "Nullable enum field missing.");
+    for (Type? t = slot!.GetType(); t is not null; t = t.BaseType)
+        foreach (string name in new[] { "value", "previousValue", "targetValue" })
+            if (t.GetField(name, flags) is { } field)
+            {
+                Type valueType = Nullable.GetUnderlyingType(field.FieldType) ?? field.FieldType;
+                object value = valueType.IsEnum ? Enum.ToObject(valueType, 1) : 1;
+                field.SetValue(slot, value);
+            }
+    RoundTrip(entity, "object:enum");
+});
 Test("additional network scalar", () =>
 {
     var entity = new StardewValley.Object();
@@ -112,6 +133,22 @@ Test("additional network scalar", () =>
             if (t.GetField(name, flags | System.Reflection.BindingFlags.DeclaredOnly) is { } field)
                 field.SetValue(slot, true);
     RoundTrip(entity, "object:scalar");
+});
+Test("persistent game identity session", () =>
+{
+    var ids = new PersistentEntityIds(scope);
+    EntityEngine game = StardewEntityCodecs.CreateEngine(ids);
+    var a = new StardewValley.Object(); var b = new StardewValley.Object();
+    string ka = ids.Register(a), kb = ids.Register(b);
+    StardewRawFields.SetHeld(a, b);
+    var session = ids.Capture(game, new object[] { b, a });
+    byte[] bytes = EntitySession.Serialize(game, session);
+    using RestoredEntitySession restored = EntitySession.Restore(StardewEntityCodecs.CreateEngine,
+        EntitySession.Deserialize(game, bytes));
+    var ra = (StardewValley.Object)restored.Entities[new EntityId(scope, "stardew-object", ka)];
+    var rb = (StardewValley.Object)restored.Entities[new EntityId(scope, "stardew-object", kb)];
+    Require(ReferenceEquals(StardewRawFields.Held(ra), rb) && restored.Ids.GetKey(ra) == ka, "Identity graph lost.");
+    Require(restored.Ids.Register(new StardewValley.Object()) != ka, "Identity reused.");
 });
 Test("held item graph and cycle", () =>
 {

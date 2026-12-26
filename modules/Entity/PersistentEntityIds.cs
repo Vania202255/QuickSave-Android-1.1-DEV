@@ -66,7 +66,8 @@ public sealed class PersistentEntityIds
 
     /// <summary>Wrap reviewed codecs so detached factories bind their restored IDs before verification.</summary>
     public IReadOnlyList<IEntityCodec> Wrap(IEnumerable<IEntityCodec> codecs) =>
-        codecs.Select(codec => (IEntityCodec)new IdentityCodec(this, codec)).ToArray();
+        (codecs ?? throw new ArgumentNullException(nameof(codecs))).Select(codec => (IEntityCodec)new IdentityCodec(this,
+            codec ?? throw new ArgumentException("Missing codec.", nameof(codecs)))).ToArray();
 
     public EntitySessionSnapshot Capture(EntityEngine engine, IEnumerable<object> entities)
     {
@@ -152,7 +153,7 @@ public sealed class PersistentEntityIds
         public void ValidateReferences(IReadOnlyDictionary<string, EntityId> references) => inner.ValidateReferences(references);
         public object Create(EntityId id, JsonElement payload)
         {
-            object entity = inner.Create(id, payload);
+            object entity = inner.Create(id, payload) ?? throw new InvalidDataException("Factory returned null.");
             try { ids.Attach(id, entity); }
             catch (Exception error)
             {
@@ -275,6 +276,11 @@ public static class EntitySession
             empty.BindRestored(ids);
             return new RestoredEntitySession(empty, engine, graph);
         }
-        catch { graph.Dispose(); throw; }
+        catch (Exception error)
+        {
+            try { graph.Dispose(); }
+            catch (Exception cleanup) { throw new AggregateException(error, cleanup); }
+            throw;
+        }
     }
 }

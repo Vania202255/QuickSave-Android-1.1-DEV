@@ -39,12 +39,19 @@ public static class StardewEntityCodecs
     public static EntityEngine CreateEngine(Func<object, string> persistentKey)
     {
         ArgumentNullException.ThrowIfNull(persistentKey);
-        var keys = new Keys(persistentKey);
-        return new EntityEngine(new IEntityCodec[]
-        {
-            new ObjectCodec(keys), new NpcCodec(keys), new MonsterCodec(keys)
-        });
+        return new EntityEngine(ReviewCodecs(new Keys(persistentKey)));
     }
+
+    public static EntityEngine CreateEngine(PersistentEntityIds identities)
+    {
+        ArgumentNullException.ThrowIfNull(identities);
+        return new EntityEngine(identities.Wrap(ReviewCodecs(new Keys(identities.GetKey))));
+    }
+
+    private static IEntityCodec[] ReviewCodecs(Keys keys) => new IEntityCodec[]
+    {
+        new ObjectCodec(keys), new NpcCodec(keys), new MonsterCodec(keys)
+    };
 
     private sealed record Key(string Value);
     private sealed class Keys(Func<object, string> resolve)

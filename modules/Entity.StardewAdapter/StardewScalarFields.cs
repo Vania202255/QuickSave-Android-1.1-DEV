@@ -37,6 +37,14 @@ internal static class StardewScalarFields
     private static (string Kind, Type ValueType)? Kind(Type t)
     {
         if (t.Assembly != Game) return null;
+        if (t.IsGenericType && t.GetGenericTypeDefinition().FullName is "Netcode.NetEnum`1" or "Netcode.NetNullableEnum`1")
+        {
+            Type e = t.GetGenericArguments()[0];
+            if (!e.IsEnum || Enum.GetUnderlyingType(e) != typeof(int)
+                || e.Assembly != Game && e.Assembly.GetName().Name != "StardewValley.GameData")
+                return null;
+            return (t.GetGenericTypeDefinition().FullName == "Netcode.NetEnum`1" ? "enum" : "nullable-enum", typeof(int));
+        }
         return t.FullName switch
         {
             "Netcode.NetBool" => ("bool", typeof(bool)),
@@ -76,7 +84,11 @@ internal static class StardewScalarFields
             if (Kind(type) is { } kind)
             {
                 FieldInfo value = Find(type, "value") ?? throw new InvalidDataException("Missing scalar storage.");
-                if (value.FieldType != kind.ValueType) throw new InvalidDataException("Scalar storage type mismatch.");
+                bool enumKind = kind.Kind is "enum" or "nullable-enum";
+                Type storage = Nullable.GetUnderlyingType(value.FieldType) ?? value.FieldType;
+                if (value.FieldType != kind.ValueType && !(enumKind && (storage == typeof(int)
+                    || storage.IsEnum && Enum.GetUnderlyingType(storage) == typeof(int))))
+                    throw new InvalidDataException("Scalar storage type mismatch.");
                 slots.Add(new Slot(position, kind.Kind, node, value));
             }
             MethodInfo? each = null;
@@ -99,6 +111,7 @@ internal static class StardewScalarFields
         {
             Vector2 v => JsonSerializer.SerializeToElement(new VectorState(v.X, v.Y)),
             Rectangle r => JsonSerializer.SerializeToElement(new RectangleState(r.X, r.Y, r.Width, r.Height)),
+            Enum e => JsonSerializer.SerializeToElement(Convert.ToInt32(e)),
             _ => JsonSerializer.SerializeToElement(value, slot.Value.FieldType)
         };
         var state = new NetScalarState(slot.Index, slot.Kind, json);
@@ -131,7 +144,9 @@ internal static class StardewScalarFields
         {
             if (slots[i].Index != states[i].Index || slots[i].Kind != states[i].Kind)
                 throw new InvalidDataException("Scalar schema differs.");
-            values[i] = Decode(states[i]);
+            object? value = Decode(states[i]);
+            Type storage = Nullable.GetUnderlyingType(slots[i].Value.FieldType) ?? slots[i].Value.FieldType;
+            values[i] = value is int n && storage.IsEnum ? Enum.ToObject(storage, n) : value;
         }
         for (int i = 0; i < slots.Count; i++)
         {
@@ -180,6 +195,7 @@ internal static class StardewScalarFields
                     return new Point(v.GetProperty("X").GetInt32(), v.GetProperty("Y").GetInt32());
                 case "color": return v.GetUInt32();
                 case "enum": return v.GetInt32();
+                case "nullable-enum": return v.ValueKind == JsonValueKind.Null ? null : v.GetInt32();
                 case "uint": return v.GetUInt32();
                 case "short": return v.GetInt16();
                 case "byte": return v.GetByte();
