@@ -729,8 +729,8 @@ internal static class WorldSaveRuntimeCoverageAudit
         {
             foreach (var pair in location.animals.Pairs)
             {
-                FarmAnimal animal = pair.Value?.Value
-                    ?? throw new InvalidOperationException(name + ".animals contains a null NetRef/FarmAnimal");
+                FarmAnimal animal = pair.Value
+                    ?? throw new InvalidOperationException(name + ".animals contains a null FarmAnimal");
                 Check(findings, name + ".animals", animal);
             }
         }
@@ -787,14 +787,17 @@ internal static class WorldSaveRuntimeCoverageAudit
             {
                 foreach (var pair in chest.separateWalletItems.Pairs)
                 {
-                    Inventory inventory = pair.Value?.Value
+                    Inventory inventory = pair.Value
                         ?? throw new InvalidOperationException(slot + ".separateWalletItems contains a null Inventory");
                     CheckItems(findings, slot + ".separateWalletItems[" + pair.Key + "]", inventory, visited);
                 }
             }
         }
         if (obj is StorageFurniture storage)
+        {
             CheckItems(findings, slot + ".storageFurniture.heldItems", storage.heldItems, visited);
+            Check(findings, slot + ".storageFurniture.lastInputItem", storage.lastInputItem?.Value);
+        }
 
         StardewValley.Object? held = obj.heldObject?.Value;
         if (held != null)
