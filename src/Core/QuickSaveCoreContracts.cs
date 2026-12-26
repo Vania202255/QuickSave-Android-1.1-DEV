@@ -139,8 +139,14 @@ internal sealed class QuickSaveOperationResult
     {
         if (succeeded && error != null)
             throw new ArgumentException("A successful result cannot contain an error.", nameof(error));
+        if (succeeded && state != QuickSaveOperationState.Completed)
+            throw new ArgumentException("A successful result must be in the Completed state.", nameof(state));
         if (!succeeded && error == null)
             throw new ArgumentException("A failed result must contain a structured error.", nameof(error));
+        if (!succeeded && state != QuickSaveOperationState.Rejected
+            && state != QuickSaveOperationState.Failed
+            && state != QuickSaveOperationState.RolledBack)
+            throw new ArgumentException("A failed result must be Rejected, Failed or RolledBack.", nameof(state));
         Succeeded = succeeded;
         State = state;
         Error = error;
@@ -307,8 +313,10 @@ internal sealed class QuickSaveCore
             {
                 try
                 {
-                    module.Initialize(context);
+                    // Register before calling Initialize: implementations may partially acquire
+                    // resources before throwing, and must receive Shutdown during rollback.
                     initialized.Add(module);
+                    module.Initialize(context);
                 }
                 catch (Exception ex)
                 {
@@ -350,7 +358,7 @@ internal sealed class QuickSaveCore
                 QuickSaveError error = new QuickSaveError(QuickSaveErrorCode.ModuleLifecycleFailed,
                     ex.GetType().Name + ": " + ex.Message, module.Descriptor.Id, lifecycleEvent.ToString());
                 firstError ??= error;
-                context.ReportError(module.Descriptor.Id, error);
+                ReportErrorSafely(module.Descriptor.Id, error);
             }
         }
 
@@ -378,12 +386,20 @@ internal sealed class QuickSaveCore
                 QuickSaveError error = new QuickSaveError(QuickSaveErrorCode.ModuleShutdownFailed,
                     ex.GetType().Name + ": " + ex.Message, module.Descriptor.Id, "shutdown");
                 firstError ??= error;
-                context.ReportError(module.Descriptor.Id, error);
+                ReportErrorSafely(module.Descriptor.Id, error);
             }
         }
         initialized.Clear();
         State = firstError == null ? QuickSaveCoreState.Stopped : QuickSaveCoreState.Faulted;
         return firstError == null ? QuickSaveOperationResult.Success() : QuickSaveOperationResult.Failure(firstError);
+    }
+
+    // Error reporting is an observer boundary. A faulty logger/host callback must never
+    // prevent remaining modules from receiving lifecycle events or being shut down.
+    private void ReportErrorSafely(string moduleId, QuickSaveError error)
+    {
+        try { context.ReportError(moduleId, error); }
+        catch { /* Preserve the original operation failure; reporting is best-effort. */ }
     }
 
     private void RollbackInitialization()
@@ -393,7 +409,7 @@ internal sealed class QuickSaveCore
             try { initialized[i].Shutdown(); }
             catch (Exception ex)
             {
-                context.ReportError(initialized[i].Descriptor.Id, new QuickSaveError(
+                ReportErrorSafely(initialized[i].Descriptor.Id, new QuickSaveError(
                     QuickSaveErrorCode.ModuleShutdownFailed, ex.GetType().Name + ": " + ex.Message,
                     initialized[i].Descriptor.Id, "initialization-rollback"));
             }
