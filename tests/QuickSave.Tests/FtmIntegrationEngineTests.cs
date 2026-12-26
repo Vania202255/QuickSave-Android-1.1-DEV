@@ -179,14 +179,21 @@ internal static class FtmIntegrationEngineTests
 
         string live = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
         File.WriteAllText(live, "{\"live\":\"unchanged\"}");
-        FtmIntegrationEngine restoreEngine = NewEngine(ActiveRuntime(includeActivePack: false));
-        FtmRestoreResult rejected = restoreEngine.PrepareRestore(
+        RuntimeSource changedRuntime = ActiveRuntime(includeActivePack: false);
+        FtmIntegrationEngine restoreEngine = NewEngine(changedRuntime);
+        FtmRestoreResult staged = restoreEngine.PrepareRestore(
             generation, mods, Path.Combine(root, "quarantine"), SidecarName,
             capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
-        if (rejected.IsComplete || !rejected.Reason.Contains("preflight rejected", StringComparison.Ordinal))
-            throw new Exception("changed active owner set must reject restore");
+        if (!staged.IsComplete || staged.Transaction == null)
+            throw new Exception("pre-load manifest preflight should stage restore without trusting stale FarmDataList: " + staged.Reason);
+        if (File.ReadAllText(live) != "{\"ftm\":\"snapshot\"}")
+            throw new Exception("staged restore did not write expected sidecar bytes");
+        if (restoreEngine.CompleteRestoreAfterDayStarted(staged))
+            throw new Exception("changed active owner set must reject after DayStarted");
+        if (staged.IsComplete || staged.Transaction != null)
+            throw new Exception("failed post-DayStarted validation must close and rollback transaction");
         if (File.ReadAllText(live) != "{\"live\":\"unchanged\"}")
-            throw new Exception("preflight rejection mutated a live sidecar");
+            throw new Exception("post-DayStarted rejection did not restore the original live sidecar");
     }
 
     private static void RestoreAndRollback()
@@ -214,6 +221,8 @@ internal static class FtmIntegrationEngineTests
             capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
         if (!restore.IsComplete || restore.Transaction == null)
             throw new Exception("restore failed: " + restore.Reason);
+        if (!engine.CompleteRestoreAfterDayStarted(restore))
+            throw new Exception("post-DayStarted owner validation failed: " + restore.Reason);
         if (File.ReadAllText(ftmLive) != "{\"ftm\":\"snapshot\"}"
             || File.ReadAllText(activeLive) != "{\"active\":\"snapshot\"}")
             throw new Exception("active FTM sidecars were not restored");
