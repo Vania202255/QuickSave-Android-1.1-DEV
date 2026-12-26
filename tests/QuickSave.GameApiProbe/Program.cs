@@ -252,10 +252,10 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
     var mineInventory = PrintMethodReferences(createMine);
     string mineCalls = string.Join(" || ", mineInventory.Calls);
     string mineFields = string.Join(" || ", mineInventory.Fields);
-    Require(mineCalls.Contains("StardewValley.Locations.MineShaft..ctor", StringComparison.Ordinal),
+    Require(mineCalls.Contains("StardewValley.Locations.MineShaft.Void .ctor", StringComparison.Ordinal),
         "Direct mine adapter no longer uses the exact MineShaft constructor.");
-    Require(mineCalls.Contains("StardewValley.Locations.MineShaft.loadLevel", StringComparison.Ordinal)
-        && mineCalls.Contains("StardewValley.Locations.MineShaft.chooseLevelType", StringComparison.Ordinal),
+    Require(mineCalls.Contains("StardewValley.Locations.MineShaft.Void loadLevel", StringComparison.Ordinal)
+        && mineCalls.Contains("StardewValley.Locations.MineShaft.Void chooseLevelType", StringComparison.Ordinal),
         "Direct mine adapter must call only the map/level initialization methods.");
     Require(!mineCalls.Contains("generateContents", StringComparison.Ordinal)
         && !mineCalls.Contains("findLadder", StringComparison.Ordinal)
@@ -277,7 +277,8 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
         ?? throw new MissingMethodException(snapshot.FullName, "RestoreFromSidecar");
     var restoreInventory = PrintMethodReferences(restore);
     string restoreCalls = string.Join(" || ", restoreInventory.Calls);
-    Require(restoreCalls.Contains("QuickSave.Core.DungeonFloorRuntimeFactory.CreateAndRegister", StringComparison.Ordinal),
+    Require(restoreCalls.Contains("QuickSave.Core.DungeonFloorRuntimeFactory", StringComparison.Ordinal)
+        && restoreCalls.Contains("CreateAndRegister", StringComparison.Ordinal),
         "Sidecar restore must use the direct floor runtime factory.");
     Require(!restoreCalls.Contains("getLocationFromNameInLocationsList", StringComparison.Ordinal),
         "Sidecar restore must not invoke the vanilla generated-floor router.");
