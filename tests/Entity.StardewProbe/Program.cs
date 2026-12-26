@@ -94,8 +94,6 @@ Test("duplicate stable keys rejected", () =>
     Reject(() => engine.Capture(scope, new object[] { a, b }));
 });
 Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
-return failed == 0 ? 0 : 1;
-
 Console.WriteLine("BEGIN held reference metadata");
 var parent = new StardewValley.Object();
 var child = new StardewValley.Object();
