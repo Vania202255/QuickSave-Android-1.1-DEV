@@ -11,7 +11,7 @@ internal static class FtmReflectionContractTests
 {
     public static void Register(Action<string, Action> run)
     {
-        run("FTM 1.26.1 reflected Utility/FarmDataList shape resolves local and content-pack owners",
+        run("source-mirrored FTM 1.26.1 Utility/FarmDataList and SMAPI interface shape resolves local and content-pack owners",
             ReflectionSourceResolvesFtm1261Shape);
     }
 
