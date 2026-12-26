@@ -20,12 +20,20 @@ public static class DungeonFloorScope
     public static DungeonFloorDescriptor? SelectCurrentFloor(
         string? gameCurrentLocationName,
         string? farmerCurrentLocationName,
+        bool isGeneratedDungeonFloor,
         DungeonFloorDescriptor? currentGeneratedFloor)
     {
         ValidateRuntimeLocationIdentity(gameCurrentLocationName, farmerCurrentLocationName);
 
-        if (currentGeneratedFloor == null)
+        if (!isGeneratedDungeonFloor)
+        {
+            if (currentGeneratedFloor != null)
+                throw new InvalidDataException("An ordinary location cannot carry a generated-floor descriptor.");
             return null;
+        }
+
+        if (currentGeneratedFloor == null)
+            throw new InvalidDataException("The current generated dungeon floor has no descriptor.");
 
         if (!string.Equals(currentGeneratedFloor.Name, gameCurrentLocationName, StringComparison.Ordinal))
             throw new InvalidDataException(
