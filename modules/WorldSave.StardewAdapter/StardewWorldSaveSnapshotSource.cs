@@ -593,6 +593,8 @@ internal static class WorldSaveRuntimeCoverageAudit
         {
             string prefix = "farmer[" + SafeFarmerName(farmer) + "]";
             Check(findings, prefix, farmer, netFieldsContext);
+            // Stats is a public serialized member outside the Farmer NetFields graph.
+            Check(findings, prefix + ".stats", farmer.stats, netFieldsContext);
             CheckItems(findings, prefix + ".Items", farmer.Items, context: netFieldsContext);
             CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems, context: netFieldsContext);
             CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath, context: netFieldsContext);
@@ -621,6 +623,13 @@ internal static class WorldSaveRuntimeCoverageAudit
             CheckItems(findings, "team.returnedDonations", team.returnedDonations, context: netFieldsContext);
             CheckItems(findings, "team.grangeDisplay", team.grangeDisplay, context: netFieldsContext);
             CheckItems(findings, "team.luauIngredients", team.luauIngredients, context: netFieldsContext);
+            // These public serialized status/leaderboard members are not assumed to be
+            // reachable through FarmerTeam.NetFields; audit their runtime types explicitly.
+            Check(findings, "team.junimoKartScores", team.junimoKartScores, netFieldsContext);
+            Check(findings, "team.sleepStatus", team.sleepStatus, netFieldsContext);
+            Check(findings, "team.endOfNightStatus", team.endOfNightStatus, netFieldsContext);
+            Check(findings, "team.festivalScoreStatus", team.festivalScoreStatus, netFieldsContext);
+            Check(findings, "team.junimoKartStatus", team.junimoKartStatus, netFieldsContext);
             foreach (StardewValley.MovieInvitation invitation in team.movieInvitations)
             {
                 Check(findings, "team.movieInvitations", invitation, netFieldsContext);
@@ -766,7 +775,14 @@ internal static class WorldSaveRuntimeCoverageAudit
         }
 
         if (location is StardewValley.Locations.FarmHouse farmhouse)
+        {
             CheckPlacedObjectContents(findings, name + ".fridge", farmhouse.fridge?.Value, context: netFieldsContext);
+            Check(findings, name + ".floor", farmhouse.floor, netFieldsContext);
+            Check(findings, name + ".wallPaper", farmhouse.wallPaper, netFieldsContext);
+            if (farmhouse.cellarWarps != null)
+                foreach (Warp warp in farmhouse.cellarWarps)
+                    Check(findings, name + ".cellarWarps", warp, netFieldsContext);
+        }
 
         if (location.buildings != null)
         {
