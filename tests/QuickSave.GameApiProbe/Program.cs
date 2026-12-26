@@ -277,11 +277,21 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
         ?? throw new MissingMethodException(snapshot.FullName, "RestoreFromSidecar");
     var restoreInventory = PrintMethodReferences(restore);
     string restoreCalls = string.Join(" || ", restoreInventory.Calls);
-    Require(restoreCalls.Contains("QuickSave.Core.DungeonFloorRuntimeFactory", StringComparison.Ordinal)
-        && restoreCalls.Contains("CreateAndRegister", StringComparison.Ordinal),
-        "Sidecar restore must use the direct floor runtime factory.");
     Require(!restoreCalls.Contains("getLocationFromNameInLocationsList", StringComparison.Ordinal),
         "Sidecar restore must not invoke the vanilla generated-floor router.");
+    Type closureType = snapshot.GetNestedTypes(flags)
+        .FirstOrDefault(type => type.Name.Contains("DisplayClass6_0", StringComparison.Ordinal))
+        ?? throw new MissingMemberException(snapshot.FullName, "RestoreFromSidecar closure");
+    MethodInfo factoryLambda = closureType.GetMethods(flags)
+        .FirstOrDefault(method => method.Name == "<RestoreFromSidecar>b__1")
+        ?? throw new MissingMethodException(closureType.FullName, "<RestoreFromSidecar>b__1");
+    var lambdaInventory = PrintMethodReferences(factoryLambda);
+    string lambdaCalls = string.Join(" || ", lambdaInventory.Calls);
+    Require(lambdaCalls.Contains("DungeonFloorRuntimeFactory", StringComparison.Ordinal)
+        && lambdaCalls.Contains("CreateAndRegister", StringComparison.Ordinal),
+        "Sidecar restore lambda must use the direct floor runtime factory.");
+    Require(!lambdaCalls.Contains("getLocationFromNameInLocationsList", StringComparison.Ordinal),
+        "Sidecar restore lambda must not invoke the vanilla generated-floor router.");
 
     Type volcanoAdapter = quickSave.GetType("QuickSave.Core.UnsupportedVolcanoFloorAdapter", throwOnError: true)!;
     MethodInfo createVolcano = volcanoAdapter.GetMethod("Create", flags)
