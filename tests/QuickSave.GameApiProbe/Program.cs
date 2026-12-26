@@ -843,6 +843,59 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    MethodInfo buildGlobal = sourceType.GetMethod("BuildGlobalInventories", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildGlobalInventories");
+    MethodInfo buildFriendships = sourceType.GetMethod("BuildFarmerFriendships", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildFarmerFriendships");
+    MethodInfo readTeamBool = sourceType.GetMethod("ReadTeamNetBool", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "ReadTeamNetBool");
+    MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
+
+    var globalRefs = PrintMethodReferences(buildGlobal);
+    Require(globalRefs.Fields.Any(value => value.Contains("FarmerTeam.globalInventories:", StringComparison.Ordinal))
+        && globalRefs.Calls.Any(value => value.Contains("HasAny", StringComparison.Ordinal))
+        && globalRefs.Calls.Any(value => value.Contains("ToArray", StringComparison.Ordinal))
+        && globalRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
+            && value.Contains("ArrayFrom", StringComparison.Ordinal)),
+        "World Save global-inventory snapshot no longer mirrors vanilla HasAny/ToArray serialization.");
+    Require(!DecodeInstructions(buildGlobal).Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
+        "World Save global-inventory snapshot must not mutate the live dictionary.");
+
+    var friendshipRefs = PrintMethodReferences(buildFriendships);
+    Require(friendshipRefs.Fields.Any(value => value.Contains("FarmerTeam.friendshipData:", StringComparison.Ordinal))
+        && friendshipRefs.Calls.Any(value => value.Contains("get_Comparer", StringComparison.Ordinal))
+        && friendshipRefs.Calls.Any(value => value.Contains("get_Value", StringComparison.Ordinal))
+        && friendshipRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
+            && value.Contains("ArrayFrom", StringComparison.Ordinal)),
+        "World Save farmer-friendship conversion must preserve the source comparer and unwrap the same NetRef values.");
+
+    var boolRefs = PrintMethodReferences(readTeamBool);
+    Require(boolRefs.Calls.Any(value => value.Contains("GetField", StringComparison.Ordinal))
+        && boolRefs.Calls.Any(value => value.Contains("ReadNetFieldValue", StringComparison.Ordinal)),
+        "World Save team boolean adapter no longer reads the exact named FarmerTeam NetBool.");
+
+    var tutorialRefs = PrintMethodReferences(tutorial);
+    string[] tutorialStrings = DecodeInstructions(tutorial)
+        .Where(item => item.Opcode == OpCodes.Ldstr)
+        .Select(item => item.Text)
+        .ToArray();
+    Require(tutorialRefs.Calls.Any(value => value.Contains("getCompletedTutorialsList", StringComparison.Ordinal))
+        && tutorialStrings.Any(value => value.Contains("showTheTutorials", StringComparison.Ordinal))
+        && tutorialStrings.Any(value => value.Contains("shopLocationsVisited", StringComparison.Ordinal))
+        && tutorialRefs.Fields.Any(value => value.Contains("SaveGame.tutorialData:", StringComparison.Ordinal))
+        && tutorialRefs.Fields.Any(value => value.Contains("SaveGame.showTutorials:", StringComparison.Ordinal))
+        && tutorialRefs.Fields.Any(value => value.Contains("SaveGame.shopLocationsVisited:", StringComparison.Ordinal)),
+        "World Save tutorial adapter no longer copies the exact vanilla TutorialManager values.");
+    Console.WriteLine("PASS: exact IL validates intentional SaveGame source substitutions for global inventories, friendships, team NetBool values and tutorial state");
+}
+
+
 static void ProbeWorldSaveNetFieldsShape()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1455,6 +1508,7 @@ ProbeWorldSaveNetFieldsShape();
 ProbeWorldSaveSerializableMemberInventory();
 ProbeWorldSaveModDataSerializationContract();
 ProbeWorldSaveNonNetFieldsAuditCoverage(worldSaveAdapter);
+ProbeWorldSaveAssignmentHelperSemantics(worldSaveAdapter);
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
