@@ -21,7 +21,10 @@ var tests = new (string Name, Action Run)[]
     ("ordered membership transaction", CollectionAndCoverageTests.Membership),
     ("partial membership rollback", CollectionAndCoverageTests.Rollback),
     ("membership rollback failure", CollectionAndCoverageTests.RollbackFailure),
-    ("NetFields traversal and callback rejection", NetFieldsAuditTests.Run)
+    ("NetFields traversal and callback rejection", NetFieldsAuditTests.Run),
+    ("persistent identity session round trip", PersistentIdentityTests.RoundTrip),
+    ("persistent identity rejects invalid cursors", PersistentIdentityTests.Invalid),
+    ("persistent identity never reuses keys", PersistentIdentityTests.NoReuse)
 };
 int failed = 0;
 foreach (var test in tests)
