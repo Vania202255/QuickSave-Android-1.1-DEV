@@ -61,6 +61,23 @@ internal static class DungeonLocationLookupCache
         return Capture(GetRuntimeLookup(game1Type));
     }
 
+    public static void RegisterRuntime(Type game1Type, string name, GameLocation location)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("A location lookup key is required.", nameof(name));
+        if (location == null)
+            throw new ArgumentNullException(nameof(location));
+
+        Dictionary<string, GameLocation> lookup = GetRuntimeLookup(game1Type);
+        if (lookup.TryGetValue(name, out GameLocation? existing))
+        {
+            if (ReferenceEquals(existing, location))
+                return;
+            throw new InvalidOperationException("A different runtime location is already registered under " + name);
+        }
+        lookup.Add(name, location);
+    }
+
     public static void RestoreRuntime(Type game1Type, Dictionary<string, GameLocation> snapshot)
     {
         Restore(GetRuntimeLookup(game1Type), snapshot);
