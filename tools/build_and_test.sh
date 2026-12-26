@@ -56,6 +56,10 @@ if ! dotnet --list-sdks | grep -Eq '^9\.'; then
   exit 3
 fi
 cd "$ROOT"
+if ! cmp -s src/Core/FtmRuntimeOwnerResolver.cs modules/FTM/FtmRuntimeOwnerResolver.cs; then
+  echo "STOP: FTM resolver compatibility copy diverged from the standalone module source."
+  exit 4
+fi
 dotnet build QuickSave.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
 dotnet build modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
 dotnet run --project tests/FTM.Tests/QuickSave.FTM.Tests.csproj -c Release
