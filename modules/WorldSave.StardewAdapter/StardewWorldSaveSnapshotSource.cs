@@ -618,8 +618,12 @@ internal static class WorldSaveRuntimeCoverageAudit
             CheckItems(findings, "team.returnedDonations", team.returnedDonations);
             CheckItems(findings, "team.grangeDisplay", team.grangeDisplay);
             CheckItems(findings, "team.luauIngredients", team.luauIngredients);
-            foreach (var invitation in team.movieInvitations)
+            foreach (StardewValley.MovieInvitation invitation in team.movieInvitations)
+            {
                 Check(findings, "team.movieInvitations", invitation);
+                Check(findings, "team.movieInvitations.farmer", invitation.farmer);
+                Check(findings, "team.movieInvitations.invitedNPC", invitation.invitedNPC);
+            }
             foreach (Farmer sleepingFarmer in team.announcedSleepingFarmers)
                 Check(findings, "team.announcedSleepingFarmers", sleepingFarmer);
             Check(findings, "team.synchronizedShopStock", team.synchronizedShopStock);
