@@ -17,6 +17,7 @@
     <Compile Include="../../src/Core/FtmStateVerifier.cs" Link="FtmStateVerifier.cs" />
     <Compile Include="../../src/Core/FileOps.cs" Link="Support/FileOps.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Support/Hashing.cs" />
+    <Compile Include="../../src/Core/KeyValueFile.cs" Link="Support/KeyValueFile.cs" />
     <Compile Include="../../src/Core/ModLog.cs" Link="Support/ModLog.cs" />
   </ItemGroup>
 </Project>
