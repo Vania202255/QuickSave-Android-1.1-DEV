@@ -105,7 +105,7 @@ static void ProbeCharacterSpriteCallbackContract(Assembly quickSave)
     Console.WriteLine("PASS: exact 1.6.15.3 Character sprite callback IL and runtime delegate target are structurally validated");
 }
 
-static void PrintMethodReferences(MethodBase method)
+static (string[] Calls, string[] Fields) PrintMethodReferences(MethodBase method)
 {
     var opcodeMap = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(field => field.FieldType == typeof(OpCode))
@@ -204,6 +204,7 @@ static void PrintMethodReferences(MethodBase method)
     Console.WriteLine("METHOD " + (method.DeclaringType?.FullName ?? "<global>") + "." + method);
     Console.WriteLine("  CALLS: " + (calls.Count == 0 ? "<none>" : string.Join(" || ", calls)));
     Console.WriteLine("  FIELDS: " + (fields.Count == 0 ? "<none>" : string.Join(" || ", fields)));
+    return (calls.ToArray(), fields.ToArray());
 }
 
 static void ProbeGeneratedFloorFactoryMethods()
@@ -238,6 +239,58 @@ static void ProbeGeneratedFloorFactoryMethods()
             PrintMethodReferences(method);
     }
     Console.WriteLine("PASS: exact target generated-floor factory method/call/field inventory completed");
+}
+
+static void ProbeDirectMineFactoryContract(Assembly quickSave)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Console.WriteLine("=== DIRECT SAVED-FLOOR FACTORY CONTRACT ===");
+
+    Type mineAdapter = quickSave.GetType("QuickSave.Core.MineShaftFloorAdapter", throwOnError: true)!;
+    MethodInfo createMine = mineAdapter.GetMethod("Create", flags)
+        ?? throw new MissingMethodException(mineAdapter.FullName, "Create");
+    var mineInventory = PrintMethodReferences(createMine);
+    string mineCalls = string.Join(" || ", mineInventory.Calls);
+    string mineFields = string.Join(" || ", mineInventory.Fields);
+    Require(mineCalls.Contains("StardewValley.Locations.MineShaft..ctor", StringComparison.Ordinal),
+        "Direct mine adapter no longer uses the exact MineShaft constructor.");
+    Require(mineCalls.Contains("StardewValley.Locations.MineShaft.loadLevel", StringComparison.Ordinal)
+        && mineCalls.Contains("StardewValley.Locations.MineShaft.chooseLevelType", StringComparison.Ordinal),
+        "Direct mine adapter must call only the map/level initialization methods.");
+    Require(!mineCalls.Contains("generateContents", StringComparison.Ordinal)
+        && !mineCalls.Contains("findLadder", StringComparison.Ordinal)
+        && !mineCalls.Contains("populateLevel", StringComparison.Ordinal)
+        && !mineCalls.Contains("getLocationFromNameInLocationsList", StringComparison.Ordinal),
+        "Direct mine adapter must not invoke the vanilla generation router or entity population.");
+    Require(!mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Direct mine adapter must not read or replace Game1.random.");
+
+    Type transaction = quickSave.GetType("QuickSave.Core.DungeonFactoryTransaction", throwOnError: true)!;
+    MethodInfo execute = transaction.GetMethod("Execute", flags)
+        ?? throw new MissingMethodException(transaction.FullName, "Execute");
+    var transactionInventory = PrintMethodReferences(execute);
+    Require(!string.Join(" || ", transactionInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "DungeonFactoryTransaction must not access Game1.random.");
+
+    Type snapshot = quickSave.GetType("QuickSave.Core.DynamicLocationSnapshot", throwOnError: true)!;
+    MethodInfo restore = snapshot.GetMethods(flags).FirstOrDefault(method => method.Name == "RestoreFromSidecar")
+        ?? throw new MissingMethodException(snapshot.FullName, "RestoreFromSidecar");
+    var restoreInventory = PrintMethodReferences(restore);
+    string restoreCalls = string.Join(" || ", restoreInventory.Calls);
+    Require(restoreCalls.Contains("QuickSave.Core.DungeonFloorRuntimeFactory.CreateAndRegister", StringComparison.Ordinal),
+        "Sidecar restore must use the direct floor runtime factory.");
+    Require(!restoreCalls.Contains("getLocationFromNameInLocationsList", StringComparison.Ordinal),
+        "Sidecar restore must not invoke the vanilla generated-floor router.");
+
+    Type volcanoAdapter = quickSave.GetType("QuickSave.Core.UnsupportedVolcanoFloorAdapter", throwOnError: true)!;
+    MethodInfo createVolcano = volcanoAdapter.GetMethod("Create", flags)
+        ?? throw new MissingMethodException(volcanoAdapter.FullName, "Create");
+    var volcanoInventory = PrintMethodReferences(createVolcano);
+    Require(!string.Join(" || ", volcanoInventory.Calls).Contains("GenerateLevel", StringComparison.Ordinal)
+        && !string.Join(" || ", volcanoInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Unsupported Volcano adapter must fail closed without invoking GenerateLevel or Game1.random.");
+
+    Console.WriteLine("PASS: direct MineShaft factory bypasses vanilla population and keeps restore off Game1.random");
 }
 
 static void ProbeMonsterConstructorInventory()
@@ -385,25 +438,6 @@ static void ProbeNetPositionCallbacks(Assembly quickSave)
             "NetPosition callback metadata changed: " + item.MethodName);
         bool allowed = (bool)verifier.Invoke(null,
             new object[] { (Netcode.INetSerializable)item.Node, callback, monster, item.FieldName })!;
-        if (!allowed)
-        {
-            byte[] il = callback.Method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
-            Console.WriteLine("NETPOSITION_DIAGNOSTIC method=" + callback.Method.Name
-                + " IL=" + Convert.ToHexString(il)
-                + " declaring=" + callback.Method.DeclaringType?.FullName
-                + " target=" + callback.Target?.GetType().FullName
-                + " samePosition=" + ReferenceEquals(position, callback.Target)
-                + " vectorField=" + ReferenceEquals(netVector, item.Node)
-                + " movingField=" + ReferenceEquals(moving, item.Node)
-                + " positionEventsNull=" + (changedEvent.GetValue(position) == null && visibleEvent.GetValue(position) == null));
-            string verifierName = item.MethodName.EndsWith("_0", StringComparison.Ordinal)
-                ? "HasReviewedNetPositionChangedIl"
-                : item.MethodName.EndsWith("_1", StringComparison.Ordinal)
-                    ? "HasReviewedNetPositionVisibleIl" : "HasReviewedNetPositionMovingIl";
-            MethodInfo? ilVerifier = codec.GetMethod(verifierName, BindingFlags.Static | BindingFlags.NonPublic);
-            Console.WriteLine("NETPOSITION_DIAGNOSTIC ilVerifier=" + (ilVerifier == null ? "missing" :
-                ilVerifier.Invoke(null, new object[] { callback.Method })?.ToString()));
-        }
         Require(allowed, "QuickSave rejected the exact reviewed NetPosition callback: " + item.MethodName);
         bool wrongOwnerAllowed = (bool)verifier.Invoke(null,
             new object[] { (Netcode.INetSerializable)item.Node, callback, otherMonster, item.FieldName })!;
@@ -599,6 +633,7 @@ ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetPositionCallbacks(quickSave);
 ProbeFloorRandomContracts();
 ProbeGeneratedFloorFactoryMethods();
+ProbeDirectMineFactoryContract(quickSave);
 ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
