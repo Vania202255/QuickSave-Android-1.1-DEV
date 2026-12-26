@@ -43,9 +43,10 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         WorldSaveIdentity identity = StardewWorldSaveRuntimeStateReader.ReadIdentity();
         WorldSaveMetadata metadata = StardewWorldSaveRuntimeStateReader.ReadMetadata();
         List<GameLocation> vanillaLocations = WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations();
-        IReadOnlyList<WorldSaveLocationDescriptor> locationManifest = StardewWorldSaveLocationManifest.Capture(vanillaLocations);
+        List<GameLocation> serializedLocationGraph = WorldSaveRuntimeCoverageAudit.EnumerateSerializedLocationGraph(vanillaLocations);
+        IReadOnlyList<WorldSaveLocationDescriptor> locationManifest = StardewWorldSaveLocationManifest.Capture(serializedLocationGraph);
 
-        IReadOnlyList<string> findings = WorldSaveRuntimeCoverageAudit.Scan(vanillaLocations);
+        IReadOnlyList<string> findings = WorldSaveRuntimeCoverageAudit.Scan(serializedLocationGraph);
         if (findings.Count > 0)
             return new WorldSaveRawSnapshot(identity, metadata, Array.Empty<byte>(), Array.Empty<byte>(), false, locationManifest, findings);
 
@@ -167,8 +168,19 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
 
     private static SaveablePair<string, Item[]>[] BuildGlobalInventories(FarmerTeam team)
     {
-        var pairs = DictionarySaver<string, Item[]>.ArrayFrom(team.globalInventories.FieldDict, value => value.Value.ToArray());
-        return pairs.Where(pair => pair.Value != null && pair.Value.Length > 0).ToArray();
+        Dictionary<string, NetRef<Inventory>> source = team.globalInventories.FieldDict
+            ?? throw new InvalidOperationException("team.globalInventories.FieldDict is null");
+        var nonEmpty = new Dictionary<string, NetRef<Inventory>>(source.Comparer);
+        foreach (var pair in source)
+        {
+            Inventory inventory = pair.Value?.Value
+                ?? throw new InvalidOperationException("global inventory '" + pair.Key + "' has a null NetRef or Inventory");
+            // Vanilla removes entries for which Inventory.HasAny() is false before serializing.
+            // Filter the snapshot only; never mutate the live team.
+            if (inventory.HasAny())
+                nonEmpty.Add(pair.Key, pair.Value);
+        }
+        return DictionarySaver<string, Item[]>.ArrayFrom(nonEmpty, value => value.Value.ToArray());
     }
 
     private static SaveablePair<FarmerPair, Friendship>[] BuildFarmerFriendships(FarmerTeam team)
@@ -260,9 +272,13 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
 /// <summary>Reads the live identity/state after the host observes the normal vanilla SaveLoaded flow.</summary>
 public static class StardewWorldSaveRuntimeStateReader
 {
-    public static WorldSaveRuntimeState ReadCurrent() =>
-        new WorldSaveRuntimeState(ReadIdentity(), ReadMetadata(),
-            StardewWorldSaveLocationManifest.Capture(WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations()));
+    public static WorldSaveRuntimeState ReadCurrent()
+    {
+        List<GameLocation> vanillaLocations = WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations();
+        List<GameLocation> serializedGraph = WorldSaveRuntimeCoverageAudit.EnumerateSerializedLocationGraph(vanillaLocations);
+        return new WorldSaveRuntimeState(ReadIdentity(), ReadMetadata(),
+            StardewWorldSaveLocationManifest.Capture(serializedGraph));
+    }
 
     internal static WorldSaveIdentity ReadIdentity()
     {
@@ -617,18 +633,45 @@ internal static class WorldSaveRuntimeCoverageAudit
 
     public static List<GameLocation> EnumerateVanillaLocations()
     {
-        // Vanilla SaveGame.getSaveEnumerator constructs SaveGame.locations from Game1.locations
-        // directly. Do not append currentLocation, farm, or recursively discovered interiors:
-        // that would change the serialized world graph compared with the game's own save path.
+        // Vanilla SaveGame.getSaveEnumerator constructs SaveGame.locations from Game1.locations.
+        // Preserve that exact list (minus generated floors reserved for Dungeon Engine).
         var result = new List<GameLocation>();
-        var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        var seen = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
         foreach (GameLocation location in Game1.locations)
         {
-            if (location == null || IsGeneratedFloor(location) || !visited.Add(location))
+            if (location == null)
+                throw new InvalidOperationException("Game1.locations contains a null entry");
+            if (IsGeneratedFloor(location))
                 continue;
+            if (!seen.Add(location))
+                throw new InvalidOperationException("Game1.locations contains the same location instance more than once: " + SafeLocationName(location));
             result.Add(location);
         }
         return result;
+    }
+
+    public static List<GameLocation> EnumerateSerializedLocationGraph(IEnumerable<GameLocation> vanillaLocations)
+    {
+        var result = new List<GameLocation>();
+        var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        foreach (GameLocation location in vanillaLocations)
+            AddSerializedLocation(location, result, visited);
+        return result;
+    }
+
+    private static void AddSerializedLocation(GameLocation location, List<GameLocation> result, HashSet<GameLocation> visited)
+    {
+        if (location == null || IsGeneratedFloor(location) || !visited.Add(location))
+            return;
+        result.Add(location);
+        if (location.buildings == null)
+            return;
+        foreach (Building building in location.buildings)
+        {
+            GameLocation? indoors = building.indoors?.Value;
+            if (indoors != null)
+                AddSerializedLocation(indoors, result, visited);
+        }
     }
 
     private static bool IsGeneratedFloor(GameLocation location)
