@@ -122,7 +122,9 @@ internal static class FtmIntegrationEngineTests
         string generation = Path.Combine(root, "generation");
         engine.WriteCapture(generation, capture);
         List<FtmManifestEntry> entries = FtmSidecarStore.ParseManifest(File.ReadAllBytes(Path.Combine(generation, FtmSidecarStore.ManifestRelPath)));
-        if (entries.Count != 2 || !FtmSidecarStore.VerifyStoredPayloads(generation, entries, out string error))
+        if (entries.Count != 2)
+            throw new Exception("generation manifest does not contain the two expected active-owner sidecars");
+        if (!FtmSidecarStore.VerifyStoredPayloads(generation, entries, out string error))
             throw new Exception("generation sidecars failed verification: " + error);
     }
 
