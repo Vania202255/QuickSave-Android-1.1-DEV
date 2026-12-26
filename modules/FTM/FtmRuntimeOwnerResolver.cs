@@ -144,16 +144,10 @@ internal static class FtmRuntimeOwnerResolver
                         + " has no installed owner manifest: " + uniqueId);
                 }
 
-                if (result.ActiveOwnerPaths.Contains(ownerPath, StringComparer.Ordinal))
-                {
-                    throw new InvalidDataException(
-                        "FTM FarmDataList contains a duplicate active runtime owner: " + uniqueId);
-                }
-
                 result.ActiveOwnerPaths.Add(ownerPath);
             }
 
-            List<string> distinct = result.ActiveOwnerPaths
+            List<string> distinct = result.ActiveOwnerPaths.Distinct(StringComparer.Ordinal)
                 .OrderBy(owner => owner, StringComparer.Ordinal).ToList();
             result.ActiveOwnerPaths.Clear();
             result.ActiveOwnerPaths.AddRange(distinct);
