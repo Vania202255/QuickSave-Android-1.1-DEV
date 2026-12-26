@@ -5,6 +5,16 @@ using StardewValley;
 using StardewValley.Monsters;
 using System.Text;
 
+Type modType = typeof(StardewValley.Object).Assembly.GetType("StardewValley.Mods.ModDataDictionary", true)!;
+for (Type? t = modType; t is not null && t != typeof(object); t = t.BaseType)
+{
+    Console.WriteLine("MODTYPE " + t.FullName);
+    foreach (Type i in t.GetInterfaces()) Console.WriteLine("MODINTERFACE " + i.FullName);
+    foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+                 | System.Reflection.BindingFlags.DeclaredOnly))
+        if (m.Name.Contains("Item") || m.Name.Contains("Enumerator") || m.Name is "Add" or "get_Count" or "Clear")
+            Console.WriteLine("MODMETHOD " + m);
+}
 int passed = 0;
 int failed = 0;
 void Test(string name, Action run)
