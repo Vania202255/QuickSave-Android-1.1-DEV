@@ -382,14 +382,20 @@ internal static class DungeonMonsterNetFieldsCodec
     private static bool IsReviewedNetPositionCallback(
         INetSerializable node, Delegate callback, object rootOwner, string fieldName)
     {
-        if (rootOwner is not Character character
-            || callback.Target is not StardewValley.Network.NetPosition position
-            || !ReferenceEquals(character.position, position))
+        Type? netPositionType = typeof(Character).Assembly.GetType(
+            "StardewValley.Network.NetPosition", throwOnError: false);
+        if (netPositionType == null || rootOwner is not Character character
+            || callback.Target == null || callback.Target.GetType() != netPositionType)
+            return false;
+        object position = callback.Target;
+        FieldInfo? characterPosition = character.GetType().GetField(
+            "position", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (characterPosition == null || !ReferenceEquals(characterPosition.GetValue(character), position))
             return false;
 
-        FieldInfo? changedEvent = typeof(StardewValley.Network.NetPosition).GetField(
+        FieldInfo? changedEvent = netPositionType.GetField(
             "fieldChangeEvent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-        FieldInfo? visibleEvent = typeof(StardewValley.Network.NetPosition).GetField(
+        FieldInfo? visibleEvent = netPositionType.GetField(
             "fieldChangeVisibleEvent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
         if (changedEvent == null || visibleEvent == null
             || changedEvent.GetValue(position) is Delegate
@@ -401,7 +407,7 @@ internal static class DungeonMonsterNetFieldsCodec
             positionField = current.GetField("Field", BindingFlags.Instance | BindingFlags.Public
                 | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
         object? netVector = positionField?.GetValue(position);
-        FieldInfo? movingField = typeof(StardewValley.Network.NetPosition).GetField(
+        FieldInfo? movingField = netPositionType.GetField(
             "moving", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
         object? moving = movingField?.GetValue(position);
         if (netVector == null || moving == null)
@@ -414,13 +420,13 @@ internal static class DungeonMonsterNetFieldsCodec
             return false;
 
         ParameterInfo[] parameters = method.GetParameters();
-        bool isPositionVector = node.GetType() == typeof(NetVector2) && ReferenceEquals(netVector, node);
+        bool isPositionVector = string.Equals(node.GetType().FullName, "Netcode.NetVector2", StringComparison.Ordinal) && ReferenceEquals(netVector, node);
         bool isMoving = node.GetType() == typeof(NetBool) && ReferenceEquals(moving, node);
 
         if (isPositionVector && fieldName == "fieldChangeEvent"
             && method.Name == "<initNetFields>b__21_0"
             && parameters.Length == 3
-            && parameters[0].ParameterType == typeof(NetVector2)
+            && string.Equals(parameters[0].ParameterType.FullName, "Netcode.NetVector2", StringComparison.Ordinal)
             && parameters[1].ParameterType == typeof(Microsoft.Xna.Framework.Vector2)
             && parameters[2].ParameterType == typeof(Microsoft.Xna.Framework.Vector2))
             return HasReviewedNetPositionChangedIl(method);
@@ -467,10 +473,10 @@ internal static class DungeonMonsterNetFieldsCodec
             MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 35));
             return isMaster?.DeclaringType == typeof(StardewValley.Network.NetPosition)
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
-                && moving?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && moving?.DeclaringType == method.DeclaringType
                 && moving.Name == "moving" && moving.FieldType == typeof(NetBool)
-                && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool), typeof(bool))
-                && forwardingEvent?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool).FullName!, typeof(bool))
+                && forwardingEvent?.DeclaringType == method.DeclaringType
                 && forwardingEvent.Name == "fieldChangeEvent"
                 && IsNetPositionVectorInvoke(invoke);
         }
@@ -497,7 +503,7 @@ internal static class DungeonMonsterNetFieldsCodec
         {
             FieldInfo? forwardingEvent = method.Module.ResolveField(BitConverter.ToInt32(il, 2)) as FieldInfo;
             MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 15));
-            return forwardingEvent?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+            return forwardingEvent?.DeclaringType == method.DeclaringType
                 && forwardingEvent.Name == "fieldChangeVisibleEvent"
                 && IsNetPositionVectorInvoke(invoke);
         }
@@ -528,11 +534,11 @@ internal static class DungeonMonsterNetFieldsCodec
             MethodBase? setter = method.Module.ResolveMethod(BitConverter.ToInt32(il, 27));
             return isMaster?.DeclaringType == typeof(StardewValley.Network.NetPosition)
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
-                && netField?.Name == "Field" && netField.FieldType == typeof(NetVector2)
-                && extrapolation?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && netField?.Name == "Field" && string.Equals(netField.FieldType.FullName, "Netcode.NetVector2", StringComparison.Ordinal)
+                && extrapolation?.DeclaringType == method.DeclaringType
                 && extrapolation.Name == "ExtrapolationEnabled" && extrapolation.FieldType == typeof(bool)
                 && IsNetFieldSetter(setter, "set_ExtrapolationEnabled",
-                    typeof(Microsoft.Xna.Framework.Vector2), typeof(NetVector2), typeof(bool));
+                    typeof(Microsoft.Xna.Framework.Vector2), "Netcode.NetVector2", typeof(bool));
         }
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
             || ex is BadImageFormatException || ex is NotSupportedException)
@@ -541,15 +547,15 @@ internal static class DungeonMonsterNetFieldsCodec
         }
     }
 
-    private static bool IsNetFieldSetter(MethodBase? method, string name, Type valueType, Type fieldType, Type parameterType)
+    private static bool IsNetFieldSetter(MethodBase? method, string name, Type valueType, string fieldTypeFullName, Type parameterType)
     {
         if (method is not MethodInfo info || info.Name != name || info.ReturnType != typeof(void)
             || info.DeclaringType == null || !info.DeclaringType.IsGenericType
-            || info.DeclaringType.GetGenericTypeDefinition() != typeof(NetFieldBase<,>))
+            || info.DeclaringType.GetGenericTypeDefinition().FullName != "Netcode.NetFieldBase`2")
             return false;
         Type[] generic = info.DeclaringType.GetGenericArguments();
         ParameterInfo[] parameters = info.GetParameters();
-        return generic.Length == 2 && generic[0] == valueType && generic[1] == fieldType
+        return generic.Length == 2 && generic[0] == valueType && string.Equals(generic[1].FullName, fieldTypeFullName, StringComparison.Ordinal)
             && parameters.Length == 1 && parameters[0].ParameterType == parameterType;
     }
 
@@ -558,15 +564,15 @@ internal static class DungeonMonsterNetFieldsCodec
         if (method is not MethodInfo info || info.Name != "Invoke"
             || info.ReturnType != typeof(void) || info.DeclaringType == null
             || !info.DeclaringType.IsGenericType
-            || info.DeclaringType.GetGenericTypeDefinition() != typeof(FieldChange<,>))
+            || info.DeclaringType.GetGenericTypeDefinition().FullName != "Netcode.FieldChange`2")
             return false;
         Type[] generic = info.DeclaringType.GetGenericArguments();
         ParameterInfo[] parameters = info.GetParameters();
         return generic.Length == 2
-            && generic[0] == typeof(StardewValley.Network.NetPosition)
+            && string.Equals(generic[0].FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
             && generic[1] == typeof(Microsoft.Xna.Framework.Vector2)
             && parameters.Length == 3
-            && parameters[0].ParameterType == typeof(StardewValley.Network.NetPosition)
+            && string.Equals(parameters[0].ParameterType.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
             && parameters[1].ParameterType == typeof(Microsoft.Xna.Framework.Vector2)
             && parameters[2].ParameterType == typeof(Microsoft.Xna.Framework.Vector2);
     }
