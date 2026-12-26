@@ -648,6 +648,46 @@ static void ProbeWorldSaveSerializableMemberInventory()
     }
 }
 
+static void ProbeWorldSaveNetFieldsShape()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type netFields = typeof(Farmer).GetProperty("NetFields", flags)?.PropertyType
+        ?? throw new MissingMemberException(typeof(Farmer).FullName, "NetFields");
+    Console.WriteLine("WORLD_SAVE_NETFIELDS_TYPE " + netFields.FullName
+        + " interfaces=" + string.Join(",", netFields.GetInterfaces().Select(type => type.FullName)));
+    foreach (MemberInfo member in netFields.GetMembers(flags).OrderBy(member => member.Name, StringComparer.Ordinal))
+    {
+        Type? memberType = member switch
+        {
+            FieldInfo field => field.FieldType,
+            PropertyInfo property => property.PropertyType,
+            _ => null
+        };
+        if (memberType != null)
+            Console.WriteLine("WORLD_SAVE_NETFIELDS_MEMBER " + member.MemberType + " " + member.Name + " " + memberType.FullName);
+    }
+
+    FieldInfo inventoryField = typeof(FarmerTeam).GetField("globalInventories", flags)
+        ?? throw new MissingFieldException(typeof(FarmerTeam).FullName, "globalInventories");
+    Type inventoryNetRef = inventoryField.FieldType.GetGenericArguments()[1];
+    Console.WriteLine("WORLD_SAVE_NETREF_TYPE " + inventoryNetRef.FullName
+        + " base=" + inventoryNetRef.BaseType?.FullName
+        + " interfaces=" + string.Join(",", inventoryNetRef.GetInterfaces().Select(type => type.FullName)));
+    foreach (PropertyInfo property in inventoryNetRef.GetProperties(flags))
+        Console.WriteLine("WORLD_SAVE_NETREF_PROPERTY " + property.Name + " " + property.PropertyType.FullName);
+
+    FieldInfo movieField = typeof(FarmerTeam).GetField("movieInvitations", flags)
+        ?? throw new MissingFieldException(typeof(FarmerTeam).FullName, "movieInvitations");
+    Type movieList = movieField.FieldType;
+    Console.WriteLine("WORLD_SAVE_MOVIE_LIST " + movieList.FullName
+        + " interfaces=" + string.Join(",", movieList.GetInterfaces().Select(type => type.FullName)));
+    FieldInfo walletField = typeof(Chest).GetField("separateWalletItems", flags)
+        ?? throw new MissingFieldException(typeof(Chest).FullName, "separateWalletItems");
+    Type walletDict = walletField.FieldType;
+    Console.WriteLine("WORLD_SAVE_WALLET_DICT " + walletDict.FullName
+        + " interfaces=" + string.Join(",", walletDict.GetInterfaces().Select(type => type.FullName)));
+}
+
 static void ProbeWorldSaveLocationIdentityMembers()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1201,6 +1241,7 @@ ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
+ProbeWorldSaveNetFieldsShape();
 ProbeWorldSaveSerializableMemberInventory();
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
