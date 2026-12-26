@@ -227,19 +227,17 @@ internal static class DynamicLocationSnapshot
         }
 
         List<DungeonFloorDto> orderedFloors = DungeonFloorOrdering.InFactoryOrder(document.Floors);
-        int factorySeed = unchecked((int)(document.SaveUniqueId ^ (long)orderedFloors[0].Level));
-        return DungeonFactoryTransaction.Execute(factorySeed, () =>
+        return DungeonFactoryTransaction.Execute(() =>
         {
             var targets = new List<(GameLocation Location, DungeonFloorDto Saved)>();
             foreach (DungeonFloorDto floor in orderedFloors)
             {
-                // The game's own router dispatches generated names to MineShaft.GetMine
-                // and VolcanoDungeon.GetLevel and registers the resulting instances.
-                GameLocation? location = Game1.getLocationFromNameInLocationsList(floor.Name);
-                if (location == null
-                    || (floor.Kind == "mine" && location is not MineShaft)
+                // Build the exact saved floor directly. The vanilla name router regenerates
+                // MineShaft contents and Volcano entities, which can consume unrelated RNG.
+                GameLocation location = DungeonFloorRuntimeFactory.CreateAndRegister(floor);
+                if ((floor.Kind == "mine" && location is not MineShaft)
                     || (floor.Kind == "volcano" && location is not VolcanoDungeon))
-                    throw new InvalidOperationException("Vanilla factory did not create the expected generated floor: " + floor.Name);
+                    throw new InvalidOperationException("Direct factory did not create the expected generated floor: " + floor.Name);
                 targets.Add((location, floor));
             }
 
