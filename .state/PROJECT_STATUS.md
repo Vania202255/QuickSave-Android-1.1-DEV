@@ -2,7 +2,11 @@
 
 ## Этап 5 — Entity Engine
 
-Автономное ядро и нормализованные кодеки реализованы на коммите `51a736cd2cc9528f26b644626153ad8f36db8d99`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51998819117) — SUCCESS, 18 тестов. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51998819037) — SUCCESS. Реальные игровые фабрики, проверенные manifests NetFields и адаптеры Stardew остаются незавершёнными. Android E2E не выполнялся. Подробности в `reports/ENTITY_ENGINE_20261226_RU.md`.
+Автономное ядро и адаптеры точных базовых типов Stardew реализованы. Проверенный source commit `56c338ec1c0865109ff6b2558b59fc5a3cba35b1`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673915) — SUCCESS, 24/24 теста ядра и 19/19 тестов адаптера. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673906) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, 0 ошибок сборки и 6 прежних nullable warnings.
+
+**Границы готовности.** Поддержаны точные базовые Object, NPC и Monster при воспроизводимом состоянии. Непроверенные подклассы, ссылки и коллекции отклоняются. Полная поддержка реальных игровых разновидностей и Android runtime не доказана. Stage 5 не считать полностью закрытым для игрового мира. Android R1–R12 — BLOCKED. Ядро не интегрировано с другими ядрами или lifecycle. Подробности в `reports/ENTITY_ENGINE_20261226_RU.md`.
+
+## Предыдущие контрольные точки
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
 - Latest verified code/test commit: \`31f453915964d69ba61028e41505bf20feb04509\` (standalone Dungeon Engine policy slice).
