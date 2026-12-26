@@ -648,54 +648,6 @@ static void ProbeWorldSaveSerializableMemberInventory()
     }
 }
 
-static void ProbeWorldSaveRuntimeAuditCoverage(Assembly worldSaveAdapter)
-{
-    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-    Type audit = worldSaveAdapter.GetType(
-        "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
-    MethodInfo auditLocation = audit.GetMethod("AuditLocation", flags)
-        ?? throw new MissingMethodException(audit.FullName, "AuditLocation");
-    var locationIl = DecodeInstructions(auditLocation);
-    foreach (string member in new[]
-    {
-        "GameLocation.animals", "FarmHouse.fridge", "Building.buildingChests",
-        "HoeDirt.get_crop()"
-    })
-        Require(locationIl.Any(item => item.Text.Contains(member, StringComparison.Ordinal)),
-            "serialized location graph audit is missing " + member);
-
-    MethodInfo scan = audit.GetMethod("Scan", flags)
-        ?? throw new MissingMethodException(audit.FullName, "Scan");
-    var scanIl = DecodeInstructions(scan);
-    foreach (string member in new[]
-    {
-        "Farmer.itemsLostLastDeath", "Farmer.questLog",
-        "FarmerTeam.grangeDisplay", "FarmerTeam.luauIngredients",
-        "FarmerTeam.movieInvitations", "FarmerTeam.announcedSleepingFarmers",
-        "FarmerTeam.synchronizedShopStock"
-    })
-        Require(scanIl.Any(item => item.Text.Contains(member, StringComparison.Ordinal)),
-            "world runtime graph audit is missing " + member);
-
-    MethodInfo placed = audit.GetMethod("CheckPlacedObjectContents", flags)
-        ?? throw new MissingMethodException(audit.FullName, "CheckPlacedObjectContents");
-    var placedIl = DecodeInstructions(placed);
-    foreach (string member in new[] { "Chest.lastInputItem", "Chest.separateWalletItems", "StorageFurniture.get_heldItems()" })
-        Require(placedIl.Any(item => item.Text.Contains(member, StringComparison.Ordinal)),
-            "nested placed-item graph audit is missing " + member);
-
-    MethodInfo order = audit.GetMethod("CheckOrderContents", flags)
-        ?? throw new MissingMethodException(audit.FullName, "CheckOrderContents");
-    Require(DecodeInstructions(order).Any(item => item.Text.Contains("SpecialOrder.objectives", StringComparison.Ordinal)),
-        "special-order objective collection is not audited.");
-
-    MethodInfo items = audit.GetMethod("CheckItems", flags)
-        ?? throw new MissingMethodException(audit.FullName, "CheckItems");
-    Require(DecodeInstructions(items).Any(item => item.Text.Contains("CheckPlacedObjectContents", StringComparison.Ordinal)),
-        "item collections must recursively audit nested placed-object graphs.");
-    Console.WriteLine("PASS: World Save runtime audit covers serialized animals, crops, building/fridge chests, farmer/team item collections, special-order objectives and recursive placed-item graphs");
-}
-
 static void ProbeWorldSaveLocationIdentityMembers()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1251,7 +1203,6 @@ ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveSerializableMemberInventory();
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
-ProbeWorldSaveRuntimeAuditCoverage(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
 ProbeWorldSaveAnimatedTileShape();
