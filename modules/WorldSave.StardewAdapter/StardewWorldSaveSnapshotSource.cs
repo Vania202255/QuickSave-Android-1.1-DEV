@@ -708,8 +708,13 @@ internal static class WorldSaveRuntimeCoverageAudit
         Check(findings, "locations", location, netFieldsContext);
 
         if (location.characters != null)
+        {
             foreach (NPC npc in location.characters)
+            {
                 Check(findings, name + ".characters", npc, netFieldsContext);
+                Check(findings, name + ".characters.DirectionsToNewLocation", npc.DirectionsToNewLocation, netFieldsContext);
+            }
+        }
 
         if (location.objects != null)
         {
