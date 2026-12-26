@@ -451,6 +451,56 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+    Type saveType = typeof(SaveGame);
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    const BindingFlags implementationFlags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    MethodInfo builder = sourceType.GetMethod("BuildSaveGame", implementationFlags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
+    MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", implementationFlags)
+        ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
+    Type stateMachine = saveType.GetNestedTypes(implementationFlags)
+        .FirstOrDefault(type => type.Name.Contains("getSaveEnumerator", StringComparison.Ordinal))
+        ?? throw new MissingMemberException(saveType.FullName, "getSaveEnumerator state machine");
+    MethodInfo moveNext = stateMachine.GetMethod("MoveNext", implementationFlags)
+        ?? throw new MissingMethodException(stateMachine.FullName, "MoveNext");
+
+    HashSet<string> vanilla = GetAssignedSaveGameFields(moveNext);
+    HashSet<string> adapter = GetAssignedSaveGameFields(builder);
+    adapter.UnionWith(GetAssignedSaveGameFields(tutorial));
+    FieldInfo[] publicFields = saveType.GetFields(flags)
+        .Where(field => !field.IsStatic
+            && !field.IsDefined(typeof(XmlIgnoreAttribute), inherit: true)
+            && !field.IsDefined(typeof(NonSerializedAttribute), inherit: true))
+        .OrderBy(field => field.Name, StringComparer.Ordinal)
+        .ToArray();
+    string[] uncovered = publicFields.Select(field => field.Name)
+        .Where(name => !vanilla.Contains(name) || !adapter.Contains(name))
+        .Distinct(StringComparer.Ordinal)
+        .OrderBy(name => name, StringComparer.Ordinal)
+        .ToArray();
+    PropertyInfo[] publicProperties = saveType.GetProperties(flags)
+        .Where(property => property.GetIndexParameters().Length == 0
+            && property.GetMethod?.IsPublic == true
+            && property.SetMethod?.IsPublic == true
+            && !property.IsDefined(typeof(XmlIgnoreAttribute), inherit: true))
+        .OrderBy(property => property.Name, StringComparer.Ordinal)
+        .ToArray();
+
+    Console.WriteLine("WORLD_SAVE_PUBLIC_SERIALIZED_FIELDS " + publicFields.Length);
+    Console.WriteLine("WORLD_SAVE_PUBLIC_FIELD_UNCOVERED " + (uncovered.Length == 0 ? "<none>" : string.Join(", ", uncovered)));
+    Console.WriteLine("WORLD_SAVE_PUBLIC_SERIALIZED_PROPERTIES_REVIEW "
+        + (publicProperties.Length == 0 ? "<none>" : string.Join(", ", publicProperties.Select(property => property.Name))));
+    Require(uncovered.Length == 0,
+        "Public SaveGame instance fields outside XmlIgnore/NonSerialized must be assigned by both vanilla and adapter: "
+        + string.Join(", ", uncovered));
+    Console.WriteLine("PASS: public SaveGame serialized field surface is fully covered by vanilla and World Save adapter assignments");
+}
+
+
 static void ProbeWorldSaveFieldTypesAndLocationGraph()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1260,6 +1310,7 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
+ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
 ProbeWorldSaveSerializableMemberInventory();
