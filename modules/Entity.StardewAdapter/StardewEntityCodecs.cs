@@ -111,6 +111,22 @@ public static class StardewEntityCodecs
             Verify(entity, p.Fingerprint);
             return entity;
         }
+        protected override IReadOnlyDictionary<string, object> ReadLinks(StardewValley.Object entity) =>
+            StardewRawFields.Held(entity) is { } held
+                ? new Dictionary<string, object> { ["held-object"] = held } : new Dictionary<string, object>();
+        protected override void CheckLinks(IReadOnlyDictionary<string, EntityId> links)
+        {
+            if (links.Count > 1 || links.Any(p => p.Key != "held-object" || p.Value.Kind != "stardew-object"))
+                throw new InvalidDataException("Unreviewed held-object reference.");
+        }
+        protected override void SetLinks(StardewValley.Object entity, IReadOnlyDictionary<string, object> links)
+        {
+            if (links.Count == 0) { StardewRawFields.SetHeld(entity, null); return; }
+            if (links.Count != 1 || !links.TryGetValue("held-object", out object? target)
+                || target.GetType() != typeof(StardewValley.Object))
+                throw new InvalidDataException("Invalid held-object reference.");
+            StardewRawFields.SetHeld(entity, (StardewValley.Object)target);
+        }
         protected override StardewValley.Object CreateDetached(EntityId id, ObjectState p)
         {
             var entity = Build(p);

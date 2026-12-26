@@ -85,6 +85,21 @@ internal static class StardewRawFields
         if (ActorName(o) != name) Write(Slot(o, typeof(Character), "name"), name);
         if (ActorPosition(o) != pos) Write(PositionSlot(o), pos);
     }
+    internal static object HeldSlot(StardewValley.Object o) => Slot(o, typeof(StardewValley.Object), "heldObject");
+    internal static StardewValley.Object? Held(StardewValley.Object o) => Read<StardewValley.Object?>(HeldSlot(o));
+    internal static void CheckHeldFlag(StardewValley.Object o)
+    {
+        bool flag = (bool)(Field(typeof(StardewValley.Object), "_hasHeldObject").GetValue(o)
+            ?? throw new InvalidDataException("Missing held-object flag."));
+        if (flag != (Held(o) is not null)) throw new InvalidDataException("Inconsistent held-object state.");
+    }
+    internal static void SetHeld(StardewValley.Object o, StardewValley.Object? held)
+    {
+        object slot = HeldSlot(o);
+        if (!ReferenceEquals(Held(o), held)) Write(slot, held);
+        Field(typeof(StardewValley.Object), "_hasHeldObject").SetValue(o, held is not null);
+    }
+
     internal static void SetHealth(Monster o, int health)
     {
         if (Health(o) != health) Write(Slot(o, typeof(Monster), "health"), health);

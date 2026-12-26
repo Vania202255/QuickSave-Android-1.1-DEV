@@ -31,6 +31,9 @@ public static class StardewEntityStateAudit
         object? rootOwner = root.GetType().GetProperty("Owner", BindingFlags.Public | BindingFlags.Instance)?.GetValue(root);
         if (!ReferenceEquals(rootOwner, owner)) throw new InvalidDataException("NetFields owner mismatch.");
 
+        object? held = ownerType == typeof(StardewValley.Object) ? StardewRawFields.HeldSlot((StardewValley.Object)owner) : null;
+        if (owner is StardewValley.Object obj && ownerType == typeof(StardewValley.Object)) StardewRawFields.CheckHeldFlag(obj);
+        var rootChildren = new List<object>();
         var nodes = new List<object>();
         var paths = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
         var shape = new List<(int Depth, int Children)>();
@@ -70,18 +73,29 @@ public static class StardewEntityStateAudit
         });
         string network = Hash(writer =>
         {
-            MethodInfo write = root.GetType().GetMethod("WriteFull", new[] { typeof(BinaryWriter) })
-                ?? throw new InvalidDataException("NetFields writer unavailable.");
             using var stream = new MemoryStream();
-            using (var binary = new BinaryWriter(stream, Encoding.UTF8, true))
-                write.Invoke(root, new object[] { binary });
-            if (stream.Length > 4 * 1024 * 1024) throw new InvalidDataException("NetFields exceeds limit.");
+            using var binary = new BinaryWriter(stream, Encoding.UTF8, true);
+            foreach (object child in rootChildren)
+            {
+                if (ReferenceEquals(child, held)) { binary.Write("held-object-reference"); continue; }
+                MethodInfo write = child.GetType().GetMethod("WriteFull", new[] { typeof(BinaryWriter) })
+                    ?? throw new InvalidDataException("NetFields writer unavailable.");
+                using var fieldStream = new MemoryStream();
+                using (var fieldWriter = new BinaryWriter(fieldStream, Encoding.UTF8, true))
+                    write.Invoke(child, new object[] { fieldWriter });
+                if (fieldStream.Length > 4 * 1024 * 1024 || stream.Length + fieldStream.Length > 4 * 1024 * 1024)
+                    throw new InvalidDataException("NetFields exceeds limit.");
+                binary.Write((int)fieldStream.Length);
+                binary.Write(fieldStream.ToArray());
+            }
             writer.Write(stream.ToArray());
         });
         string clr = Hash(writer =>
         {
             foreach (FieldInfo field in InstanceFields(ownerType))
             {
+                if (ownerType == typeof(StardewValley.Object) && field.DeclaringType == ownerType
+                    && field.Name == "_hasHeldObject") continue; // Checked against the separately captured reference.
                 writer.Write((field.DeclaringType?.FullName ?? "") + "." + field.Name);
                 object? value = field.GetValue(owner);
                 if (value is not null && paths.TryGetValue(value, out int index))
@@ -101,6 +115,7 @@ public static class StardewEntityStateAudit
             int position = nodes.Count;
             nodes.Add(node);
             shape.Add((depth, 0));
+            if (ReferenceEquals(node, held)) return; // The referenced entity is audited separately.
             MethodInfo? each = null;
             for (Type? t = type; t is not null && each is null; t = t.BaseType)
                 each = t.GetMethod("ForEachChild", Fields);
@@ -111,6 +126,7 @@ public static class StardewEntityStateAudit
             if (parameters.Length != 1 || !parameters[0].ParameterType.IsInstanceOfType(add))
                 throw new InvalidDataException("Unsupported NetFields traversal.");
             each.Invoke(node, new object[] { add });
+            if (depth == 0) rootChildren.AddRange(children);
             shape[position] = (depth, children.Count);
             foreach (object child in children) Visit(child, depth + 1);
         }

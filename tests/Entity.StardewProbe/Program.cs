@@ -93,25 +93,35 @@ Test("duplicate stable keys rejected", () =>
     keys.Add(a, "npc:duplicate"); keys.Add(b, "npc:duplicate");
     Reject(() => engine.Capture(scope, new object[] { a, b }));
 });
+Test("held item graph and cycle", () =>
+{
+    var a = new StardewValley.Object();
+    var b = new StardewValley.Object();
+    keys.Add(a, "object:a"); keys.Add(b, "object:b");
+    StardewRawFields.SetHeld(a, b); StardewRawFields.SetHeld(b, a);
+    EntitySnapshot snapshot = engine.Capture(scope, new object[] { a, b });
+    byte[] data = engine.Serialize(snapshot, scope);
+    using RestoredEntities restored = engine.Restore(engine.Deserialize(data, scope), scope);
+    var ra = (StardewValley.Object)restored.Entities[new EntityId(scope, "stardew-object", "object:a")];
+    var rb = (StardewValley.Object)restored.Entities[new EntityId(scope, "stardew-object", "object:b")];
+    Require(ReferenceEquals(StardewRawFields.Held(ra), rb) && ReferenceEquals(StardewRawFields.Held(rb), ra), "Cycle lost.");
+    Require(ReferenceEquals(StardewRawFields.Held(a), b), "Source changed.");
+});
+Test("external held item rejected", () =>
+{
+    var a = new StardewValley.Object(); var b = new StardewValley.Object();
+    keys.Add(a, "object:external"); StardewRawFields.SetHeld(a, b);
+    Reject(() => engine.Capture(scope, new[] { a }));
+});
+Test("inconsistent held flag rejected", () =>
+{
+    var a = new StardewValley.Object(); keys.Add(a, "object:flag");
+    System.Reflection.FieldInfo flag = typeof(StardewValley.Object).GetField("_hasHeldObject",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    flag.SetValue(a, true);
+    Reject(() => engine.Capture(scope, new[] { a }));
+});
 Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
-Console.WriteLine("BEGIN held reference metadata");
-var parent = new StardewValley.Object();
-var child = new StardewValley.Object();
-var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
-for (Type? t = parent.GetType(); t is not null && t != typeof(object); t = t.BaseType)
-    foreach (var field in t.GetFields(flags))
-        if (field.Name.Contains("held", StringComparison.OrdinalIgnoreCase))
-        {
-            object? slot = field.GetValue(parent);
-            Console.WriteLine($"HELD {t.FullName}.{field.Name} {field.FieldType.FullName} actual={slot?.GetType().FullName}");
-            if (slot is null) continue;
-            for (Type? u = slot.GetType(); u is not null && u != typeof(object); u = u.BaseType)
-                foreach (var inner in u.GetFields(flags))
-                {
-                    object? value = inner.GetValue(slot);
-                    Console.WriteLine($"HELDFIELD {u.FullName}.{inner.Name} type={inner.FieldType.FullName} value={value?.GetType().FullName ?? "null"}");
-                }
-        }
 return failed == 0 ? 0 : 1;
 
 sealed class UnreviewedObject : StardewValley.Object { }
