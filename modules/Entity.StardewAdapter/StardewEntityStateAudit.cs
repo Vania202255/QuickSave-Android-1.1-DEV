@@ -59,6 +59,8 @@ public static class StardewEntityStateAudit
                     foreach (Delegate entry in callback.GetInvocationList())
                     {
                         MethodInfo method = entry.Method;
+                        if (method.DeclaringType?.Assembly != Game)
+                            throw new InvalidDataException("Non-vanilla NetFields callback.");
                         byte[] il = method.GetMethodBody()?.GetILAsByteArray()
                             ?? throw new InvalidDataException("Callback IL unavailable.");
                         writer.Write((field.DeclaringType?.FullName ?? "") + "." + field.Name);

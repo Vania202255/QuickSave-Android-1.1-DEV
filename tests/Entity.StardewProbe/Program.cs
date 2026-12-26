@@ -102,6 +102,23 @@ Test("missing CLR field rejected", () =>
     snapshot.Entities[0] = snapshot.Entities[0] with { Payload = System.Text.Json.JsonSerializer.SerializeToElement(node) };
     Reject(() => engine.Restore(snapshot, scope));
 });
+Test("foreign callback rejected", () =>
+{
+    var entity = new StardewValley.Object(); keys.Add(entity, "object:callback");
+    object slot = StardewRawFields.HeldSlot(entity);
+    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+        | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+    System.Reflection.FieldInfo? field = null;
+    for (Type? t = slot.GetType(); t is not null && field is null; t = t.BaseType)
+        field = t.GetField("fieldChangeEvent", flags);
+    Require(field is not null, "Callback field missing.");
+    var invoke = field!.FieldType.GetMethod("Invoke")!;
+    var parameters = invoke.GetParameters().Select(p => System.Linq.Expressions.Expression.Parameter(p.ParameterType)).ToArray();
+    var callback = System.Linq.Expressions.Expression.Lambda(field.FieldType,
+        System.Linq.Expressions.Expression.Empty(), parameters).Compile();
+    field.SetValue(slot, callback);
+    Reject(() => engine.Capture(scope, new[] { entity }));
+});
 Test("mod data round trip", () =>
 {
     var entity = new StardewValley.Object();
