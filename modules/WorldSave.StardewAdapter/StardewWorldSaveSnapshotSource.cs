@@ -612,8 +612,9 @@ internal static class WorldSaveRuntimeCoverageAudit
         {
             foreach (var pair in team.globalInventories.FieldDict)
             {
-                if (pair.Value?.Value != null)
-                    CheckItems(findings, "team.globalInventories[" + pair.Key + "]", pair.Value.Value);
+                Inventory inventory = pair.Value?.Value
+                    ?? throw new InvalidOperationException("team.globalInventories contains a null Inventory reference");
+                CheckItems(findings, "team.globalInventories[" + pair.Key + "]", inventory);
             }
             CheckItems(findings, "team.returnedDonations", team.returnedDonations);
             CheckItems(findings, "team.grangeDisplay", team.grangeDisplay);
