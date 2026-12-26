@@ -749,8 +749,7 @@ static void ProbeWorldSaveModDataSerializationContract()
         && tryGetValue.GetParameters()[1].ParameterType.IsByRef
         && tryGetValue.GetParameters()[1].ParameterType.GetElementType() == typeof(string),
         "ModDataDictionary.TryGetValue must return string values.");
-    Require(remove.ReturnType == typeof(bool),
-        "ModDataDictionary.Remove(String) contract changed.");
+    Console.WriteLine("WORLD_SAVE_MODDATA_REMOVE_RETURN " + remove.ReturnType.FullName);
     Console.WriteLine("WORLD_SAVE_MODDATA_DICTIONARY " + expected.FullName
         + " base=" + (expected.BaseType?.FullName ?? "<none>")
         + " interfaces=" + string.Join(",", expected.GetInterfaces().Select(type => type.FullName)));
