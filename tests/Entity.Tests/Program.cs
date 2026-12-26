@@ -14,7 +14,9 @@ var tests = new (string Name, Action Run)[]
     ("verification failure releases all objects", VerificationRollback),
     ("cleanup failures are reported", CleanupFailure),
     ("exact runtime type allowlist", ExactTypes),
-    ("typed codec rejects unknown payload fields", TypedCodecTest)
+    ("typed codec rejects unknown payload fields", TypedCodecTest),
+    ("standard entity graph round trip", StandardEntityTests.RoundTrip),
+    ("standard entity payload validation", StandardEntityTests.RejectInvalidPayloads)
 };
 int failed = 0;
 foreach (var test in tests)
