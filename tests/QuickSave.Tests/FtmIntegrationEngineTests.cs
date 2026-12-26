@@ -30,6 +30,7 @@ internal static class FtmIntegrationEngineTests
     {
         run("FTM engine treats absent runtime and empty sidecars as a successful no-op", AbsentFtmIsNoOp);
         run("FTM engine rejects duplicate installed owner UniqueIDs", DuplicateOwnerUniqueIdsFailClosed);
+        run("FTM engine rejects duplicate active FarmDataList owner entries", DuplicateRuntimeOwnersFailClosed);
         run("FTM engine rolls back when FarmDataList becomes unreadable after DayStarted", PostDayStartedResolutionFailureRollsBack);
         run("FTM engine captures only freshly written active owners and excludes inactive installed packs", CaptureFreshActiveOwners);
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
@@ -138,6 +139,23 @@ internal static class FtmIntegrationEngineTests
         FtmCaptureSession session = NewEngine(ActiveRuntime()).BeginCapture(mods, SidecarName, true, true, false);
         if (session.IsReady || !session.Error.Contains("share UniqueID", StringComparison.Ordinal))
             throw new Exception("duplicate installed owner IDs must fail closed: " + session.Error);
+    }
+
+    private static void DuplicateRuntimeOwnersFailClosed()
+    {
+        string root = NewRoot("duplicate-runtime-owner");
+        string mods = CreateModsTree(root);
+        var source = ActiveRuntime();
+        var entries = (List<FarmDataStub>)source.Entries!;
+        entries.Add(new FarmDataStub { Pack = null });
+
+        FtmCaptureSession session = NewEngine(new RuntimeSource(entries))
+            .BeginCapture(mods, SidecarName, true, true, false);
+        if (session.IsReady
+            || !session.Error.Contains("duplicate active runtime owner", StringComparison.Ordinal))
+        {
+            throw new Exception("duplicate active FarmDataList owners must fail closed: " + session.Error);
+        }
     }
 
     private static void PostDayStartedResolutionFailureRollsBack()
