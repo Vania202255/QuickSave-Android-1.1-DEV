@@ -870,11 +870,13 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
         && globalRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
             && value.Contains("ArrayFrom", StringComparison.Ordinal)),
         "World Save global-inventory snapshot no longer mirrors vanilla HasAny/ArrayFrom filtering.");
-    Type closure = sourceType.GetNestedTypes(flags)
-        .First(type => type.Name.Contains("<>c", StringComparison.Ordinal));
-    MethodInfo inventoryConverter = closure.GetMethod("<BuildGlobalInventories>b__2_0", flags)
-        ?? throw new MissingMethodException(closure.FullName, "<BuildGlobalInventories>b__2_0");
-    var converterRefs = PrintMethodReferences(inventoryConverter);
+    MethodInfo? inventoryConverter = sourceType.GetNestedTypes(flags)
+        .SelectMany(type => type.GetMethods(flags))
+        .FirstOrDefault(method => method.Name.Contains("BuildGlobalInventories", StringComparison.Ordinal)
+            && DecodeInstructions(method).Any(item => item.Text.Contains("ToArray", StringComparison.Ordinal)));
+    Require(inventoryConverter != null,
+        "World Save global-inventory converter must retain its Inventory.Items ToArray projection.");
+    var converterRefs = PrintMethodReferences(inventoryConverter!);
     Require(converterRefs.Calls.Any(value => value.Contains("get_Items", StringComparison.Ordinal))
         && converterRefs.Calls.Any(value => value.Contains("ToArray", StringComparison.Ordinal)),
         "World Save global-inventory converter must serialize the same Inventory.Items array as vanilla.");
