@@ -5,15 +5,21 @@ using StardewValley;
 using StardewValley.Monsters;
 using System.Text;
 
-Type modType = typeof(StardewValley.Object).Assembly.GetType("StardewValley.Mods.ModDataDictionary", true)!;
-for (Type? t = modType; t is not null && t != typeof(object); t = t.BaseType)
+var sample = new StardewValley.Object();
+var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+object root = sample.GetType().GetProperty("NetFields")!.GetValue(sample)!;
+object? mod = null;
+Action<object> visit = child => { if (child.GetType().FullName == "StardewValley.Mods.ModDataDictionary") mod = child; };
+root.GetType().GetMethod("ForEachChild", flags)!.Invoke(root, new object[] { visit });
+if (mod is null) throw new Exception("No mod-data node.");
+Type mt = mod.GetType();
+mt.GetMethod("Add", new[] { typeof(string), typeof(string) })!.Invoke(mod, new object[] { "example:a", "1" });
+foreach (object entry in (System.Collections.IEnumerable)mod)
 {
-    Console.WriteLine("MODTYPE " + t.FullName);
-    foreach (Type i in t.GetInterfaces()) Console.WriteLine("MODINTERFACE " + i.FullName);
-    foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
-                 | System.Reflection.BindingFlags.DeclaredOnly))
-        if (m.Name.Contains("Item") || m.Name.Contains("Enumerator") || m.Name is "Add" or "get_Count" or "Clear")
-            Console.WriteLine("MODMETHOD " + m);
+    Console.WriteLine("MODENTRY " + entry.GetType().FullName);
+    foreach (var prop in entry.GetType().GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public))
+        Console.WriteLine("MODPROP " + prop + " value=" + (prop.GetIndexParameters().Length == 0 ? prop.GetValue(entry) : "index"));
+    foreach (var field in entry.GetType().GetFields(flags)) Console.WriteLine("MODFIELD " + field + " value=" + field.GetValue(entry));
 }
 int passed = 0;
 int failed = 0;
