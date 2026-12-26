@@ -26,6 +26,7 @@ internal static class WorldSaveCoreTests
         run("World Save capture creates a versioned vanilla document with SHA-256", CaptureCreatesDocument);
         run("World Save capture rejects incomplete graph coverage", CaptureRejectsIncompleteCoverage);
         run("World Save capture rejects an invalid save identity", CaptureRejectsInvalidIdentity);
+        run("World Save contract schema and status codes remain versioned", ContractSchemaAndEnumValues);
         run("World Save capture rejects invalid date metadata", CaptureRejectsInvalidMetadata);
         run("World Save capture rejects an empty location/map manifest", CaptureRejectsEmptyLocationManifest);
         run("World Save capture rejects duplicate location identities", CaptureRejectsDuplicateLocationIdentities);
@@ -100,6 +101,16 @@ internal static class WorldSaveCoreTests
         var raw = new WorldSaveRawSnapshot(invalid, Metadata(), SaveXml, FarmerXml, true, Locations());
         WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidIdentity, "invalid identity must fail");
+    }
+
+    private static void ContractSchemaAndEnumValues()
+    {
+        Assert(WorldSaveContract.CurrentVersion == 2, "location manifest requires World Save document schema v2");
+        Assert((int)WorldSaveErrorCode.AdapterFailure == 18, "existing error enum numeric values must remain stable");
+        Assert((int)WorldSaveErrorCode.InvalidLocationManifest == 19, "new location error must be appended");
+        Assert((int)WorldSaveErrorCode.PostLoadLocationManifestMismatch == 20, "new post-load location error must be appended");
+        Assert((int)WorldSaveRestoreStatus.Restored == 5, "existing restore status numeric values must remain stable");
+        Assert((int)WorldSaveRestoreStatus.PostLoadLocationMismatch == 6, "new restore status must be appended");
     }
 
     private static void CaptureRejectsInvalidMetadata()

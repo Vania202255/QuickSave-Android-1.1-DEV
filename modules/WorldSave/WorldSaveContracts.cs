@@ -7,7 +7,7 @@ namespace QuickSave.WorldSave;
 public static class WorldSaveContract
 {
     public const string ModuleId = "world-save";
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public const string SaveGameRoot = "SaveGame";
     public const string FarmerRoot = "Farmer";
 }
@@ -164,7 +164,6 @@ public enum WorldSaveErrorCode
     None = 0,
     InvalidIdentity,
     InvalidMetadata,
-    InvalidLocationManifest,
     IncompleteCoverage,
     EmptySaveGamePayload,
     EmptyFarmerPayload,
@@ -180,8 +179,9 @@ public enum WorldSaveErrorCode
     PostLoadIdentityUnavailable,
     PostLoadIdentityMismatch,
     PostLoadWorldStateMismatch,
-    PostLoadLocationManifestMismatch,
     AdapterFailure,
+    InvalidLocationManifest,
+    PostLoadLocationManifestMismatch,
 }
 
 public sealed class WorldSaveCaptureResult
@@ -247,8 +247,8 @@ public enum WorldSaveRestoreStatus
     PostLoadValidationFailed,
     PostLoadMismatch,
     PostLoadWorldStateMismatch,
-    PostLoadLocationMismatch,
     Restored,
+    PostLoadLocationMismatch,
 }
 
 public sealed class WorldSaveRestoreResult
