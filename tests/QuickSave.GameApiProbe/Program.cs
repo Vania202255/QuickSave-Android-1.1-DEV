@@ -877,9 +877,9 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
     Require(inventoryConverter != null,
         "World Save global-inventory converter must retain its Inventory.Items ToArray projection.");
     var converterRefs = PrintMethodReferences(inventoryConverter!);
-    Require(converterRefs.Calls.Any(value => value.Contains("get_Items", StringComparison.Ordinal))
+    Require(converterRefs.Calls.Any(value => value.Contains("get_Value", StringComparison.Ordinal))
         && converterRefs.Calls.Any(value => value.Contains("ToArray", StringComparison.Ordinal)),
-        "World Save global-inventory converter must serialize the same Inventory.Items array as vanilla.");
+        "World Save global-inventory converter must serialize the same NetRef<Inventory>.Value.ToArray() sequence as vanilla.");
     Require(!DecodeInstructions(buildGlobal).Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
         "World Save global-inventory snapshot must not mutate the live dictionary.");
 
