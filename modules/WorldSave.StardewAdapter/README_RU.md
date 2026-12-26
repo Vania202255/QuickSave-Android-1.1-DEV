@@ -13,7 +13,9 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 - Match vanilla global-inventory filtering with Inventory.HasAny and ToArray while leaving the live FarmerTeam dictionary unchanged.
 - Fail closed on untrusted runtime types found in known polymorphic slots, including FTM-owned objects.
 - Recursively audit NetFields.fields / NetField.Value and NetRef, NetList, NetDictionary and serialized dictionary entries with shared cycle detection, depth 64 and node limit 100,000. Missing NetFields storage, unknown assemblies and getter/enumerator failures reject capture.
-- Explicitly inspect location animals and HoeDirt crops, farmhouse fridge, building chests, chest wallet inventories/last input item, storage furniture, farmer lost items/quest log, FarmerTeam collections, special-order objectives and NPC schedule-path reference.
+- Explicitly inspect location animals and HoeDirt crops, farmhouse fridge/floor/wallPaper/cellar warps, building chests, chest wallet inventories/last input item, storage furniture, farmer stats/lost items/quest log, FarmerTeam leaderboard/status members, special-order objectives and NPC schedule-path reference.
+- Verify `modDataForSerialization` on 11 vanilla owner types: it remains a non-ignored `ModDataDictionary` with string keys and values, backed by `NetStringDictionary<string, NetString>`.
+- Audit the full public `SaveGame` instance-field surface: 84 fields are assigned by both vanilla and adapter; four non-assigned legacy fields are explicit exclusions (`countdownToWedding`, `junimoChest`, `obsolete_mailbox`, `obsolete_stats`). No public read/write properties are currently reported for `SaveGame`.
 - Expose a thin staged-name SaveGame.Load entrypoint and runtime state reader for the host after normal SaveLoaded.
 
 ## Boundaries
@@ -25,15 +27,15 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Evidence
 
-- CI [51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394): 174 passed, 0 failed; adapter build 0 warnings/0 errors; exact 1.6.15.3 SaveGame assignment coverage 84/84; NetFields/dictionary wrapper shape probe passed.
-- Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra.
+- CI [52003748083](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52003748083): success; offline suite 169 passed, 0 failed; Dungeon Engine tests 10 passed, 0 failed; adapter and main project builds succeeded; Game API probe passed.
+- Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
 - Probe confirms Game1.locations source, Building.indoors NetRef<GameLocation> (not XmlIgnore), vanilla global inventory HasAny predicate, and snapshot-only filtering.
 - Map fingerprint regression probe detects static tile index and animated frame interval changes.
 
 ## Known blockers
 
 - Field assignment/source-context IL output is available for vanilla and adapter, but automated per-field semantic value equivalence is not yet proven.
-- Recursive NetFields graph traversal and the known object-bearing serialized collections are implemented. Remaining: prove semantic source-value equivalence, finish any remaining public non-NetFields member audit and validate on Android.
+- Recursive NetFields graph traversal and known object-bearing serialized collections are implemented. The non-NetFields audit has been expanded, but the 31-type public-member inventory still needs a complete reviewed allowlist/coverage closure. Remaining: prove semantic source-value equivalence for all 84 assignments and validate on Android.
 - Fingerprint excludes raw texture pixel bytes; Content Patcher texture-only edits and maps unloaded at capture are not content-verified.
 - FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
 - No Android runtime round-trip has been performed.
