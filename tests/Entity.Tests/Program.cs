@@ -16,7 +16,11 @@ var tests = new (string Name, Action Run)[]
     ("exact runtime type allowlist", ExactTypes),
     ("typed codec rejects unknown payload fields", TypedCodecTest),
     ("standard entity graph round trip", StandardEntityTests.RoundTrip),
-    ("standard entity payload validation", StandardEntityTests.RejectInvalidPayloads)
+    ("standard entity payload validation", StandardEntityTests.RejectInvalidPayloads),
+    ("field and callback coverage", CollectionAndCoverageTests.Coverage),
+    ("ordered membership transaction", CollectionAndCoverageTests.Membership),
+    ("partial membership rollback", CollectionAndCoverageTests.Rollback),
+    ("membership rollback failure", CollectionAndCoverageTests.RollbackFailure)
 };
 int failed = 0;
 foreach (var test in tests)

@@ -42,7 +42,12 @@ public abstract class EntityCodec<TEntity, TPayload> : IEntityCodec where TEntit
     }
 
     public string GetKey(object entity) => ReadKey((TEntity)entity);
-    public JsonElement CapturePayload(object entity) => JsonSerializer.SerializeToElement(ReadPayload((TEntity)entity), Options);
+    public JsonElement CapturePayload(object entity)
+    {
+        TPayload payload = ReadPayload((TEntity)entity);
+        CheckPayload(payload);
+        return JsonSerializer.SerializeToElement(payload, Options);
+    }
     public IReadOnlyDictionary<string, object> GetReferences(object entity) => ReadLinks((TEntity)entity);
     public void ValidatePayload(JsonElement payload) => CheckPayload(Decode(payload));
     public void ValidateReferences(IReadOnlyDictionary<string, EntityId> references) => CheckLinks(references);

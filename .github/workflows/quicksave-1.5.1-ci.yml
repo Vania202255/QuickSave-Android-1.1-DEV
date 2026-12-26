@@ -2,6 +2,12 @@ name: QuickSave Android 1.5.1 DEV - build and tests
 
 on:
   workflow_dispatch:
+    inputs:
+      package_test_only:
+        description: 'Explicitly build and upload a TEST_ONLY ZIP'
+        type: boolean
+        required: false
+        default: false
   push:
     branches:
       - feat/dungeon-entity-stable-identity
@@ -74,6 +80,7 @@ jobs:
         run: git diff --check
 
       - name: Package TEST_ONLY Android mod ZIP
+        if: github.event_name == 'workflow_dispatch' && inputs.package_test_only == true
         shell: bash
         run: |
           set -euo pipefail
@@ -134,6 +141,7 @@ jobs:
           cat "$ZIP.sha256"
 
       - name: Upload TEST_ONLY Android mod ZIP
+        if: github.event_name == 'workflow_dispatch' && inputs.package_test_only == true
         uses: actions/upload-artifact@v4
         with:
           name: QuickSave_Android_1.5.1-dev.8_TEST_ONLY

@@ -29,6 +29,15 @@ public sealed class EntityEngine
         }
     }
 
+    public EntityId Identify(string scope, object entity)
+    {
+        if (entity is null || !byType.TryGetValue(entity.GetType(), out IEntityCodec? codec))
+            throw new InvalidDataException("Unregistered runtime entity type.");
+        var id = new EntityId(scope, codec.Kind, codec.GetKey(entity));
+        id.Validate(scope);
+        return id;
+    }
+
     public EntitySnapshot Capture(string scope, IEnumerable<object> entities)
     {
         ArgumentNullException.ThrowIfNull(entities);
