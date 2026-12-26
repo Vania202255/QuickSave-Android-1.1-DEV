@@ -6,7 +6,7 @@ namespace QuickSave.API;
 /// interface Farm Type Manager 1.26.1 requests through SMAPI's interface proxy
 /// (<c>FarmTypeManager.IQuickSaveAPI</c> bound to UniqueID <c>DLX.QuickSave</c>).
 /// </summary>
-public interface IQuickSaveAPI
+public interface IQuickSaveAPI : IDungeonCaptureDiagnosticsAPI
 {
     /// <summary>Raised before the snapshot is taken. <see cref="IsSaving"/> is true while handlers run.</summary>
     event SavingDelegate SavingEvent;
