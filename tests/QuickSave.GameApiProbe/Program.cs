@@ -775,6 +775,73 @@ static void ProbeWorldSaveModDataSerializationContract()
 }
 
 
+static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type auditType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
+    MethodInfo scan = auditType.GetMethod("Scan", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "Scan");
+    MethodInfo location = auditType.GetMethod("AuditLocation", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "AuditLocation");
+    MethodInfo placedObject = auditType.GetMethod("CheckPlacedObjectContents", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "CheckPlacedObjectContents");
+    MethodInfo orderContents = auditType.GetMethod("CheckOrderContents", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "CheckOrderContents");
+
+    var scanRefs = PrintMethodReferences(scan);
+    var locationRefs = PrintMethodReferences(location);
+    var placedRefs = PrintMethodReferences(placedObject);
+    var orderRefs = PrintMethodReferences(orderContents);
+
+    static bool HasField(string[] fields, string owner, string name) =>
+        fields.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
+            && value.Contains("." + name + ":", StringComparison.Ordinal));
+    static bool HasCall(string[] calls, string owner, string name) =>
+        calls.Any(value => value.Contains(owner + "." + name, StringComparison.Ordinal));
+
+    foreach (string field in new[]
+    {
+        "Farmer.stats", "FarmerTeam.junimoKartScores", "FarmerTeam.sleepStatus",
+        "FarmerTeam.endOfNightStatus", "FarmerTeam.festivalScoreStatus",
+        "FarmerTeam.junimoKartStatus", "FarmerTeam.synchronizedShopStock"
+    })
+    {
+        int dot = field.LastIndexOf('.');
+        Require(HasField(scanRefs.Fields, field[..dot], field[(dot + 1)..]),
+            "World Save Scan no longer explicitly audits non-NetFields member " + field);
+    }
+    Require(HasCall(scanRefs.Calls, "StardewValley.MovieInvitation", "get_farmer")
+        && HasCall(scanRefs.Calls, "StardewValley.MovieInvitation", "get_invitedNPC"),
+        "World Save Scan no longer audits MovieInvitation farmer/NPC references.");
+    Require(HasCall(scanRefs.Calls, "StardewValley.Farmer", "get_CursorSlotItem")
+        && HasCall(scanRefs.Calls, "StardewValley.Farmer", "get_recoveredItem"),
+        "World Save Scan no longer audits Farmer cursor/recovered item references.");
+
+    foreach (string field in new[]
+    {
+        "GameLocation.objects", "FarmHouse.floor", "FarmHouse.wallPaper", "FarmHouse.cellarWarps"
+    })
+    {
+        int dot = field.LastIndexOf('.');
+        Require(HasField(locationRefs.Fields, field[..dot], field[(dot + 1)..]),
+            "World Save location audit no longer covers " + field);
+    }
+    Require(HasCall(locationRefs.Calls, "StardewValley.TerrainFeatures.HoeDirt", "get_crop")
+        && HasCall(locationRefs.Calls, "StardewValley.NPC", "get_DirectionsToNewLocation"),
+        "World Save location audit no longer covers HoeDirt.crop or NPC.DirectionsToNewLocation.");
+
+    Require(HasField(placedRefs.Fields, "StardewValley.Objects.Chest", "separateWalletItems")
+        && HasField(placedRefs.Fields, "StardewValley.Objects.Chest", "lastInputItem")
+        && HasField(placedRefs.Fields, "StardewValley.Objects.StorageFurniture", "heldItems"),
+        "World Save placed-object audit no longer covers chest wallet/input and storage furniture contents.");
+    Require(HasField(orderRefs.Fields, "StardewValley.SpecialOrders.SpecialOrder", "objectives")
+        && HasField(orderRefs.Fields, "StardewValley.SpecialOrders.SpecialOrder", "rewards"),
+        "World Save special-order audit no longer covers objectives and rewards.");
+    Console.WriteLine("PASS: exact-runtime IL confirms explicit public non-NetFields coverage for Farmer, FarmerTeam, GameLocation, FarmHouse, HoeDirt, NPC, Chest, StorageFurniture, MovieInvitation and SpecialOrder");
+}
+
+
 static void ProbeWorldSaveNetFieldsShape()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1386,6 +1453,7 @@ ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
 ProbeWorldSaveSerializableMemberInventory();
 ProbeWorldSaveModDataSerializationContract();
+ProbeWorldSaveNonNetFieldsAuditCoverage(worldSaveAdapter);
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
