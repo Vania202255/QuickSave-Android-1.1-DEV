@@ -1,5 +1,18 @@
 # Текущее состояние QuickSave Android
 
+- Source HEAD: `e625f8f72f82956d43b8bad98f09c7bdbe44cc53` в `feat/dungeon-entity-stable-identity`.
+- Последний CI: [run 51954523175](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51954523175) — **SUCCESS** на точном source HEAD.
+- Сборка .NET 9: 0 errors; 6 nullable warnings в существующем `src/Core/DungeonMonsterNetFieldsCodec.cs`; новые файлы Core contracts не добавили предупреждений.
+- Offline tests: `PASSED=138`, `FAILED=0`. Game API probe, runtime assembly extractor self-test, JSON/package tooling, whitespace check и TEST_ONLY ZIP packaging прошли.
+- TEST_ONLY artifact ID `17914289141`; artifact digest `sha256:b11030688a57e2b2cb4e3b02543009ec2db293bde0c02b173b6ac65bc83f4da6`. Внутренний ZIP SHA-256 `402e7099c7a849d7e3045cee836b05cfbca725e8c38f19ac253912da0c29acc8`. Это не production release и не Android runtime evidence.
+- Этап 1: добавлены `QuickSaveCore`, `QuickSaveModuleRegistry`, `IQuickSaveModule`, module descriptors, contract version v1, lifecycle dispatch, operation context/result/error model и восемь групп offline tests. Документ: `docs/CORE_ARCHITECTURE_1.5.1_RU.md`.
+- Новые contracts пока намеренно не подключены к `ModEntry`/`SaveService`; интеграция runtime будет отдельным этапом, чтобы не менять действующий save/load путь до миграции модулей.
+- Состояние проекта: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO; Android R1–R12 не выполнены.
+- `main`, защищённые baseline ветки, PR и releases не затрагивались.
+
+## Исторические и технические сведения
+
+
 - Версия кода: source HEAD `2b40e5ab9ddb2202630ac636ad394eb55838a2ec` в `feat/dungeon-entity-stable-identity`.
 - Последняя TEST_ONLY упаковка: `QuickSave_Android_1.5.1-dev.8_TEST_ONLY`, artifact ID `17879101708`, SHA-256 `04202093304ca2eea6d8a5b279ff95173f031ab1b247febce2c0a92ffd9143d2`. Это dev.8 artifact с cache lookup и brownSpots fixes; он всё ещё не содержит floor adapter registry.
 - Состояние: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO.

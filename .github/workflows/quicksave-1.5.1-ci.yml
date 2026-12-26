@@ -91,7 +91,7 @@ jobs:
           Статус: тестовая сборка, не production/release. Обычное сохранение всего игрового мира остаётся на штатном vanilla save path. Дополнительный DTO предназначен только для одного текущего сгенерированного этажа.
 
           Что подтверждено:
-          - Linux CI: build succeeded, 127 offline tests passed, 0 failed.
+          - Linux CI: build succeeded; offline regression suite passed (exact test count is recorded in the workflow log for the source commit).
           - Game API probe проверил точный Character.sprite callback и оба NetLocationRef callback из Stardew Valley 1.6.15.3 build 26177: same-instance target, точное поле, сигнатура и IL.
           - FTM capture сверяет runtime FarmDataList owners с sidecars, действительно переписанными во время SavingEvent; missing/stale/inactive/unresolved owners fail-closed.
           - При старте QuickSave выполняет изолированный System.Random capture/restore probe. Он не читает и не изменяет Game1.random.
