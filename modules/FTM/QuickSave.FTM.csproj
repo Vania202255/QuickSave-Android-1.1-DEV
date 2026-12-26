@@ -11,8 +11,6 @@
   <ItemGroup>
     <!-- Compile the exact production implementation as an isolated assembly.
          It intentionally has no project references to QuickSaveCore, SMAPI or Stardew Valley. -->
-    <Compile Include="FtmIntegrationEngine.cs" />
-    <Compile Include="FtmRuntimeOwnerResolver.cs" />
     <Compile Include="../../src/Core/FtmSidecarStore.cs" Link="FtmSidecarStore.cs" />
     <Compile Include="../../src/Core/FtmStateVerifier.cs" Link="FtmStateVerifier.cs" />
     <Compile Include="../../src/Core/FileOps.cs" Link="Support/FileOps.cs" />
