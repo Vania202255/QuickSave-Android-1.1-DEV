@@ -4,7 +4,7 @@
 
 ## Статус этапа
 
-Этап 2 начат: автономный world-save policy engine и offline tests реализованы. Stardew runtime adapters ещё не готовы; этап не считается завершённым. Lifecycle bridge не является этим этапом и не расширяется.
+Этап 2 IN PROGRESS: автономный policy engine и отдельный Stardew 1.6.15.3 adapter реализованы и проходят Linux CI. Capture/restore policy, vanilla SaveGame/Farmer capture, generated-floor exclusion, known-slot fail-closed audit, safe SaveGame.Load handoff, post-load state reader и location/map manifest schema v3 готовы. Android round-trip и полное serialized graph coverage остаются блокерами. Lifecycle bridge не является этим этапом и не расширяется.
 
 ## Архитектурная граница
 
@@ -25,7 +25,9 @@ FTM sidecars, dungeon payload, file transactions и diagnostics не входя�
 
 ## Location and map compatibility manifest
 
-World Save document schema v2 carries a sorted manifest of each ordinary vanilla location and building interior: `NameOrUniqueName`, runtime type full name and `mapPath.Value`. Generated MineShaft/Volcano floors are excluded. Capture, restore preflight and post-load validation reject an empty manifest, blank identity/map paths, duplicate names, missing/extra locations, runtime type changes and map asset path changes. The adapter reads the existing mapPath field and never forces a map load or mutates map caches. This validates location/map asset identity only; it does not hash tile contents, Content Patcher output or tilesheet data.
+World Save document schema v3 carries a sorted manifest for every location in the serialized world graph: `NameOrUniqueName`, runtime type full name, `mapPath.Value`, whether the xTile map is already loaded, `loadedMapPath`, and a SHA-256 fingerprint when loaded. The SaveGame.locations list mirrors vanilla `Game1.locations` exactly except generated MineShaft/Volcano floors reserved for Dungeon Engine; nested building interiors are traversed separately through `Building.indoors` for coverage and manifest validation. Capture, restore preflight and post-load validation reject empty/duplicate identities, invalid paths, changed location sets/types, loaded-map state/path changes and loaded-map fingerprint changes.
+
+The fingerprint reads `GameLocation.map` backing field only and never calls the lazy `Map` getter, requests an asset, forces a map load or mutates caches. It streams a canonical SHA-256 over map properties, tile-sheet ID/image source/size metadata, layer dimensions/display/tile-size/properties, every tile cell, tile type/sheet/index/blend/properties and animated frames/frame interval. This captures Content Patcher changes reflected in an already-loaded xTile map. It does not hash raw texture pixel bytes; texture-only changes and maps not loaded at capture remain outside content-fingerprint coverage. Layers over the safe cell limit fail closed.
 
 ## Stardew runtime adapters
 
@@ -43,4 +45,4 @@ Adapter project не ссылается на SMAPI, QuickSaveCore, ModEntry ил
 
 ## Проверки
 
-Последняя проверка: CI run 51962480294 на exact code commit 3f9285101f2351fb3d3d09b8314898606bad2c31 — SUCCESS; .NET 9 build 0 errors, 6 existing nullable warnings в DungeonMonsterNetFieldsCodec.cs; offline tests 171 passed, 0 failed; отдельная сборка modules/WorldSave.StardewAdapter — 0 warnings/0 errors. Exact Stardew 1.6.15.3 IL field probe: vanilla=84, adapter=84, missing=0, extra=0. Location/map manifest schema v2 tests passed. Game API probe, package/tooling, whitespace check и TEST_ONLY packaging/upload прошли. Artifact ID 17917107928, digest sha256:48a456adce6abb9de14ca17fdbd5994c7ad274189f802c594abf1060c4c09e6a. Это не Android runtime acceptance.
+Последняя проверка: CI run 51969788388 на exact HEAD fcdb7880d27b9a2e952e71e5924bfb8e119df3d0 — SUCCESS; .NET 9 build 0 errors, 6 existing nullable warnings в DungeonMonsterNetFieldsCodec.cs; offline tests 174 passed, 0 failed; отдельная сборка modules/WorldSave.StardewAdapter — 0 warnings/0 errors. Exact Stardew 1.6.15.3 IL probe: vanilla=84, adapter=84, missing=0, extra=0; field source contexts emitted for vanilla, adapter and tutorial assignments. Probe confirms exact Game1.locations list semantics, nested Building.indoors graph, and vanilla global-inventory HasAny filtering without live mutation. Map fingerprint static/animated checks passed. Artifact ID 17919829649, digest sha256:382029c7d2a37e8c15554f22a02ec060886259fcefa336ec26b36e5bd0e34397. Это TEST_ONLY, не Android runtime acceptance.

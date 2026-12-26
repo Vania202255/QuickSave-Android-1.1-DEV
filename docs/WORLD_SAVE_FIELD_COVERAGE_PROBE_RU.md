@@ -1,32 +1,43 @@
-# World Save — SaveGame field coverage probe
+# World Save — SaveGame field and source-context probe
 
 Date: 2026-12-26
 
 ## Purpose
 
-Prevent silent omission of a vanilla SaveGame field when maintaining the Stardew runtime adapter. The probe reads the exact checked-in Stardew Valley assembly used by CI; it does not rely on a public decompiled source from another patch version.
+Prevent silent omission or accidental extra writes in the Stardew World Save adapter and retain exact-version IL evidence for field-source review. The probe reads the exact Stardew Valley 1.6.15.3 assembly used by CI, not a public decompilation from another patch version.
 
 ## Method
 
-1. Locate the compiler-generated state-machine type for StardewValley.SaveGame.getSaveEnumerator.
-2. Read the MoveNext IL and collect every stfld whose target field is declared on SaveGame.
-3. Read the adapter's BuildSaveGame and CopyTutorialState IL and collect its SaveGame stfld assignments.
-4. Compare the two field-name sets; fail CI if any vanilla-assigned field is missing or the adapter writes an unreviewed extra field.
-5. Print the loaded StardewValley assembly version for traceability.
+1. Locate the compiler-generated state machine for \`StardewValley.SaveGame.getSaveEnumerator\`.
+2. Read \`MoveNext\` IL and collect each \`stfld\` targeting a \`SaveGame\` field.
+3. Read adapter \`BuildSaveGame\` and \`CopyTutorialState\` IL and collect their \`SaveGame\` assignments.
+4. Compare field-name sets; CI fails if a vanilla-assigned field is missing or the adapter writes an unreviewed extra field.
+5. Emit instruction windows around every vanilla and adapter assignment as \`WORLD_SAVE_FIELD_IL_VANILLA\`, \`WORLD_SAVE_FIELD_IL_ADAPTER\`, and \`WORLD_SAVE_FIELD_IL_ADAPTER_TUTORIAL\` for source mapping review.
+6. Probe exact field types and relevant lambdas, including global-inventory cleanup and NetRef unwrapping.
 
 ## Exact CI result
 
 - StardewValley assembly version: 1.6.15.3
-- Vanilla SaveGame.getSaveEnumerator assigned fields: 84
+- Vanilla SaveGame assigned fields: 84
 - Adapter assigned fields: 84
 - Missing fields: 0
 - Extra fields: 0
-- Result: PASS
-- CI run: [51962480294](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51962480294)
-- Latest code commit: 3f9285101f2351fb3d3d09b8314898606bad2c31
-- Offline suite: 171 passed, 0 failed
-- World Save document schema: v2 (includes location/map asset-path manifest)
+- Offline tests: 174 passed, 0 failed
+- .NET 9 build: 0 errors; 6 existing nullable warnings in \`DungeonMonsterNetFieldsCodec.cs\`
+- Stardew adapter build: 0 warnings, 0 errors
+- CI run: [51969788388](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51969788388)
+- Exact source commit: \`fcdb7880d27b9a2e952e71e5924bfb8e119df3d0\`
+- TEST_ONLY artifact ID: \`17919829649\`; digest \`sha256:382029c7d2a37e8c15554f22a02ec060886259fcefa336ec26b36e5bd0e34397\`
+
+## Additional semantic probes
+
+- Vanilla global-inventory predicate is \`Inventory.HasAny() == false\`; remaining inventory items are converted to arrays with \`Inventory.ToArray()\`. Adapter uses the same predicate and conversion but filters a temporary dictionary, leaving live \`FarmerTeam.globalInventories\` unchanged. Null inventory refs fail closed.
+- Vanilla \`SaveGame.locations\` is constructed from \`Game1.locations\`. Adapter preserves that list except generated MineShaft/Volcano floors reserved for Dungeon Engine; it does not append currentLocation or farm.
+- \`Building.indoors\` is \`NetRef<GameLocation>\` and is not \`XmlIgnore\`; nested interiors are traversed separately for graph coverage and the location/map manifest.
+- \`SaveGame.broadcastedMail\` is \`HashSet<string>\`; \`locations\` and \`farmhands\` are \`List<GameLocation>\` and \`List<Farmer>\`; \`weddingsToday\` is \`List<long>\`; \`raccoonBundles\` is \`bool[]\`; \`farmerFriendships\` is a SaveablePair array.
+- Adapter fails closed for null \`weddingsToday\` and null friendship refs rather than silently substituting or dropping data.
+- Map fingerprint Game API probe detects static tile index and animated frame interval changes without loading a GameLocation map.
 
 ## Limits
 
-This probe proves that the adapter writes every SaveGame field explicitly assigned by the vanilla iterator and does not add extra assigned fields. It does not prove that each field's value source is semantically identical, that every nested runtime object/collection is fully covered, that the XML round-trip works in-game, or that Android SaveGame.Load succeeds. Those remain separate checks.
+The assignment count and emitted IL windows do not by themselves prove runtime value equivalence for every field. Manual source-context review and additional adapter-specific probes reduce risk, but an automated per-field semantic comparison and a live game-state fixture remain pending. Full nested runtime graph/collection coverage, texture-only/unloaded-map compatibility, and Android XML capture/load round-trip are separate acceptance gates. Linux CI is not Android acceptance.
