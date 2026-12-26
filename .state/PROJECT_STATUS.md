@@ -2,8 +2,7 @@
 
 ## Этап 5 — Entity Engine
 
-Автономная основа в `modules/Entity` реализована на коммите `aba8947c55eefd87f707e29644f99f3e2fcdd794`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51997308756) — SUCCESS, 11 тестов. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51997308689) — SUCCESS. Игровые кодеки и фабрики остаются отдельной работой. Android E2E не выполнялся. Подробности в `reports/ENTITY_ENGINE_20261226_RU.md`.
-
+Автономное ядро и нормализованные кодеки реализованы на коммите `51a736cd2cc9528f26b644626153ad8f36db8d99`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51998819117) — SUCCESS, 18 тестов. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51998819037) — SUCCESS. Реальные игровые фабрики, проверенные manifests NetFields и адаптеры Stardew остаются незавершёнными. Android E2E не выполнялся. Подробности в `reports/ENTITY_ENGINE_20261226_RU.md`.
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
 - Latest verified code/test commit: \`31f453915964d69ba61028e41505bf20feb04509\` (standalone Dungeon Engine policy slice).
