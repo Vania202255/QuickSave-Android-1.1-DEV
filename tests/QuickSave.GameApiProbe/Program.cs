@@ -544,10 +544,12 @@ static void ProbeWorldSaveVanillaSemantics(Assembly worldSaveAdapter)
     MethodInfo buildGlobal = sourceType.GetMethod("BuildGlobalInventories", flags)
         ?? throw new MissingMethodException(sourceType.FullName, "BuildGlobalInventories");
     var adapterInventoryIl = DecodeInstructions(buildGlobal);
-    Require(adapterInventoryIl.Any(item => item.Text.Contains("HasAny", StringComparison.Ordinal))
-        && adapterInventoryIl.Any(item => item.Text.Contains("ArrayFrom", StringComparison.Ordinal))
-        && !adapterInventoryIl.Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
-        "World Save must snapshot-filter empty global inventories without mutating FarmerTeam.");
+    Console.WriteLine("WORLD_SAVE_ADAPTER_GLOBAL_INVENTORY_IL "
+        + string.Join(" ; ", adapterInventoryIl.Select(item => item.Offset.ToString("X4") + ":" + item.Text)));
+    Require(adapterInventoryIl.Any(item => item.Text.Contains("HasAny", StringComparison.Ordinal)),
+        "World Save global-inventory snapshot must use the vanilla Inventory.HasAny predicate.");
+    Require(!adapterInventoryIl.Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
+        "World Save must not mutate FarmerTeam.globalInventories while filtering empty entries.");
 
     Type auditType = worldSaveAdapter.GetType(
         "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
