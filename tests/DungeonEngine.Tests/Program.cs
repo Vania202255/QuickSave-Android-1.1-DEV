@@ -13,6 +13,8 @@ internal static class Program
     private static int Main()
     {
         Run("ordinary current location produces no dungeon descriptor", OrdinaryLocationHasNoDungeonSidecar);
+        Run("generated current location without a descriptor fails closed", RejectsMissingGeneratedDescriptor);
+        Run("ordinary location cannot be assigned a generated descriptor", RejectsUnexpectedGeneratedDescriptor);
         Run("only the current generated floor is selected", SelectsOnlyCurrentFloor);
         Run("game and farmer location mismatch is rejected", RejectsRuntimeLocationMismatch);
         Run("generated descriptor for another floor is rejected", RejectsDescriptorForDifferentFloor);
@@ -46,29 +48,41 @@ internal static class Program
     private static void OrdinaryLocationHasNoDungeonSidecar()
     {
         DungeonFloorDescriptor? selected = DungeonFloorScope.SelectCurrentFloor(
-            "Farm", "Farm", null);
+            "Farm", "Farm", false, null);
         Assert(selected == null, "Ordinary location unexpectedly selected a generated floor.");
+    }
+
+    private static void RejectsMissingGeneratedDescriptor()
+    {
+        Expect<InvalidDataException>(() =>
+            DungeonFloorScope.SelectCurrentFloor("UndergroundMine_45", "UndergroundMine_45", true, null));
+    }
+
+    private static void RejectsUnexpectedGeneratedDescriptor()
+    {
+        Expect<InvalidDataException>(() =>
+            DungeonFloorScope.SelectCurrentFloor("Farm", "Farm", false, Mine()));
     }
 
     private static void SelectsOnlyCurrentFloor()
     {
         DungeonFloorDescriptor expected = Mine();
         DungeonFloorDescriptor? selected = DungeonFloorScope.SelectCurrentFloor(
-            expected.Name, expected.Name, expected);
+            expected.Name, expected.Name, true, expected);
         Assert(ReferenceEquals(expected, selected), "Current floor descriptor was not preserved.");
     }
 
     private static void RejectsRuntimeLocationMismatch()
     {
         Expect<InvalidDataException>(() =>
-            DungeonFloorScope.SelectCurrentFloor("UndergroundMine_45", "Farm", Mine()));
+            DungeonFloorScope.SelectCurrentFloor("UndergroundMine_45", "Farm", true, Mine()));
     }
 
     private static void RejectsDescriptorForDifferentFloor()
     {
         Expect<InvalidDataException>(() =>
             DungeonFloorScope.SelectCurrentFloor("UndergroundMine_45", "UndergroundMine_45",
-                Mine("UndergroundMine_46")));
+                true, Mine("UndergroundMine_46")));
     }
 
     private static void RejectsEmptyAndMultiFloorSidecars()
