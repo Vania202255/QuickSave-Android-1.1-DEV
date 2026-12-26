@@ -343,6 +343,40 @@ static void ProbeWorldSaveLocationIdentityMembers()
         "GameLocation.NameOrUniqueName is missing in the checked-in Stardew API");
 }
 
+
+static void ProbeWorldSaveMapStructure()
+{
+    Type mapType = typeof(GameLocation).GetProperty("Map", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.PropertyType
+        ?? throw new MissingMemberException(typeof(GameLocation).FullName, "Map");
+    Assembly mapAssembly = mapType.Assembly;
+    Type layerType = mapAssembly.GetType("xTile.Layers.Layer")
+        ?? throw new TypeLoadException("xTile.Layers.Layer");
+    Type tileSheetType = mapAssembly.GetType("xTile.Tiles.TileSheet")
+        ?? throw new TypeLoadException("xTile.Tiles.TileSheet");
+
+    Console.WriteLine("WORLD_SAVE_MAP_TYPE " + mapType.FullName);
+    foreach (PropertyInfo property in mapType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        .Where(p => p.Name is "Layers" or "TileSheets" or "Properties")
+        .OrderBy(p => p.Name, StringComparer.Ordinal))
+        Console.WriteLine("WORLD_SAVE_MAP_MEMBER " + property.Name + " " + property.PropertyType.FullName);
+
+    foreach (PropertyInfo property in layerType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        .Where(p => p.Name.Contains("Id", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("Width", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("Height", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("Tiles", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => p.Name, StringComparer.Ordinal))
+        Console.WriteLine("WORLD_SAVE_LAYER_MEMBER " + property.Name + " " + property.PropertyType.FullName);
+
+    foreach (PropertyInfo property in tileSheetType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        .Where(p => p.Name.Contains("Id", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("Image", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("SheetSize", StringComparison.OrdinalIgnoreCase)
+            || p.Name.Contains("TileSize", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => p.Name, StringComparer.Ordinal))
+        Console.WriteLine("WORLD_SAVE_TILESHEET_MEMBER " + property.Name + " " + property.PropertyType.FullName);
+}
+
 static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -801,6 +835,7 @@ ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
+ProbeWorldSaveMapStructure();
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
     ProbeNetPositionCallbacks(quickSave);
