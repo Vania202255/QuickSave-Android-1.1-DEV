@@ -35,6 +35,7 @@ internal static class FtmIntegrationEngineTests
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
         run("FTM engine re-resolves FarmDataList after SavingEvent", RuntimeOwnerSetMustRemainStable);
         run("FTM engine restore preflight rejects changed active owners before touching live files", RestorePreflightIsReadOnly);
+        run("FTM engine rejects symlinked live sidecar targets before mutation", RestoreRejectsSymlinkTargets);
         run("FTM engine restores complete sidecars and rolls back live state exactly", RestoreAndRollback);
     }
 
@@ -264,6 +265,37 @@ internal static class FtmIntegrationEngineTests
             throw new Exception("failed post-DayStarted validation must close and rollback transaction");
         if (File.ReadAllText(live) != "{\"live\":\"unchanged\"}")
             throw new Exception("post-DayStarted rejection did not restore the original live sidecar");
+    }
+
+    private static void RestoreRejectsSymlinkTargets()
+    {
+        string root = NewRoot("restore-symlink-target");
+        string mods = CreateModsTree(root);
+        FtmIntegrationEngine engine = NewEngine(ActiveRuntime());
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady) throw new Exception("capture setup failed: " + session.Error);
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), """{"ftm":"snapshot"}""");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), """{"active":"snapshot"}""");
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null) throw new Exception("capture setup failed: " + capture.Reason);
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+
+        string live = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
+        string external = Path.Combine(root, "outside.save");
+        File.WriteAllText(external, """{"external":"unchanged"}""");
+        File.Delete(live);
+        File.CreateSymbolicLink(live, external);
+
+        FtmRestoreResult restore = engine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
+        if (restore.IsComplete)
+            throw new Exception("restore must reject a symlinked live sidecar target");
+        if ((File.GetAttributes(live) & FileAttributes.ReparsePoint) == 0)
+            throw new Exception("rejected restore changed or followed the original symlink");
+        if (File.ReadAllText(external) != """{"external":"unchanged"}""")
+            throw new Exception("rejected restore modified the symlink target outside the Mods tree");
     }
 
     private static void RestoreAndRollback()

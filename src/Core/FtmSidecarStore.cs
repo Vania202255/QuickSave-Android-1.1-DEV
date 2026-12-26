@@ -640,7 +640,14 @@ internal static class FtmSidecarStore
         {
             foreach (var item in planned)
             {
-                byte[]? previous = File.Exists(item.Target) ? File.ReadAllBytes(item.Target) : null;
+                FileAttributes previousAttributes = 0;
+                bool previousExists = TryGetExistingAttributes(item.Target, out previousAttributes);
+                if (previousExists && (previousAttributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("FTM live sidecar target is a symlink/reparse point: " + item.Target);
+                if (previousExists && (previousAttributes & FileAttributes.Directory) != 0)
+                    throw new InvalidDataException("FTM live sidecar target is a directory: " + item.Target);
+
+                byte[]? previous = previousExists ? File.ReadAllBytes(item.Target) : null;
                 FileOps.WriteAllBytesDurable(item.Target, item.Bytes);
                 transaction.Applied.Add((item.Target, previous));
                 ModLog.Debug(diagnostics, "FTM sidecar restored: " + item.Entry.Owner + " data/" + item.Entry.FileName);
@@ -681,6 +688,25 @@ internal static class FtmSidecarStore
         }
 
         return transaction;
+    }
+
+    private static bool TryGetExistingAttributes(string path, out FileAttributes attributes)
+    {
+        try
+        {
+            attributes = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            attributes = 0;
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            attributes = 0;
+            return false;
+        }
     }
 
     private static string UniquePath(string path)
