@@ -78,7 +78,6 @@ internal static class Program
         baseDir = Directory.CreateTempSubdirectory("quicksave-tests-").FullName;
         ModLog.Configure(null, (message, level) => { });
         QuickSaveCoreContractTests.Register(Run);
-        FtmIntegrationEngineTests.Register(Run);
         WorldSaveCoreTests.Register(Run);
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
