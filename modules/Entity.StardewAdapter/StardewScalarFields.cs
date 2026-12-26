@@ -80,7 +80,7 @@ internal static class StardewScalarFields
             if (depth > 64 || index >= 10_000 || type.Assembly != Game || !seen.Add(node))
                 throw new InvalidDataException("Invalid scalar graph.");
             int position = index++;
-            if (ReferenceEquals(node, held)) return;
+            if (ReferenceEquals(node, held) || StardewModData.IsNode(node)) return;
             if (Kind(type) is { } kind)
             {
                 FieldInfo value = Find(type, "value") ?? throw new InvalidDataException("Missing scalar storage.");

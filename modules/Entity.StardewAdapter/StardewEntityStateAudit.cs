@@ -78,6 +78,14 @@ public static class StardewEntityStateAudit
             foreach (object child in rootChildren)
             {
                 if (ReferenceEquals(child, held)) { binary.Write("held-object-reference"); continue; }
+                if (StardewModData.IsNode(child))
+                {
+                    if (child is not IDictionary<string, string> dictionary) throw new InvalidDataException("Unsupported mod-data.");
+                    var entries = StardewModData.ReadNode(dictionary);
+                    binary.Write("mod-data"); binary.Write(entries.Count);
+                    foreach (var entry in entries) { binary.Write(entry.Key); binary.Write(entry.Value); }
+                    continue;
+                }
                 MethodInfo write = child.GetType().GetMethod("WriteFull", new[] { typeof(BinaryWriter) })
                     ?? throw new InvalidDataException("NetFields writer unavailable.");
                 using var fieldStream = new MemoryStream();
@@ -115,7 +123,7 @@ public static class StardewEntityStateAudit
             int position = nodes.Count;
             nodes.Add(node);
             shape.Add((depth, 0));
-            if (ReferenceEquals(node, held)) return; // The referenced entity is audited separately.
+            if (ReferenceEquals(node, held) || StardewModData.IsNode(node)) return; // Separately projected.
             MethodInfo? each = null;
             for (Type? t = type; t is not null && each is null; t = t.BaseType)
                 each = t.GetMethod("ForEachChild", Fields);

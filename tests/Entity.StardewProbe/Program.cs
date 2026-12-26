@@ -102,6 +102,14 @@ Test("missing CLR field rejected", () =>
     snapshot.Entities[0] = snapshot.Entities[0] with { Payload = System.Text.Json.JsonSerializer.SerializeToElement(node) };
     Reject(() => engine.Restore(snapshot, scope));
 });
+Test("mod data round trip", () =>
+{
+    var entity = new StardewValley.Object();
+    StardewModData.Apply(entity, new[] { new ModDataEntry("example:a", "1"), new ModDataEntry("example:b", "2") });
+    RoundTrip(entity, "object:moddata");
+    Reject(() => StardewModData.Apply(new StardewValley.Object(),
+        new[] { new ModDataEntry("duplicate", "1"), new ModDataEntry("duplicate", "2") }));
+});
 Test("nullable enum network scalar", () =>
 {
     var entity = new StardewValley.Object();
