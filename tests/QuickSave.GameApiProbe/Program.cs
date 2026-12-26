@@ -802,9 +802,9 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
 
     foreach (string field in new[]
     {
-        "Farmer.stats", "FarmerTeam.junimoKartScores", "FarmerTeam.sleepStatus",
-        "FarmerTeam.endOfNightStatus", "FarmerTeam.festivalScoreStatus",
-        "FarmerTeam.junimoKartStatus", "FarmerTeam.synchronizedShopStock"
+        "StardewValley.Farmer.stats", "StardewValley.FarmerTeam.junimoKartScores", "StardewValley.FarmerTeam.sleepStatus",
+        "StardewValley.FarmerTeam.endOfNightStatus", "StardewValley.FarmerTeam.festivalScoreStatus",
+        "StardewValley.FarmerTeam.junimoKartStatus", "StardewValley.FarmerTeam.synchronizedShopStock"
     })
     {
         int dot = field.LastIndexOf('.');
@@ -820,7 +820,7 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
 
     foreach (string field in new[]
     {
-        "GameLocation.objects", "FarmHouse.floor", "FarmHouse.wallPaper", "FarmHouse.cellarWarps"
+        "StardewValley.GameLocation.objects", "StardewValley.Locations.FarmHouse.floor", "StardewValley.Locations.FarmHouse.wallPaper", "StardewValley.Locations.FarmHouse.cellarWarps"
     })
     {
         int dot = field.LastIndexOf('.');
