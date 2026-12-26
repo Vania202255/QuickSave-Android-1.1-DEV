@@ -142,3 +142,25 @@ foreach (var entry in new (string Name, Func<object> Create)[]
         Console.WriteLine($"INVENTORY {entry.Name} unavailable {cause.GetType().FullName}: {cause.Message}");
     }
 }
+
+Console.WriteLine("BEGIN fingerprint candidates");
+foreach (var entry in new (string Name, Func<object> Create)[]
+{
+    ("object", () => new StardewValley.Object()),
+    ("npc", () => new NPC()),
+    ("monster", () => new Monster())
+})
+{
+    try
+    {
+        var a = QuickSave.Entity.StardewAdapter.StardewEntityStateAudit.Inspect(entry.Create());
+        var b = QuickSave.Entity.StardewAdapter.StardewEntityStateAudit.Inspect(entry.Create());
+        Console.WriteLine($"FINGERPRINT {entry.Name} schema={a.Schema} net={a.Network} clr={a.Clr} identical={a == b}");
+    }
+    catch (Exception error)
+    {
+        Exception cause = error;
+        while (cause.InnerException is not null) cause = cause.InnerException;
+        Console.WriteLine($"FINGERPRINT {entry.Name} rejected {cause.GetType().FullName}: {cause.Message}");
+    }
+}
