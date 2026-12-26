@@ -20,7 +20,8 @@ var tests = new (string Name, Action Run)[]
     ("field and callback coverage", CollectionAndCoverageTests.Coverage),
     ("ordered membership transaction", CollectionAndCoverageTests.Membership),
     ("partial membership rollback", CollectionAndCoverageTests.Rollback),
-    ("membership rollback failure", CollectionAndCoverageTests.RollbackFailure)
+    ("membership rollback failure", CollectionAndCoverageTests.RollbackFailure),
+    ("NetFields traversal and callback rejection", NetFieldsAuditTests.Run)
 };
 int failed = 0;
 foreach (var test in tests)
