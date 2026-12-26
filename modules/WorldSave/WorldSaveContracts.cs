@@ -42,6 +42,29 @@ public sealed class WorldSaveIdentity : IEquatable<WorldSaveIdentity>
     public override int GetHashCode() => HashCode.Combine(this.SaveUniqueId, this.SaveName, this.PlayerName, this.FarmName);
 }
 
+
+public sealed class WorldSaveLocationDescriptor : IEquatable<WorldSaveLocationDescriptor>
+{
+    public WorldSaveLocationDescriptor(string name, string runtimeType, string mapPath)
+    {
+        this.Name = name ?? string.Empty;
+        this.RuntimeType = runtimeType ?? string.Empty;
+        this.MapPath = mapPath ?? string.Empty;
+    }
+    public string Name { get; }
+    public string RuntimeType { get; }
+    public string MapPath { get; }
+    public bool IsValid => !string.IsNullOrWhiteSpace(this.Name)
+        && !string.IsNullOrWhiteSpace(this.RuntimeType)
+        && !string.IsNullOrWhiteSpace(this.MapPath);
+    public bool Equals(WorldSaveLocationDescriptor? other) => other != null
+        && string.Equals(this.Name, other.Name, StringComparison.Ordinal)
+        && string.Equals(this.RuntimeType, other.RuntimeType, StringComparison.Ordinal)
+        && string.Equals(this.MapPath, other.MapPath, StringComparison.Ordinal);
+    public override bool Equals(object? obj) => this.Equals(obj as WorldSaveLocationDescriptor);
+    public override int GetHashCode() => HashCode.Combine(this.Name, this.RuntimeType, this.MapPath);
+}
+
 /// <summary>Captured world date and source game version; version is provenance, not slot identity.</summary>
 public sealed class WorldSaveMetadata
 {
@@ -71,39 +94,40 @@ public sealed class WorldSaveMetadata
 
 public sealed class WorldSaveRuntimeState
 {
-    public WorldSaveRuntimeState(WorldSaveIdentity identity, WorldSaveMetadata metadata)
+    private readonly WorldSaveLocationDescriptor[] locations;
+    public WorldSaveRuntimeState(WorldSaveIdentity identity, WorldSaveMetadata metadata, IEnumerable<WorldSaveLocationDescriptor> locations)
     {
         this.Identity = identity ?? throw new ArgumentNullException(nameof(identity));
         this.Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
+        this.locations = locations == null ? Array.Empty<WorldSaveLocationDescriptor>() : locations.ToArray();
     }
-
     public WorldSaveIdentity Identity { get; }
     public WorldSaveMetadata Metadata { get; }
+    public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
 }
 
 public sealed class WorldSaveRawSnapshot
 {
     private readonly byte[] saveGameXml;
     private readonly byte[] farmerXml;
+    private readonly WorldSaveLocationDescriptor[] locations;
     private readonly string[] unsupportedFindings;
-
-    public WorldSaveRawSnapshot(WorldSaveIdentity identity, WorldSaveMetadata metadata, byte[] saveGameXml, byte[] farmerXml, bool coverageComplete, IEnumerable<string>? unsupportedFindings = null)
+    public WorldSaveRawSnapshot(WorldSaveIdentity identity, WorldSaveMetadata metadata, byte[] saveGameXml, byte[] farmerXml, bool coverageComplete, IEnumerable<WorldSaveLocationDescriptor> locations, IEnumerable<string>? unsupportedFindings = null)
     {
         this.Identity = identity ?? throw new ArgumentNullException(nameof(identity));
         this.Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
         this.saveGameXml = saveGameXml == null ? Array.Empty<byte>() : (byte[])saveGameXml.Clone();
         this.farmerXml = farmerXml == null ? Array.Empty<byte>() : (byte[])farmerXml.Clone();
+        this.locations = locations == null ? Array.Empty<WorldSaveLocationDescriptor>() : locations.ToArray();
         this.CoverageComplete = coverageComplete;
-        this.unsupportedFindings = unsupportedFindings == null
-            ? Array.Empty<string>()
-            : unsupportedFindings.Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
+        this.unsupportedFindings = unsupportedFindings == null ? Array.Empty<string>() : unsupportedFindings.Where(value => !string.IsNullOrWhiteSpace(value)).ToArray();
     }
-
     public WorldSaveIdentity Identity { get; }
     public WorldSaveMetadata Metadata { get; }
     public bool CoverageComplete { get; }
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
+    public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public IReadOnlyList<string> UnsupportedFindings => Array.AsReadOnly((string[])this.unsupportedFindings.Clone());
 }
 
@@ -111,21 +135,22 @@ public sealed class WorldSaveDocument
 {
     private readonly byte[] saveGameXml;
     private readonly byte[] farmerXml;
-
-    internal WorldSaveDocument(int schemaVersion, WorldSaveIdentity identity, WorldSaveMetadata metadata, byte[] saveGameXml, byte[] farmerXml, string saveGameSha256, string farmerSha256)
+    private readonly WorldSaveLocationDescriptor[] locations;
+    internal WorldSaveDocument(int schemaVersion, WorldSaveIdentity identity, WorldSaveMetadata metadata, IEnumerable<WorldSaveLocationDescriptor> locations, byte[] saveGameXml, byte[] farmerXml, string saveGameSha256, string farmerSha256)
     {
         this.SchemaVersion = schemaVersion;
         this.Identity = identity ?? throw new ArgumentNullException(nameof(identity));
         this.Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
+        this.locations = locations == null ? Array.Empty<WorldSaveLocationDescriptor>() : locations.ToArray();
         this.saveGameXml = (byte[])saveGameXml.Clone();
         this.farmerXml = (byte[])farmerXml.Clone();
         this.SaveGameSha256 = saveGameSha256 ?? string.Empty;
         this.FarmerSha256 = farmerSha256 ?? string.Empty;
     }
-
     public int SchemaVersion { get; }
     public WorldSaveIdentity Identity { get; }
     public WorldSaveMetadata Metadata { get; }
+    public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
     public long SaveGameLength => this.saveGameXml.LongLength;
@@ -139,6 +164,7 @@ public enum WorldSaveErrorCode
     None = 0,
     InvalidIdentity,
     InvalidMetadata,
+    InvalidLocationManifest,
     IncompleteCoverage,
     EmptySaveGamePayload,
     EmptyFarmerPayload,
@@ -154,6 +180,7 @@ public enum WorldSaveErrorCode
     PostLoadIdentityUnavailable,
     PostLoadIdentityMismatch,
     PostLoadWorldStateMismatch,
+    PostLoadLocationManifestMismatch,
     AdapterFailure,
 }
 
@@ -178,19 +205,20 @@ public sealed class WorldSaveRestorePlan
 {
     private readonly byte[] saveGameXml;
     private readonly byte[] farmerXml;
-
+    private readonly WorldSaveLocationDescriptor[] locations;
     internal WorldSaveRestorePlan(WorldSaveDocument document)
     {
         this.Identity = document.Identity;
         this.Metadata = document.Metadata;
+        this.locations = document.Locations.ToArray();
         this.saveGameXml = document.SaveGameXml;
         this.farmerXml = document.FarmerXml;
         this.SaveGameSha256 = document.SaveGameSha256;
         this.FarmerSha256 = document.FarmerSha256;
     }
-
     public WorldSaveIdentity Identity { get; }
     public WorldSaveMetadata Metadata { get; }
+    public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
     public string SaveGameSha256 { get; }
@@ -219,6 +247,7 @@ public enum WorldSaveRestoreStatus
     PostLoadValidationFailed,
     PostLoadMismatch,
     PostLoadWorldStateMismatch,
+    PostLoadLocationMismatch,
     Restored,
 }
 

@@ -27,6 +27,9 @@ internal static class WorldSaveCoreTests
         run("World Save capture rejects incomplete graph coverage", CaptureRejectsIncompleteCoverage);
         run("World Save capture rejects an invalid save identity", CaptureRejectsInvalidIdentity);
         run("World Save capture rejects invalid date metadata", CaptureRejectsInvalidMetadata);
+        run("World Save capture rejects an empty location/map manifest", CaptureRejectsEmptyLocationManifest);
+        run("World Save capture rejects duplicate location identities", CaptureRejectsDuplicateLocationIdentities);
+        run("World Save capture rejects a missing map asset path", CaptureRejectsMissingMapPath);
         run("World Save capture rejects empty SaveGame and Farmer payloads", CaptureRejectsEmptyPayloads);
         run("World Save capture rejects malformed XML and wrong roots", CaptureRejectsMalformedAndWrongRoots);
         run("World Save capture prohibits DTD and external entity declarations", CaptureRejectsDtd);
@@ -36,11 +39,13 @@ internal static class WorldSaveCoreTests
         run("World Save restore preflight accepts a matching snapshot", PreflightAcceptsMatchingSnapshot);
         run("World Save restore preflight rejects unsupported schema", PreflightRejectsSchema);
         run("World Save restore preflight rejects identity mismatch", PreflightRejectsIdentityMismatch);
+        run("World Save restore preflight rejects an invalid location manifest", PreflightRejectsInvalidLocationManifest);
         run("World Save restore preflight detects both payload hashes", PreflightDetectsPayloadTamper);
         run("World Save restore preflight rejects invalid payload before producing a plan", PreflightRejectsTamperBeforePlan);
         run("World Save post-load validation accepts a game-version provenance change", CompleteRestoreAcceptsVersionChange);
         run("World Save post-load validation rejects identity mismatch", CompleteRestoreRejectsIdentityMismatch);
         run("World Save post-load validation rejects calendar mismatch", CompleteRestoreRejectsMetadataMismatch);
+        run("World Save post-load validation rejects location or map identity mismatch", CompleteRestoreRejectsLocationManifestMismatch);
         run("World Save post-load validation reports vanilla load failure", CompleteRestoreReportsLoadFailure);
         run("World Save post-load validation reports missing runtime state", CompleteRestoreReportsMissingState);
         run("World Save post-load validation rejects a missing restore plan", CompleteRestoreRejectsMissingPlan);
@@ -48,11 +53,14 @@ internal static class WorldSaveCoreTests
 
     private static WorldSaveIdentity Identity() => new WorldSaveIdentity(123456789L, "TestFarm_123456789", "Test", "Test Farm");
     private static WorldSaveMetadata Metadata() => new WorldSaveMetadata(12, "summer", 3, "1.6.15.3");
-    private static WorldSaveRuntimeState RuntimeState(string version = "1.6.15.3") =>
-        new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(12, "summer", 3, version));
+    private static WorldSaveLocationDescriptor[] Locations(string mapPath = "Maps/TestFarm", string name = "TestFarm", string runtimeType = "StardewValley.Locations.Farm") =>
+        new[] { new WorldSaveLocationDescriptor(name, runtimeType, mapPath) };
 
-    private static WorldSaveRawSnapshot Raw(byte[]? save = null, byte[]? farmer = null, bool coverage = true, IEnumerable<string>? findings = null) =>
-        new WorldSaveRawSnapshot(Identity(), Metadata(), save ?? SaveXml, farmer ?? FarmerXml, coverage, findings);
+    private static WorldSaveRuntimeState RuntimeState(string version = "1.6.15.3", IEnumerable<WorldSaveLocationDescriptor>? locations = null) =>
+        new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(12, "summer", 3, version), locations ?? Locations());
+
+    private static WorldSaveRawSnapshot Raw(byte[]? save = null, byte[]? farmer = null, bool coverage = true, IEnumerable<string>? findings = null, IEnumerable<WorldSaveLocationDescriptor>? locations = null) =>
+        new WorldSaveRawSnapshot(Identity(), Metadata(), save ?? SaveXml, farmer ?? FarmerXml, coverage, locations ?? Locations(), findings);
 
     private static WorldSaveDocument CaptureDocument()
     {
@@ -89,7 +97,7 @@ internal static class WorldSaveCoreTests
     private static void CaptureRejectsInvalidIdentity()
     {
         var invalid = new WorldSaveIdentity(0, "", "Test", "Farm");
-        var raw = new WorldSaveRawSnapshot(invalid, Metadata(), SaveXml, FarmerXml, true);
+        var raw = new WorldSaveRawSnapshot(invalid, Metadata(), SaveXml, FarmerXml, true, Locations());
         WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidIdentity, "invalid identity must fail");
     }
@@ -97,9 +105,36 @@ internal static class WorldSaveCoreTests
     private static void CaptureRejectsInvalidMetadata()
     {
         var invalid = new WorldSaveMetadata(0, "", 0, "");
-        var raw = new WorldSaveRawSnapshot(Identity(), invalid, SaveXml, FarmerXml, true);
+        var raw = new WorldSaveRawSnapshot(Identity(), invalid, SaveXml, FarmerXml, true, Locations());
         WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidMetadata, "invalid metadata must fail");
+    }
+
+    private static void CaptureRejectsEmptyLocationManifest()
+    {
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, Array.Empty<WorldSaveLocationDescriptor>());
+        WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest, "empty location manifest must fail closed");
+    }
+
+    private static void CaptureRejectsDuplicateLocationIdentities()
+    {
+        var duplicate = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm"),
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarmAlt"),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, duplicate);
+        WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest, "duplicate location identity must fail closed");
+    }
+
+    private static void CaptureRejectsMissingMapPath()
+    {
+        var invalid = new[] { new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "") };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, invalid);
+        WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest, "missing map path must fail closed");
     }
 
     private static void CaptureRejectsEmptyPayloads()
@@ -139,7 +174,7 @@ internal static class WorldSaveCoreTests
     {
         byte[] save = (byte[])SaveXml.Clone();
         byte[] farmer = (byte[])FarmerXml.Clone();
-        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), save, farmer, true);
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), save, farmer, true, Locations());
         save[0] = 0;
         farmer[0] = 0;
         Assert(raw.SaveGameXml[0] == SaveXml[0] && raw.FarmerXml[0] == FarmerXml[0], "input buffers leaked");
@@ -164,7 +199,7 @@ internal static class WorldSaveCoreTests
     private static void PreflightRejectsSchema()
     {
         WorldSaveDocument valid = CaptureDocument();
-        var unsupported = new WorldSaveDocument(valid.SchemaVersion + 1, valid.Identity, valid.Metadata, valid.SaveGameXml, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
+        var unsupported = new WorldSaveDocument(valid.SchemaVersion + 1, valid.Identity, valid.Metadata, valid.Locations, valid.SaveGameXml, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
         WorldSavePreflightResult result = new WorldSaveEngine().PrepareRestore(unsupported, Identity());
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.UnsupportedSchemaVersion, "future schema must fail closed");
     }
@@ -176,16 +211,26 @@ internal static class WorldSaveCoreTests
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.IdentityMismatch, "different save identity must fail");
     }
 
+    private static void PreflightRejectsInvalidLocationManifest()
+    {
+        WorldSaveDocument valid = CaptureDocument();
+        var invalid = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata,
+            Array.Empty<WorldSaveLocationDescriptor>(), valid.SaveGameXml, valid.FarmerXml,
+            valid.SaveGameSha256, valid.FarmerSha256);
+        WorldSavePreflightResult result = new WorldSaveEngine().PrepareRestore(invalid, Identity());
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest, "invalid location manifest must reject preflight");
+    }
+
     private static void PreflightDetectsPayloadTamper()
     {
         WorldSaveDocument valid = CaptureDocument();
         byte[] changedSave = valid.SaveGameXml;
         changedSave[changedSave.Length - 2] ^= 1;
-        var badSave = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, changedSave, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
+        var badSave = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, valid.Locations, changedSave, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
         WorldSavePreflightResult saveResult = new WorldSaveEngine().PrepareRestore(badSave, Identity());
         byte[] changedFarmer = valid.FarmerXml;
         changedFarmer[changedFarmer.Length - 2] ^= 1;
-        var badFarmer = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, valid.SaveGameXml, changedFarmer, valid.SaveGameSha256, valid.FarmerSha256);
+        var badFarmer = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, valid.Locations, valid.SaveGameXml, changedFarmer, valid.SaveGameSha256, valid.FarmerSha256);
         WorldSavePreflightResult farmerResult = new WorldSaveEngine().PrepareRestore(badFarmer, Identity());
         Assert(!saveResult.Success && saveResult.ErrorCode == WorldSaveErrorCode.SaveGameHashMismatch, "SaveGame tamper must fail");
         Assert(!farmerResult.Success && farmerResult.ErrorCode == WorldSaveErrorCode.FarmerHashMismatch, "Farmer tamper must fail");
@@ -196,7 +241,7 @@ internal static class WorldSaveCoreTests
         WorldSaveDocument valid = CaptureDocument();
         byte[] changed = valid.SaveGameXml;
         changed[changed.Length - 2] ^= 1;
-        var tampered = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, changed, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
+        var tampered = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, valid.Locations, changed, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
         WorldSavePreflightResult result = new WorldSaveEngine().PrepareRestore(tampered, Identity());
         Assert(!result.Success && result.Plan == null, "invalid payload must not produce a load plan");
     }
@@ -210,16 +255,29 @@ internal static class WorldSaveCoreTests
     private static void CompleteRestoreRejectsIdentityMismatch()
     {
         var other = new WorldSaveIdentity(9, "Wrong", "X", "Y");
-        var state = new WorldSaveRuntimeState(other, Metadata());
+        var state = new WorldSaveRuntimeState(other, Metadata(), Locations());
         WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), state);
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadMismatch && result.ErrorCode == WorldSaveErrorCode.PostLoadIdentityMismatch, "post-load identity mismatch must fail");
     }
 
     private static void CompleteRestoreRejectsMetadataMismatch()
     {
-        var state = new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(13, "summer", 3, "1.6.15.3"));
+        var state = new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(13, "summer", 3, "1.6.15.3"), Locations());
         WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), state);
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadWorldStateMismatch && result.ErrorCode == WorldSaveErrorCode.PostLoadWorldStateMismatch, "post-load calendar mismatch must fail");
+    }
+
+    private static void CompleteRestoreRejectsLocationManifestMismatch()
+    {
+        var changedLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/OtherFarm"),
+        };
+        var state = new WorldSaveRuntimeState(Identity(), Metadata(), changedLocations);
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), state);
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
+            && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+            "changed location map identity must fail post-load validation");
     }
 
     private static void CompleteRestoreReportsLoadFailure()

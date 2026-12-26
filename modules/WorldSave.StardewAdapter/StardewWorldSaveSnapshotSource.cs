@@ -40,10 +40,12 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         FarmerTeam team = player.team ?? throw new InvalidOperationException("live farmer team is missing");
         WorldSaveIdentity identity = StardewWorldSaveRuntimeStateReader.ReadIdentity();
         WorldSaveMetadata metadata = StardewWorldSaveRuntimeStateReader.ReadMetadata();
+        List<GameLocation> vanillaLocations = WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations();
+        IReadOnlyList<WorldSaveLocationDescriptor> locationManifest = StardewWorldSaveLocationManifest.Capture(vanillaLocations);
 
-        IReadOnlyList<string> findings = WorldSaveRuntimeCoverageAudit.Scan();
+        IReadOnlyList<string> findings = WorldSaveRuntimeCoverageAudit.Scan(vanillaLocations);
         if (findings.Count > 0)
-            return new WorldSaveRawSnapshot(identity, metadata, Array.Empty<byte>(), Array.Empty<byte>(), false, findings);
+            return new WorldSaveRawSnapshot(identity, metadata, Array.Empty<byte>(), Array.Empty<byte>(), false, locationManifest, findings);
 
         int previousSaveTime = player.saveTime;
         string? previousGameVersion = player.gameVersion;
@@ -54,12 +56,11 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
             player.gameVersionLabel = Game1.versionLabel;
             player.saveTime = (int)(DateTime.UtcNow - new DateTime(2012, 6, 22)).TotalMinutes;
 
-            List<GameLocation> vanillaLocations = WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations();
             SaveGame snapshot = BuildSaveGame(team, vanillaLocations);
             byte[] saveGameXml = Serialize(snapshot);
             byte[] farmerXml = Serialize(player);
 
-            return new WorldSaveRawSnapshot(identity, metadata, saveGameXml, farmerXml, true);
+            return new WorldSaveRawSnapshot(identity, metadata, saveGameXml, farmerXml, true, locationManifest);
         }
         finally
         {
@@ -257,7 +258,8 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
 public static class StardewWorldSaveRuntimeStateReader
 {
     public static WorldSaveRuntimeState ReadCurrent() =>
-        new WorldSaveRuntimeState(ReadIdentity(), ReadMetadata());
+        new WorldSaveRuntimeState(ReadIdentity(), ReadMetadata(),
+            StardewWorldSaveLocationManifest.Capture(WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations()));
 
     internal static WorldSaveIdentity ReadIdentity()
     {
@@ -290,6 +292,22 @@ public sealed class StardewWorldSaveLoadAdapter
     }
 }
 
+internal static class StardewWorldSaveLocationManifest
+{
+    public static IReadOnlyList<WorldSaveLocationDescriptor> Capture(IEnumerable<GameLocation> locations)
+    {
+        var result = new List<WorldSaveLocationDescriptor>();
+        foreach (GameLocation location in locations)
+        {
+            string name = location.NameOrUniqueName ?? string.Empty;
+            string runtimeType = location.GetType().FullName ?? location.GetType().Name;
+            string mapPath = location.mapPath?.Value ?? string.Empty;
+            result.Add(new WorldSaveLocationDescriptor(name, runtimeType, mapPath));
+        }
+        return result.OrderBy(location => location.Name, StringComparer.Ordinal).ToArray();
+    }
+}
+
 internal static class WorldSaveRuntimeCoverageAudit
 {
     private static readonly HashSet<string> TrustedAssemblies = new HashSet<string>(StringComparer.Ordinal)
@@ -298,11 +316,11 @@ internal static class WorldSaveRuntimeCoverageAudit
         "MonoGame.Framework", "xTile", "BmFont", "Lidgren.Network",
     };
 
-    public static IReadOnlyList<string> Scan()
+    public static IReadOnlyList<string> Scan(IEnumerable<GameLocation> locations)
     {
         var findings = new List<string>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
-        foreach (GameLocation location in EnumerateVanillaLocations())
+        foreach (GameLocation location in locations)
             AuditLocation(location, findings, visited);
 
         Farm? farm = Game1.getFarm();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -33,6 +34,8 @@ public sealed class WorldSaveEngine
             return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidIdentity, "vanilla save identity is incomplete or invalid");
         if (!raw.Metadata.IsValid)
             return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidMetadata, "vanilla world date or game-version metadata is invalid");
+        if (!ValidateLocationManifest(raw.Locations, out string locationMessage))
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidLocationManifest, locationMessage);
         if (!raw.CoverageComplete)
         {
             string detail = string.Join("; ", raw.UnsupportedFindings);
@@ -53,7 +56,7 @@ public sealed class WorldSaveEngine
         if (validation != WorldSaveErrorCode.None)
             return WorldSaveCaptureResult.Failed(validation, message);
 
-        var document = new WorldSaveDocument(WorldSaveContract.CurrentVersion, raw.Identity, raw.Metadata,
+        var document = new WorldSaveDocument(WorldSaveContract.CurrentVersion, raw.Identity, raw.Metadata, raw.Locations,
             saveGameXml, farmerXml, Sha256(saveGameXml), Sha256(farmerXml));
         return WorldSaveCaptureResult.Succeeded(document);
     }
@@ -72,6 +75,8 @@ public sealed class WorldSaveEngine
             return new WorldSavePreflightResult(null, WorldSaveErrorCode.IdentityMismatch, "snapshot identity does not match the expected save identity");
         if (!document.Metadata.IsValid)
             return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidMetadata, "snapshot world metadata is invalid");
+        if (!ValidateLocationManifest(document.Locations, out string locationMessage))
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidLocationManifest, locationMessage);
 
         byte[] saveGameXml = document.SaveGameXml;
         byte[] farmerXml = document.FarmerXml;
@@ -122,7 +127,55 @@ public sealed class WorldSaveEngine
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadWorldStateMismatch, WorldSaveErrorCode.PostLoadWorldStateMismatch,
                 "live day/season/year differs from the captured vanilla snapshot");
 
+        if (!ValidateLocationManifest(actualState.Locations, out string locationMessage))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadLocationMismatch, WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+                "post-load location/map manifest is invalid: " + locationMessage);
+        if (!LocationManifestsEqual(plan.Locations, actualState.Locations))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadLocationMismatch, WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+                "location identity, runtime type, or map asset path changed after vanilla load");
+
         return new WorldSaveRestoreResult(WorldSaveRestoreStatus.Restored, WorldSaveErrorCode.None, string.Empty);
+    }
+
+    private static bool ValidateLocationManifest(IReadOnlyList<WorldSaveLocationDescriptor> locations, out string message)
+    {
+        message = string.Empty;
+        if (locations == null || locations.Count == 0)
+        {
+            message = "vanilla location/map manifest is empty";
+            return false;
+        }
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor? location in locations)
+        {
+            if (location == null || !location.IsValid)
+            {
+                message = "location manifest contains an empty name, runtime type, or map path";
+                return false;
+            }
+            if (!names.Add(location.Name))
+            {
+                message = "location manifest contains duplicate location identity '" + location.Name + "'";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool LocationManifestsEqual(IReadOnlyList<WorldSaveLocationDescriptor> expected, IReadOnlyList<WorldSaveLocationDescriptor> actual)
+    {
+        if (expected.Count != actual.Count)
+            return false;
+        var actualByName = new Dictionary<string, WorldSaveLocationDescriptor>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor location in actual)
+            actualByName[location.Name] = location;
+        foreach (WorldSaveLocationDescriptor location in expected)
+        {
+            if (!actualByName.TryGetValue(location.Name, out WorldSaveLocationDescriptor? other)
+                || !location.Equals(other))
+                return false;
+        }
+        return true;
     }
 
     private static WorldSaveErrorCode ValidateXml(byte[] bytes, string expectedRoot,
