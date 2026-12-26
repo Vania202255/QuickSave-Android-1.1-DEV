@@ -8,19 +8,19 @@ using StardewValley.Locations;
 namespace QuickSave.Core;
 
 /// <summary>
-/// Runs generated-floor factories with an isolated shared game RNG. On failure it restores
-/// location registration and generated-floor caches; on every exit it restores the original
-/// RNG, current-location reference, and the daily mine-generation bookkeeping touched by
-/// vanilla MineShaft.chooseLevelType.
+/// Runs generated-floor factories without replacing or advancing Game1.random. On failure it
+/// restores location registration and generated-floor caches; on every exit it restores the
+/// current-location reference, music track, and daily mine-generation bookkeeping touched by
+/// vanilla MineShaft.loadLevel/chooseLevelType.
 /// </summary>
 internal static class DungeonFactoryTransaction
 {
-    public static T Execute<T>(int deterministicSeed, Func<T> create)
+    public static T Execute<T>(Func<T> create)
     {
         if (create == null) throw new ArgumentNullException(nameof(create));
 
         GameLocation? originalCurrentLocation = Game1.currentLocation;
-        Random originalRandom = Game1.random;
+        string originalMusicTrack = Game1.getMusicTrackName();
         GameLocation[] originalLocations = Game1.locations.ToArray();
         Dictionary<string, GameLocation> originalLookup = DungeonLocationLookupCache.CaptureRuntime(typeof(Game1));
         MineShaft[] originalMines = MineShaft.activeMines.ToArray();
@@ -50,44 +50,37 @@ internal static class DungeonFactoryTransaction
 
         try
         {
-            // Factory calls may consume Game1.random. Give them a deterministic private
-            // stream so the live world's random sequence remains untouched.
-            Game1.random = new Random(deterministicSeed);
-            try
-            {
-                return create();
-            }
-            catch (Exception factoryError)
-            {
-                var rollbackErrors = new List<Exception>();
+            return create();
+        }
+        catch (Exception factoryError)
+        {
+            var rollbackErrors = new List<Exception>();
 
-                // Newly-created floors own temporary xTile content managers. Remove their
-                // registrations and dispose those managers without calling gameplay cleanup
-                // (which could collect essential debris into the live farmer inventory).
-                MineShaft[] newMines = MineShaft.activeMines
-                    .Where(mine => !originalMines.Contains(mine)).ToArray();
-                VolcanoDungeon[] newVolcanoLevels = VolcanoDungeon.activeLevels
-                    .Where(level => !originalVolcanoLevels.Contains(level)).ToArray();
-                DungeonCacheDisposal.DisposeAndClear(newMines,
-                    mine => DisposeMapContent(mine, typeof(MineShaft)), () => { },
-                    error => rollbackErrors.Add(error));
-                DungeonCacheDisposal.DisposeAndClear(newVolcanoLevels,
-                    level => DisposeMapContent(level, typeof(VolcanoDungeon)), () => { },
-                    error => rollbackErrors.Add(error));
+            // Newly-created floors own temporary xTile content managers. Remove their
+            // registrations and dispose those managers without calling gameplay cleanup
+            // (which could collect essential debris into the live farmer inventory).
+            MineShaft[] newMines = MineShaft.activeMines
+                .Where(mine => !originalMines.Contains(mine)).ToArray();
+            VolcanoDungeon[] newVolcanoLevels = VolcanoDungeon.activeLevels
+                .Where(level => !originalVolcanoLevels.Contains(level)).ToArray();
+            DungeonCacheDisposal.DisposeAndClear(newMines,
+                mine => DisposeMapContent(mine, typeof(MineShaft)), () => { },
+                error => rollbackErrors.Add(error));
+            DungeonCacheDisposal.DisposeAndClear(newVolcanoLevels,
+                level => DisposeMapContent(level, typeof(VolcanoDungeon)), () => { },
+                error => rollbackErrors.Add(error));
 
-                TryRestore(() => Replace(Game1.locations, originalLocations), rollbackErrors);
-                TryRestore(() => Replace(MineShaft.activeMines, originalMines), rollbackErrors);
-                TryRestore(() => Replace(VolcanoDungeon.activeLevels, originalVolcanoLevels), rollbackErrors);
-                TryRestore(() => DungeonLocationLookupCache.RestoreRuntime(typeof(Game1), originalLookup), rollbackErrors);
-                if (rollbackErrors.Count > 0)
-                    throw new AggregateException("Dungeon factory failed and global cache rollback was incomplete.",
-                        new[] { factoryError }.Concat(rollbackErrors));
-                throw;
-            }
+            TryRestore(() => Replace(Game1.locations, originalLocations), rollbackErrors);
+            TryRestore(() => Replace(MineShaft.activeMines, originalMines), rollbackErrors);
+            TryRestore(() => Replace(VolcanoDungeon.activeLevels, originalVolcanoLevels), rollbackErrors);
+            TryRestore(() => DungeonLocationLookupCache.RestoreRuntime(typeof(Game1), originalLookup), rollbackErrors);
+            if (rollbackErrors.Count > 0)
+                throw new AggregateException("Dungeon factory failed and global cache rollback was incomplete.",
+                    new[] { factoryError }.Concat(rollbackErrors));
+            throw;
         }
         finally
         {
-            Game1.random = originalRandom;
             Game1.currentLocation = originalCurrentLocation;
 
             // MineShaft.chooseLevelType may add a floor to this daily set while rebuilding
@@ -105,6 +98,20 @@ internal static class DungeonFactoryTransaction
             // bookkeeping performed by MineShaft.loadLevel.
             festivalDepthField.SetValue(null, originalFestivalDepth);
             ratingValueProperty.SetValue(ratingField, originalCalicoRating);
+
+            // MineShaft.loadLevel forces the track to "none" on level 20. That is a
+            // location-load side effect, not part of the saved floor state.
+            try
+            {
+                string currentMusicTrack = Game1.getMusicTrackName();
+                if (!string.Equals(currentMusicTrack, originalMusicTrack, StringComparison.Ordinal)
+                    && !string.IsNullOrEmpty(originalMusicTrack))
+                    Game1.changeMusicTrack(originalMusicTrack);
+            }
+            catch (Exception ex)
+            {
+                ModLog.Warn("Unable to restore music track after dungeon floor factory: " + ex.Message);
+            }
         }
     }
 
