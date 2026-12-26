@@ -531,12 +531,42 @@ internal static class FtmSidecarStore
 
     public static string ResolveOwnerDir(string modsRoot, string owner)
     {
-        if (owner == OwnerRoot)
-        {
-            return Path.GetFullPath(modsRoot);
-        }
+        string root = Path.GetFullPath(modsRoot);
+        string resolved = owner == OwnerRoot
+            ? root
+            : FileOps.ResolveUnder(root, owner);
+        EnsureNoReparsePointComponents(root, resolved);
+        return resolved;
+    }
 
-        return FileOps.ResolveUnder(modsRoot, owner);
+    private static void EnsureNoReparsePointComponents(string root, string target)
+    {
+        string fullRoot = Path.GetFullPath(root);
+        string fullTarget = Path.GetFullPath(target);
+        if (!FileOps.IsWithin(fullRoot, fullTarget))
+            throw new InvalidDataException("FTM owner path escapes the Mods root.");
+
+        string current = fullRoot;
+        if (TryGetExistingAttributes(current, out FileAttributes rootAttributes)
+            && (rootAttributes & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("FTM Mods root is a symlink/reparse point: " + current);
+
+        string relative = Path.GetRelativePath(fullRoot, fullTarget);
+        if (relative == ".")
+            return;
+
+        string[] parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (string part in parts)
+        {
+            current = Path.Combine(current, part);
+            if (!TryGetExistingAttributes(current, out FileAttributes attributes))
+                continue;
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM owner path contains a symlink/reparse point: " + current);
+            if ((attributes & FileAttributes.Directory) == 0)
+                throw new InvalidDataException("FTM owner path component is not a directory: " + current);
+        }
     }
 
     /// <summary>

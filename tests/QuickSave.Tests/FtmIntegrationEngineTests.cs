@@ -35,6 +35,7 @@ internal static class FtmIntegrationEngineTests
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
         run("FTM engine re-resolves FarmDataList after SavingEvent", RuntimeOwnerSetMustRemainStable);
         run("FTM engine restore preflight rejects changed active owners before touching live files", RestorePreflightIsReadOnly);
+        run("FTM engine rejects symlinked owner ancestors before reading sidecars", CaptureRejectsSymlinkedOwnerAncestor);
         run("FTM engine rejects symlinked live sidecar targets before mutation", RestoreRejectsSymlinkTargets);
         run("FTM engine restores complete sidecars and rolls back live state exactly", RestoreAndRollback);
     }
@@ -265,6 +266,32 @@ internal static class FtmIntegrationEngineTests
             throw new Exception("failed post-DayStarted validation must close and rollback transaction");
         if (File.ReadAllText(live) != "{\"live\":\"unchanged\"}")
             throw new Exception("post-DayStarted rejection did not restore the original live sidecar");
+    }
+
+    private static void CaptureRejectsSymlinkedOwnerAncestor()
+    {
+        string root = NewRoot("capture-symlink-owner-ancestor");
+        string mods = CreateModsTree(root);
+        string packs = Path.Combine(mods, "Packs");
+        Directory.Delete(packs, recursive: true);
+
+        string externalPacks = Path.Combine(root, "ExternalPacks");
+        string active = Path.Combine(externalPacks, "Active");
+        string inactive = Path.Combine(externalPacks, "Inactive");
+        Directory.CreateDirectory(Path.Combine(active, "data"));
+        Directory.CreateDirectory(Path.Combine(inactive, "data"));
+        File.WriteAllText(Path.Combine(active, "manifest.json"),
+            """{"UniqueID":"tester.Active","ContentPackFor":{"UniqueID":"Esca.FarmTypeManager"}}""");
+        File.WriteAllText(Path.Combine(inactive, "manifest.json"),
+            """{"UniqueID":"tester.Inactive","ContentPackFor":{"UniqueID":"Esca.FarmTypeManager"}}""");
+        File.WriteAllText(Path.Combine(active, "data", SidecarName), """{"active":"outside"}""");
+        Directory.CreateSymbolicLink(packs, externalPacks);
+
+        FtmCaptureSession session = NewEngine(ActiveRuntime()).BeginCapture(mods, SidecarName, true, true, false);
+        if (session.IsReady || string.IsNullOrWhiteSpace(session.Error))
+            throw new Exception("capture must fail closed when an owner path crosses a symlinked ancestor");
+        if (File.ReadAllText(Path.Combine(active, "data", SidecarName)) != """{"active":"outside"}""")
+            throw new Exception("capture modified an external sidecar through a symlinked owner ancestor");
     }
 
     private static void RestoreRejectsSymlinkTargets()
