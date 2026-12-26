@@ -1,14 +1,14 @@
 # Текущее состояние QuickSave Android
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
-- Latest verified code commit: \`6c396a4ce9985e5860905dddcada63026ce0c073\`.
-- Latest CI [run 51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394) on exact code HEAD — **SUCCESS**.
+- Latest verified code/test commit: \`31f453915964d69ba61028e41505bf20feb04509\` (standalone Dungeon Engine policy slice).
+- Latest CI [run 51996868883](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51996868883) on exact code/test commit `31f453915964d69ba61028e41505bf20feb04509` — **SUCCESS**.
 - .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; separate Stardew adapter build: 0 warnings, 0 errors.
-- Offline tests: \`PASSED=174\`, \`FAILED=0\`.
+- Offline tests: \`PASSED=169\`, \`FAILED=0\`; FTM isolated tests \`11/11\`; standalone Dungeon Engine policy tests \`10/10\`.
 - Exact Stardew 1.6.15.3 IL field probe: vanilla SaveGame assignments 84, adapter assignments 84, missing 0, extra 0; source-context IL windows emitted.
 - NetFields shape probe confirms \`NetFields.fields\` is enumerable, NetRef/NetList wrappers enumerate values, and \`NetLongDictionary<Inventory>\` enumerates \`SerializableDictionary<long,Inventory>\` / \`KeyValuePair<long,Inventory>\`.
 - TEST_ONLY artifact: \`QuickSave_Android_1.5.1-dev.8_TEST_ONLY\`, artifact ID \`17921681796\`, digest \`sha256:e16aee01c3801427597999ecc2379c7207d308e2aba2f2b306d1e63bedb759f8\`. Not a production release or Android acceptance.
-- Stage 1 **Foundation — COMPLETE**: QuickSaveCore, registry, module contracts, lifecycle dispatcher and operation/result/error contracts.
+- Stage 4 **Dungeon Engine — IN PROGRESS, AUTONOMOUS POLICY SLICE**: standalone \`modules/DungeonEngine\` project has no Stardew/SMAPI/QuickSaveCore dependency; current-floor identity, one-floor sidecar validation, persisted restore-target validation and fail-closed missing/extra descriptor checks are implemented. Its independent test project passes 10/10 in CI run 51996868883. Runtime factories/map restoration are not yet migrated into this module; Volcano remains fail-closed; Android RNG/device validation is BLOCKED. No module integration has been performed.\n- Stage 1 **Foundation — COMPLETE**: QuickSaveCore, registry, module contracts, lifecycle dispatcher and operation/result/error contracts.
 - Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` and separate Stardew adapter \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot checks, safe staged-name/busy checks before vanilla \`SaveGame.Load\`, post-load state reader and location/map manifest schema v3 are implemented.
 - Schema v3 records ordinary location/interior identity, runtime type, mapPath, loaded-map state/path and SHA-256 fingerprints for already-loaded xTile maps. Fingerprint covers map/layer/sheet metadata, properties, tile cells and animated frame intervals; it does not hash raw texture pixels and does not fingerprint unloaded maps. No lazy map load, asset request or cache mutation.
 - \`SaveGame.locations\` mirrors vanilla \`Game1.locations\` except generated floors reserved for Dungeon Engine; nested \`Building.indoors\` interiors are audited separately. Global inventory filtering matches vanilla \`Inventory.HasAny\` without mutating live \`FarmerTeam\`.
