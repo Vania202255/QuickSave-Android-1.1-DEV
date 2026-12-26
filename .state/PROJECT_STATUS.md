@@ -1,13 +1,18 @@
 # Текущее состояние QuickSave Android
 
-- Source HEAD: `e625f8f72f82956d43b8bad98f09c7bdbe44cc53` в `feat/dungeon-entity-stable-identity`.
-- Последний CI: [run 51954523175](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51954523175) — **SUCCESS** на точном source HEAD.
-- Сборка .NET 9: 0 errors; 6 nullable warnings в существующем `src/Core/DungeonMonsterNetFieldsCodec.cs`; новые файлы Core contracts не добавили предупреждений.
-- Offline tests: `PASSED=138`, `FAILED=0`. Game API probe, runtime assembly extractor self-test, JSON/package tooling, whitespace check и TEST_ONLY ZIP packaging прошли.
-- TEST_ONLY artifact ID `17914289141`; artifact digest `sha256:b11030688a57e2b2cb4e3b02543009ec2db293bde0c02b173b6ac65bc83f4da6`. Внутренний ZIP SHA-256 `402e7099c7a849d7e3045cee836b05cfbca725e8c38f19ac253912da0c29acc8`. Это не production release и не Android runtime evidence.
-- Этап 1: добавлены `QuickSaveCore`, `QuickSaveModuleRegistry`, `IQuickSaveModule`, module descriptors, contract version v1, lifecycle dispatch, operation context/result/error model и восемь групп offline tests. Документ: `docs/CORE_ARCHITECTURE_1.5.1_RU.md`.
-- Новые contracts пока намеренно не подключены к `ModEntry`/`SaveService`; интеграция runtime будет отдельным этапом, чтобы не менять действующий save/load путь до миграции модулей.
-- Состояние проекта: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO; Android R1–R12 не выполнены.
+- Current source HEAD: `a689d6d5ea22cef6e3b8dc681cd0b0121646e41b` в `feat/dungeon-entity-stable-identity`.
+- CI [run 51956098379](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51956098379) на точном source commit `a689d6d5ea22cef6e3b8dc681cd0b0121646e41b` — **SUCCESS**.
+- .NET 9 build: succeeded; 6 существующих nullable warnings в `src/Core/DungeonMonsterNetFieldsCodec.cs`; новые предупреждения от этапа 2 не добавлены.
+- Offline tests: `PASSED=141`, `FAILED=0`.
+- Game API probe, runtime assembly extractor self-test, JSON/package tooling, `git diff --check` и TEST_ONLY ZIP packaging прошли.
+- Linux runner явно пропустил Android-only private-storage probe, live Debris/Chunk NetFields graph и Chest NetFields restore callback. Это не Android runtime PASS.
+- TEST_ONLY artifact ID `17915261374`; uploaded artifact digest `sha256:9e0820e18094686dce41b84e3e418ff878e79e37c43dc8c205afb3db47fa4cf8`; внутренний install ZIP SHA-256 `1c483bb6cb5b841971d4ca8f9c23cc15772a86799c6e82af5e26b792d7624f70`. Не production release.
+- Этап 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher и operation/error contracts.
+- Этап 2 **IMPLEMENTED / CI PASS**: `ModEntry` создаёт QuickSaveCore после существующего SaveService; зарегистрирован один реальный `SaveServiceLifecycleModule` (ID `world-save`) как переходный узкий адаптер. Он маршрутизирует `GameLaunched`, `SaveLoaded` и `ReturnedToTitle` к прежним методам SaveService.
+- `UpdateTicked`, `LoadStageChanged`, `Saved` и `DayStarted` остаются на прежних прямых обработчиках. При недоступности/ошибке инициализации core применяется compatibility fallback к старым прямым lifecycle callbacks.
+- Этап 2 не переносил сериализацию, save/load pipeline, FTM API/event ordering, Android pause/emergency recovery или файловые транзакции в новые модули. `saveWholeBackup` и `emergencyBackup` не менялись.
+- Следующие специализированные модули не регистрируются заглушками; этапы 3–7 ещё не выполнены.
+- Android R1–R12 остаются **BLOCKED**; runtime validation и release-ready статус не заявляются.
 - `main`, защищённые baseline ветки, PR и releases не затрагивались.
 
 ## Исторические и технические сведения
