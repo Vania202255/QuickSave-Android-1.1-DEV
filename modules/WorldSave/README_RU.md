@@ -18,11 +18,16 @@ WorldSaveEngine.Capture проверяет XML как безопасный well-
 
 PrepareRestore до любых runtime действий проверяет schema version, slot identity, оба SHA-256 и оба XML документа. Он возвращает immutable WorldSaveRestorePlan для Transaction Engine / runtime host. WorldSaveEngine не вызывает SaveGame.Load и не управляет SMAPI событиями: vanilla load асинхронен и запускается хостом в штатном порядке. После завершения vanilla load host передаёт runtime identity и calendar state в CompleteRestore. Game version хранится как provenance и не участвует в сравнении дня/сезона/года.
 
-## Не реализовано в этой изолированной части
+## Отдельный Stardew adapter
 
-- Stardew 1.6.15.3 capture adapter, связывающий контракт с vanilla SaveSerializer/текущим SnapshotBuilder.
-- Stardew load adapter/host handoff, использующий штатный SaveGame.Load и соблюдающий deferred-load/event ordering.
-- Runtime coverage proof на полном SaveGame graph и Android round-trip.
+Проект modules/WorldSave.StardewAdapter ссылается только на WorldSave policy engine и Stardew 1.6.15.3 reference assemblies. Он реализует SaveGame/Farmer capture через vanilla SaveSerializer, фильтрует generated MineShaft/Volcano floors, проверяет известные polymorphic slots fail-closed, предоставляет safe SaveGame.Load handoff и runtime-state reader после SaveLoaded.
+
+FTM objects пока fail-closed; их временное извлечение должно быть согласовано при финальной интеграции с FTM. Известный-slot audit ещё не является полным доказательством SaveGame serializer field coverage.
+
+## Не реализовано
+
+- Полное сравнение SaveGame field mapping с точным 1.6.15.3 serializer enumerator и coverage proof всех полей/коллекций.
+- Android runtime capture/load round-trip.
 - Интеграция с QuickSaveCore и другими ядрами (запрещена до финального этапа).
 
 Текущий SaveService и существующий vanilla save/load path не изменяются.

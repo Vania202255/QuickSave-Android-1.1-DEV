@@ -1,18 +1,19 @@
 # Текущее состояние QuickSave Android
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
-- Current source HEAD: \`333c466107fd13cd6d9e37ae6eee42c32a226c08\`.
-- Latest World Save engine CI [run 51958691567](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51958691567) на точном commit \`333c466107fd13cd6d9e37ae6eee42c32a226c08\` — **SUCCESS**.
-- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; World Save module introduced no warnings.
+- Current source HEAD: \`c8b396536b23f5d95a5256d48dcf6db2f3dff04e\`.
+- Latest CI [run 51959906102](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51959906102) on exact HEAD — **SUCCESS**.
+- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; no warnings in the World Save Stardew adapter build.
 - Offline tests: \`PASSED=165\`, \`FAILED=0\`.
+- Explicit Stardew adapter project build: \`QuickSave.WorldSave.StardewAdapter.dll\` compiled against the checked-in Stardew Valley Android 1.6.15.3 references with 0 warnings and 0 errors.
 - Game API probe, runtime assembly extractor self-test, JSON/package tooling, \`git diff --check\`, TEST_ONLY packaging/upload passed.
-- TEST_ONLY artifact ID \`17915769815\`; uploaded artifact digest \`sha256:f9d3d6a166dc00666318bf5f959d70f0de87f2d50aee92b5ee985923b02960c8\`. Not a production release.
+- TEST_ONLY artifact ID \`17916463475\`; uploaded artifact digest \`sha256:8fc9a4f927f26492dc5de0f9afccd5d0c3462895fa07c6230258ad508270bf6d\`. Not a production release.
 - Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
-- Stage 2 **World Save — IN PROGRESS**: separate project \`modules/WorldSave\`; versioned vanilla document, stable identity/calendar metadata, fail-closed coverage gate, secure SaveGame/Farmer XML validation, SHA-256, immutable load plan and post-load identity/calendar validation. Latest implementation commit \`333c466107fd13cd6d9e37ae6eee42c32a226c08\`; CI 51958691567 SUCCESS (165 passed, 0 failed). Stardew runtime capture/load adapters and full runtime graph coverage are still pending; stage is NOT complete.
-- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed). Owner discovery, FarmDataList resolution, fresh sidecar capture, exact owner coverage, restore preflight, reparse-point checks, quarantine, live read-back hashes and rollback are covered.
-- FTM engine and World Save engine are not connected to QuickSaveCore, ModEntry, SaveService or game lifecycle.
-- Experimental Lifecycle Bridge from commit \`a689d6d\` was removed from current source; direct SaveService callbacks are restored. Do not reintroduce it before final integration.
-- Existing vanilla save path, \`saveWholeBackup\`, \`emergencyBackup\`, FTM event order, main/protected branches and production releases were not changed.
+- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter project \`modules/WorldSave.StardewAdapter\`. Includes vanilla SaveGame/Farmer serialization, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, and a post-load runtime-state reader. Latest CI 51959906102: 165 passed, 0 failed; adapter project build 0 warnings/0 errors. Full SaveGame field/graph coverage proof and Android round-trip remain pending.
+- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed).
+- FTM and World Save remain unconnected to QuickSaveCore, ModEntry, SaveService and game lifecycle. The World Save adapter currently fails closed when it finds external mod-owned objects (including FTM objects); FTM in-memory extraction must be handled only during final integration.
+- Generated dungeon floors are excluded from the vanilla world payload; Dungeon Engine owns exactly the current generated floor.
+- Existing vanilla SaveService path, \`saveWholeBackup\`, \`emergencyBackup\`, FTM event order, main/protected branches and production releases were not changed.
 - Android R1–R12, runtime round-trip and release readiness remain **BLOCKED**. Linux CI is not Android acceptance.
 
 ## Исторические и технические сведения
