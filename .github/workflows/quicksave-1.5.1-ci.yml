@@ -9,6 +9,7 @@ on:
       - 'QuickSave.csproj'
       - 'global.json'
       - 'src/**'
+      - 'modules/**'
       - 'tests/**'
       - 'lib/**'
       - 'manifest.json'
@@ -39,6 +40,7 @@ jobs:
             /global.json
             /manifest.json
             /src/
+            /modules/
             /tests/
             /lib/
             /i18n/

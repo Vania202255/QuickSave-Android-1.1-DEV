@@ -79,6 +79,7 @@ internal static class Program
         ModLog.Configure(null, (message, level) => { });
         QuickSaveCoreContractTests.Register(Run);
         FtmIntegrationEngineTests.Register(Run);
+        WorldSaveCoreTests.Register(Run);
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);

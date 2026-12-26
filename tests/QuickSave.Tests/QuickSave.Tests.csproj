@@ -16,6 +16,8 @@
     <Compile Include="Program.cs" />
     <Compile Include="QuickSaveCoreContractTests.cs" />
     <Compile Include="FtmIntegrationEngineTests.cs" />
+    <Compile Include="WorldSaveCoreTests.cs" />
+    <ProjectReference Include="../../modules/WorldSave/QuickSave.WorldSave.csproj" />
     <Compile Include="../../src/Core/FtmIntegrationEngine.cs" Link="Core/FtmIntegrationEngine.cs" />
     <Compile Include="../../src/Core/QuickSaveCoreContracts.cs" Link="Core/QuickSaveCoreContracts.cs" />
     <Compile Include="../../src/Core/FtmRuntimeOwnerResolver.cs" Link="Core/FtmRuntimeOwnerResolver.cs" />
