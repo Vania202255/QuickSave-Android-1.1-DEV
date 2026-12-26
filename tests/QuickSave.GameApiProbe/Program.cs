@@ -798,7 +798,8 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         fields.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
             && value.Contains("." + name + ":", StringComparison.Ordinal));
     static bool HasCall(string[] calls, string owner, string name) =>
-        calls.Any(value => value.Contains(owner + "." + name, StringComparison.Ordinal));
+        calls.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
+            && value.Contains(" " + name + "(", StringComparison.Ordinal));
 
     foreach (string field in new[]
     {
