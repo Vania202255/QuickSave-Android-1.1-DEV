@@ -564,7 +564,7 @@ internal static class DungeonMonsterNetFieldsCodec
         if (method is not MethodInfo info || info.Name != "Invoke"
             || info.ReturnType != typeof(void) || info.DeclaringType == null
             || !info.DeclaringType.IsGenericType
-            || info.DeclaringType.GetGenericTypeDefinition().FullName != "StardewValley.Network.FieldChange`2")
+            || info.DeclaringType.GetGenericTypeDefinition().Name != "FieldChange`2")
             return false;
         Type[] generic = info.DeclaringType.GetGenericArguments();
         ParameterInfo[] parameters = info.GetParameters();
