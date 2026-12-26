@@ -12,7 +12,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../modules/FTM/QuickSave.FTM.csproj" />
+    <ProjectReference Include="../FTM.RuntimeStub/FTM.RuntimeStub.csproj" />
     <Compile Include="Program.cs" />
+    <Compile Include="FtmReflectionContractTests.cs" />
     <Compile Include="../QuickSave.Tests/FtmIntegrationEngineTests.cs" Link="FtmIntegrationEngineTests.cs" />
   </ItemGroup>
 </Project>

@@ -8,7 +8,7 @@ internal static class Program
     {
         int passed = 0;
         int failed = 0;
-        FtmIntegrationEngineTests.Register((name, test) =>
+        Action<string, Action> run = (name, test) =>
         {
             try
             {
@@ -21,7 +21,9 @@ internal static class Program
                 failed++;
                 Console.WriteLine("FAIL " + name + ": " + ex);
             }
-        });
+        };
+        FtmIntegrationEngineTests.Register(run);
+        FtmReflectionContractTests.Register(run);
 
         Console.WriteLine("FTM isolated tests: passed=" + passed + ", failed=" + failed);
         return failed == 0 ? 0 : 1;
