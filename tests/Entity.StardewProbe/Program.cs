@@ -96,7 +96,7 @@ Test("duplicate stable keys rejected", () =>
 Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
 return failed == 0 ? 0 : 1;
 
-sealed class UnreviewedObject : StardewValley.Object { }Console.WriteLine("BEGIN held reference metadata");
+Console.WriteLine("BEGIN held reference metadata");
 var parent = new StardewValley.Object();
 var child = new StardewValley.Object();
 var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
