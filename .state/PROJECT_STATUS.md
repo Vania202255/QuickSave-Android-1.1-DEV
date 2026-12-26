@@ -1,15 +1,15 @@
 # Текущее состояние QuickSave Android
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
-- Current source HEAD: \`c8b396536b23f5d95a5256d48dcf6db2f3dff04e\`.
-- Latest CI [run 51959906102](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51959906102) on exact HEAD — **SUCCESS**.
-- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; no warnings in the World Save Stardew adapter build.
+- Current source HEAD: \`f325240e331851e181f0dfdeac921f1e72863534\`.
+- Latest CI [run 51960618063](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51960618063) on exact HEAD — **SUCCESS**.
+- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; Stardew adapter project build: 0 warnings, 0 errors.
 - Offline tests: \`PASSED=165\`, \`FAILED=0\`.
-- Explicit Stardew adapter project build: \`QuickSave.WorldSave.StardewAdapter.dll\` compiled against the checked-in Stardew Valley Android 1.6.15.3 references with 0 warnings and 0 errors.
+- Exact Stardew 1.6.15.3 Game API Probe: vanilla \`SaveGame.getSaveEnumerator\` assigns 84 SaveGame fields; World Save adapter assigns 84; missing fields 0; extra fields 0. Probe passed.
 - Game API probe, runtime assembly extractor self-test, JSON/package tooling, \`git diff --check\`, TEST_ONLY packaging/upload passed.
-- TEST_ONLY artifact ID \`17916463475\`; uploaded artifact digest \`sha256:8fc9a4f927f26492dc5de0f9afccd5d0c3462895fa07c6230258ad508270bf6d\`. Not a production release.
+- TEST_ONLY artifact ID \`17916143672\`; uploaded artifact digest \`sha256:21508f309fe6913fcc0768ff45f3a41c9b6947ea015cdc61c1ecc6b7096323f1\`. Not a production release.
 - Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
-- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter project \`modules/WorldSave.StardewAdapter\`. Includes vanilla SaveGame/Farmer serialization, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, and a post-load runtime-state reader. Latest CI 51959906102: 165 passed, 0 failed; adapter project build 0 warnings/0 errors. Full SaveGame field/graph coverage proof and Android round-trip remain pending.
+- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, and post-load state reader implemented. Exact 1.6.15.3 field-assignment probe confirms 84/84 vanilla SaveGame field writes, no missing/extra fields. Full runtime graph coverage, source-value equivalence and Android round-trip remain pending.
 - Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed).
 - FTM and World Save remain unconnected to QuickSaveCore, ModEntry, SaveService and game lifecycle. The World Save adapter currently fails closed when it finds external mod-owned objects (including FTM objects); FTM in-memory extraction must be handled only during final integration.
 - Generated dungeon floors are excluded from the vanilla world payload; Dungeon Engine owns exactly the current generated floor.
