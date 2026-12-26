@@ -9,6 +9,9 @@ on:
       - 'lib/**'
       - '.github/workflows/entity-engine-tests.yml'
   workflow_dispatch:
+concurrency:
+  group: entity-engine-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -16,6 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /global.json
+            /lib/
+            /modules/Entity/
+            /tests/Entity.Tests/
+            /tests/Entity.StardewProbe/
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
