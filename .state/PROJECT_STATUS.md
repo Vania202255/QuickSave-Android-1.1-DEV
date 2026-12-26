@@ -1,19 +1,21 @@
 # Текущее состояние QuickSave Android
 
-- Current source HEAD: `a689d6d5ea22cef6e3b8dc681cd0b0121646e41b` в `feat/dungeon-entity-stable-identity`.
-- CI [run 51956098379](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51956098379) на точном source commit `a689d6d5ea22cef6e3b8dc681cd0b0121646e41b` — **SUCCESS**.
-- .NET 9 build: succeeded; 6 существующих nullable warnings в `src/Core/DungeonMonsterNetFieldsCodec.cs`; новые предупреждения от этапа 2 не добавлены.
-- Offline tests: `PASSED=141`, `FAILED=0`.
-- Game API probe, runtime assembly extractor self-test, JSON/package tooling, `git diff --check` и TEST_ONLY ZIP packaging прошли.
-- Linux runner явно пропустил Android-only private-storage probe, live Debris/Chunk NetFields graph и Chest NetFields restore callback. Это не Android runtime PASS.
-- TEST_ONLY artifact ID `17915261374`; uploaded artifact digest `sha256:9e0820e18094686dce41b84e3e418ff878e79e37c43dc8c205afb3db47fa4cf8`; внутренний install ZIP SHA-256 `1c483bb6cb5b841971d4ca8f9c23cc15772a86799c6e82af5e26b792d7624f70`. Не production release.
-- Этап 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher и operation/error contracts.
-- Этап 2 **IMPLEMENTED / CI PASS**: `ModEntry` создаёт QuickSaveCore после существующего SaveService; зарегистрирован один реальный `SaveServiceLifecycleModule` (ID `world-save`) как переходный узкий адаптер. Он маршрутизирует `GameLaunched`, `SaveLoaded` и `ReturnedToTitle` к прежним методам SaveService.
-- `UpdateTicked`, `LoadStageChanged`, `Saved` и `DayStarted` остаются на прежних прямых обработчиках. При недоступности/ошибке инициализации core применяется compatibility fallback к старым прямым lifecycle callbacks.
-- Этап 2 не переносил сериализацию, save/load pipeline, FTM API/event ordering, Android pause/emergency recovery или файловые транзакции в новые модули. `saveWholeBackup` и `emergencyBackup` не менялись.
-- Следующие специализированные модули не регистрируются заглушками; этапы 3–7 ещё не выполнены.
-- Android R1–R12 остаются **BLOCKED**; runtime validation и release-ready статус не заявляются.
-- `main`, защищённые baseline ветки, PR и releases не затрагивались.
+- Repository: `Vania202255/QuickSave-Android-1.1-DEV`; active branch: `feat/dungeon-entity-stable-identity`.
+- Verified implementation commit: `1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2`.
+- CI [run 51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) на точном implementation commit `1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2` — **SUCCESS**.
+- .NET 9 build succeeded; 6 existing nullable warnings in `src/Core/DungeonMonsterNetFieldsCodec.cs`; FTM engine introduced no new warnings.
+- Offline tests: `PASSED=144`, `FAILED=0`.
+- Game API probe, runtime assembly extractor self-test, JSON/package tooling, `git diff --check` и TEST_ONLY ZIP packaging/upload passed.
+- Linux runner skipped Android-only private-storage probe, live Debris/Chunk NetFields graph and Chest NetFields restore callback. Android runtime / R1–R12 remain **BLOCKED**; no Android E2E acceptance is claimed.
+- TEST_ONLY artifact ID `17915278591`; uploaded artifact digest `sha256:9f93a189ba182bbe6aaa8b5fcd54da7f26086c7914ebf3bff66ffa4f50c6a877`; internal install ZIP SHA-256 `b7555840d99afb585d1bba021d99a33b76a292023be84a683aa2eab854874926`. Not a production release.
+- Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
+- Stage 2 **World Save — NOT STARTED**: remains an independent engine task. No vanilla save/load path migration has been performed.
+- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: `src/Core/FtmIntegrationEngine.cs` orchestrates owner discovery, FarmDataList resolution, pre/post-SavingEvent fresh sidecar capture, exact active-owner coverage, manifest/hash persistence, restore preflight, path/reparse-point checks, quarantine, live read-back SHA-256 verification and rollback.
+- Five new FTM orchestration tests pass, including inactive installed owner exclusion, missing/unresolved fail-closed, FarmDataList re-resolution after SavingEvent, read-only restore preflight and exact restore rollback.
+- FTM engine is deliberately not connected to QuickSaveCore, ModEntry, SaveService or SMAPI/game lifecycle. Existing SaveService FTM pipeline is unchanged.
+- The experimental Lifecycle Bridge from commit `a689d6d` was removed from the current source tree; ModEntry direct SaveService callbacks are restored. Do not treat that bridge commit or its ZIP as current.
+- Vanilla save path, `saveWholeBackup`, `emergencyBackup`, FTM event order, main/protected branches and production releases were not changed.
+- TEST_ONLY artifact is for disposable Android validation only. No Android runtime validation is claimed.
 
 ## Исторические и технические сведения
 

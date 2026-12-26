@@ -1,6 +1,6 @@
 # Центральное ядро и общие контракты QuickSave Android 1.5.1
 
-Статус: этап 1 завершён; переходный lifecycle bridge этапа 2 реализован и прошёл Linux CI. Это не утверждение, что все семь специализированных ядер уже реализованы или что Android runtime принят.
+Статус: Foundation завершён; автономное FTM Integration (этап 3) реализовано и прошло Linux CI. World Save (этап 2) ещё не начат. Специализированные ядра не интегрируются друг с другом до заключительного этапа; Android runtime не принят.
 
 ## Цель
 
@@ -62,15 +62,19 @@
 - Неизвестные/неполные данные обрабатываются fail-closed.
 - Diagnostics остаётся пассивным наблюдателем.
 - Ни один модуль не должен напрямую вызывать внутренние классы другого модуля; обмен — через общие контракты и узкие адаптеры.
-- Этап 2 подключает QuickSaveCore в `ModEntry` через `SaveServiceLifecycleModule`: зарегистрирован только один существующий рабочий адаптер с ID `world-save`, а не шесть фиктивных модулей.
-- Адаптер направляет `GameLaunched`, `SaveLoaded` и `ReturnedToTitle` к уже существующим `SaveService.RecoverOnStartup`, `OnSaveLoaded` и `OnReturnedToTitle`. Он не переносит и не меняет реализацию сохранения/загрузки.
-- `UpdateTicked`, `LoadStageChanged`, `Saved` и `DayStarted` остаются на прежних прямых обработчиках, поскольку они не входят в текущий `QuickSaveLifecycleEvent` контракт. Это сохраняет существующий порядок FTM/SMAPI событий.
-- Если QuickSaveCore не удаётся инициализировать, `ModEntry` использует прежние прямые lifecycle callbacks как compatibility fallback; ошибка фиксируется в логе.
-- Bridge покрыт offline tests: точная маршрутизация трёх событий, отсутствие пропусков/дубликатов и запрет dispatch вне initialized lifetime. CI run 51956098379 на source commit a689d6d завершился SUCCESS (141 passed, 0 failed).
-- Дальнейшая миграция доменной логики остаётся отдельными этапами; пока не зарегистрированы placeholder modules и не изменены FTM, vanilla save, pause/emergency recovery или транзакции.
+- Stage 2 — World Save остаётся отдельной автономной задачей и ещё не реализован. Vanilla save/load path не переносился и не изменялся.
+- Stage 3 — FTM Integration реализован отдельно в `src/Core/FtmIntegrationEngine.cs`; ядро не зависит от QuickSaveCore, ModEntry, SaveService, SMAPI или Stardew runtime objects.
+- FTM engine выполняет discovery installed owner manifests, разрешает active owners через FarmDataList, снимает sidecar baseline до SavingEvent и повторно разрешает FarmDataList после SavingEvent.
+- Capture принимает только sidecar-файлы, переписанные в текущем событии; сравнивает точный набор active owners и отказывает при missing, stale/unchanged, duplicate, unexpected или unresolved owner coverage.
+- Restore проверяет manifest и saved owner summary, выполняет active-owner preflight до live mutations, проверяет reparse-point paths, восстанавливает sidecars, quarantine stale files, делает live read-back size/SHA-256 verification и rollback при post-validation failure.
+- FTM engine покрыт пятью новыми offline orchestration tests; CI run 51957857635 на source commit 1c6e38c — SUCCESS, 144 passed, 0 failed; 6 existing nullable warnings в DungeonMonsterNetFieldsCodec.cs, новых FTM warnings нет.
+- Экспериментальный Lifecycle Bridge из commit a689d6d удалён из текущего source tree; ModEntry direct SaveService lifecycle callbacks восстановлены. До финальной интеграции не регистрировать FTM module в QuickSaveCore и не подключать его к ModEntry/SaveService.
+- Existing SaveService FTM pipeline, vanilla save, `saveWholeBackup`, `emergencyBackup` и FTM/SMAPI event ordering не изменялись. Android runtime acceptance остаётся отдельным BLOCKED gate.
 
 ## Тестирование
 
 `tests/QuickSave.Tests/QuickSaveCoreContractTests.cs` проверяет уникальность IDs, версии контрактов, dependency order, missing dependencies, cycles, rollback при неудачной инициализации, lifecycle error isolation, reverse shutdown и инварианты operation result.
+
+`tests/QuickSave.Tests/FtmIntegrationEngineTests.cs` проверяет автономный FTM orchestration: свежие active sidecars и исключение inactive packs, fail-closed для missing/unresolved owners, повторное чтение FarmDataList после SavingEvent, read-only restore preflight при изменении owner set и точный rollback sidecar state.
 
 Команда основного проекта остаётся `bash tools/build_and_test.sh`. Android runtime acceptance не заменяется offline tests или Linux CI.
