@@ -77,6 +77,7 @@ internal static class Program
         // Every test run gets a private unique temp root. Never delete a fixed/shared directory.
         baseDir = Directory.CreateTempSubdirectory("quicksave-tests-").FullName;
         ModLog.Configure(null, (message, level) => { });
+        QuickSaveCoreContractTests.Register(Run);
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);

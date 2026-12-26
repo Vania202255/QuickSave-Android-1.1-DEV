@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="QuickSaveCoreContractTests.cs" />
+    <Compile Include="../../src/Core/QuickSaveCoreContracts.cs" Link="Core/QuickSaveCoreContracts.cs" />
     <Compile Include="../../src/Core/FtmRuntimeOwnerResolver.cs" Link="Core/FtmRuntimeOwnerResolver.cs" />
     <Compile Include="XTilePropertyValueStub.cs" />
     <Compile Include="NetcodeNetFieldStub.cs" />

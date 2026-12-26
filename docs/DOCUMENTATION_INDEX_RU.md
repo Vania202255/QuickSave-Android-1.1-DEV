@@ -14,6 +14,9 @@
 - ANDROID_RUNTIME_TEST_CHECKLIST.md - Android acceptance R1-R12.
 - BUILD_AND_TEST_RU.md - reference DLL, сборка и тестирование.
 
+## Архитектура центрального ядра
+- CORE_ARCHITECTURE_1.5.1_RU.md - центральное ядро, семь модулей, контракты, lifecycle, состояния операций и модель ошибок.
+
 ## Текущая техническая документация
 - DUNGEON_STATE_DTO_DESIGN_1.5.1.md - формат и архитектура DTO текущего этажа.
 - DUNGEON_RUNTIME_FIELD_MATRIX_1.5.1.md - инвентаризация полей generated floors.
