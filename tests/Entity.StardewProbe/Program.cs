@@ -5,10 +5,6 @@ using StardewValley;
 using StardewValley.Monsters;
 using System.Text;
 
-Console.WriteLine("CLR_LAYOUT object=" + StardewClrFields.Layout(typeof(StardewValley.Object)));
-Console.WriteLine("CLR_LAYOUT npc=" + StardewClrFields.Layout(typeof(NPC)));
-Console.WriteLine("CLR_LAYOUT monster=" + StardewClrFields.Layout(typeof(Monster)));
-
 int passed = 0;
 int failed = 0;
 void Test(string name, Action run)
@@ -69,12 +65,11 @@ Test("monster fields", () =>
     StardewRawFields.SetHealth(entity, 17);
     RoundTrip(entity, "monster:2");
 });
-Test("unmapped state rejected", () =>
+Test("additional CLR scalar", () =>
 {
     var entity = new StardewValley.Object();
     typeof(StardewValley.Object).GetField("health", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!.SetValue(entity, 123456);
-    keys.Add(entity, "object:unmapped");
-    Reject(() => engine.Capture(scope, new[] { entity }));
+    RoundTrip(entity, "object:clr");
 });
 Test("unknown exact type rejected", () =>
 {
@@ -97,6 +92,15 @@ Test("duplicate stable keys rejected", () =>
     var a = new NPC(); var b = new NPC();
     keys.Add(a, "npc:duplicate"); keys.Add(b, "npc:duplicate");
     Reject(() => engine.Capture(scope, new object[] { a, b }));
+});
+Test("missing CLR field rejected", () =>
+{
+    var entity = new NPC(); keys.Add(entity, "npc:missing");
+    EntitySnapshot snapshot = engine.Capture(scope, new[] { entity });
+    var node = System.Text.Json.Nodes.JsonNode.Parse(snapshot.Entities[0].Payload.GetRawText())!;
+    node["ClrScalars"]!.AsArray().RemoveAt(0);
+    snapshot.Entities[0] = snapshot.Entities[0] with { Payload = System.Text.Json.JsonSerializer.SerializeToElement(node) };
+    Reject(() => engine.Restore(snapshot, scope));
 });
 Test("additional network scalar", () =>
 {

@@ -72,9 +72,9 @@ internal static class StardewClrFields
 
     private static void CheckLayout(Type type)
     {
-        string expected = type == typeof(StardewValley.Object) ? "OBJECT_LAYOUT"
-            : type == typeof(NPC) ? "NPC_LAYOUT"
-            : type == typeof(Monster) ? "MONSTER_LAYOUT"
+        string expected = type == typeof(StardewValley.Object) ? "f487208d9fce3b86e2cc7bac506372e1573047b5315045a3b9c5bf20df7b0c39"
+            : type == typeof(NPC) ? "46750cfd1d3c390b95002c44fc9e97ce2cdb315b4f4425a5ea80d5afce522db3"
+            : type == typeof(Monster) ? "4dda108e673d08df5cf6c08282aa025151cca8fe1f0c17e18ca3bd945576c071"
             : throw new InvalidDataException("Unregistered CLR layout.");
         if (Layout(type) != expected) throw new InvalidDataException("Unreviewed CLR layout.");
     }
