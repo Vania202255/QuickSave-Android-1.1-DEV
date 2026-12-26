@@ -385,6 +385,25 @@ static void ProbeNetPositionCallbacks(Assembly quickSave)
             "NetPosition callback metadata changed: " + item.MethodName);
         bool allowed = (bool)verifier.Invoke(null,
             new object[] { (Netcode.INetSerializable)item.Node, callback, monster, item.FieldName })!;
+        if (!allowed)
+        {
+            byte[] il = callback.Method.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>();
+            Console.WriteLine("NETPOSITION_DIAGNOSTIC method=" + callback.Method.Name
+                + " IL=" + Convert.ToHexString(il)
+                + " declaring=" + callback.Method.DeclaringType?.FullName
+                + " target=" + callback.Target?.GetType().FullName
+                + " samePosition=" + ReferenceEquals(position, callback.Target)
+                + " vectorField=" + ReferenceEquals(netVector, item.Node)
+                + " movingField=" + ReferenceEquals(moving, item.Node)
+                + " positionEventsNull=" + (changedEvent.GetValue(position) == null && visibleEvent.GetValue(position) == null));
+            string verifierName = item.MethodName.EndsWith("_0", StringComparison.Ordinal)
+                ? "HasReviewedNetPositionChangedIl"
+                : item.MethodName.EndsWith("_1", StringComparison.Ordinal)
+                    ? "HasReviewedNetPositionVisibleIl" : "HasReviewedNetPositionMovingIl";
+            MethodInfo? ilVerifier = codec.GetMethod(verifierName, BindingFlags.Static | BindingFlags.NonPublic);
+            Console.WriteLine("NETPOSITION_DIAGNOSTIC ilVerifier=" + (ilVerifier == null ? "missing" :
+                ilVerifier.Invoke(null, new object[] { callback.Method })?.ToString()));
+        }
         Require(allowed, "QuickSave rejected the exact reviewed NetPosition callback: " + item.MethodName);
         bool wrongOwnerAllowed = (bool)verifier.Invoke(null,
             new object[] { (Netcode.INetSerializable)item.Node, callback, otherMonster, item.FieldName })!;
