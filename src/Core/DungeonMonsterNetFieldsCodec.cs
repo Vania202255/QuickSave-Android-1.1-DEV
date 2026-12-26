@@ -469,7 +469,7 @@ internal static class DungeonMonsterNetFieldsCodec
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
                 && moving?.DeclaringType == typeof(StardewValley.Network.NetPosition)
                 && moving.Name == "moving" && moving.FieldType == typeof(NetBool)
-                && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool))
+                && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool), typeof(bool))
                 && forwardingEvent?.DeclaringType == typeof(StardewValley.Network.NetPosition)
                 && forwardingEvent.Name == "fieldChangeEvent"
                 && IsNetPositionVectorInvoke(invoke);
@@ -516,7 +516,7 @@ internal static class DungeonMonsterNetFieldsCodec
             || il == null || il.Length != 32
             || il[0] != 0x02 || il[1] != 0x28 || il[6] != 0x2d || il[8] != 0x02
             || il[9] != 0x7b || il[14] != 0x04 || il[15] != 0x2c
-            || il[17] != 0x02 || il[18] != 0x7b || il[23] != 0x38
+            || il[17] != 0x02 || il[18] != 0x7b || il[23] != 0x2b
             || il[25] != 0x16 || il[26] != 0x6f || il[31] != 0x2a)
             return false;
 
@@ -532,7 +532,7 @@ internal static class DungeonMonsterNetFieldsCodec
                 && extrapolation?.DeclaringType == typeof(StardewValley.Network.NetPosition)
                 && extrapolation.Name == "ExtrapolationEnabled" && extrapolation.FieldType == typeof(bool)
                 && IsNetFieldSetter(setter, "set_ExtrapolationEnabled",
-                    typeof(Microsoft.Xna.Framework.Vector2), typeof(NetVector2));
+                    typeof(Microsoft.Xna.Framework.Vector2), typeof(NetVector2), typeof(bool));
         }
         catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
             || ex is BadImageFormatException || ex is NotSupportedException)
@@ -541,7 +541,7 @@ internal static class DungeonMonsterNetFieldsCodec
         }
     }
 
-    private static bool IsNetFieldSetter(MethodBase? method, string name, Type valueType, Type fieldType)
+    private static bool IsNetFieldSetter(MethodBase? method, string name, Type valueType, Type fieldType, Type parameterType)
     {
         if (method is not MethodInfo info || info.Name != name || info.ReturnType != typeof(void)
             || info.DeclaringType == null || !info.DeclaringType.IsGenericType
@@ -550,7 +550,7 @@ internal static class DungeonMonsterNetFieldsCodec
         Type[] generic = info.DeclaringType.GetGenericArguments();
         ParameterInfo[] parameters = info.GetParameters();
         return generic.Length == 2 && generic[0] == valueType && generic[1] == fieldType
-            && parameters.Length == 1 && parameters[0].ParameterType == valueType;
+            && parameters.Length == 1 && parameters[0].ParameterType == parameterType;
     }
 
     private static bool IsNetPositionVectorInvoke(MethodBase? method)
