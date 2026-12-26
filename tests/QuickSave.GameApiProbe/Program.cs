@@ -319,6 +319,30 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
     Console.WriteLine("PASS: World Save adapter covers every SaveGame field assigned by the exact checked-in vanilla getSaveEnumerator IL");
 }
 
+
+static void ProbeWorldSaveLocationIdentityMembers()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type locationType = typeof(GameLocation);
+    Console.WriteLine("WORLD_SAVE_LOCATION_TYPE " + locationType.FullName);
+    foreach (MemberInfo member in locationType.GetMembers(flags)
+        .Where(member => member.Name.Contains("map", StringComparison.OrdinalIgnoreCase)
+            || member.Name.Contains("NameOrUniqueName", StringComparison.Ordinal)
+            || member.Name == "Name")
+        .OrderBy(member => member.Name, StringComparer.Ordinal))
+    {
+        Type? memberType = member switch
+        {
+            FieldInfo field => field.FieldType,
+            PropertyInfo property => property.PropertyType,
+            _ => null
+        };
+        Console.WriteLine("WORLD_SAVE_LOCATION_MEMBER " + member.MemberType + " " + member.Name + " " + (memberType?.FullName ?? "<method>"));
+    }
+    Require(locationType.GetProperty("NameOrUniqueName", flags) != null,
+        "GameLocation.NameOrUniqueName is missing in the checked-in Stardew API");
+}
+
 static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -776,6 +800,7 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
+ProbeWorldSaveLocationIdentityMembers();
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
     ProbeNetPositionCallbacks(quickSave);
