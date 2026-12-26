@@ -27,8 +27,9 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Evidence
 
-- CI [52003748083](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52003748083): success; offline suite 169 passed, 0 failed; Dungeon Engine tests 10 passed, 0 failed; adapter and main project builds succeeded; Game API probe passed.
+- CI [52004654807](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52004654807): success; offline suite 169 passed, 0 failed; Dungeon Engine tests 10 passed, 0 failed; adapter and main project builds succeeded; Game API probe passed.
 - Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
+- Additional exact-runtime IL coverage probe asserts the active audit method still visits Farmer.stats, FarmerTeam leaderboard/status/shop-stock members, GameLocation.objects, FarmHouse decoration/cellar warps, HoeDirt.crop, NPC.DirectionsToNewLocation, chest/storage inventories, MovieInvitation references and SpecialOrder objectives/rewards.
 - Probe confirms Game1.locations source, Building.indoors NetRef<GameLocation> (not XmlIgnore), vanilla global inventory HasAny predicate, and snapshot-only filtering.
 - Map fingerprint regression probe detects static tile index and animated frame interval changes.
 
