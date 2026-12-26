@@ -90,8 +90,8 @@ public static class StardewEntityCodecs
         public override string Kind => "stardew-object";
         protected override ObjectState ReadPayload(StardewValley.Object entity)
         {
-            Vector2 pos = entity.TileLocation;
-            var state = new ObjectState { ItemId = entity.ItemId, Stack = entity.Stack, Quality = entity.Quality,
+            Vector2 pos = StardewRawFields.ObjectPosition(entity);
+            var state = new ObjectState { ItemId = StardewRawFields.ItemId(entity), Stack = StardewRawFields.Stack(entity), Quality = StardewRawFields.Quality(entity),
                 X = pos.X, Y = pos.Y, Fingerprint = StardewEntityStateAudit.Inspect(entity) };
             CheckPayload(state);
             _ = Build(state); // Prove the projection is complete before accepting a capture.
@@ -107,11 +107,7 @@ public static class StardewEntityCodecs
         private static StardewValley.Object Build(ObjectState p)
         {
             var entity = new StardewValley.Object();
-            if (entity.ItemId != p.ItemId) entity.ItemId = p.ItemId!;
-            if (entity.Stack != p.Stack) entity.Stack = p.Stack;
-            if (entity.Quality != p.Quality) entity.Quality = p.Quality;
-            var pos = new Vector2(p.X, p.Y);
-            if (entity.TileLocation != pos) entity.TileLocation = pos;
+            StardewRawFields.SetObject(entity, p.ItemId, p.Stack, p.Quality, new Vector2(p.X, p.Y));
             Verify(entity, p.Fingerprint);
             return entity;
         }
@@ -125,16 +121,14 @@ public static class StardewEntityCodecs
 
     private static ActorState ReadActor(NPC entity, int? health)
     {
-        Vector2 pos = entity.Position;
-        return new ActorState { Name = entity.Name, X = pos.X, Y = pos.Y, Health = health,
+        Vector2 pos = StardewRawFields.ActorPosition(entity);
+        return new ActorState { Name = StardewRawFields.ActorName(entity), X = pos.X, Y = pos.Y, Health = health,
             Fingerprint = StardewEntityStateAudit.Inspect(entity) };
     }
 
     private static void SetActor(NPC entity, ActorState p)
     {
-        if (entity.Name != p.Name) entity.Name = p.Name!;
-        var pos = new Vector2(p.X, p.Y);
-        if (entity.Position != pos) entity.Position = pos;
+        StardewRawFields.SetActor(entity, p.Name, new Vector2(p.X, p.Y));
     }
 
     private static void CheckActor(ActorState p, string schema, bool monster)
@@ -173,11 +167,11 @@ public static class StardewEntityCodecs
         public override string Kind => "stardew-monster";
         protected override ActorState ReadPayload(Monster entity)
         {
-            ActorState state = ReadActor(entity, entity.Health);
+            ActorState state = ReadActor(entity, StardewRawFields.Health(entity));
             CheckPayload(state);
             var probe = new Monster();
             SetActor(probe, state);
-            if (probe.Health != state.Health!.Value) probe.Health = state.Health.Value;
+            StardewRawFields.SetHealth(probe, state.Health!.Value);
             Verify(probe, state.Fingerprint);
             return state;
         }
@@ -186,7 +180,7 @@ public static class StardewEntityCodecs
         {
             var entity = new Monster();
             SetActor(entity, p);
-            if (entity.Health != p.Health!.Value) entity.Health = p.Health.Value;
+            StardewRawFields.SetHealth(entity, p.Health!.Value);
             Verify(entity, p.Fingerprint);
             Assign(entity, id);
             return entity;
