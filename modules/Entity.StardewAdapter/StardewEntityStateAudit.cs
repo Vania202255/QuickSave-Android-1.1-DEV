@@ -87,7 +87,7 @@ public static class StardewEntityStateAudit
                 if (value is not null && paths.TryGetValue(value, out int index))
                     writer.Write("net:" + index.ToString(CultureInfo.InvariantCulture));
                 else if (ReferenceEquals(value, owner)) writer.Write("owner");
-                else writer.Write(Scalar(value));
+                else writer.Write(Describe(value));
             }
         });
         return new StardewStateFingerprint(schema, network, clr);
@@ -115,6 +115,30 @@ public static class StardewEntityStateAudit
             foreach (object child in children) Visit(child, depth + 1);
         }
 
+        string Describe(object? value, int depth = 0)
+        {
+            if (value is null) return "null";
+            if (ReferenceEquals(value, owner)) return "owner";
+            if (paths.TryGetValue(value, out int n)) return "net:" + n.ToString(CultureInfo.InvariantCulture);
+            Type t = value.GetType();
+            if (t.Assembly == Game && (t.FullName is "StardewValley.Network.NetPosition"
+                    or "StardewValley.Network.NetLocationRef" or "StardewValley.Network.NetFarmerRef"))
+            {
+                if (depth >= 4) throw new InvalidDataException("Nested network wrapper is too deep.");
+                var parts = new List<string> { TypeName(t) };
+                foreach (FieldInfo field in InstanceFields(t))
+                {
+                    object? child = field.GetValue(value);
+                    if (ReferenceEquals(child, value)) throw new InvalidDataException("Cyclic network wrapper.");
+                    if (child is Delegate) throw new InvalidDataException("Unaudited wrapper callback: " + field.Name);
+                    parts.Add(field.Name + "=" + Describe(child, depth + 1));
+                }
+                return string.Join("|", parts);
+            }
+            try { return Scalar(value); }
+            catch (InvalidDataException error) { throw new InvalidDataException("Unmapped state: " + TypeName(t), error); }
+        }
+
         string TargetDescription(object? target)
         {
             if (target is null) return "static";
@@ -130,7 +154,7 @@ public static class StardewEntityStateAudit
                 object? value = field.GetValue(target);
                 string binding = value is not null && paths.TryGetValue(value, out int n)
                     ? "net:" + n.ToString(CultureInfo.InvariantCulture)
-                    : ReferenceEquals(value, owner) ? "owner" : Scalar(value);
+                    : ReferenceEquals(value, owner) ? "owner" : Describe(value);
                 parts.Add(field.Name + "=" + binding);
             }
             return string.Join("|", parts);

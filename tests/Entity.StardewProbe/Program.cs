@@ -164,3 +164,12 @@ foreach (var entry in new (string Name, Func<object> Create)[]
         Console.WriteLine($"FINGERPRINT {entry.Name} rejected {cause.GetType().FullName}: {cause.Message}");
     }
 }
+
+Console.WriteLine("BEGIN property metadata");
+foreach (Type t in new[] { typeof(StardewValley.Object), typeof(NPC), typeof(Monster) })
+    foreach (string name in new[] { "ItemId", "Stack", "Quality", "TileLocation", "Name", "Position", "Health" })
+    {
+        var prop = t.GetProperty(name);
+        var field = t.GetField(name);
+        Console.WriteLine($"PROPERTY {t.Name} {name} {prop?.PropertyType.FullName ?? field?.FieldType.FullName ?? "missing"} setter={prop?.SetMethod?.IsPublic} declaring={prop?.DeclaringType?.FullName ?? field?.DeclaringType?.FullName}");
+    }
