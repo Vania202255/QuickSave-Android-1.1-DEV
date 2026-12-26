@@ -18,6 +18,5 @@
     <Compile Include="../../src/Core/FileOps.cs" Link="Support/FileOps.cs" />
     <Compile Include="../../src/Core/Hashing.cs" Link="Support/Hashing.cs" />
     <Compile Include="../../src/Core/ModLog.cs" Link="Support/ModLog.cs" />
-    <Compile Include="Properties/AssemblyInfo.cs" />
   </ItemGroup>
 </Project>
