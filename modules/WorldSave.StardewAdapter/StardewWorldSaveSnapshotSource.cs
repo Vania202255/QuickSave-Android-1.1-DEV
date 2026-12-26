@@ -105,7 +105,8 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
             acceptedSpecialOrderTypes = team.acceptedSpecialOrderTypes.ToList(),
             returnedDonations = team.returnedDonations.ToList(),
             weddingToday = Game1.weddingToday,
-            weddingsToday = Game1.weddingsToday?.ToList() ?? new List<long>(),
+            weddingsToday = Game1.weddingsToday?.ToList()
+                ?? throw new InvalidOperationException("Game1.weddingsToday is null; refusing to omit vanilla wedding state"),
             shippingBin = ((IEnumerable<Item>)farm.getShippingBin(Game1.player)).ToArray(),
             globalInventories = BuildGlobalInventories(team),
             whichFarm = Game1.GetFarmTypeID(),
@@ -335,7 +336,9 @@ internal static class StardewWorldSaveMapFingerprint
             throw new ArgumentNullException(nameof(map));
         var text = new StringBuilder(4096);
         text.Append("xTileMap|").Append(map.GetType().FullName).Append('\n');
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         AppendProperties(text, "map", ReadRequired(map, "Properties"));
+        Flush(hash, text);
 
         var tileSheets = Enumerate(ReadRequired(map, "TileSheets"))
             .Where(value => value != null).Cast<object>()
@@ -361,6 +364,7 @@ internal static class StardewWorldSaveMapFingerprint
             object? properties = ReadOptional(sheet.Value, "Properties");
             if (properties != null)
                 AppendProperties(text, "sheet:" + sheet.Id, properties);
+            Flush(hash, text);
         }
 
         var layers = Enumerate(ReadRequired(map, "Layers")).Where(value => value != null).Cast<object>().ToArray();
@@ -378,6 +382,10 @@ internal static class StardewWorldSaveMapFingerprint
                 .Append('|').Append(ReadInt(layer, "TileHeight"))
                 .Append('|').Append(ReadInt(layer, "DisplayWidth"))
                 .Append('|').Append(ReadInt(layer, "DisplayHeight")).Append('\n');
+            object? layerProperties = ReadOptional(layer, "Properties");
+            if (layerProperties != null)
+                AppendProperties(text, "layer:" + id, layerProperties);
+            Flush(hash, text);
             object tiles = ReadRequired(layer, "Tiles");
             PropertyInfo indexer = tiles.GetType().GetProperty("Item", Flags, null, null,
                 new[] { typeof(int), typeof(int) }, null)
@@ -393,10 +401,18 @@ internal static class StardewWorldSaveMapFingerprint
                 }
                 AppendTile(text, tile, knownSheets, id, x, y);
             }
+            Flush(hash, text);
         }
 
-        using SHA256 sha = SHA256.Create();
-        return Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).ToLowerInvariant();
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private static void Flush(IncrementalHash hash, StringBuilder text)
+    {
+        if (text.Length == 0)
+            return;
+        hash.AppendData(Encoding.UTF8.GetBytes(text.ToString()));
+        text.Clear();
     }
 
     private static void AppendTile(StringBuilder text, object tile, HashSet<string> knownSheets,
@@ -601,31 +617,18 @@ internal static class WorldSaveRuntimeCoverageAudit
 
     public static List<GameLocation> EnumerateVanillaLocations()
     {
+        // Vanilla SaveGame.getSaveEnumerator constructs SaveGame.locations from Game1.locations
+        // directly. Do not append currentLocation, farm, or recursively discovered interiors:
+        // that would change the serialized world graph compared with the game's own save path.
         var result = new List<GameLocation>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
         foreach (GameLocation location in Game1.locations)
-            AddLocation(location, result, visited);
-        if (Game1.currentLocation != null)
-            AddLocation(Game1.currentLocation, result, visited);
-        Farm? farm = Game1.getFarm();
-        if (farm != null)
-            AddLocation(farm, result, visited);
-        return result;
-    }
-
-    private static void AddLocation(GameLocation location, List<GameLocation> result, HashSet<GameLocation> visited)
-    {
-        if (location == null || IsGeneratedFloor(location) || !visited.Add(location))
-            return;
-        result.Add(location);
-        if (location.buildings == null)
-            return;
-        foreach (Building building in location.buildings)
         {
-            GameLocation? indoors = building.indoors?.Value;
-            if (indoors != null)
-                AddLocation(indoors, result, visited);
+            if (location == null || IsGeneratedFloor(location) || !visited.Add(location))
+                continue;
+            result.Add(location);
         }
+        return result;
     }
 
     private static bool IsGeneratedFloor(GameLocation location)

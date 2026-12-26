@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Collections;
+using System.Xml.Serialization;
 using xTile.Dimensions;
 using xTile.Layers;
 using xTile.Tiles;
