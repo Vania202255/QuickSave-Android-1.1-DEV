@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
+using System.Xml.Serialization;
 using Netcode;
 using Microsoft.Xna.Framework;
 using StardewValley;
@@ -576,35 +577,36 @@ internal static class WorldSaveRuntimeCoverageAudit
     {
         var findings = new List<string>();
         var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        var netFieldsContext = new NetFieldsAuditContext();
         foreach (GameLocation location in locations)
-            AuditLocation(location, findings, visited);
+            AuditLocation(location, findings, visited, netFieldsContext);
 
         Farm? farm = Game1.getFarm();
         if (farm != null)
         {
             string farmName = SafeLocationName(farm);
             foreach (FarmAnimal animal in farm.getAllFarmAnimals())
-                Check(findings, farmName + ".farmAnimals", animal);
+                Check(findings, farmName + ".farmAnimals", animal, netFieldsContext);
         }
 
         foreach (Farmer farmer in Game1.getAllFarmers())
         {
             string prefix = "farmer[" + SafeFarmerName(farmer) + "]";
-            Check(findings, prefix, farmer);
-            CheckItems(findings, prefix + ".Items", farmer.Items);
-            CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems);
-            CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath);
+            Check(findings, prefix, farmer, netFieldsContext);
+            CheckItems(findings, prefix + ".Items", farmer.Items, context: netFieldsContext);
+            CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems, context: netFieldsContext);
+            CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath, context: netFieldsContext);
             foreach (StardewValley.Quests.Quest quest in farmer.questLog)
-                Check(findings, prefix + ".questLog", quest);
-            Check(findings, prefix + ".hat", farmer.hat?.Value);
-            Check(findings, prefix + ".boots", farmer.boots?.Value);
-            Check(findings, prefix + ".leftRing", farmer.leftRing?.Value);
-            Check(findings, prefix + ".rightRing", farmer.rightRing?.Value);
-            Check(findings, prefix + ".shirtItem", farmer.shirtItem?.Value);
-            Check(findings, prefix + ".pantsItem", farmer.pantsItem?.Value);
-            Check(findings, prefix + ".toolBeingUpgraded", farmer.toolBeingUpgraded?.Value);
-            Check(findings, prefix + ".recoveredItem", farmer.recoveredItem);
-            Check(findings, prefix + ".cursorSlotItem", farmer.CursorSlotItem);
+                Check(findings, prefix + ".questLog", quest, netFieldsContext);
+            Check(findings, prefix + ".hat", farmer.hat?.Value, netFieldsContext);
+            Check(findings, prefix + ".boots", farmer.boots?.Value, netFieldsContext);
+            Check(findings, prefix + ".leftRing", farmer.leftRing?.Value, netFieldsContext);
+            Check(findings, prefix + ".rightRing", farmer.rightRing?.Value, netFieldsContext);
+            Check(findings, prefix + ".shirtItem", farmer.shirtItem?.Value, netFieldsContext);
+            Check(findings, prefix + ".pantsItem", farmer.pantsItem?.Value, netFieldsContext);
+            Check(findings, prefix + ".toolBeingUpgraded", farmer.toolBeingUpgraded?.Value, netFieldsContext);
+            Check(findings, prefix + ".recoveredItem", farmer.recoveredItem, netFieldsContext);
+            Check(findings, prefix + ".cursorSlotItem", farmer.CursorSlotItem, netFieldsContext);
         }
 
         FarmerTeam? team = Game1.player?.team;
@@ -614,34 +616,34 @@ internal static class WorldSaveRuntimeCoverageAudit
             {
                 Inventory inventory = pair.Value?.Value
                     ?? throw new InvalidOperationException("team.globalInventories contains a null Inventory reference");
-                CheckItems(findings, "team.globalInventories[" + pair.Key + "]", inventory);
+                CheckItems(findings, "team.globalInventories[" + pair.Key + "]", inventory, context: netFieldsContext);
             }
-            CheckItems(findings, "team.returnedDonations", team.returnedDonations);
-            CheckItems(findings, "team.grangeDisplay", team.grangeDisplay);
-            CheckItems(findings, "team.luauIngredients", team.luauIngredients);
+            CheckItems(findings, "team.returnedDonations", team.returnedDonations, context: netFieldsContext);
+            CheckItems(findings, "team.grangeDisplay", team.grangeDisplay, context: netFieldsContext);
+            CheckItems(findings, "team.luauIngredients", team.luauIngredients, context: netFieldsContext);
             foreach (StardewValley.MovieInvitation invitation in team.movieInvitations)
             {
-                Check(findings, "team.movieInvitations", invitation);
-                Check(findings, "team.movieInvitations.farmer", invitation.farmer);
-                Check(findings, "team.movieInvitations.invitedNPC", invitation.invitedNPC);
+                Check(findings, "team.movieInvitations", invitation, netFieldsContext);
+                Check(findings, "team.movieInvitations.farmer", invitation.farmer, netFieldsContext);
+                Check(findings, "team.movieInvitations.invitedNPC", invitation.invitedNPC, netFieldsContext);
             }
             foreach (Farmer sleepingFarmer in team.announcedSleepingFarmers)
-                Check(findings, "team.announcedSleepingFarmers", sleepingFarmer);
-            Check(findings, "team.synchronizedShopStock", team.synchronizedShopStock);
+                Check(findings, "team.announcedSleepingFarmers", sleepingFarmer, netFieldsContext);
+            Check(findings, "team.synchronizedShopStock", team.synchronizedShopStock, netFieldsContext);
             foreach (SpecialOrder order in team.specialOrders)
             {
-                Check(findings, "team.specialOrders", order);
-                CheckOrderContents(findings, order, "team.specialOrders");
+                Check(findings, "team.specialOrders", order, netFieldsContext);
+                CheckOrderContents(findings, order, "team.specialOrders", netFieldsContext);
             }
             foreach (SpecialOrder order in team.availableSpecialOrders)
             {
-                Check(findings, "team.availableSpecialOrders", order);
-                CheckOrderContents(findings, order, "team.availableSpecialOrders");
+                Check(findings, "team.availableSpecialOrders", order, netFieldsContext);
+                CheckOrderContents(findings, order, "team.availableSpecialOrders", netFieldsContext);
             }
         }
 
         if (farm != null && Game1.player != null)
-            CheckItems(findings, "farm.shippingBin", farm.getShippingBin(Game1.player));
+            CheckItems(findings, "farm.shippingBin", farm.getShippingBin(Game1.player), context: netFieldsContext);
 
         return findings;
     }
@@ -698,24 +700,24 @@ internal static class WorldSaveRuntimeCoverageAudit
         return false;
     }
 
-    private static void AuditLocation(GameLocation location, List<string> findings, HashSet<GameLocation> visited)
+    private static void AuditLocation(GameLocation location, List<string> findings, HashSet<GameLocation> visited, NetFieldsAuditContext netFieldsContext)
     {
         if (location == null || !visited.Add(location))
             return;
         string name = SafeLocationName(location);
-        Check(findings, "locations", location);
+        Check(findings, "locations", location, netFieldsContext);
 
         if (location.characters != null)
             foreach (NPC npc in location.characters)
-                Check(findings, name + ".characters", npc);
+                Check(findings, name + ".characters", npc, netFieldsContext);
 
         if (location.objects != null)
         {
             foreach (var pair in location.objects.Pairs)
             {
                 string slot = name + ".objects[" + pair.Key.X + "," + pair.Key.Y + "]";
-                Check(findings, slot, pair.Value);
-                CheckPlacedObjectContents(findings, slot, pair.Value);
+                Check(findings, slot, pair.Value, netFieldsContext);
+                CheckPlacedObjectContents(findings, slot, pair.Value, context: netFieldsContext);
             }
         }
 
@@ -724,9 +726,9 @@ internal static class WorldSaveRuntimeCoverageAudit
             foreach (var pair in location.terrainFeatures.Pairs)
             {
                 string slot = name + ".terrainFeatures[" + pair.Key.X + "," + pair.Key.Y + "]";
-                Check(findings, slot, pair.Value);
+                Check(findings, slot, pair.Value, netFieldsContext);
                 if (pair.Value is StardewValley.TerrainFeatures.HoeDirt dirt)
-                    Check(findings, slot + ".crop", dirt.crop);
+                    Check(findings, slot + ".crop", dirt.crop, netFieldsContext);
             }
         }
 
@@ -736,112 +738,272 @@ internal static class WorldSaveRuntimeCoverageAudit
             {
                 FarmAnimal animal = pair.Value
                     ?? throw new InvalidOperationException(name + ".animals contains a null FarmAnimal");
-                Check(findings, name + ".animals", animal);
+                Check(findings, name + ".animals", animal, netFieldsContext);
             }
         }
 
         if (location.largeTerrainFeatures != null)
             foreach (LargeTerrainFeature feature in location.largeTerrainFeatures)
-                Check(findings, name + ".largeTerrainFeatures", feature);
+                Check(findings, name + ".largeTerrainFeatures", feature, netFieldsContext);
 
         if (location.resourceClumps != null)
             foreach (ResourceClump clump in location.resourceClumps)
-                Check(findings, name + ".resourceClumps", clump);
+                Check(findings, name + ".resourceClumps", clump, netFieldsContext);
 
         if (location.furniture != null)
         {
             foreach (Furniture furniture in location.furniture)
             {
-                Check(findings, name + ".furniture", furniture);
+                Check(findings, name + ".furniture", furniture, netFieldsContext);
                 if (furniture is StorageFurniture storage)
-                    CheckItems(findings, name + ".furniture.storage", storage.heldItems);
+                    CheckItems(findings, name + ".furniture.storage", storage.heldItems, context: netFieldsContext);
             }
         }
 
         if (location is StardewValley.Locations.FarmHouse farmhouse)
-            CheckPlacedObjectContents(findings, name + ".fridge", farmhouse.fridge?.Value);
+            CheckPlacedObjectContents(findings, name + ".fridge", farmhouse.fridge?.Value, context: netFieldsContext);
 
         if (location.buildings != null)
         {
             foreach (Building building in location.buildings)
             {
-                Check(findings, name + ".buildings", building);
+                Check(findings, name + ".buildings", building, netFieldsContext);
                 if (building.buildingChests != null)
                 {
                     foreach (Chest chest in building.buildingChests)
-                        CheckPlacedObjectContents(findings, name + ".buildingChests", chest);
+                        CheckPlacedObjectContents(findings, name + ".buildingChests", chest, context: netFieldsContext);
                 }
             }
         }
     }
 
-    private static void CheckPlacedObjectContents(List<string> findings, string slot, StardewValley.Object? obj, HashSet<StardewValley.Object>? visited = null)
+    private static void CheckPlacedObjectContents(List<string> findings, string slot, StardewValley.Object? obj, HashSet<StardewValley.Object>? visited = null, NetFieldsAuditContext? context = null)
     {
         if (obj == null)
             return;
         visited ??= new HashSet<StardewValley.Object>(ReferenceEqualityComparer.Instance);
         if (!visited.Add(obj))
             return;
-        Check(findings, slot, obj);
+        Check(findings, slot, obj, context);
 
         if (obj is Chest chest)
         {
-            CheckItems(findings, slot + ".chest.Items", chest.Items, visited);
-            Check(findings, slot + ".chest.lastInputItem", chest.lastInputItem?.Value);
+            CheckItems(findings, slot + ".chest.Items", chest.Items, visited, context);
+            Check(findings, slot + ".chest.lastInputItem", chest.lastInputItem?.Value, context);
             if (chest.separateWalletItems != null)
             {
                 foreach (var pair in chest.separateWalletItems.Pairs)
                 {
                     Inventory inventory = pair.Value
                         ?? throw new InvalidOperationException(slot + ".separateWalletItems contains a null Inventory");
-                    CheckItems(findings, slot + ".separateWalletItems[" + pair.Key + "]", inventory, visited);
+                    CheckItems(findings, slot + ".separateWalletItems[" + pair.Key + "]", inventory, visited, context);
                 }
             }
         }
         if (obj is StorageFurniture storage)
         {
-            CheckItems(findings, slot + ".storageFurniture.heldItems", storage.heldItems, visited);
-            Check(findings, slot + ".storageFurniture.lastInputItem", storage.lastInputItem?.Value);
+            CheckItems(findings, slot + ".storageFurniture.heldItems", storage.heldItems, visited, context);
+            Check(findings, slot + ".storageFurniture.lastInputItem", storage.lastInputItem?.Value, context);
         }
 
         StardewValley.Object? held = obj.heldObject?.Value;
         if (held != null)
-            CheckPlacedObjectContents(findings, slot + ".heldObject", held, visited);
+            CheckPlacedObjectContents(findings, slot + ".heldObject", held, visited, context);
     }
 
-    private static void CheckOrderContents(List<string> findings, SpecialOrder order, string prefix)
+    private static void CheckOrderContents(List<string> findings, SpecialOrder order, string prefix, NetFieldsAuditContext? context = null)
     {
         if (order == null)
             return;
-        CheckItems(findings, prefix + ".donatedItems", order.donatedItems);
+        CheckItems(findings, prefix + ".donatedItems", order.donatedItems, context: context);
         if (order.objectives != null)
             foreach (var objective in order.objectives)
-                Check(findings, prefix + ".objectives", objective);
+                Check(findings, prefix + ".objectives", objective, context);
         if (order.rewards != null)
             foreach (var reward in order.rewards)
-                Check(findings, prefix + ".rewards", reward);
+                Check(findings, prefix + ".rewards", reward, context);
     }
 
-    private static void CheckItems(List<string> findings, string slot, IEnumerable? items, HashSet<StardewValley.Object>? visited = null)
+    private static void CheckItems(List<string> findings, string slot, IEnumerable? items, HashSet<StardewValley.Object>? visited = null, NetFieldsAuditContext? context = null)
     {
         if (items == null)
             return;
         visited ??= new HashSet<StardewValley.Object>(ReferenceEqualityComparer.Instance);
         foreach (object? item in items)
         {
-            Check(findings, slot, item);
+            Check(findings, slot, item, context);
             if (item is StardewValley.Object placedObject)
-                CheckPlacedObjectContents(findings, slot + ".object", placedObject, visited);
+                CheckPlacedObjectContents(findings, slot + ".object", placedObject, visited, context);
         }
     }
 
-    private static void Check(List<string> findings, string slot, object? value)
+    private sealed class NetFieldsAuditContext
+    {
+        public readonly HashSet<object> Visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        public int Nodes;
+        public bool LimitReported;
+    }
+
+    private const int MaxNetFieldsAuditNodes = 100000;
+    private const int MaxNetFieldsAuditDepth = 64;
+    private static readonly BindingFlags NetFieldsAuditFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private static void Check(List<string> findings, string slot, object? value, NetFieldsAuditContext? context = null)
     {
         if (value == null)
             return;
+        if (context != null)
+        {
+            AuditNetFieldsGraph(findings, slot, value, context, 0);
+            return;
+        }
+        CheckAssembly(findings, slot, value);
+    }
+
+    private static void CheckAssembly(List<string> findings, string slot, object value)
+    {
         string assembly = value.GetType().Assembly.GetName().Name ?? string.Empty;
         if (!IsTrustedAssembly(assembly))
             findings.Add(slot + " -> " + (value.GetType().FullName ?? value.GetType().Name) + " [" + assembly + "]");
+    }
+
+    private static void AuditNetFieldsGraph(List<string> findings, string slot, object? value, NetFieldsAuditContext context, int depth)
+    {
+        if (value == null)
+            return;
+        Type type = value.GetType();
+        if (value is string || type.IsPrimitive || type.IsEnum || type == typeof(decimal) || type == typeof(DateTime) || type == typeof(Guid))
+            return;
+        if (depth > MaxNetFieldsAuditDepth)
+        {
+            ReportNetFieldsLimit(findings, slot, context, "depth");
+            return;
+        }
+        if (!context.Visited.Add(value))
+            return;
+        if (++context.Nodes > MaxNetFieldsAuditNodes)
+        {
+            ReportNetFieldsLimit(findings, slot, context, "node");
+            return;
+        }
+
+        CheckAssembly(findings, slot, value);
+        string assembly = type.Assembly.GetName().Name ?? string.Empty;
+        if (!IsTrustedAssembly(assembly))
+            return;
+
+        if (value is NetFields netFields)
+        {
+            FieldInfo? fieldsField = typeof(NetFields).GetField("fields", NetFieldsAuditFlags);
+            if (fieldsField == null)
+            {
+                findings.Add(slot + " -> NetFields private fields collection is unavailable");
+                return;
+            }
+            object? fieldsValue = fieldsField.GetValue(netFields);
+            if (fieldsValue is not IEnumerable fields)
+            {
+                findings.Add(slot + " -> NetFields fields collection is null or not enumerable");
+                return;
+            }
+            try
+            {
+                foreach (object? field in fields)
+                    AuditNetFieldsGraph(findings, slot + ".NetFields", field, context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + " -> NetFields enumeration failed: " + ex.GetType().Name);
+            }
+            return;
+        }
+
+        if (IsPairType(type))
+        {
+            try
+            {
+                object? pairValue = ReadPairValue(value, type);
+                if (pairValue == null)
+                    findings.Add(slot + " -> serialized dictionary pair has no readable Value member");
+                else
+                    AuditNetFieldsGraph(findings, slot + ".Value", pairValue, context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + " -> serialized dictionary pair read failed: " + ex.GetType().Name);
+            }
+            return;
+        }
+
+        if (value is IEnumerable enumerable)
+        {
+            try
+            {
+                foreach (object? item in enumerable)
+                    AuditNetFieldsGraph(findings, slot + "[]", item, context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + " -> NetFields collection enumeration failed: " + ex.GetType().Name);
+            }
+        }
+
+        if (string.Equals(type.Namespace, "Netcode", StringComparison.Ordinal))
+        {
+            PropertyInfo? valueProperty = type.GetProperty("Value", NetFieldsAuditFlags);
+            if (valueProperty != null && valueProperty.GetIndexParameters().Length == 0)
+            {
+                try
+                {
+                    AuditNetFieldsGraph(findings, slot + ".Value", valueProperty.GetValue(value), context, depth + 1);
+                }
+                catch (Exception ex)
+                {
+                    findings.Add(slot + " -> NetField Value read failed: " + ex.GetType().Name);
+                }
+            }
+            return;
+        }
+
+        PropertyInfo? netFieldsProperty = type.GetProperty("NetFields", NetFieldsAuditFlags);
+        if (netFieldsProperty != null && netFieldsProperty.GetIndexParameters().Length == 0
+            && !netFieldsProperty.IsDefined(typeof(XmlIgnoreAttribute), inherit: true))
+        {
+            try
+            {
+                AuditNetFieldsGraph(findings, slot + ".NetFields", netFieldsProperty.GetValue(value), context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + " -> NetFields property read failed: " + ex.GetType().Name);
+            }
+        }
+    }
+
+    private static bool IsPairType(Type type) =>
+        type == typeof(DictionaryEntry)
+        || type.Name.StartsWith("SerializableDictionary", StringComparison.Ordinal)
+        || type.Name.StartsWith("KeyValuePair", StringComparison.Ordinal)
+        || type.Name.StartsWith("Pair", StringComparison.Ordinal);
+
+    private static object? ReadPairValue(object pair, Type type)
+    {
+        PropertyInfo? property = type.GetProperty("Value", NetFieldsAuditFlags);
+        if (property != null && property.GetIndexParameters().Length == 0)
+            return property.GetValue(pair);
+        FieldInfo? field = type.GetField("Value", NetFieldsAuditFlags)
+            ?? type.GetField("value", NetFieldsAuditFlags)
+            ?? type.GetField("Item2", NetFieldsAuditFlags)
+            ?? type.GetField("item2", NetFieldsAuditFlags);
+        return field?.GetValue(pair);
+    }
+
+    private static void ReportNetFieldsLimit(List<string> findings, string slot, NetFieldsAuditContext context, string kind)
+    {
+        if (context.LimitReported)
+            return;
+        context.LimitReported = true;
+        findings.Add(slot + " -> NetFields graph " + kind + " limit exceeded; snapshot rejected");
     }
 
     private static bool IsTrustedAssembly(string name) =>
