@@ -582,6 +582,66 @@ static void ProbeWorldSaveVanillaSemantics(Assembly worldSaveAdapter)
     Console.WriteLine("PASS: World Save matches exact vanilla Game1.locations list and global-inventory filtering while auditing nested Building.indoors separately");
 }
 
+static void ProbeWorldSaveSerializableMemberInventory()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+    string[] names =
+    {
+        "StardewValley.GameLocation",
+        "StardewValley.Locations.Farm",
+        "StardewValley.Locations.FarmHouse",
+        "StardewValley.Buildings.Building",
+        "StardewValley.Object",
+        "StardewValley.Objects.Chest",
+        "StardewValley.Objects.Furniture",
+        "StardewValley.Objects.StorageFurniture",
+        "StardewValley.TerrainFeatures.HoeDirt",
+        "StardewValley.TerrainFeatures.Crop",
+        "StardewValley.Debris",
+        "StardewValley.ResourceClump",
+        "StardewValley.LargeTerrainFeature",
+        "StardewValley.Critter",
+        "StardewValley.FarmAnimal",
+        "StardewValley.NPC",
+        "StardewValley.Farmer",
+        "StardewValley.FarmerTeam",
+        "StardewValley.SpecialOrders.SpecialOrder"
+    };
+    Assembly game = typeof(GameLocation).Assembly;
+    foreach (string name in names)
+    {
+        Type? type = game.GetType(name, throwOnError: false);
+        if (type == null)
+        {
+            Console.WriteLine("WORLD_SAVE_GRAPH_TYPE_MISSING " + name);
+            continue;
+        }
+        Console.WriteLine("WORLD_SAVE_GRAPH_TYPE " + type.FullName);
+        foreach (FieldInfo field in type.GetFields(flags).OrderBy(field => field.Name, StringComparer.Ordinal))
+        {
+            Type memberType = field.FieldType;
+            bool collection = memberType != typeof(string) && typeof(IEnumerable).IsAssignableFrom(memberType);
+            bool complex = !memberType.IsPrimitive && !memberType.IsEnum && !memberType.IsValueType && memberType != typeof(string);
+            if (!collection && !complex) continue;
+            bool ignored = field.IsDefined(typeof(XmlIgnoreAttribute), inherit: true);
+            Console.WriteLine("WORLD_SAVE_GRAPH_MEMBER FIELD " + type.Name + "." + field.Name + " "
+                + memberType.FullName + " collection=" + collection + " XmlIgnore=" + ignored);
+        }
+        foreach (PropertyInfo property in type.GetProperties(flags).OrderBy(property => property.Name, StringComparer.Ordinal))
+        {
+            if (property.GetIndexParameters().Length != 0 || property.GetMethod == null || !property.GetMethod.IsPublic)
+                continue;
+            Type memberType = property.PropertyType;
+            bool collection = memberType != typeof(string) && typeof(IEnumerable).IsAssignableFrom(memberType);
+            bool complex = !memberType.IsPrimitive && !memberType.IsEnum && !memberType.IsValueType && memberType != typeof(string);
+            if (!collection && !complex) continue;
+            bool ignored = property.IsDefined(typeof(XmlIgnoreAttribute), inherit: true);
+            Console.WriteLine("WORLD_SAVE_GRAPH_MEMBER PROPERTY " + type.Name + "." + property.Name + " "
+                + memberType.FullName + " collection=" + collection + " XmlIgnore=" + ignored);
+        }
+    }
+}
+
 static void ProbeWorldSaveLocationIdentityMembers()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1135,6 +1195,7 @@ ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
+ProbeWorldSaveSerializableMemberInventory();
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
