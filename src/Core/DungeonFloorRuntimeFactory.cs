@@ -116,6 +116,13 @@ internal sealed class MineShaftFloorAdapter : IDungeonFloorAdapter<GameLocation>
             throw new InvalidOperationException("Direct MineShaft factory did not reproduce the saved map identity: "
                 + floor.Name);
 
+        ModLog.Info("Dungeon floor factory: kind=mine name=" + floor.Name
+            + " level=" + floor.Level.ToString(CultureInfo.InvariantCulture)
+            + " loadedMapNumber=" + loadedMapNumber.ToString(CultureInfo.InvariantCulture)
+            + " mapPath=" + expectedMapPath
+            + " factory=direct-loadLevel+chooseLevelType"
+            + " findLadder=skipped populateLevel=skipped Game1.random=untouched");
+
         return mine;
     }
 
@@ -158,6 +165,7 @@ internal sealed class UnsupportedVolcanoFloorAdapter : IDungeonFloorAdapter<Game
 
     public GameLocation Create(DungeonFloorDto floor)
     {
+        ModLog.Warn("Dungeon floor restore refused: kind=volcano reason=GenerateLevel calls GenerateEntities on the master host; no safe no-Game1.random factory is available.");
         throw new NotSupportedException(
             "Volcano floor restore is disabled: the current vanilla GenerateLevel path invokes GenerateEntities "
             + "and consumes Game1.random. No safe direct no-global-RNG factory is available yet.");
