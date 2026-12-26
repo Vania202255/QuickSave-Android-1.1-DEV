@@ -611,7 +611,13 @@ static void ProbeWorldSaveSerializableMemberInventory()
         "StardewValley.MovieInvitation",
         "StardewValley.Util.SynchronizedShopStock",
         "StardewValley.Crop",
-        "StardewValley.Inventories.Inventory"
+        "StardewValley.Inventories.Inventory",
+        "StardewValley.Locations.DecorationFacade",
+        "StardewValley.Warp",
+        "StardewValley.Minigames.NetLeaderboards",
+        "StardewValley.BellsAndWhistles.PlayerStatusList",
+        "StardewValley.Network.NetMutex",
+        "StardewValley.Mods.ModDataDictionary"
     };
     Assembly game = typeof(GameLocation).Assembly;
     foreach (string name in names)
