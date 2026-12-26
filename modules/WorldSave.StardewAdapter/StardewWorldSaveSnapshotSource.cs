@@ -982,7 +982,6 @@ internal static class WorldSaveRuntimeCoverageAudit
 
     private static bool IsPairType(Type type) =>
         type == typeof(DictionaryEntry)
-        || type.Name.StartsWith("SerializableDictionary", StringComparison.Ordinal)
         || type.Name.StartsWith("KeyValuePair", StringComparison.Ordinal)
         || type.Name.StartsWith("Pair", StringComparison.Ordinal);
 

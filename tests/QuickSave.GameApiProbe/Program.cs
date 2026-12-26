@@ -690,24 +690,16 @@ static void ProbeWorldSaveNetFieldsShape()
         && type.GetGenericTypeDefinition() == typeof(IEnumerable<>));
     Type pairType = enumerableInterface.GetGenericArguments()[0];
     Console.WriteLine("WORLD_SAVE_WALLET_PAIR " + pairType.FullName);
-    foreach (MemberInfo member in pairType.GetMembers(flags).OrderBy(member => member.Name, StringComparer.Ordinal))
-    {
-        Type? memberType = member switch
-        {
-            FieldInfo field => field.FieldType,
-            PropertyInfo property => property.PropertyType,
-            _ => null
-        };
-        if (memberType != null)
-            Console.WriteLine("WORLD_SAVE_WALLET_PAIR_MEMBER " + member.MemberType + " " + member.Name + " " + memberType.FullName);
-    }
+    Type pairEntry = pairType.GetInterfaces().First(type => type.IsGenericType
+        && type.GetGenericTypeDefinition() == typeof(IEnumerable<>)).GetGenericArguments()[0];
+    Console.WriteLine("WORLD_SAVE_WALLET_PAIR_ENTRY " + pairEntry.FullName);
     FieldInfo netFieldsCollection = netFields.GetField("fields", flags)
         ?? throw new MissingFieldException(netFields.FullName, "fields");
     Require(typeof(IEnumerable).IsAssignableFrom(netFieldsCollection.FieldType),
         "NetFields private fields collection is no longer enumerable.");
-    Require(pairType.GetProperty("Value", flags) != null || pairType.GetField("Value", flags) != null
-        || pairType.GetField("value", flags) != null || pairType.GetField("Item2", flags) != null,
-        "Net dictionary pair no longer exposes its serialized Value member.");
+    Require(typeof(IEnumerable).IsAssignableFrom(pairType)
+        && pairEntry.IsGenericType && pairEntry.GetGenericTypeDefinition() == typeof(KeyValuePair<,>),
+        "Net dictionary serializable collection no longer enumerates key/value pairs.");
 }
 
 static void ProbeWorldSaveLocationIdentityMembers()
