@@ -22,6 +22,7 @@ internal sealed class DungeonRandomStateDto
 internal static class DungeonRandomStateAdapter
 {
     private const string LegacyAlgorithm = "mono-legacy-subtractive-v1";
+    private const string Net5CompatAlgorithm = "dotnet-net5-compat-subtractive-v1";
     private const string Xoshiro256Algorithm = "dotnet-xoshiro256**-v1";
     private const string Xoshiro128Algorithm = "dotnet-xoshiro128**-v1";
     private const int LegacyMbig = int.MaxValue;
@@ -76,6 +77,30 @@ internal static class DungeonRandomStateAdapter
                 + expectedRuntimeType.AssemblyQualifiedName);
 
         Type implementationType = implementation.GetType();
+        if (string.Equals(implementationType.FullName, "System.Random+Net5CompatSeedImpl", StringComparison.Ordinal))
+        {
+            FieldInfo? prngField = implementationType.GetField("_prng", InstanceFields);
+            object? prng = prngField?.GetValue(implementation);
+            if (prng == null || prng.GetType().FullName != "System.Random+CompatPrng")
+                throw new NotSupportedException("Net5CompatSeedImpl does not expose the expected CompatPrng state.");
+
+            Type prngType = prng.GetType();
+            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo seedArrayField)
+                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo inextField)
+                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo inextpField))
+                throw new NotSupportedException("Net5CompatSeedImpl CompatPrng fields do not match the supported .NET 9 layout.");
+
+            var state = new DungeonRandomStateDto
+            {
+                Algorithm = Net5CompatAlgorithm,
+                Inext = (int)(inextField.GetValue(prng) ?? -1),
+                Inextp = (int)(inextpField.GetValue(prng) ?? -1),
+                SeedArray = ((int[]?)seedArrayField.GetValue(prng) ?? Array.Empty<int>()).ToArray()
+            };
+            Validate(state);
+            return state;
+        }
+
         if (TryGetXoshiroFields(implementationType, typeof(ulong), out FieldInfo[] state64Fields))
         {
             var state = new DungeonRandomStateDto
@@ -131,6 +156,30 @@ internal static class DungeonRandomStateAdapter
             throw new NotSupportedException("Current System.Random has no supported implementation state.");
 
         Type implementationType = implementation.GetType();
+        if (state.Algorithm == Net5CompatAlgorithm)
+        {
+            if (!string.Equals(implementationType.FullName, "System.Random+Net5CompatSeedImpl", StringComparison.Ordinal))
+                throw new NotSupportedException("Saved Net5Compat Random state does not match the current runtime implementation.");
+
+            FieldInfo? prngField = implementationType.GetField("_prng", InstanceFields);
+            object? prng = prngField?.GetValue(implementation);
+            if (prng == null || prng.GetType().FullName != "System.Random+CompatPrng"
+                || prngField == null || prngField.IsInitOnly)
+                throw new NotSupportedException("Current Net5CompatSeedImpl has no writable CompatPrng state.");
+
+            Type prngType = prng.GetType();
+            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo seedArrayField)
+                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo inextField)
+                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo inextpField))
+                throw new NotSupportedException("Current CompatPrng fields do not match the saved .NET 9 state.");
+
+            seedArrayField.SetValue(prng, state.SeedArray.ToArray());
+            inextField.SetValue(prng, state.Inext);
+            inextpField.SetValue(prng, state.Inextp);
+            prngField.SetValue(implementation, prng);
+            return;
+        }
+
         if (state.Algorithm == Xoshiro256Algorithm
             && TryGetXoshiroFields(implementationType, typeof(ulong), out FieldInfo[] state64Fields))
         {
@@ -153,7 +202,7 @@ internal static class DungeonRandomStateAdapter
     internal static void Validate(DungeonRandomStateDto state)
     {
         if (state == null) throw new ArgumentNullException(nameof(state));
-        if (state.Algorithm == LegacyAlgorithm)
+        if (state.Algorithm == LegacyAlgorithm || state.Algorithm == Net5CompatAlgorithm)
         {
             if (state.Inext < 0 || state.Inext >= 56 || state.Inextp < 0 || state.Inextp >= 56
                 || state.SeedArray == null || state.SeedArray.Length != 56
