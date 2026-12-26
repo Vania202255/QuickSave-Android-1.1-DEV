@@ -860,14 +860,13 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
     MethodInfo buildSaveGame = sourceType.GetMethod("BuildSaveGame", flags)
         ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
     var builderRefs = PrintMethodReferences(buildSaveGame);
-    Require(builderRefs.Fields.Any(value => value.Contains("FarmerTeam.globalInventories:", StringComparison.Ordinal))
-        && builderRefs.Fields.Any(value => value.Contains("FarmerTeam.friendshipData:", StringComparison.Ordinal))
-        && builderRefs.Calls.Any(value => value.Contains("BuildGlobalInventories", StringComparison.Ordinal))
+    Require(builderRefs.Calls.Any(value => value.Contains("BuildGlobalInventories", StringComparison.Ordinal))
         && builderRefs.Calls.Any(value => value.Contains("BuildFarmerFriendships", StringComparison.Ordinal)),
-        "BuildSaveGame must pass the exact vanilla FarmerTeam inventory and friendship sources to the isolated converters.");
+        "BuildSaveGame must use the isolated vanilla inventory and friendship converters.");
 
     var globalRefs = PrintMethodReferences(buildGlobal);
-    Require(globalRefs.Calls.Any(value => value.Contains("HasAny", StringComparison.Ordinal))
+    Require(globalRefs.Fields.Any(value => value.Contains("FarmerTeam.globalInventories:", StringComparison.Ordinal))
+        && globalRefs.Calls.Any(value => value.Contains("HasAny", StringComparison.Ordinal))
         && globalRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
             && value.Contains("ArrayFrom", StringComparison.Ordinal)),
         "World Save global-inventory snapshot no longer mirrors vanilla HasAny/ArrayFrom filtering.");
@@ -883,7 +882,8 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
         "World Save global-inventory snapshot must not mutate the live dictionary.");
 
     var friendshipRefs = PrintMethodReferences(buildFriendships);
-    Require(friendshipRefs.Calls.Any(value => value.Contains("get_Comparer", StringComparison.Ordinal))
+    Require(friendshipRefs.Fields.Any(value => value.Contains("FarmerTeam.friendshipData:", StringComparison.Ordinal))
+        && friendshipRefs.Calls.Any(value => value.Contains("get_Comparer", StringComparison.Ordinal))
         && friendshipRefs.Calls.Any(value => value.Contains("get_Value", StringComparison.Ordinal))
         && friendshipRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
             && value.Contains("ArrayFrom", StringComparison.Ordinal)),
