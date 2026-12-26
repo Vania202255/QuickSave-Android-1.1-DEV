@@ -1,6 +1,6 @@
 # World Save — автономное ядро v1
 
-Статус: автономный контрактный движок и offline tests; Stardew runtime adapter и финальная интеграция ещё не выполнены.
+Статус: автономный policy engine и offline tests; Stardew runtime adapters и финальная интеграция ещё не выполнены.
 
 ## Граница модуля
 
@@ -16,13 +16,13 @@ IWorldSaveSnapshotSource поставляет два vanilla XML payloads, stabl
 
 WorldSaveEngine.Capture проверяет XML как безопасный well-formed XML (DTD запрещён, resolver отключён), проверяет корни SaveGame/Farmer, вычисляет SHA-256 и создаёт immutable versioned document.
 
-PrepareRestore до вызова runtime проверяет schema version, slot identity, оба SHA-256 и оба XML документа. Restore вызывает только переданный target после успешного preflight, затем сравнивает stable identity и день/сезон/год. Game version сохраняется как provenance, но не участвует в equality после load.
+PrepareRestore до любых runtime действий проверяет schema version, slot identity, оба SHA-256 и оба XML документа. Он возвращает immutable WorldSaveRestorePlan для Transaction Engine / runtime host. WorldSaveEngine не вызывает SaveGame.Load и не управляет SMAPI событиями: vanilla load асинхронен и запускается хостом в штатном порядке. После завершения vanilla load host передаёт runtime identity и calendar state в CompleteRestore. Game version хранится как provenance и не участвует в сравнении дня/сезона/года.
 
 ## Не реализовано в этой изолированной части
 
-- Stardew 1.6.15.3 capture adapter, который связывает контракт с vanilla SaveSerializer/текущим SnapshotBuilder.
-- Stardew load adapter, который использует штатный SaveGame.Load и соблюдает существующий deferred-load/event ordering.
+- Stardew 1.6.15.3 capture adapter, связывающий контракт с vanilla SaveSerializer/текущим SnapshotBuilder.
+- Stardew load adapter/host handoff, использующий штатный SaveGame.Load и соблюдающий deferred-load/event ordering.
 - Runtime coverage proof на полном SaveGame graph и Android round-trip.
 - Интеграция с QuickSaveCore и другими ядрами (запрещена до финального этапа).
 
-Эти адаптеры будут разрабатываться и проверяться отдельно; текущий SaveService и существующий vanilla save/load path не изменяются.
+Текущий SaveService и существующий vanilla save/load path не изменяются.

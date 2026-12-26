@@ -21,26 +21,6 @@ internal static class WorldSaveCoreTests
         }
     }
 
-    private sealed class Target : IWorldSaveRestoreTarget
-    {
-        public int LoadCalls { get; private set; }
-        public WorldSaveRuntimeState? StateAfterLoad { get; set; }
-        public Exception? LoadError { get; set; }
-        public Exception? StateError { get; set; }
-        public void Load(WorldSaveRestorePlan plan)
-        {
-            this.LoadCalls++;
-            if (this.LoadError != null) throw this.LoadError;
-            if (plan.SaveGameXml.Length == 0 || plan.FarmerXml.Length == 0)
-                throw new InvalidOperationException("empty restore plan");
-        }
-        public WorldSaveRuntimeState ReadCurrentState()
-        {
-            if (this.StateError != null) throw this.StateError;
-            return this.StateAfterLoad!;
-        }
-    }
-
     public static void Register(Action<string, Action> run)
     {
         run("World Save capture creates a versioned vanilla document with SHA-256", CaptureCreatesDocument);
@@ -57,12 +37,13 @@ internal static class WorldSaveCoreTests
         run("World Save restore preflight rejects unsupported schema", PreflightRejectsSchema);
         run("World Save restore preflight rejects identity mismatch", PreflightRejectsIdentityMismatch);
         run("World Save restore preflight detects both payload hashes", PreflightDetectsPayloadTamper);
-        run("World Save restore does not call runtime before preflight succeeds", RestoreDoesNotCallTargetBeforePreflight);
-        run("World Save restore validates identity and calendar state after load", RestoreValidatesPostLoadState);
-        run("World Save restore rejects post-load identity mismatch", RestoreRejectsPostLoadIdentityMismatch);
-        run("World Save restore rejects post-load calendar mismatch", RestoreRejectsPostLoadMetadataMismatch);
-        run("World Save restore reports runtime load exceptions", RestoreReportsLoadFailure);
-        run("World Save restore reports post-load state read failure", RestoreReportsStateReadFailure);
+        run("World Save restore preflight rejects invalid payload before producing a plan", PreflightRejectsTamperBeforePlan);
+        run("World Save post-load validation accepts a game-version provenance change", CompleteRestoreAcceptsVersionChange);
+        run("World Save post-load validation rejects identity mismatch", CompleteRestoreRejectsIdentityMismatch);
+        run("World Save post-load validation rejects calendar mismatch", CompleteRestoreRejectsMetadataMismatch);
+        run("World Save post-load validation reports vanilla load failure", CompleteRestoreReportsLoadFailure);
+        run("World Save post-load validation reports missing runtime state", CompleteRestoreReportsMissingState);
+        run("World Save post-load validation rejects a missing restore plan", CompleteRestoreRejectsMissingPlan);
     }
 
     private static WorldSaveIdentity Identity() => new WorldSaveIdentity(123456789L, "TestFarm_123456789", "Test", "Test Farm");
@@ -79,6 +60,14 @@ internal static class WorldSaveCoreTests
         if (!result.Success || result.Document == null)
             throw new InvalidOperationException("test setup failed: " + result.ErrorCode + " " + result.Message);
         return result.Document;
+    }
+
+    private static WorldSaveRestorePlan PreparePlan(WorldSaveDocument? document = null)
+    {
+        WorldSavePreflightResult result = new WorldSaveEngine().PrepareRestore(document ?? CaptureDocument(), Identity());
+        if (!result.Success || result.Plan == null)
+            throw new InvalidOperationException("test setup failed: " + result.ErrorCode + " " + result.Message);
+        return result.Plan;
     }
 
     private static void CaptureCreatesDocument()
@@ -202,51 +191,53 @@ internal static class WorldSaveCoreTests
         Assert(!farmerResult.Success && farmerResult.ErrorCode == WorldSaveErrorCode.FarmerHashMismatch, "Farmer tamper must fail");
     }
 
-    private static void RestoreDoesNotCallTargetBeforePreflight()
+    private static void PreflightRejectsTamperBeforePlan()
     {
         WorldSaveDocument valid = CaptureDocument();
         byte[] changed = valid.SaveGameXml;
         changed[changed.Length - 2] ^= 1;
         var tampered = new WorldSaveDocument(valid.SchemaVersion, valid.Identity, valid.Metadata, changed, valid.FarmerXml, valid.SaveGameSha256, valid.FarmerSha256);
-        var target = new Target();
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(tampered, Identity(), target);
-        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PreflightRejected && target.LoadCalls == 0, "invalid snapshot must be rejected before runtime load");
+        WorldSavePreflightResult result = new WorldSaveEngine().PrepareRestore(tampered, Identity());
+        Assert(!result.Success && result.Plan == null, "invalid payload must not produce a load plan");
     }
 
-    private static void RestoreValidatesPostLoadState()
+    private static void CompleteRestoreAcceptsVersionChange()
     {
-        var target = new Target { StateAfterLoad = RuntimeState("1.6.15.4") };
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(CaptureDocument(), Identity(), target);
-        Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored && target.LoadCalls == 1, "matching world state should pass across game-version provenance change");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), RuntimeState("1.6.15.4"));
+        Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored, "matching world state should pass across game-version provenance change");
     }
 
-    private static void RestoreRejectsPostLoadIdentityMismatch()
+    private static void CompleteRestoreRejectsIdentityMismatch()
     {
         var other = new WorldSaveIdentity(9, "Wrong", "X", "Y");
-        var target = new Target { StateAfterLoad = new WorldSaveRuntimeState(other, Metadata()) };
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(CaptureDocument(), Identity(), target);
+        var state = new WorldSaveRuntimeState(other, Metadata());
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), state);
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadMismatch && result.ErrorCode == WorldSaveErrorCode.PostLoadIdentityMismatch, "post-load identity mismatch must fail");
     }
 
-    private static void RestoreRejectsPostLoadMetadataMismatch()
+    private static void CompleteRestoreRejectsMetadataMismatch()
     {
-        var target = new Target { StateAfterLoad = new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(13, "summer", 3, "1.6.15.3")) };
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(CaptureDocument(), Identity(), target);
+        var state = new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(13, "summer", 3, "1.6.15.3"));
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), state);
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadWorldStateMismatch && result.ErrorCode == WorldSaveErrorCode.PostLoadWorldStateMismatch, "post-load calendar mismatch must fail");
     }
 
-    private static void RestoreReportsLoadFailure()
+    private static void CompleteRestoreReportsLoadFailure()
     {
-        var target = new Target { LoadError = new InvalidOperationException("injected") };
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(CaptureDocument(), Identity(), target);
-        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.LoadFailed && result.ErrorCode == WorldSaveErrorCode.RuntimeLoadFailed, "load exception should fail");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), null, "injected vanilla load failure");
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.LoadFailed && result.ErrorCode == WorldSaveErrorCode.RuntimeLoadFailed, "runtime load error should be reported");
     }
 
-    private static void RestoreReportsStateReadFailure()
+    private static void CompleteRestoreReportsMissingState()
     {
-        var target = new Target { StateError = new InvalidOperationException("injected") };
-        WorldSaveRestoreResult result = new WorldSaveEngine().Restore(CaptureDocument(), Identity(), target);
-        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadValidationFailed && result.ErrorCode == WorldSaveErrorCode.PostLoadIdentityUnavailable, "state read exception should fail validation");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), null);
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadValidationFailed && result.ErrorCode == WorldSaveErrorCode.PostLoadIdentityUnavailable, "missing post-load state must fail");
+    }
+
+    private static void CompleteRestoreRejectsMissingPlan()
+    {
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(null!, RuntimeState());
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PreflightRejected && result.ErrorCode == WorldSaveErrorCode.InvalidIdentity, "missing plan must fail");
     }
 
     private static void Assert(bool condition, string message)

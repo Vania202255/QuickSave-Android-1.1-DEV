@@ -58,6 +58,10 @@ public sealed class WorldSaveEngine
         return WorldSaveCaptureResult.Succeeded(document);
     }
 
+    /// <summary>
+    /// Creates an immutable load plan only after validating schema, stable slot identity,
+    /// payload hashes and both vanilla XML documents. No runtime or filesystem action occurs.
+    /// </summary>
     public WorldSavePreflightResult PrepareRestore(WorldSaveDocument document, WorldSaveIdentity expectedIdentity)
     {
         if (document == null || expectedIdentity == null)
@@ -91,43 +95,30 @@ public sealed class WorldSaveEngine
     }
 
     /// <summary>
-    /// Runs only after preflight. Runtime adapters are called synchronously by their host;
-    /// this method does not schedule SMAPI events or create/replace files.
+    /// Completes post-load validation after the host has run vanilla SaveGame.Load and
+    /// observed its normal asynchronous lifecycle. The core never calls SaveGame.Load itself.
     /// </summary>
-    public WorldSaveRestoreResult Restore(WorldSaveDocument document, WorldSaveIdentity expectedIdentity, IWorldSaveRestoreTarget target)
+    public WorldSaveRestoreResult CompleteRestore(
+        WorldSaveRestorePlan plan,
+        WorldSaveRuntimeState? actualState,
+        string? runtimeLoadError = null)
     {
-        if (target == null)
-            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PreflightRejected, WorldSaveErrorCode.AdapterFailure, "restore target is null");
+        if (plan == null)
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PreflightRejected, WorldSaveErrorCode.InvalidIdentity, "restore plan is null");
 
-        WorldSavePreflightResult preflight = this.PrepareRestore(document, expectedIdentity);
-        if (!preflight.Success || preflight.Plan == null)
-            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PreflightRejected, preflight.ErrorCode, preflight.Message);
-
-        try
-        {
-            target.Load(preflight.Plan);
-        }
-        catch (Exception ex)
-        {
+        if (!string.IsNullOrWhiteSpace(runtimeLoadError))
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.LoadFailed, WorldSaveErrorCode.RuntimeLoadFailed,
-                "vanilla restore adapter failed: " + ex.GetType().Name + ": " + ex.Message);
-        }
+                "vanilla SaveGame.Load failed: " + runtimeLoadError);
 
-        WorldSaveRuntimeState actual;
-        try
-        {
-            actual = target.ReadCurrentState();
-        }
-        catch (Exception ex)
-        {
+        if (actualState == null)
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadValidationFailed, WorldSaveErrorCode.PostLoadIdentityUnavailable,
-                "could not read state after vanilla load: " + ex.GetType().Name + ": " + ex.Message);
-        }
+                "the host did not provide a post-load world identity");
 
-        if (actual == null || actual.Identity == null || !actual.Identity.Equals(expectedIdentity))
+        if (!actualState.Identity.Equals(plan.Identity))
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadMismatch, WorldSaveErrorCode.PostLoadIdentityMismatch,
                 "live save identity differs from the captured vanilla snapshot");
-        if (!actual.Metadata.MatchesRestoredWorld(document.Metadata))
+
+        if (!actualState.Metadata.MatchesRestoredWorld(plan.Metadata))
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadWorldStateMismatch, WorldSaveErrorCode.PostLoadWorldStateMismatch,
                 "live day/season/year differs from the captured vanilla snapshot");
 

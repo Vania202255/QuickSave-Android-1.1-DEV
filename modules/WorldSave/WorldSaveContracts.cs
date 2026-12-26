@@ -242,8 +242,3 @@ public interface IWorldSaveSnapshotSource
     WorldSaveRawSnapshot Capture();
 }
 
-public interface IWorldSaveRestoreTarget
-{
-    void Load(WorldSaveRestorePlan plan);
-    WorldSaveRuntimeState ReadCurrentState();
-}
