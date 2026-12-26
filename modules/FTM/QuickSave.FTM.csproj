@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>QuickSave.FTM</AssemblyName>
+    <RootNamespace>QuickSave.FTM</RootNamespace>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile the exact production implementation as an isolated assembly.
+         It intentionally has no project references to QuickSaveCore, SMAPI or Stardew Valley. -->
+    <Compile Include="../../src/Core/FtmIntegrationEngine.cs" Link="FtmIntegrationEngine.cs" />
+    <Compile Include="../../src/Core/FtmRuntimeOwnerResolver.cs" Link="FtmRuntimeOwnerResolver.cs" />
+    <Compile Include="../../src/Core/FtmSidecarStore.cs" Link="FtmSidecarStore.cs" />
+    <Compile Include="../../src/Core/FtmStateVerifier.cs" Link="FtmStateVerifier.cs" />
+    <Compile Include="../../src/Core/FileOps.cs" Link="Support/FileOps.cs" />
+    <Compile Include="../../src/Core/Hashing.cs" Link="Support/Hashing.cs" />
+    <Compile Include="../../src/Core/ModLog.cs" Link="Support/ModLog.cs" />
+    <Compile Include="Properties/AssemblyInfo.cs" />
+  </ItemGroup>
+</Project>
