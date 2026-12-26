@@ -131,7 +131,7 @@ internal static class FtmIntegrationEngineTests
         string mods = CreateModsTree(root);
         string duplicateManifest = Path.Combine(mods, "Packs", "Inactive", "manifest.json");
         File.WriteAllText(duplicateManifest,
-            "{\\"UniqueID\\":\\"tester.Active\\",\\"ContentPackFor\\":{\\"UniqueID\\":\\"Esca.FarmTypeManager\\"}}");
+            "{\"UniqueID\":\"tester.Active\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
 
         FtmCaptureSession session = NewEngine(ActiveRuntime()).BeginCapture(mods, SidecarName, true, true, false);
         if (session.IsReady || !session.Error.Contains("share UniqueID", StringComparison.Ordinal))
@@ -145,15 +145,15 @@ internal static class FtmIntegrationEngineTests
         RuntimeSource source = ActiveRuntime();
         FtmIntegrationEngine engine = NewEngine(source);
         FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
-        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\\"ftm\\":\\"snapshot\\"}");
-        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\\"active\\":\\"snapshot\\"}");
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"snapshot\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"snapshot\"}");
         FtmCaptureResult capture = engine.CompleteCapture(session);
         if (!capture.IsComplete || capture.Sidecars == null) throw new Exception("capture setup failed: " + capture.Reason);
         string generation = Path.Combine(root, "generation");
         engine.WriteCapture(generation, capture);
 
         string live = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
-        File.WriteAllText(live, "{\\"live\\":\\"before\\"}");
+        File.WriteAllText(live, "{\"live\":\"before\"}");
         FtmRestoreResult restore = engine.PrepareRestore(
             generation, mods, Path.Combine(root, "quarantine"), SidecarName,
             capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
@@ -165,7 +165,7 @@ internal static class FtmIntegrationEngineTests
             throw new Exception("unreadable post-DayStarted FarmDataList must fail closed");
         if (restore.IsComplete || restore.Transaction != null)
             throw new Exception("failed post-DayStarted resolution must close the transaction");
-        if (File.ReadAllText(live) != "{\\"live\\":\\"before\\"}")
+        if (File.ReadAllText(live) != "{\"live\":\"before\"}")
             throw new Exception("post-DayStarted resolution failure did not rollback live sidecar bytes");
     }
 
