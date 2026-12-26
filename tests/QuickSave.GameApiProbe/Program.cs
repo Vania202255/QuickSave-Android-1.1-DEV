@@ -885,7 +885,7 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
         .Where(item => item.Opcode == OpCodes.Ldstr)
         .Select(item => item.Text)
         .ToArray();
-    Require(tutorialRefs.Calls.Any(value => value.Contains("getCompletedTutorialsList", StringComparison.Ordinal))
+    Require(tutorialStrings.Any(value => value.Contains("getCompletedTutorialsList", StringComparison.Ordinal))
         && tutorialStrings.Any(value => value.Contains("showTheTutorials", StringComparison.Ordinal))
         && tutorialStrings.Any(value => value.Contains("shopLocationsVisited", StringComparison.Ordinal))
         && tutorialRefs.Fields.Any(value => value.Contains("SaveGame.tutorialData:", StringComparison.Ordinal))
