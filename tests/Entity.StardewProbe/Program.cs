@@ -84,3 +84,61 @@ foreach (var entry in new (string Name, Func<object> Create)[]
         Console.WriteLine($"DEFAULT {entry.Name}: unavailable {cause.GetType().FullName}: {cause.Message}");
     }
 }
+
+Console.WriteLine("BEGIN NetFields inventory");
+foreach (var entry in new (string Name, Func<object> Create)[]
+{
+    ("object", () => new StardewValley.Object()),
+    ("npc", () => new NPC()),
+    ("monster", () => new Monster())
+})
+{
+    try
+    {
+        object owner = entry.Create();
+        object root = owner.GetType().GetProperty("NetFields")!.GetValue(owner)!;
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var types = new SortedSet<string>(StringComparer.Ordinal);
+        var callbacks = new SortedSet<string>(StringComparer.Ordinal);
+        void Visit(object node, int depth)
+        {
+            if (depth > 64 || !seen.Add(node)) throw new InvalidDataException("Invalid graph.");
+            Type type = node.GetType();
+            types.Add(type.FullName!);
+            for (Type? t = type; t != null; t = t.BaseType)
+                foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (typeof(Delegate).IsAssignableFrom(field.FieldType) && field.GetValue(node) is Delegate d)
+                        foreach (Delegate callback in d.GetInvocationList())
+                        {
+                            MethodInfo m = callback.Method;
+                            string il = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(m.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>()));
+                            callbacks.Add($"{field.Name}|{m.DeclaringType?.FullName}|{m.Name}|{callback.Target?.GetType().FullName}|{ReferenceEquals(callback.Target, owner)}|{il}");
+                        }
+            MethodInfo? each = null;
+            for (Type? t = type; t != null && each is null; t = t.BaseType)
+                each = t.GetMethod("ForEachChild", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (each is null) return;
+            var children = new List<object>();
+            Action<object> add = x => children.Add(x);
+            each.Invoke(node, new object[] { add });
+            foreach (object child in children) Visit(child, depth + 1);
+        }
+        Visit(root, 0);
+        foreach (string type in types) Console.WriteLine($"NETTYPE {entry.Name} {type}");
+        foreach (string callback in callbacks) Console.WriteLine($"NETCALL {entry.Name} {callback}");
+        Console.WriteLine($"NETSUMMARY {entry.Name} nodes={seen.Count} types={types.Count} callbacks={callbacks.Count}");
+        for (Type? t = owner.GetType(); t != null && t != typeof(object); t = t.BaseType)
+            foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+            {
+                object? value = field.GetValue(owner);
+                if (value is not null && !seen.Contains(value))
+                    Console.WriteLine($"CLR {entry.Name} {t.FullName}.{field.Name} {value.GetType().FullName}");
+            }
+    }
+    catch (Exception error)
+    {
+        Exception cause = error;
+        while (cause.InnerException is not null) cause = cause.InnerException;
+        Console.WriteLine($"INVENTORY {entry.Name} unavailable {cause.GetType().FullName}: {cause.Message}");
+    }
+}
