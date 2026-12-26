@@ -5,6 +5,8 @@ on:
     paths:
       - 'modules/Entity/**'
       - 'tests/Entity.Tests/**'
+      - 'tests/Entity.StardewProbe/**'
+      - 'lib/**'
       - '.github/workflows/entity-engine-tests.yml'
   workflow_dispatch:
 permissions:
@@ -19,3 +21,5 @@ jobs:
           dotnet-version: '9.0.x'
       - name: Build and run isolated tests
         run: dotnet run --project tests/Entity.Tests/Entity.Tests.csproj --configuration Release
+      - name: Inspect exact Stardew entity API metadata
+        run: dotnet run --project tests/Entity.StardewProbe/Entity.StardewProbe.csproj --configuration Release
