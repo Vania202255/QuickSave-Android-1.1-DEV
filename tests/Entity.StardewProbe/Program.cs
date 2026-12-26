@@ -96,4 +96,24 @@ Test("duplicate stable keys rejected", () =>
 Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
 return failed == 0 ? 0 : 1;
 
+sealed class UnreviewedObject : StardewValley.Object { }Console.WriteLine("BEGIN held reference metadata");
+var parent = new StardewValley.Object();
+var child = new StardewValley.Object();
+var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+for (Type? t = parent.GetType(); t is not null && t != typeof(object); t = t.BaseType)
+    foreach (var field in t.GetFields(flags))
+        if (field.Name.Contains("held", StringComparison.OrdinalIgnoreCase))
+        {
+            object? slot = field.GetValue(parent);
+            Console.WriteLine($"HELD {t.FullName}.{field.Name} {field.FieldType.FullName} actual={slot?.GetType().FullName}");
+            if (slot is null) continue;
+            for (Type? u = slot.GetType(); u is not null && u != typeof(object); u = u.BaseType)
+                foreach (var inner in u.GetFields(flags))
+                {
+                    object? value = inner.GetValue(slot);
+                    Console.WriteLine($"HELDFIELD {u.FullName}.{inner.Name} type={inner.FieldType.FullName} value={value?.GetType().FullName ?? "null"}");
+                }
+        }
+return failed == 0 ? 0 : 1;
+
 sealed class UnreviewedObject : StardewValley.Object { }
