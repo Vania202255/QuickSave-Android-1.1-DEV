@@ -1,6 +1,6 @@
 # World Save — автономное ядро v1
 
-Статус: автономный pure policy engine и отдельный Stardew 1.6.15.3 adapter реализованы; Linux CI проходит. Этап 2 остаётся IN PROGRESS до полного graph/source-value coverage и Android round-trip.
+Статус: автономный pure policy engine и отдельный Stardew 1.6.15.3 adapter реализованы; Linux CI проходит. Этап 2 остаётся IN PROGRESS до semantic source-value equivalence, окончательного non-NetFields member audit, map compatibility и Android round-trip.
 
 ## Граница модуля
 
@@ -20,7 +20,7 @@ PrepareRestore до любых runtime действий проверяет schem
 
 ## Отдельный Stardew adapter
 
-Проект modules/WorldSave.StardewAdapter ссылается только на WorldSave policy engine и Stardew 1.6.15.3 reference assemblies. Он реализует SaveGame/Farmer capture через vanilla SaveSerializer, exact Game1.locations list semantics с исключением generated MineShaft/Volcano floors, отдельный nested Building.indoors graph audit, vanilla-equivalent global-inventory HasAny filtering без live mutation, fail-closed checks известных polymorphic slots, safe SaveGame.Load handoff и runtime-state reader после SaveLoaded.
+Проект modules/WorldSave.StardewAdapter ссылается только на WorldSave policy engine и Stardew 1.6.15.3 reference assemblies. Он реализует SaveGame/Farmer capture через vanilla SaveSerializer, exact Game1.locations list semantics с исключением generated MineShaft/Volcano floors, отдельный nested Building.indoors graph audit, vanilla-equivalent global-inventory HasAny filtering без live mutation, fail-closed checks известных polymorphic slots, recursive NetFields graph traversal (depth 64, node limit 100,000, reference-cycle guard), safe SaveGame.Load handoff и runtime-state reader после SaveLoaded.
 
 World Save document schema v3 включает sorted location/interior manifest: NameOrUniqueName, runtime type, mapPath.Value, MapLoaded, loadedMapPath и SHA-256 fingerprint уже загруженной xTile map. Fingerprint читает только GameLocation.map backing field; lazy Map getter не вызывается, maps не загружаются и caches не мутируются. Хэш покрывает map/layer/tile-sheet metadata, properties, tile cells, static/animated tile state. Texture pixel bytes не хэшируются; unloaded maps не получают content fingerprint.
 
@@ -28,10 +28,10 @@ FTM objects пока fail-closed; их временное извлечение �
 
 ## Проверки и оставшиеся блокеры
 
-- CI 51969788388: 174 passed, 0 failed; adapter build 0 warnings/0 errors; exact Stardew 1.6.15.3 SaveGame assignment coverage 84/84.
+- CI 51972426394: 174 passed, 0 failed; adapter build 0 warnings/0 errors; exact Stardew 1.6.15.3 SaveGame assignment coverage 84/84; NetFields/dictionary wrapper shape probe passed.
 - Game API probe подтверждает global inventory HasAny predicate, Game1.locations source и nested Building.indoors traversal.
 - Map fingerprint probe подтверждает детерминизм и обнаружение static tile index и animated frame interval changes.
-- Нужны полное рекурсивное serialized object/collection coverage, automated semantic source-value equivalence for all 84 fields, texture-only/unloaded-map compatibility и Android capture/vanilla SaveGame.Load round-trip.
+- Нужны automated semantic source-value equivalence for all 84 fields, финальный audit оставшихся public non-NetFields serialized members, texture-only/unloaded-map compatibility и Android capture/vanilla SaveGame.Load round-trip.
 - Интеграция с QuickSaveCore и другими ядрами запрещена до финального этапа.
 
 Текущий SaveService и существующий vanilla save/load path не изменяются.

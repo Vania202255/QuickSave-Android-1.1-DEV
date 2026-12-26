@@ -25,7 +25,7 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 - Offline tests: 174 passed, 0 failed
 - .NET 9 build: 0 errors; 6 existing nullable warnings in \`DungeonMonsterNetFieldsCodec.cs\`
 - Stardew adapter build: 0 warnings, 0 errors
-- CI run: [51969788388](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51969788388)
+- CI run: [51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394)
 - Exact source commit: \`fcdb7880d27b9a2e952e71e5924bfb8e119df3d0\`
 - TEST_ONLY artifact ID: \`17919829649\`; digest \`sha256:382029c7d2a37e8c15554f22a02ec060886259fcefa336ec26b36e5bd0e34397\`
 
@@ -37,7 +37,9 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 - \`SaveGame.broadcastedMail\` is \`HashSet<string>\`; \`locations\` and \`farmhands\` are \`List<GameLocation>\` and \`List<Farmer>\`; \`weddingsToday\` is \`List<long>\`; \`raccoonBundles\` is \`bool[]\`; \`farmerFriendships\` is a SaveablePair array.
 - Adapter fails closed for null \`weddingsToday\` and null friendship refs rather than silently substituting or dropping data.
 - Map fingerprint Game API probe detects static tile index and animated frame interval changes without loading a GameLocation map.
+- NetFields shape probe confirms `NetFields.fields` is enumerable, NetRef/NetList wrappers enumerate their values, and `NetLongDictionary<Inventory>` enumerates `SerializableDictionary<long,Inventory>` / `KeyValuePair<long,Inventory>`.
+- Adapter recursively traverses NetFields fields and values with reference-cycle detection, depth limit 64 and node limit 100,000. Unknown assemblies, inaccessible NetFields storage and getter/enumerator failures reject the snapshot.
 
 ## Limits
 
-The assignment count and emitted IL windows do not by themselves prove runtime value equivalence for every field. Manual source-context review and additional adapter-specific probes reduce risk, but an automated per-field semantic comparison and a live game-state fixture remain pending. Full nested runtime graph/collection coverage, texture-only/unloaded-map compatibility, and Android XML capture/load round-trip are separate acceptance gates. Linux CI is not Android acceptance.
+The assignment count and emitted IL windows do not by themselves prove runtime value equivalence for every field. Manual source-context review and additional adapter-specific probes reduce risk, but an automated per-field semantic comparison and a live game-state fixture remain pending. Remaining public non-NetFields member coverage, automated semantic source/value equivalence, texture-only/unloaded-map compatibility, and Android XML capture/load round-trip are separate acceptance gates. Linux CI is not Android acceptance.

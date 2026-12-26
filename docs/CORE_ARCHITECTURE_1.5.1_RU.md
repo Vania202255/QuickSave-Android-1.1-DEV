@@ -1,6 +1,6 @@
 # Центральное ядро и общие контракты QuickSave Android 1.5.1
 
-Статус: Foundation завершён; автономное FTM Integration (этап 3) прошло Linux CI. World Save (этап 2) имеет отдельный policy project и отдельный Stardew runtime adapter; schema v3 location/map manifest и fingerprint уже реализованы, но полное graph coverage, semantic source-value equivalence и Android runtime acceptance ещё не завершены. Специализированные ядра не интегрируются друг с другом до заключительного этапа.
+Статус: Foundation завершён; автономное FTM Integration (этап 3) прошло Linux CI. World Save (этап 2) имеет отдельный policy project и отдельный Stardew runtime adapter; schema v3 location/map manifest, map fingerprint и recursive NetFields graph audit реализованы; остаются public non-NetFields member coverage, semantic source-value equivalence и Android runtime acceptance. Специализированные ядра не интегрируются друг с другом до заключительного этапа.
 
 ## Цель
 

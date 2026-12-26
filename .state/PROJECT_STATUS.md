@@ -1,48 +1,23 @@
 # Текущее состояние QuickSave Android
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
-- Current source HEAD: \`3f9285101f2351fb3d3d09b8314898606bad2c31\`.
-- Latest CI [run 51962480294](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51962480294) on exact HEAD — **SUCCESS**.
-- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; Stardew adapter project build: 0 warnings, 0 errors.
-- Offline tests: \`PASSED=171\`, \`FAILED=0\`.
-- Exact Stardew 1.6.15.3 Game API Probe: vanilla \`SaveGame.getSaveEnumerator\` assigns 84 SaveGame fields; World Save adapter assigns 84; missing fields 0; extra fields 0.
-- Location/map identity contract schema v2: captures ordinary location/interior \`NameOrUniqueName\`, runtime type and \`mapPath.Value\`; preflight and post-load validation reject empty/duplicate/missing/changed identities and map asset paths. Does not force-load maps.
-- Game API probe, runtime assembly extractor self-test, JSON/package tooling, \`git diff --check\`, TEST_ONLY packaging/upload passed.
-- TEST_ONLY artifact ID \`17917107928\`; uploaded artifact digest \`sha256:48a456adce6abb9de14ca17fdbd5994c7ad274189f802c594abf1060c4c09e6a\`. Not a production release.
-- Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
-- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter project \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, post-load state reader, and location/map asset-path manifest are implemented. World Save document schema is v2; existing enum numeric values preserved. Exact 1.6.15.3 field-assignment probe confirms 84/84 vanilla SaveGame field writes, no missing/extra fields. Full runtime graph/collection coverage, source-value equivalence, map content compatibility and Android round-trip remain pending.
-- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed).
-- FTM and World Save remain unconnected to QuickSaveCore, ModEntry, SaveService and game lifecycle. The World Save adapter currently fails closed when it finds external mod-owned objects (including FTM objects); FTM in-memory extraction must be handled only during final integration.
-- Generated dungeon floors are excluded from the vanilla world payload; Dungeon Engine owns exactly the current generated floor.
-- Existing vanilla SaveService path, \`saveWholeBackup\`, \`emergencyBackup\`, FTM event order, main/protected branches and production releases were not changed.
-- Android R1–R12, runtime round-trip and release readiness remain **BLOCKED**. Linux CI is not Android acceptance.
-
-## Исторические и технические сведения
-
-
-- Версия кода: source HEAD `2b40e5ab9ddb2202630ac636ad394eb55838a2ec` в `feat/dungeon-entity-stable-identity`.
-- Последняя TEST_ONLY упаковка: `QuickSave_Android_1.5.1-dev.8_TEST_ONLY`, artifact ID `17879101708`, SHA-256 `04202093304ca2eea6d8a5b279ff95173f031ab1b247febce2c0a92ffd9143d2`. Это dev.8 artifact с cache lookup и brownSpots fixes; он всё ещё не содержит floor adapter registry.
-- Состояние: активная разработка; `PROJECT_COMPLETE: NO`; release-ready: NO.
-- Защищённые ветки и утверждённая рабочая база 1.1 не изменялись.
-
-## Последняя успешная проверка source/test
-
-- CI [run 51864776445](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51864776445) на commit `2b40e5ab9ddb2202630ac636ad394eb55838a2ec`: **SUCCESS**.
-- Build succeeded; offline tests: `PASSED=128`, `FAILED=0`; exact target Game API probe, Android runtime assembly extractor self-test, whitespace check and TEST_ONLY packaging passed.
-- Exact Game API probe confirms `MineShaft.brownSpots` is `List<Vector2>`, `mineRandom` is `System.Random`, `forceLayout` is nullable int, `loadedMapNumber` is int; Volcano seed/layout and per-floor Random fields are present.
-- `DungeonMineMutableStateCodec` now parses the captured `brownSpots` JSON array of coordinate strings, preserves order and duplicates, and rejects malformed/out-of-map values. `DungeonMineMutableStateRestoreAdapter` restores the exact list transactionally and verifies/rolls it back.
-- BrownSpots were already captured in floor scalars; the gap was that the Mine mutable-state adapter did not restore them. The adapter now handles this scalar so factory-generated BrownSpots do not cause false scalar mismatches.
-- Location lookup remains scoped: `DungeonLocationLookupCache` snapshots/restores exact `Dictionary<string,GameLocation>`; load removes only target floor entries and detaches stale target `Game1.currentLocation`. No global flush in this path.
-- Standard router still regenerates floors: `MineShaft.GetMine` calls `generateContents`; `VolcanoDungeon.GetLevel` calls `GenerateContents(Boolean)`. Specialized floor adapters are not yet implemented.
-- Character composite identity remains fail-closed; snapshot-only monster creation remains unsupported. Startup isolated System.Random probe still needs Android SMAPI log.
-
-## Current correctness blockers / next implementation
-
-- Implement `IDungeonFloorAdapter`/`DungeonFloorAdapterRegistry`, then specialized MineShaft and Volcano factories that bypass normal regenerating routers.
-- MineShaft candidate: direct constructor with saved `loadedMapNumber/forceLayout`, register manually, call `loadLevel`/`chooseLevelType`, skip `GetMine/generateContents/findLadder/populateLevel`; BrownSpots are now restored. Audit all remaining loadLevel side effects and scalar fields.
-- Volcano candidate: direct constructor, set saved `generationSeed/layoutIndex`, call `GenerateLevel` directly; bypass `GetLevel/GenerateContents/activeLevels`. Validate generationRandom state and scope currentLocation.
-- Add CollectionIndex/schema migration, deterministic character factory fingerprint, typed monster/entity creation adapters, and transaction rollback before enabling snapshot-only membership changes.
-- Debris/Chunk restore remains narrow; Android E2E QuickSave → QuickLoad and R1–R12 are not performed. Linux CI/decompilation are not Android device validation.
+- Latest verified code commit: \`6c396a4ce9985e5860905dddcada63026ce0c073\`.
+- Latest CI [run 51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394) on exact code HEAD — **SUCCESS**.
+- .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; separate Stardew adapter build: 0 warnings, 0 errors.
+- Offline tests: \`PASSED=174\`, \`FAILED=0\`.
+- Exact Stardew 1.6.15.3 IL field probe: vanilla SaveGame assignments 84, adapter assignments 84, missing 0, extra 0; source-context IL windows emitted.
+- NetFields shape probe confirms \`NetFields.fields\` is enumerable, NetRef/NetList wrappers enumerate values, and \`NetLongDictionary<Inventory>\` enumerates \`SerializableDictionary<long,Inventory>\` / \`KeyValuePair<long,Inventory>\`.
+- TEST_ONLY artifact: \`QuickSave_Android_1.5.1-dev.8_TEST_ONLY\`, artifact ID \`17921681796\`, digest \`sha256:e16aee01c3801427597999ecc2379c7207d308e2aba2f2b306d1e63bedb759f8\`. Not a production release or Android acceptance.
+- Stage 1 **Foundation — COMPLETE**: QuickSaveCore, registry, module contracts, lifecycle dispatcher and operation/result/error contracts.
+- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` and separate Stardew adapter \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot checks, safe staged-name/busy checks before vanilla \`SaveGame.Load\`, post-load state reader and location/map manifest schema v3 are implemented.
+- Schema v3 records ordinary location/interior identity, runtime type, mapPath, loaded-map state/path and SHA-256 fingerprints for already-loaded xTile maps. Fingerprint covers map/layer/sheet metadata, properties, tile cells and animated frame intervals; it does not hash raw texture pixels and does not fingerprint unloaded maps. No lazy map load, asset request or cache mutation.
+- \`SaveGame.locations\` mirrors vanilla \`Game1.locations\` except generated floors reserved for Dungeon Engine; nested \`Building.indoors\` interiors are audited separately. Global inventory filtering matches vanilla \`Inventory.HasAny\` without mutating live \`FarmerTeam\`.
+- Recursive NetFields audit now follows \`NetFields.fields\`, \`NetField.Value\`, \`NetRef\`, \`NetList\`, \`NetDictionary\` and serialized dictionary key/value entries. It uses a shared reference-identity cycle guard, maximum depth 64 and 100,000-node limit; unknown assemblies, inaccessible NetFields storage, getter/enumeration failures and limit overflow fail closed. Explicit public serialized members also cover location animals/crops, farmhouse fridge, building chests, chest/storage inventories, farmer lost items/quest log, team inventories/collections, special-order objectives and NPC schedule-path reference.
+- Remaining Stage 2 blockers: automated semantic source/value equivalence for all 84 SaveGame fields; final audit of any remaining public non-NetFields serialized references; texture-only/unloaded-map compatibility; Android capture and host-driven vanilla \`SaveGame.Load\` round-trip. Do not mark Stage 2 complete.
+- Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed). FTM remains unconnected to World Save until final integration.
+- No specialized core is connected to another core, QuickSaveCore, ModEntry, SaveService or the game lifecycle. The experimental Lifecycle Bridge remains removed; direct SaveService callbacks are unchanged.
+- Existing vanilla save path, \`saveWholeBackup\` and \`emergencyBackup\` were not changed. \`main\` and protected branches were not changed; no PR/merge/release created.
+- Android R1–R12, runtime round-trip and release readiness remain **BLOCKED**. Linux CI and decompilation are not Android acceptance.
 
 ## Исторические проверки source/test (не использовать как текущий статус)
 
