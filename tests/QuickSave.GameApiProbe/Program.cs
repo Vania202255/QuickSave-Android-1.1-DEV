@@ -704,6 +704,38 @@ static void ProbeWorldSaveSerializableMemberInventory()
     }
 }
 
+static void ProbeWorldSaveModDataSerializationContract()
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    string[] names =
+    {
+        "StardewValley.GameLocation", "StardewValley.Buildings.Building",
+        "StardewValley.Object", "StardewValley.Objects.Chest",
+        "StardewValley.Objects.Furniture", "StardewValley.Objects.StorageFurniture",
+        "StardewValley.TerrainFeatures.HoeDirt", "StardewValley.FarmAnimal",
+        "StardewValley.NPC", "StardewValley.Farmer", "StardewValley.Crop"
+    };
+    Assembly game = typeof(GameLocation).Assembly;
+    Type expected = game.GetType("StardewValley.Mods.ModDataDictionary", throwOnError: true)!;
+    Type stringDictionary = typeof(IDictionary<string, string>);
+    foreach (string name in names)
+    {
+        Type owner = game.GetType(name, throwOnError: true)!;
+        PropertyInfo property = owner.GetProperty("modDataForSerialization", flags)
+            ?? throw new MissingMemberException(owner.FullName, "modDataForSerialization");
+        Require(property.PropertyType == expected,
+            owner.FullName + ".modDataForSerialization changed runtime type.");
+        Require(!property.IsDefined(typeof(XmlIgnoreAttribute), inherit: true),
+            owner.FullName + ".modDataForSerialization must remain part of the vanilla serialized surface.");
+        Require(stringDictionary.IsAssignableFrom(property.PropertyType),
+            owner.FullName + ".modDataForSerialization must remain a string-to-string dictionary.");
+        Console.WriteLine("WORLD_SAVE_MODDATA_SERIALIZATION " + owner.Name + " "
+            + property.PropertyType.FullName + " key=String value=String XmlIgnore=false");
+    }
+    Console.WriteLine("PASS: vanilla modDataForSerialization members are string dictionaries, not opaque object graphs");
+}
+
+
 static void ProbeWorldSaveNetFieldsShape()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -1314,6 +1346,7 @@ ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
 ProbeWorldSaveSerializableMemberInventory();
+ProbeWorldSaveModDataSerializationContract();
 ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
