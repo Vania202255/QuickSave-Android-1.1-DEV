@@ -23,6 +23,20 @@ internal static class Program
     private static int passed;
     private static string baseDir = string.Empty;
 
+    private sealed class FloorAdapterStub : IDungeonFloorAdapter<string>
+    {
+        public string Kind { get; }
+        private readonly string result;
+
+        public FloorAdapterStub(string kind, string result)
+        {
+            Kind = kind;
+            this.result = result;
+        }
+
+        public string Create(DungeonFloorDto floor) => result + ":" + floor.Name;
+    }
+
     private sealed class FtmFarmDataStub
     {
         public FtmPackStub? Pack { get; set; }
@@ -66,6 +80,7 @@ internal static class Program
 
         Run("volcano cache disposal never invokes gameplay cleanup", TestDungeonCacheDisposal);
         Run("dungeon factory order is numeric and dependency-aware", TestDungeonFloorOrdering);
+        Run("dungeon floor adapter registry requires one exact adapter per kind", TestDungeonFloorAdapterRegistry);
         Run("QuickSave dungeon snapshot is restricted to exactly the current floor", TestDungeonCurrentFloorContract);
         Run("NetFields payloads require exact format, schema, bytes and hash", TestDungeonNetFieldsPayloadContract);
         Run("NetFields embedded type names are limited to factory types", TestDungeonNetFieldsTypeManifest);
@@ -2416,6 +2431,35 @@ internal static class Program
         AssertThrows<InvalidDataException>(() =>
             DungeonCurrentFloorContract.ValidateRuntimeLocationIdentity("UndergroundMine90", "Farm"),
             "a game/farmer location mismatch is rejected before snapshot selection");
+    }
+
+    private static void TestDungeonFloorAdapterRegistry()
+    {
+        var registry = new DungeonFloorAdapterRegistry<string>(new IDungeonFloorAdapter<string>[]
+        {
+            new FloorAdapterStub("mine", "mine-factory"),
+            new FloorAdapterStub("volcano", "volcano-factory")
+        });
+
+        AssertEqual("mine-factory:UndergroundMine90",
+            registry.Create(new DungeonFloorDto { Kind = "mine", Name = "UndergroundMine90" }),
+            "mine DTO dispatches only to its exact adapter");
+        AssertEqual("volcano-factory:VolcanoDungeon5",
+            registry.Create(new DungeonFloorDto { Kind = "volcano", Name = "VolcanoDungeon5" }),
+            "volcano DTO dispatches only to its exact adapter");
+        AssertThrows<NotSupportedException>(
+            () => registry.Create(new DungeonFloorDto { Kind = "unknown", Name = "Unknown" }),
+            "unknown floor kinds must fail closed");
+        AssertThrows<InvalidOperationException>(
+            () => new DungeonFloorAdapterRegistry<string>(new IDungeonFloorAdapter<string>[]
+            {
+                new FloorAdapterStub("mine", "first"),
+                new FloorAdapterStub("mine", "second")
+            }),
+            "duplicate floor adapter kinds must be rejected");
+        AssertThrows<InvalidDataException>(
+            () => registry.Create(new DungeonFloorDto { Name = "MissingKind" }),
+            "a floor DTO without a kind must be rejected");
     }
 
     private static void TestDungeonFloorOrdering()
