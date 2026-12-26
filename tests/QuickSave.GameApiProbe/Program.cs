@@ -733,7 +733,27 @@ static void ProbeWorldSaveModDataSerializationContract()
     };
     Assembly game = typeof(GameLocation).Assembly;
     Type expected = game.GetType("StardewValley.Mods.ModDataDictionary", throwOnError: true)!;
-    Type stringDictionary = typeof(IDictionary<string, string>);
+    PropertyInfo indexer = expected.GetProperty("Item", flags, binder: null,
+        returnType: typeof(string), types: new[] { typeof(string) }, modifiers: null)
+        ?? throw new MissingMemberException(expected.FullName, "Item[String] returning String");
+    MethodInfo tryGetValue = expected.GetMethod("TryGetValue", flags, binder: null,
+        types: new[] { typeof(string), typeof(string).MakeByRefType() }, modifiers: null)
+        ?? throw new MissingMethodException(expected.FullName, "TryGetValue(String, out String)");
+    MethodInfo remove = expected.GetMethod("Remove", flags, binder: null,
+        types: new[] { typeof(string) }, modifiers: null)
+        ?? throw new MissingMethodException(expected.FullName, "Remove(String)");
+    Require(indexer.PropertyType == typeof(string) && indexer.GetMethod?.IsPublic == true
+        && indexer.SetMethod?.IsPublic == true,
+        "ModDataDictionary indexer must read/write string values.");
+    Require(tryGetValue.ReturnType == typeof(bool)
+        && tryGetValue.GetParameters()[1].ParameterType.IsByRef
+        && tryGetValue.GetParameters()[1].ParameterType.GetElementType() == typeof(string),
+        "ModDataDictionary.TryGetValue must return string values.");
+    Require(remove.ReturnType == typeof(bool),
+        "ModDataDictionary.Remove(String) contract changed.");
+    Console.WriteLine("WORLD_SAVE_MODDATA_DICTIONARY " + expected.FullName
+        + " base=" + (expected.BaseType?.FullName ?? "<none>")
+        + " interfaces=" + string.Join(",", expected.GetInterfaces().Select(type => type.FullName)));
     foreach (string name in names)
     {
         Type owner = game.GetType(name, throwOnError: true)!;
@@ -743,8 +763,6 @@ static void ProbeWorldSaveModDataSerializationContract()
             owner.FullName + ".modDataForSerialization changed runtime type.");
         Require(!property.IsDefined(typeof(XmlIgnoreAttribute), inherit: true),
             owner.FullName + ".modDataForSerialization must remain part of the vanilla serialized surface.");
-        Require(stringDictionary.IsAssignableFrom(property.PropertyType),
-            owner.FullName + ".modDataForSerialization must remain a string-to-string dictionary.");
         Console.WriteLine("WORLD_SAVE_MODDATA_SERIALIZATION " + owner.Name + " "
             + property.PropertyType.FullName + " key=String value=String XmlIgnore=false");
     }
