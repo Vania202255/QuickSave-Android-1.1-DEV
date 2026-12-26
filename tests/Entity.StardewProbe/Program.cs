@@ -98,13 +98,13 @@ foreach (var entry in new (string Name, Func<object> Create)[]
         object owner = entry.Create();
         object root = owner.GetType().GetProperty("NetFields")!.GetValue(owner)!;
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        var types = new SortedSet<string>(StringComparer.Ordinal);
+        var nodeTypes = new SortedSet<string>(StringComparer.Ordinal);
         var callbacks = new SortedSet<string>(StringComparer.Ordinal);
         void Visit(object node, int depth)
         {
             if (depth > 64 || !seen.Add(node)) throw new InvalidDataException("Invalid graph.");
             Type type = node.GetType();
-            types.Add(type.FullName!);
+            nodeTypes.Add(type.FullName!);
             for (Type? t = type; t != null; t = t.BaseType)
                 foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     if (typeof(Delegate).IsAssignableFrom(field.FieldType) && field.GetValue(node) is Delegate d)
@@ -124,9 +124,9 @@ foreach (var entry in new (string Name, Func<object> Create)[]
             foreach (object child in children) Visit(child, depth + 1);
         }
         Visit(root, 0);
-        foreach (string type in types) Console.WriteLine($"NETTYPE {entry.Name} {type}");
+        foreach (string type in nodeTypes) Console.WriteLine($"NETTYPE {entry.Name} {type}");
         foreach (string callback in callbacks) Console.WriteLine($"NETCALL {entry.Name} {callback}");
-        Console.WriteLine($"NETSUMMARY {entry.Name} nodes={seen.Count} types={types.Count} callbacks={callbacks.Count}");
+        Console.WriteLine($"NETSUMMARY {entry.Name} nodes={seen.Count} types={nodeTypes.Count} callbacks={callbacks.Count}");
         for (Type? t = owner.GetType(); t != null && t != typeof(object); t = t.BaseType)
             foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
