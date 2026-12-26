@@ -532,7 +532,7 @@ internal static class DungeonMonsterNetFieldsCodec
             FieldInfo? netField = method.Module.ResolveField(BitConverter.ToInt32(il, 10)) as FieldInfo;
             FieldInfo? extrapolation = method.Module.ResolveField(BitConverter.ToInt32(il, 19)) as FieldInfo;
             MethodBase? setter = method.Module.ResolveMethod(BitConverter.ToInt32(il, 27));
-            return isMaster?.DeclaringType == netPositionType
+            return string.Equals(isMaster?.DeclaringType?.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
                 && netField?.Name == "Field" && string.Equals(netField.FieldType.FullName, "Netcode.NetVector2", StringComparison.Ordinal)
                 && extrapolation?.DeclaringType == method.DeclaringType
