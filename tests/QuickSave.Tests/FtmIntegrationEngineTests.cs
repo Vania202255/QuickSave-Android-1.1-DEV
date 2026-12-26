@@ -1,0 +1,209 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using QuickSave.Core;
+
+namespace QuickSave.Tests;
+
+internal static class FtmIntegrationEngineTests
+{
+    private const string SaveName = "EngineFarm_1234567890";
+    private const string SidecarName = SaveName + FtmSidecarStore.Suffix;
+
+    private sealed class ManifestStub { public string UniqueID { get; set; } = string.Empty; }
+    private sealed class PackStub { public ManifestStub? Manifest { get; set; } }
+    private sealed class FarmDataStub { public PackStub? Pack { get; set; } }
+    private sealed class RuntimeSource : IFtmRuntimeOwnerSource
+    {
+        private readonly IEnumerable? entries;
+        private readonly bool fail;
+        public RuntimeSource(IEnumerable? entries, bool fail = false) { this.entries = entries; this.fail = fail; }
+        public IEnumerable? GetFarmDataList()
+        {
+            if (this.fail) throw new InvalidOperationException("Injected FarmDataList failure.");
+            return this.entries;
+        }
+    }
+
+    public static void Register(Action<string, Action> run)
+    {
+        run("FTM engine captures only freshly written active owners and excludes inactive installed packs", CaptureFreshActiveOwners);
+        run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
+        run("FTM engine restore preflight rejects changed active owners before touching live files", RestorePreflightIsReadOnly);
+        run("FTM engine restores complete sidecars and rolls back live state exactly", RestoreAndRollback);
+    }
+
+    private static string NewRoot(string name)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "QuickSave-FtmEngine-" + name + "-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private static string CreateModsTree(string root)
+    {
+        string mods = Path.Combine(root, "Mods");
+        string ftm = Path.Combine(mods, "FarmTypeManager");
+        string active = Path.Combine(mods, "Packs", "Active");
+        string inactive = Path.Combine(mods, "Packs", "Inactive");
+        foreach (string dir in new[] { ftm, active, inactive })
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "data"));
+        }
+        File.WriteAllText(Path.Combine(ftm, "manifest.json"), "{\"UniqueID\":\"Esca.FarmTypeManager\"}");
+        File.WriteAllText(Path.Combine(active, "manifest.json"), "{\"UniqueID\":\"tester.Active\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        File.WriteAllText(Path.Combine(inactive, "manifest.json"), "{\"UniqueID\":\"tester.Inactive\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        File.WriteAllText(Path.Combine(ftm, "data", SidecarName), "{\"old\":\"ftm\"}");
+        File.WriteAllText(Path.Combine(active, "data", SidecarName), "{\"old\":\"active\"}");
+        File.WriteAllText(Path.Combine(inactive, "data", SidecarName), "{\"stale\":true}");
+        return mods;
+    }
+
+    private static RuntimeSource ActiveRuntime(bool includeActivePack = true)
+    {
+        var entries = new List<FarmDataStub>
+        {
+            new FarmDataStub { Pack = null },
+        };
+        if (includeActivePack)
+        {
+            entries.Add(new FarmDataStub
+            {
+                Pack = new PackStub { Manifest = new ManifestStub { UniqueID = "tester.Active" } }
+            });
+        }
+        return new RuntimeSource(entries);
+    }
+
+    private static FtmIntegrationEngine NewEngine(RuntimeSource source) => new FtmIntegrationEngine(source);
+
+    private static void RewriteAsFresh(string path, string content)
+    {
+        File.WriteAllText(path, content);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(2));
+    }
+
+    private static FtmCaptureResult Capture(FtmIntegrationEngine engine, string mods, bool rewriteActive)
+    {
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady)
+            return engine.CompleteCapture(session);
+
+        if (rewriteActive)
+        {
+            RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"new\"}");
+            RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"new\"}");
+        }
+        return engine.CompleteCapture(session);
+    }
+
+    private static void CaptureFreshActiveOwners()
+    {
+        string root = NewRoot("capture");
+        string mods = CreateModsTree(root);
+        FtmIntegrationEngine engine = NewEngine(ActiveRuntime());
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady) throw new Exception("capture session rejected: " + session.Error);
+
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"fresh\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"fresh\"}");
+
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete) throw new Exception("capture rejected: " + capture.Reason);
+        if (capture.Sidecars == null || capture.Sidecars.Entries.Count != 2)
+            throw new Exception("expected exactly two freshly written active-owner sidecars");
+        if (capture.ActiveOwnerPaths.Count != 2)
+            throw new Exception("active FarmDataList owner count mismatch");
+        if (capture.UnchangedOwners.Count != 1 || !capture.UnchangedOwners.Contains("Packs/Inactive"))
+            throw new Exception("inactive installed owner was not identified as unchanged");
+
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+        List<FtmManifestEntry> entries = FtmSidecarStore.ParseManifest(File.ReadAllBytes(Path.Combine(generation, FtmSidecarStore.ManifestRelPath)));
+        if (entries.Count != 2 || !FtmSidecarStore.VerifyStoredPayloads(generation, entries, out string error))
+            throw new Exception("generation sidecars failed verification: " + error);
+    }
+
+    private static void CaptureFailsClosed()
+    {
+        string root = NewRoot("capture-fail");
+        string mods = CreateModsTree(root);
+        FtmIntegrationEngine engine = NewEngine(ActiveRuntime());
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady) throw new Exception("setup capture session failed: " + session.Error);
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"fresh\"}");
+        FtmCaptureResult missing = engine.CompleteCapture(session);
+        if (missing.IsComplete || !missing.Reason.Contains("missing=", StringComparison.Ordinal))
+            throw new Exception("missing active pack sidecar must fail closed");
+
+        FtmIntegrationEngine broken = NewEngine(new RuntimeSource(null, fail: true));
+        FtmCaptureSession unresolved = broken.BeginCapture(mods, SidecarName, true, true, false);
+        if (unresolved.IsReady || string.IsNullOrWhiteSpace(unresolved.Error))
+            throw new Exception("unresolved FarmDataList must reject capture setup");
+    }
+
+    private static void RestorePreflightIsReadOnly()
+    {
+        string root = NewRoot("restore-preflight");
+        string mods = CreateModsTree(root);
+        FtmIntegrationEngine captureEngine = NewEngine(ActiveRuntime());
+        FtmCaptureSession session = captureEngine.BeginCapture(mods, SidecarName, true, true, false);
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"snapshot\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"snapshot\"}");
+        FtmCaptureResult capture = captureEngine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null) throw new Exception("capture setup failed: " + capture.Reason);
+        string generation = Path.Combine(root, "generation");
+        captureEngine.WriteCapture(generation, capture);
+
+        string live = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
+        File.WriteAllText(live, "{\"live\":\"unchanged\"}");
+        FtmIntegrationEngine restoreEngine = NewEngine(ActiveRuntime(includeActivePack: false));
+        FtmRestoreResult rejected = restoreEngine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
+        if (rejected.IsComplete || !rejected.Reason.Contains("preflight rejected", StringComparison.Ordinal))
+            throw new Exception("changed active owner set must reject restore");
+        if (File.ReadAllText(live) != "{\"live\":\"unchanged\"}")
+            throw new Exception("preflight rejection mutated a live sidecar");
+    }
+
+    private static void RestoreAndRollback()
+    {
+        string root = NewRoot("restore-rollback");
+        string mods = CreateModsTree(root);
+        FtmIntegrationEngine engine = NewEngine(ActiveRuntime());
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"snapshot\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"snapshot\"}");
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null) throw new Exception("capture setup failed: " + capture.Reason);
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+
+        string ftmLive = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
+        string activeLive = Path.Combine(mods, "Packs", "Active", "data", SidecarName);
+        string inactiveLive = Path.Combine(mods, "Packs", "Inactive", "data", SidecarName);
+        File.WriteAllText(ftmLive, "{\"ftm\":\"live\"}");
+        File.WriteAllText(activeLive, "{\"active\":\"live\"}");
+        File.WriteAllText(inactiveLive, "{\"inactive\":\"stale-live\"}");
+
+        FtmRestoreResult restore = engine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
+        if (!restore.IsComplete || restore.Transaction == null)
+            throw new Exception("restore failed: " + restore.Reason);
+        if (File.ReadAllText(ftmLive) != "{\"ftm\":\"snapshot\"}"
+            || File.ReadAllText(activeLive) != "{\"active\":\"snapshot\"}")
+            throw new Exception("active FTM sidecars were not restored");
+        if (File.Exists(inactiveLive))
+            throw new Exception("inactive owner's stale sidecar was not quarantined");
+
+        if (!restore.Transaction.Rollback())
+            throw new Exception("FTM rollback reported failure");
+        if (File.ReadAllText(ftmLive) != "{\"ftm\":\"live\"}"
+            || File.ReadAllText(activeLive) != "{\"active\":\"live\"}"
+            || File.ReadAllText(inactiveLive) != "{\"inactive\":\"stale-live\"}")
+            throw new Exception("FTM rollback did not restore exact live state");
+    }
+}
