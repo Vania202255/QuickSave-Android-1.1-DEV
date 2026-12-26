@@ -17,11 +17,11 @@ internal static class FtmIntegrationEngineTests
     private sealed class RuntimeSource : IFtmRuntimeOwnerSource
     {
         public IEnumerable? Entries { get; set; }
-        private readonly bool fail;
-        public RuntimeSource(IEnumerable? entries, bool fail = false) { this.Entries = entries; this.fail = fail; }
+        public bool Fail { get; set; }
+        public RuntimeSource(IEnumerable? entries, bool fail = false) { this.Entries = entries; this.Fail = fail; }
         public IEnumerable? GetFarmDataList()
         {
-            if (this.fail) throw new InvalidOperationException("Injected FarmDataList failure.");
+            if (this.Fail) throw new InvalidOperationException("Injected FarmDataList failure.");
             return this.Entries;
         }
     }
@@ -29,6 +29,8 @@ internal static class FtmIntegrationEngineTests
     public static void Register(Action<string, Action> run)
     {
         run("FTM engine treats absent runtime and empty sidecars as a successful no-op", AbsentFtmIsNoOp);
+        run("FTM engine rejects duplicate installed owner UniqueIDs", DuplicateOwnerUniqueIdsFailClosed);
+        run("FTM engine rolls back when FarmDataList becomes unreadable after DayStarted", PostDayStartedResolutionFailureRollsBack);
         run("FTM engine captures only freshly written active owners and excludes inactive installed packs", CaptureFreshActiveOwners);
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
         run("FTM engine re-resolves FarmDataList after SavingEvent", RuntimeOwnerSetMustRemainStable);
@@ -121,6 +123,50 @@ internal static class FtmIntegrationEngineTests
             throw new Exception("absent FTM restore preflight should be a successful empty transaction: " + restore.Reason);
         if (!engine.CompleteRestoreAfterDayStarted(restore))
             throw new Exception("absent FTM post-DayStarted validation should remain a successful no-op: " + restore.Reason);
+    }
+
+    private static void DuplicateOwnerUniqueIdsFailClosed()
+    {
+        string root = NewRoot("duplicate-owner-id");
+        string mods = CreateModsTree(root);
+        string duplicateManifest = Path.Combine(mods, "Packs", "Inactive", "manifest.json");
+        File.WriteAllText(duplicateManifest,
+            "{\\"UniqueID\\":\\"tester.Active\\",\\"ContentPackFor\\":{\\"UniqueID\\":\\"Esca.FarmTypeManager\\"}}");
+
+        FtmCaptureSession session = NewEngine(ActiveRuntime()).BeginCapture(mods, SidecarName, true, true, false);
+        if (session.IsReady || !session.Error.Contains("share UniqueID", StringComparison.Ordinal))
+            throw new Exception("duplicate installed owner IDs must fail closed: " + session.Error);
+    }
+
+    private static void PostDayStartedResolutionFailureRollsBack()
+    {
+        string root = NewRoot("post-daystarted-resolution-failure");
+        string mods = CreateModsTree(root);
+        RuntimeSource source = ActiveRuntime();
+        FtmIntegrationEngine engine = NewEngine(source);
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\\"ftm\\":\\"snapshot\\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\\"active\\":\\"snapshot\\"}");
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null) throw new Exception("capture setup failed: " + capture.Reason);
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+
+        string live = Path.Combine(mods, "FarmTypeManager", "data", SidecarName);
+        File.WriteAllText(live, "{\\"live\\":\\"before\\"}");
+        FtmRestoreResult restore = engine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            capture.ActiveOwnerPaths, capture.ActiveOwnerPaths.Count, true, true, false);
+        if (!restore.IsComplete || restore.Transaction == null)
+            throw new Exception("restore preflight failed: " + restore.Reason);
+
+        source.Fail = true;
+        if (engine.CompleteRestoreAfterDayStarted(restore))
+            throw new Exception("unreadable post-DayStarted FarmDataList must fail closed");
+        if (restore.IsComplete || restore.Transaction != null)
+            throw new Exception("failed post-DayStarted resolution must close the transaction");
+        if (File.ReadAllText(live) != "{\\"live\\":\\"before\\"}")
+            throw new Exception("post-DayStarted resolution failure did not rollback live sidecar bytes");
     }
 
     private static void CaptureFreshActiveOwners()
