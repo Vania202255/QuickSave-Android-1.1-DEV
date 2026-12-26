@@ -57,5 +57,6 @@ if ! dotnet --list-sdks | grep -Eq '^9\.'; then
 fi
 cd "$ROOT"
 dotnet build QuickSave.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
+dotnet build modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
 dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release
 timeout 120s dotnet run --project tests/QuickSave.GameApiProbe/QuickSave.GameApiProbe.csproj -c Release -p:SdvRefsPath="$REFS"
