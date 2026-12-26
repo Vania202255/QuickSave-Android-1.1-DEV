@@ -1,0 +1,21 @@
+name: Entity Engine isolated tests
+on:
+  push:
+    branches: [feat/dungeon-entity-stable-identity]
+    paths:
+      - 'modules/Entity/**'
+      - 'tests/Entity.Tests/**'
+      - '.github/workflows/entity-engine-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build and run isolated tests
+        run: dotnet run --project tests/Entity.Tests/Entity.Tests.csproj --configuration Release
