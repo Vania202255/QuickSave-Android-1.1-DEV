@@ -15,9 +15,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="QuickSaveCoreContractTests.cs" />
-    <Compile Include="FtmIntegrationEngineTests.cs" />
     <Compile Include="WorldSaveCoreTests.cs" />
-    <ProjectReference Include="../../modules/FTM/QuickSave.FTM.csproj" />
     <ProjectReference Include="../../modules/WorldSave/QuickSave.WorldSave.csproj" />
     <ProjectReference Include="../../modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="../../src/Core/QuickSaveCoreContracts.cs" Link="Core/QuickSaveCoreContracts.cs" />
