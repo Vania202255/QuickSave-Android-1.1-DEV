@@ -12,6 +12,9 @@ public interface IEntityCollectionStore
     void Replace(IReadOnlyList<EntityMember> members);
 }
 
+public sealed class EntityCollectionRollbackException(Exception mutation, Exception rollback)
+    : AggregateException("Collection mutation and rollback failed.", mutation, rollback);
+
 public static class EntityCollectionTransaction
 {
     /// <summary>
@@ -20,14 +23,19 @@ public static class EntityCollectionTransaction
     /// </summary>
     public static void Apply(EntityEngine engine, string scope, IEntityCollectionStore store,
         IReadOnlyList<EntityMember> desired)
+        => Apply(engine, engine, scope, store, desired);
+
+    internal static void Apply(EntityEngine previousEngine, EntityEngine nextEngine, string scope,
+        IEntityCollectionStore store, IReadOnlyList<EntityMember> desired)
     {
-        ArgumentNullException.ThrowIfNull(engine);
+        ArgumentNullException.ThrowIfNull(previousEngine);
+        ArgumentNullException.ThrowIfNull(nextEngine);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(desired);
         EntityMember[] before = store.Read().ToArray();
         EntityMember[] after = desired.ToArray();
-        Validate(engine, scope, before);
-        Validate(engine, scope, after);
+        Validate(previousEngine, scope, before);
+        Validate(nextEngine, scope, after);
         if (!Same(before, store.Read()))
             throw new InvalidOperationException("Collection changed during preflight.");
         try
@@ -46,7 +54,7 @@ public static class EntityCollectionTransaction
             }
             catch (Exception rollback)
             {
-                throw new AggregateException("Collection mutation and rollback failed.", error, rollback);
+                throw new EntityCollectionRollbackException(error, rollback);
             }
             throw;
         }
