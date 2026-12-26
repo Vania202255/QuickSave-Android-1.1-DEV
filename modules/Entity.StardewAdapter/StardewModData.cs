@@ -12,7 +12,7 @@ internal static class StardewModData
     internal static bool IsNode(object node) => node.GetType().Assembly == typeof(StardewValley.Object).Assembly
         && node.GetType().FullName == "StardewValley.Mods.ModDataDictionary";
 
-    private static IDictionary<string, string> Dictionary(object owner)
+    private static object Dictionary(object owner)
     {
         Type type = owner.GetType();
         if (type != typeof(StardewValley.Object) && type != typeof(NPC) && type != typeof(Monster))
@@ -21,13 +21,12 @@ internal static class StardewModData
             ?? throw new InvalidDataException("Missing NetFields.");
         MethodInfo each = root.GetType().GetMethod("ForEachChild", BindingFlags.Instance | BindingFlags.NonPublic)
             ?? throw new InvalidDataException("Missing NetFields traversal.");
-        IDictionary<string, string>? result = null;
+        object? result = null;
         Action<object> visit = node =>
         {
             if (!IsNode(node)) return;
-            if (result is not null || node is not IDictionary<string, string> dictionary)
-                throw new InvalidDataException("Unsupported mod-data dictionary.");
-            result = dictionary;
+            if (result is not null) throw new InvalidDataException("Duplicate mod-data dictionary.");
+            result = node;
         };
         if (!each.GetParameters()[0].ParameterType.IsInstanceOfType(visit))
             throw new InvalidDataException("Unsupported mod-data traversal.");
@@ -37,10 +36,20 @@ internal static class StardewModData
 
     internal static List<ModDataEntry> Read(object owner) => ReadNode(Dictionary(owner));
 
-    internal static List<ModDataEntry> ReadNode(IDictionary<string, string> dictionary)
+    internal static List<ModDataEntry> ReadNode(object node)
     {
-        var result = dictionary.OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => new ModDataEntry(p.Key, p.Value)).ToList();
+        if (!IsNode(node) || node is not System.Collections.IEnumerable sequence)
+            throw new InvalidDataException("Unsupported mod-data dictionary.");
+        var result = new List<ModDataEntry>();
+        foreach (object entry in sequence)
+        {
+            Type t = entry.GetType();
+            if (!t.IsGenericType || t.GetGenericTypeDefinition().FullName != "StardewValley.SerializableDictionary`2"
+                || t.Assembly != typeof(StardewValley.Object).Assembly || entry is not IDictionary<string, string> values)
+                throw new InvalidDataException("Unsupported mod-data entry.");
+            foreach (var pair in values) result.Add(new ModDataEntry(pair.Key, pair.Value));
+        }
+        result.Sort((a, b) => StringComparer.Ordinal.Compare(a.Key, b.Key));
         Validate(result);
         return result;
     }
@@ -63,9 +72,12 @@ internal static class StardewModData
     internal static void Apply(object detached, IReadOnlyList<ModDataEntry> entries)
     {
         Validate(entries);
-        IDictionary<string, string> dictionary = Dictionary(detached);
-        if (ReadNode(dictionary).SequenceEqual(entries)) return;
-        if (dictionary.Count != 0) throw new InvalidDataException("Unexpected factory mod-data.");
-        foreach (ModDataEntry entry in entries) dictionary.Add(entry.Key, entry.Value);
+        object dictionary = Dictionary(detached);
+        List<ModDataEntry> before = ReadNode(dictionary);
+        if (before.SequenceEqual(entries)) return;
+        if (before.Count != 0) throw new InvalidDataException("Unexpected factory mod-data.");
+        MethodInfo add = dictionary.GetType().GetMethod("Add", new[] { typeof(string), typeof(string) })
+            ?? throw new InvalidDataException("Unsupported mod-data writer.");
+        foreach (ModDataEntry entry in entries) add.Invoke(dictionary, new object[] { entry.Key, entry.Value });
     }
 }

@@ -80,8 +80,7 @@ public static class StardewEntityStateAudit
                 if (ReferenceEquals(child, held)) { binary.Write("held-object-reference"); continue; }
                 if (StardewModData.IsNode(child))
                 {
-                    if (child is not IDictionary<string, string> dictionary) throw new InvalidDataException("Unsupported mod-data.");
-                    var entries = StardewModData.ReadNode(dictionary);
+                    var entries = StardewModData.ReadNode(child);
                     binary.Write("mod-data"); binary.Write(entries.Count);
                     foreach (var entry in entries) { binary.Write(entry.Key); binary.Write(entry.Value); }
                     continue;
