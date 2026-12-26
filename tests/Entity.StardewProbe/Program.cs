@@ -90,6 +90,31 @@ Test("duplicate stable keys rejected", () =>
     Reject(() => engine.Capture(scope, new object[] { a, b }));
 });
 Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
+Console.WriteLine("BEGIN raw fields");
+foreach (object owner in new object[] { new NPC(), new Monster() })
+{
+    for (Type? t = owner.GetType(); t is not null && t != typeof(object); t = t.BaseType)
+        foreach (var field in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+            if (field.Name == "position")
+            {
+                object? wrapper = field.GetValue(owner);
+                Console.WriteLine($"RAW {owner.GetType().Name} {field.DeclaringType}.{field.Name} {wrapper?.GetType()}");
+                if (wrapper is null) continue;
+                for (Type? w = wrapper.GetType(); w is not null && w != typeof(object); w = w.BaseType)
+                    foreach (var item in w.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                    {
+                        object? value = item.GetValue(wrapper);
+                        Console.WriteLine($"RAWFIELD {w.FullName}.{item.Name} type={item.FieldType.FullName} value={(value is null ? "null" : value is Vector2 || value.GetType().IsPrimitive ? value.ToString() : value.GetType().FullName)}");
+                        if (value is null || !value.GetType().FullName!.Contains("NetVector")) continue;
+                        for (Type? v = value.GetType(); v is not null && v != typeof(object); v = v.BaseType)
+                            foreach (var inner in v.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                            {
+                                object? val = inner.GetValue(value);
+                                Console.WriteLine($"RAWINNER {v.FullName}.{inner.Name} type={inner.FieldType.FullName} value={(val is null ? "null" : val is Vector2 || val.GetType().IsPrimitive ? val.ToString() : val.GetType().FullName)}");
+                            }
+                    }
+            }
+}
 return failed == 0 ? 0 : 1;
 
 sealed class UnreviewedObject : StardewValley.Object { }
