@@ -593,6 +593,9 @@ internal static class WorldSaveRuntimeCoverageAudit
             Check(findings, prefix, farmer);
             CheckItems(findings, prefix + ".Items", farmer.Items);
             CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems);
+            CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath);
+            foreach (StardewValley.Quests.Quest quest in farmer.questLog)
+                Check(findings, prefix + ".questLog", quest);
             Check(findings, prefix + ".hat", farmer.hat?.Value);
             Check(findings, prefix + ".boots", farmer.boots?.Value);
             Check(findings, prefix + ".leftRing", farmer.leftRing?.Value);
@@ -613,6 +616,13 @@ internal static class WorldSaveRuntimeCoverageAudit
                     CheckItems(findings, "team.globalInventories[" + pair.Key + "]", pair.Value.Value);
             }
             CheckItems(findings, "team.returnedDonations", team.returnedDonations);
+            CheckItems(findings, "team.grangeDisplay", team.grangeDisplay);
+            CheckItems(findings, "team.luauIngredients", team.luauIngredients);
+            foreach (var invitation in team.movieInvitations)
+                Check(findings, "team.movieInvitations", invitation);
+            foreach (Farmer sleepingFarmer in team.announcedSleepingFarmers)
+                Check(findings, "team.announcedSleepingFarmers", sleepingFarmer);
+            Check(findings, "team.synchronizedShopStock", team.synchronizedShopStock);
             foreach (SpecialOrder order in team.specialOrders)
             {
                 Check(findings, "team.specialOrders", order);
@@ -705,8 +715,25 @@ internal static class WorldSaveRuntimeCoverageAudit
         }
 
         if (location.terrainFeatures != null)
+        {
             foreach (var pair in location.terrainFeatures.Pairs)
-                Check(findings, name + ".terrainFeatures[" + pair.Key.X + "," + pair.Key.Y + "]", pair.Value);
+            {
+                string slot = name + ".terrainFeatures[" + pair.Key.X + "," + pair.Key.Y + "]";
+                Check(findings, slot, pair.Value);
+                if (pair.Value is StardewValley.TerrainFeatures.HoeDirt dirt)
+                    Check(findings, slot + ".crop", dirt.crop);
+            }
+        }
+
+        if (location.animals != null)
+        {
+            foreach (var pair in location.animals.Pairs)
+            {
+                FarmAnimal animal = pair.Value?.Value
+                    ?? throw new InvalidOperationException(name + ".animals contains a null NetRef/FarmAnimal");
+                Check(findings, name + ".animals", animal);
+            }
+        }
 
         if (location.largeTerrainFeatures != null)
             foreach (LargeTerrainFeature feature in location.largeTerrainFeatures)
@@ -726,24 +753,52 @@ internal static class WorldSaveRuntimeCoverageAudit
             }
         }
 
+        if (location is StardewValley.Locations.FarmHouse farmhouse)
+            CheckPlacedObjectContents(findings, name + ".fridge", farmhouse.fridge?.Value);
+
         if (location.buildings != null)
+        {
             foreach (Building building in location.buildings)
+            {
                 Check(findings, name + ".buildings", building);
+                if (building.buildingChests != null)
+                {
+                    foreach (Chest chest in building.buildingChests)
+                        CheckPlacedObjectContents(findings, name + ".buildingChests", chest);
+                }
+            }
+        }
     }
 
-    private static void CheckPlacedObjectContents(List<string> findings, string slot, StardewValley.Object? obj)
+    private static void CheckPlacedObjectContents(List<string> findings, string slot, StardewValley.Object? obj, HashSet<StardewValley.Object>? visited = null)
     {
         if (obj == null)
             return;
+        visited ??= new HashSet<StardewValley.Object>(ReferenceEqualityComparer.Instance);
+        if (!visited.Add(obj))
+            return;
+        Check(findings, slot, obj);
+
         if (obj is Chest chest)
-            CheckItems(findings, slot + ".chest.Items", chest.Items);
+        {
+            CheckItems(findings, slot + ".chest.Items", chest.Items, visited);
+            Check(findings, slot + ".chest.lastInputItem", chest.lastInputItem?.Value);
+            if (chest.separateWalletItems != null)
+            {
+                foreach (var pair in chest.separateWalletItems.Pairs)
+                {
+                    Inventory inventory = pair.Value?.Value
+                        ?? throw new InvalidOperationException(slot + ".separateWalletItems contains a null Inventory");
+                    CheckItems(findings, slot + ".separateWalletItems[" + pair.Key + "]", inventory, visited);
+                }
+            }
+        }
+        if (obj is StorageFurniture storage)
+            CheckItems(findings, slot + ".storageFurniture.heldItems", storage.heldItems, visited);
+
         StardewValley.Object? held = obj.heldObject?.Value;
         if (held != null)
-        {
-            Check(findings, slot + ".heldObject", held);
-            if (held is Chest heldChest)
-                CheckItems(findings, slot + ".heldObject.chest.Items", heldChest.Items);
-        }
+            CheckPlacedObjectContents(findings, slot + ".heldObject", held, visited);
     }
 
     private static void CheckOrderContents(List<string> findings, SpecialOrder order, string prefix)
@@ -751,17 +806,25 @@ internal static class WorldSaveRuntimeCoverageAudit
         if (order == null)
             return;
         CheckItems(findings, prefix + ".donatedItems", order.donatedItems);
+        if (order.objectives != null)
+            foreach (var objective in order.objectives)
+                Check(findings, prefix + ".objectives", objective);
         if (order.rewards != null)
             foreach (var reward in order.rewards)
                 Check(findings, prefix + ".rewards", reward);
     }
 
-    private static void CheckItems(List<string> findings, string slot, IEnumerable? items)
+    private static void CheckItems(List<string> findings, string slot, IEnumerable? items, HashSet<StardewValley.Object>? visited = null)
     {
         if (items == null)
             return;
+        visited ??= new HashSet<StardewValley.Object>(ReferenceEqualityComparer.Instance);
         foreach (object? item in items)
+        {
             Check(findings, slot, item);
+            if (item is StardewValley.Object placedObject)
+                CheckPlacedObjectContents(findings, slot + ".object", placedObject, visited);
+        }
     }
 
     private static void Check(List<string> findings, string slot, object? value)
