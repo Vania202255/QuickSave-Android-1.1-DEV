@@ -191,7 +191,7 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         if (source == null || fieldDict == null)
             throw new InvalidOperationException("team.friendshipData or its FieldDict is null; refusing to build an incomplete snapshot");
 
-        var clean = new Dictionary<FarmerPair, Friendship>();
+        var clean = new Dictionary<FarmerPair, Friendship>(fieldDict.Comparer);
         int skipped = 0;
         foreach (var pair in fieldDict)
         {
