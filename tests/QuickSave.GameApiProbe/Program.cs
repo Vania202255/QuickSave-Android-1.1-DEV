@@ -522,6 +522,62 @@ static void ProbeWorldSaveAnimatedTileShape()
     }
 }
 
+static void ProbeWorldSaveVanillaSemantics(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type closure = typeof(SaveGame).GetNestedTypes(flags)
+        .First(type => type.Name == "<>c");
+    MethodInfo emptyInventoryPredicate = closure.GetMethod("<getSaveEnumerator>b__116_0", flags)
+        ?? throw new MissingMethodException(closure.FullName, "<getSaveEnumerator>b__116_0");
+    var predicateIl = DecodeInstructions(emptyInventoryPredicate);
+    Require(predicateIl.Any(item => item.Text.Contains("HasAny()", StringComparison.Ordinal))
+        && predicateIl.Any(item => item.Opcode == OpCodes.Ceq),
+        "vanilla global inventory cleanup no longer removes inventories with HasAny()==false.");
+
+    MethodInfo inventoryConverter = closure.GetMethod("<getSaveEnumerator>b__116_1", flags)
+        ?? throw new MissingMethodException(closure.FullName, "<getSaveEnumerator>b__116_1");
+    Require(DecodeInstructions(inventoryConverter).Any(item => item.Text.Contains("ToArray", StringComparison.Ordinal)),
+        "vanilla global inventory serializer no longer converts inventory items to arrays.");
+
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    MethodInfo buildGlobal = sourceType.GetMethod("BuildGlobalInventories", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildGlobalInventories");
+    var adapterInventoryIl = DecodeInstructions(buildGlobal);
+    Require(adapterInventoryIl.Any(item => item.Text.Contains("HasAny", StringComparison.Ordinal))
+        && adapterInventoryIl.Any(item => item.Text.Contains("ArrayFrom", StringComparison.Ordinal))
+        && !adapterInventoryIl.Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
+        "World Save must snapshot-filter empty global inventories without mutating FarmerTeam.");
+
+    Type auditType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
+    MethodInfo vanillaLocations = auditType.GetMethod("EnumerateVanillaLocations", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "EnumerateVanillaLocations");
+    var locationsIl = DecodeInstructions(vanillaLocations);
+    Require(locationsIl.Any(item => item.Text.Contains("get_locations()", StringComparison.Ordinal))
+        && !locationsIl.Any(item => item.Text.Contains("get_currentLocation", StringComparison.Ordinal))
+        && !locationsIl.Any(item => item.Text.Contains("getFarm()", StringComparison.Ordinal)),
+        "vanilla SaveGame.locations adapter must mirror Game1.locations without appending unrelated locations.");
+
+    MethodInfo graph = auditType.GetMethod("EnumerateSerializedLocationGraph", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "EnumerateSerializedLocationGraph");
+    Require(DecodeInstructions(graph).Any(item => item.Text.Contains("AddSerializedLocation", StringComparison.Ordinal)),
+        "serialized location graph must include nested building interiors.");
+
+    MethodInfo addGraph = auditType.GetMethod("AddSerializedLocation", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "AddSerializedLocation");
+    var graphIl = DecodeInstructions(addGraph);
+    Require(graphIl.Any(item => item.Text.Contains("Building.indoors", StringComparison.Ordinal))
+        && graphIl.Any(item => item.Text.Contains("GameLocation.buildings", StringComparison.Ordinal)),
+        "nested interior graph must be reached only through Building.indoors.");
+
+    FieldInfo saveLocations = typeof(SaveGame).GetField("locations", flags)
+        ?? throw new MissingFieldException(typeof(SaveGame).FullName, "locations");
+    Require(saveLocations.FieldType == typeof(List<GameLocation>),
+        "vanilla SaveGame.locations field type changed; review the adapter.");
+    Console.WriteLine("PASS: World Save matches exact vanilla Game1.locations list and global-inventory filtering while auditing nested Building.indoors separately");
+}
+
 static void ProbeWorldSaveLocationIdentityMembers()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -601,7 +657,20 @@ static void ProbeWorldSaveMapFingerprint(Assembly worldSaveAdapter)
     string changedTile = Convert.ToString(compute.Invoke(null, new object[] { map }),
         System.Globalization.CultureInfo.InvariantCulture)!;
     Require(first != changedTile, "xTile map fingerprint did not detect a changed tile index.");
-    Console.WriteLine("PASS: deterministic xTile map content fingerprint detects tile mutations without loading a GameLocation map");
+
+    var animatedFrames = new[]
+    {
+        new StaticTile(layer, sheet, BlendMode.Alpha, 3),
+        new StaticTile(layer, sheet, BlendMode.Alpha, 4)
+    };
+    layer.Tiles[1, 1] = new AnimatedTile(layer, animatedFrames, 100L);
+    string animated = Convert.ToString(compute.Invoke(null, new object[] { map }),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    layer.Tiles[1, 1] = new AnimatedTile(layer, animatedFrames, 200L);
+    string changedInterval = Convert.ToString(compute.Invoke(null, new object[] { map }),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    Require(animated != changedInterval, "xTile map fingerprint did not detect an animated tile frame-interval change.");
+    Console.WriteLine("PASS: deterministic xTile map content fingerprint detects static tile and animated frame-interval mutations without loading a GameLocation map");
 }
 
 static void ProbeGeneratedFloorFactoryMethods()
@@ -1062,6 +1131,7 @@ ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
+ProbeWorldSaveVanillaSemantics(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
 ProbeWorldSaveAnimatedTileShape();

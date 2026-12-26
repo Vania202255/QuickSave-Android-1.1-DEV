@@ -433,7 +433,7 @@ internal static class StardewWorldSaveMapFingerprint
         {
             object frames = ReadFirst(tile, "TileFrames", "Frames", "tiles")
                 ?? throw new MissingMemberException(type, "TileFrames/Frames");
-            int frameInterval = ReadIntFirst(tile, "FrameInterval", "frameInterval");
+            long frameInterval = ReadLongFirst(tile, "FrameInterval", "frameInterval");
             text.Append("ANIM|").Append(frameInterval).Append('\n');
             int frameIndex = 0;
             foreach (object? frame in Enumerate(frames))
@@ -507,8 +507,8 @@ internal static class StardewWorldSaveMapFingerprint
     private static int ReadInt(object target, string member) =>
         Convert.ToInt32(ReadRequired(target, member), CultureInfo.InvariantCulture);
 
-    private static int ReadIntFirst(object target, params string[] members) =>
-        Convert.ToInt32(ReadFirst(target, members) ?? throw new MissingMemberException(target.GetType().FullName, string.Join("/", members)), CultureInfo.InvariantCulture);
+    private static long ReadLongFirst(object target, params string[] members) =>
+        Convert.ToInt64(ReadFirst(target, members) ?? throw new MissingMemberException(target.GetType().FullName, string.Join("/", members)), CultureInfo.InvariantCulture);
 
     private static object ReadRequired(object target, string member) =>
         ReadOptional(target, member) ?? throw new MissingMemberException(target.GetType().FullName, member);
