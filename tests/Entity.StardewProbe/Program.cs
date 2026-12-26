@@ -47,3 +47,40 @@ foreach (Type type in types)
         Console.WriteLine("MEMBER " + member);
 }
 Console.WriteLine("PASS: metadata and constructor IL inspected without constructing game objects.");
+
+Console.WriteLine("BEGIN isolated default-constructor probe (desktop API only)");
+foreach (var entry in new (string Name, Func<object> Create)[]
+{
+    ("object", () => new StardewValley.Object()),
+    ("npc", () => new NPC()),
+    ("monster", () => new Monster())
+})
+{
+    try
+    {
+        object first = entry.Create();
+        object second = entry.Create();
+        PropertyInfo property = first.GetType().GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)
+            ?? throw new MissingMemberException("NetFields");
+        object a = property.GetValue(first) ?? throw new InvalidDataException("Missing NetFields.");
+        object b = property.GetValue(second) ?? throw new InvalidDataException("Missing NetFields.");
+        MethodInfo write = a.GetType().GetMethod("WriteFull", new[] { typeof(BinaryWriter) })
+            ?? throw new MissingMethodException("WriteFull");
+        byte[] Encode(object fields)
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true);
+            write.Invoke(fields, new object[] { writer });
+            writer.Flush();
+            return stream.ToArray();
+        }
+        byte[] left = Encode(a), right = Encode(b);
+        Console.WriteLine($"DEFAULT {entry.Name}: constructed; bytes={left.Length}; identical={left.SequenceEqual(right)}");
+    }
+    catch (Exception error)
+    {
+        Exception cause = error;
+        while (cause.InnerException is not null) cause = cause.InnerException;
+        Console.WriteLine($"DEFAULT {entry.Name}: unavailable {cause.GetType().FullName}: {cause.Message}");
+    }
+}
