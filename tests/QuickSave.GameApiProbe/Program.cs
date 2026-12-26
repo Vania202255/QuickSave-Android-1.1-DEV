@@ -265,6 +265,29 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
     Require(!mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
         "Direct mine adapter must not read or replace Game1.random.");
 
+    FieldInfo mapContentField = typeof(MineShaft).GetField("mapContent", flags)
+        ?? throw new MissingFieldException(typeof(MineShaft).FullName, "mapContent");
+    MethodInfo? doesAssetExist = null;
+    for (Type? current = mapContentField.FieldType; current != null && doesAssetExist == null; current = current.BaseType)
+    {
+        doesAssetExist = current.GetMethods(flags | BindingFlags.DeclaredOnly).FirstOrDefault(candidate =>
+        {
+            if (candidate.Name != "DoesAssetExist" || !candidate.IsGenericMethodDefinition
+                || candidate.GetGenericArguments().Length != 1 || candidate.ReturnType != typeof(bool))
+                return false;
+            ParameterInfo[] parameters = candidate.GetParameters();
+            return parameters.Length == 1 && parameters[0].ParameterType == typeof(string);
+        });
+    }
+    Require(doesAssetExist != null,
+        "MineShaft map content manager no longer exposes the exact DoesAssetExist<T>(string) preflight used to prevent random fallback.");
+    FieldInfo loadedMapNumberField = typeof(MineShaft).GetField("loadedMapNumber", flags)
+        ?? throw new MissingFieldException(typeof(MineShaft).FullName, "loadedMapNumber");
+    FieldInfo forceLayoutField = typeof(MineShaft).GetField("forceLayout", flags)
+        ?? throw new MissingFieldException(typeof(MineShaft).FullName, "forceLayout");
+    Require(loadedMapNumberField.FieldType == typeof(int) && forceLayoutField.FieldType == typeof(int?),
+        "MineShaft loadedMapNumber/forceLayout field contract changed.");
+
     Type transaction = quickSave.GetType("QuickSave.Core.DungeonFactoryTransaction", throwOnError: true)!;
     MethodInfo execute = transaction.GetMethod("Execute", flags)
         ?? throw new MissingMethodException(transaction.FullName, "Execute");
