@@ -1,175 +1,95 @@
-using System.Reflection;
-using System.Reflection.Emit;
+using Microsoft.Xna.Framework;
+using QuickSave.Entity;
+using QuickSave.Entity.StardewAdapter;
 using StardewValley;
 using StardewValley.Monsters;
+using System.Text;
 
-const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-var opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
-    .Where(f => f.FieldType == typeof(OpCode)).Select(f => (OpCode)f.GetValue(null)!)
-    .ToDictionary(op => unchecked((ushort)op.Value));
-var types = new[] { typeof(StardewValley.Object), typeof(NPC), typeof(Monster) };
-Console.WriteLine("Assembly: " + typeof(NPC).Assembly.FullName);
-foreach (Type type in types)
+int passed = 0;
+int failed = 0;
+void Test(string name, Action run)
 {
-    Console.WriteLine("TYPE " + type.FullName);
-    foreach (ConstructorInfo constructor in type.GetConstructors(Flags).OrderBy(c => c.ToString(), StringComparer.Ordinal))
-    {
-        Console.WriteLine("CTOR " + constructor);
-        byte[]? il = constructor.GetMethodBody()?.GetILAsByteArray();
-        if (il is null) { Console.WriteLine("  IL unavailable"); continue; }
-        for (int offset = 0; offset < il.Length;)
-        {
-            int start = offset;
-            ushort code = il[offset++];
-            if (code == 0xfe) code = (ushort)(0xfe00 | il[offset++]);
-            if (!opcodes.TryGetValue(code, out OpCode op))
-                throw new InvalidDataException("Unknown IL opcode at " + start);
-            int size = op.OperandType switch
-            {
-                OperandType.InlineNone => 0,
-                OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-                OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8,
-                OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, offset),
-                _ => 4
-            };
-            if (op.OperandType == OperandType.InlineMethod)
-            {
-                int token = BitConverter.ToInt32(il, offset);
-                try { Console.WriteLine("  " + op.Name + " " + constructor.Module.ResolveMethod(token)); }
-                catch (ArgumentException) { Console.WriteLine("  unresolved method " + token); }
-            }
-            offset += size;
-        }
-    }
-    foreach (MemberInfo member in type.GetMembers(Flags).Where(m => m is FieldInfo || m is PropertyInfo)
-                 .OrderBy(m => m.Name, StringComparer.Ordinal))
-        Console.WriteLine("MEMBER " + member);
-}
-Console.WriteLine("PASS: metadata and constructor IL inspected without constructing game objects.");
-
-Console.WriteLine("BEGIN isolated default-constructor probe (desktop API only)");
-foreach (var entry in new (string Name, Func<object> Create)[]
-{
-    ("object", () => new StardewValley.Object()),
-    ("npc", () => new NPC()),
-    ("monster", () => new Monster())
-})
-{
-    try
-    {
-        object first = entry.Create();
-        object second = entry.Create();
-        PropertyInfo property = first.GetType().GetProperty("NetFields", BindingFlags.Instance | BindingFlags.Public)
-            ?? throw new MissingMemberException("NetFields");
-        object a = property.GetValue(first) ?? throw new InvalidDataException("Missing NetFields.");
-        object b = property.GetValue(second) ?? throw new InvalidDataException("Missing NetFields.");
-        MethodInfo write = a.GetType().GetMethod("WriteFull", new[] { typeof(BinaryWriter) })
-            ?? throw new MissingMethodException("WriteFull");
-        byte[] Encode(object fields)
-        {
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true);
-            write.Invoke(fields, new object[] { writer });
-            writer.Flush();
-            return stream.ToArray();
-        }
-        byte[] left = Encode(a), right = Encode(b);
-        Console.WriteLine($"DEFAULT {entry.Name}: constructed; bytes={left.Length}; identical={left.SequenceEqual(right)}");
-    }
+    try { run(); passed++; Console.WriteLine("PASS " + name); }
     catch (Exception error)
     {
-        Exception cause = error;
-        while (cause.InnerException is not null) cause = cause.InnerException;
-        Console.WriteLine($"DEFAULT {entry.Name}: unavailable {cause.GetType().FullName}: {cause.Message}");
+        failed++;
+        Console.WriteLine("FAIL " + name + ": " + error);
     }
 }
-
-Console.WriteLine("BEGIN NetFields inventory");
-foreach (var entry in new (string Name, Func<object> Create)[]
+void Require(bool condition, string message)
 {
-    ("object", () => new StardewValley.Object()),
-    ("npc", () => new NPC()),
-    ("monster", () => new Monster())
-})
+    if (!condition) throw new Exception(message);
+}
+void Reject(Action run)
 {
-    try
-    {
-        object owner = entry.Create();
-        object root = owner.GetType().GetProperty("NetFields")!.GetValue(owner)!;
-        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        var nodeTypes = new SortedSet<string>(StringComparer.Ordinal);
-        var callbacks = new SortedSet<string>(StringComparer.Ordinal);
-        void Visit(object node, int depth)
-        {
-            if (depth > 64 || !seen.Add(node)) throw new InvalidDataException("Invalid graph.");
-            Type type = node.GetType();
-            nodeTypes.Add(type.FullName!);
-            for (Type? t = type; t != null; t = t.BaseType)
-                foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                    if (typeof(Delegate).IsAssignableFrom(field.FieldType) && field.GetValue(node) is Delegate d)
-                        foreach (Delegate callback in d.GetInvocationList())
-                        {
-                            MethodInfo m = callback.Method;
-                            string il = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(m.GetMethodBody()?.GetILAsByteArray() ?? Array.Empty<byte>()));
-                            callbacks.Add($"{field.Name}|{m.DeclaringType?.FullName}|{m.Name}|{callback.Target?.GetType().FullName}|{ReferenceEquals(callback.Target, owner)}|{il}");
-                        }
-            MethodInfo? each = null;
-            for (Type? t = type; t != null && each is null; t = t.BaseType)
-                each = t.GetMethod("ForEachChild", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-            if (each is null) return;
-            var children = new List<object>();
-            Action<object> add = x => children.Add(x);
-            each.Invoke(node, new object[] { add });
-            foreach (object child in children) Visit(child, depth + 1);
-        }
-        Visit(root, 0);
-        foreach (string type in nodeTypes) Console.WriteLine($"NETTYPE {entry.Name} {type}");
-        foreach (string callback in callbacks) Console.WriteLine($"NETCALL {entry.Name} {callback}");
-        Console.WriteLine($"NETSUMMARY {entry.Name} nodes={seen.Count} types={nodeTypes.Count} callbacks={callbacks.Count}");
-        for (Type? t = owner.GetType(); t != null && t != typeof(object); t = t.BaseType)
-            foreach (FieldInfo field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-            {
-                object? value = field.GetValue(owner);
-                if (value is not null && !seen.Contains(value))
-                    Console.WriteLine($"CLR {entry.Name} {t.FullName}.{field.Name} {value.GetType().FullName}");
-            }
-    }
-    catch (Exception error)
-    {
-        Exception cause = error;
-        while (cause.InnerException is not null) cause = cause.InnerException;
-        Console.WriteLine($"INVENTORY {entry.Name} unavailable {cause.GetType().FullName}: {cause.Message}");
-    }
+    try { run(); }
+    catch (InvalidDataException) { return; }
+    throw new Exception("Expected fail-closed rejection.");
 }
 
-Console.WriteLine("BEGIN fingerprint candidates");
-foreach (var entry in new (string Name, Func<object> Create)[]
+var keys = new Dictionary<object, string>(ReferenceEqualityComparer.Instance);
+var engine = StardewEntityCodecs.CreateEngine(entity => keys.TryGetValue(entity, out string? key)
+    ? key : throw new InvalidDataException("Missing persistent key."));
+const string scope = "mine:current";
+void RoundTrip(object entity, string key)
 {
-    ("object", () => new StardewValley.Object()),
-    ("npc", () => new NPC()),
-    ("monster", () => new Monster())
-})
-{
-    try
-    {
-        var a = QuickSave.Entity.StardewAdapter.StardewEntityStateAudit.Inspect(entry.Create());
-        var b = QuickSave.Entity.StardewAdapter.StardewEntityStateAudit.Inspect(entry.Create());
-        Console.WriteLine($"FINGERPRINT {entry.Name} schema={a.Schema} net={a.Network} clr={a.Clr} identical={a == b}");
-    }
-    catch (Exception error)
-    {
-        Exception cause = error;
-        while (cause.InnerException is not null) cause = cause.InnerException;
-        Console.WriteLine($"FINGERPRINT {entry.Name} rejected {cause.GetType().FullName}: {cause.Message}");
-    }
+    keys.Add(entity, key);
+    EntitySnapshot snapshot = engine.Capture(scope, new[] { entity });
+    byte[] bytes = engine.Serialize(snapshot, scope);
+    EntitySnapshot decoded = engine.Deserialize(bytes, scope);
+    using RestoredEntities restored = engine.Restore(decoded, scope);
+    object result = restored.Entities.Values.Single();
+    Require(!ReferenceEquals(entity, result) && result.GetType() == entity.GetType(), "Factory must be detached and exact.");
+    Require(StardewEntityStateAudit.Inspect(entity) == StardewEntityStateAudit.Inspect(result), "State differs.");
+    Require(engine.Identify(scope, result) == snapshot.Entities.Single().Id, "Identity changed.");
 }
+Test("default object", () => RoundTrip(new StardewValley.Object(), "object:1"));
+Test("default NPC", () => RoundTrip(new NPC(), "npc:1"));
+Test("default monster", () => RoundTrip(new Monster(), "monster:1"));
+Test("object fields", () =>
+{
+    var entity = new StardewValley.Object { ItemId = "388", Stack = 12, Quality = 2, TileLocation = new Vector2(3, 4) };
+    RoundTrip(entity, "object:2");
+});
+Test("NPC fields", () =>
+{
+    var entity = new NPC { Name = "Test", Position = new Vector2(12, 34) };
+    RoundTrip(entity, "npc:2");
+});
+Test("monster fields", () =>
+{
+    var entity = new Monster { Name = "Test", Position = new Vector2(12, 34), Health = 17 };
+    RoundTrip(entity, "monster:2");
+});
+Test("unmapped state rejected", () =>
+{
+    var entity = new StardewValley.Object { Name = "Unmapped" };
+    keys.Add(entity, "object:unmapped");
+    Reject(() => engine.Capture(scope, new[] { entity }));
+});
+Test("unknown exact type rejected", () =>
+{
+    var entity = new UnreviewedObject();
+    keys.Add(entity, "object:unknown");
+    Reject(() => engine.Capture(scope, new[] { entity }));
+});
+Test("corrupt fingerprint rejected", () =>
+{
+    var entity = new NPC();
+    keys.Add(entity, "npc:corrupt");
+    EntitySnapshot snapshot = engine.Capture(scope, new[] { entity });
+    string json = Encoding.UTF8.GetString(engine.Serialize(snapshot, scope));
+    string schema = StardewEntityStateAudit.Inspect(entity).Schema;
+    json = json.Replace(schema, new string('0', 64), StringComparison.Ordinal);
+    Reject(() => engine.Deserialize(Encoding.UTF8.GetBytes(json), scope));
+});
+Test("duplicate stable keys rejected", () =>
+{
+    var a = new NPC(); var b = new NPC();
+    keys.Add(a, "npc:duplicate"); keys.Add(b, "npc:duplicate");
+    Reject(() => engine.Capture(scope, new object[] { a, b }));
+});
+Console.WriteLine($"Stardew adapter tests: passed={passed}, failed={failed}");
+return failed == 0 ? 0 : 1;
 
-Console.WriteLine("BEGIN property metadata");
-foreach (Type t in new[] { typeof(StardewValley.Object), typeof(NPC), typeof(Monster) })
-    foreach (string name in new[] { "ItemId", "Stack", "Quality", "TileLocation", "Name", "Position", "Health" })
-    {
-        var prop = t.GetProperty(name);
-        var field = t.GetField(name);
-        Console.WriteLine($"PROPERTY {t.Name} {name} {prop?.PropertyType.FullName ?? field?.FieldType.FullName ?? "missing"} setter={prop?.SetMethod?.IsPublic} declaring={prop?.DeclaringType?.FullName ?? field?.DeclaringType?.FullName}");
-    }
+sealed class UnreviewedObject : StardewValley.Object { }

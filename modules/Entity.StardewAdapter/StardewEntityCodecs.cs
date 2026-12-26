@@ -1,0 +1,195 @@
+using Microsoft.Xna.Framework;
+using QuickSave.Entity;
+using StardewValley;
+using StardewValley.Monsters;
+using System.Runtime.CompilerServices;
+
+namespace QuickSave.Entity.StardewAdapter;
+
+public sealed class ObjectState
+{
+    public required string? ItemId { get; init; }
+    public required int Stack { get; init; }
+    public required int Quality { get; init; }
+    public required float X { get; init; }
+    public required float Y { get; init; }
+    public required StardewStateFingerprint Fingerprint { get; init; }
+}
+
+public sealed class ActorState
+{
+    public required string? Name { get; init; }
+    public required float X { get; init; }
+    public required float Y { get; init; }
+    public required int? Health { get; init; }
+    public required StardewStateFingerprint Fingerprint { get; init; }
+}
+
+/// <summary>
+/// Standalone adapters for exact vanilla base types. A caller must supply persistent
+/// identities for live entities. No collection index or runtime hash is used.
+/// Only states reproducible by the explicit factories and projections are accepted.
+/// </summary>
+public static class StardewEntityCodecs
+{
+    public static EntityEngine CreateEngine(Func<object, string> persistentKey)
+    {
+        ArgumentNullException.ThrowIfNull(persistentKey);
+        var keys = new Keys(persistentKey);
+        return new EntityEngine(new IEntityCodec[]
+        {
+            new ObjectCodec(keys), new NpcCodec(keys), new MonsterCodec(keys)
+        });
+    }
+
+    private sealed record Key(string Value);
+    private sealed class Keys(Func<object, string> resolve)
+    {
+        private readonly ConditionalWeakTable<object, Key> restored = new();
+        public string Read(object entity) => restored.TryGetValue(entity, out Key? key) ? key.Value : resolve(entity);
+        public void Assign(object entity, string key) => restored.Add(entity, new Key(key));
+    }
+
+    private static void Check(float x, float y, StardewStateFingerprint? fingerprint, string schema)
+    {
+        static bool Digest(string? s) => s is { Length: 64 } && s.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+        if (!float.IsFinite(x) || !float.IsFinite(y) || fingerprint is null
+            || fingerprint.Schema != schema || !Digest(fingerprint.Network) || !Digest(fingerprint.Clr))
+            throw new InvalidDataException("Invalid or unsupported Stardew entity state.");
+    }
+
+    private const string ObjectSchema = "31d47319ed01b31eb0e5681f7db0a0da6c24cb1e33b346ec9a43c2a67470ee10";
+    private const string NpcSchema = "c052085e36befa2b010d4cdf39224ab99431bc3af81f8c6cf5ec81e2ea4e571d";
+    private const string MonsterSchema = "7061470258c9682598e377c91fb307629458f6d2357b14f2dbed2b7b15fd15ae";
+
+    private static void Verify(object entity, StardewStateFingerprint expected)
+    {
+        if (StardewEntityStateAudit.Inspect(entity) != expected)
+            throw new InvalidDataException("Entity state cannot be reproduced by the reviewed factory.");
+    }
+
+    private abstract class Base<TEntity, TPayload>(Keys keys) : EntityCodec<TEntity, TPayload>
+        where TEntity : class where TPayload : class
+    {
+        public override int Version => 1;
+        protected override string ReadKey(TEntity entity) => keys.Read(entity);
+        protected void Assign(TEntity entity, EntityId id) => keys.Assign(entity, id.Key);
+        protected override IReadOnlyDictionary<string, object> ReadLinks(TEntity entity) => new Dictionary<string, object>();
+        protected override void CheckLinks(IReadOnlyDictionary<string, EntityId> links)
+        {
+            if (links.Count != 0) throw new InvalidDataException("Unreviewed Stardew entity references.");
+        }
+        protected override void SetLinks(TEntity entity, IReadOnlyDictionary<string, object> links)
+        {
+            if (links.Count != 0) throw new InvalidDataException("Unreviewed Stardew entity references.");
+        }
+    }
+
+    private sealed class ObjectCodec(Keys keys) : Base<StardewValley.Object, ObjectState>(keys)
+    {
+        public override string Kind => "stardew-object";
+        protected override ObjectState ReadPayload(StardewValley.Object entity)
+        {
+            Vector2 pos = entity.TileLocation;
+            var state = new ObjectState { ItemId = entity.ItemId, Stack = entity.Stack, Quality = entity.Quality,
+                X = pos.X, Y = pos.Y, Fingerprint = StardewEntityStateAudit.Inspect(entity) };
+            CheckPayload(state);
+            _ = Build(state); // Prove the projection is complete before accepting a capture.
+            return state;
+        }
+        protected override void CheckPayload(ObjectState p)
+        {
+            Check(p.X, p.Y, p.Fingerprint, ObjectSchema);
+            if (p.ItemId is { Length: > 512 } || p.ItemId?.Any(char.IsControl) == true
+                || p.Stack < 0 || p.Quality is not (0 or 1 or 2 or 4))
+                throw new InvalidDataException("Invalid object fields.");
+        }
+        private static StardewValley.Object Build(ObjectState p)
+        {
+            var entity = new StardewValley.Object();
+            if (entity.ItemId != p.ItemId) entity.ItemId = p.ItemId!;
+            if (entity.Stack != p.Stack) entity.Stack = p.Stack;
+            if (entity.Quality != p.Quality) entity.Quality = p.Quality;
+            var pos = new Vector2(p.X, p.Y);
+            if (entity.TileLocation != pos) entity.TileLocation = pos;
+            Verify(entity, p.Fingerprint);
+            return entity;
+        }
+        protected override StardewValley.Object CreateDetached(EntityId id, ObjectState p)
+        {
+            var entity = Build(p);
+            Assign(entity, id);
+            return entity;
+        }
+    }
+
+    private static ActorState ReadActor(NPC entity, int? health)
+    {
+        Vector2 pos = entity.Position;
+        return new ActorState { Name = entity.Name, X = pos.X, Y = pos.Y, Health = health,
+            Fingerprint = StardewEntityStateAudit.Inspect(entity) };
+    }
+
+    private static void SetActor(NPC entity, ActorState p)
+    {
+        if (entity.Name != p.Name) entity.Name = p.Name!;
+        var pos = new Vector2(p.X, p.Y);
+        if (entity.Position != pos) entity.Position = pos;
+    }
+
+    private static void CheckActor(ActorState p, string schema, bool monster)
+    {
+        Check(p.X, p.Y, p.Fingerprint, schema);
+        if (p.Name is { Length: > 512 } || p.Name?.Any(char.IsControl) == true
+            || (monster ? p.Health is null or < 0 : p.Health is not null))
+            throw new InvalidDataException("Invalid actor fields.");
+    }
+
+    private sealed class NpcCodec(Keys keys) : Base<NPC, ActorState>(keys)
+    {
+        public override string Kind => "stardew-npc";
+        protected override ActorState ReadPayload(NPC entity)
+        {
+            ActorState state = ReadActor(entity, null);
+            CheckPayload(state);
+            var probe = new NPC();
+            SetActor(probe, state);
+            Verify(probe, state.Fingerprint);
+            return state;
+        }
+        protected override void CheckPayload(ActorState p) => CheckActor(p, NpcSchema, false);
+        protected override NPC CreateDetached(EntityId id, ActorState p)
+        {
+            var entity = new NPC();
+            SetActor(entity, p);
+            Verify(entity, p.Fingerprint);
+            Assign(entity, id);
+            return entity;
+        }
+    }
+
+    private sealed class MonsterCodec(Keys keys) : Base<Monster, ActorState>(keys)
+    {
+        public override string Kind => "stardew-monster";
+        protected override ActorState ReadPayload(Monster entity)
+        {
+            ActorState state = ReadActor(entity, entity.Health);
+            CheckPayload(state);
+            var probe = new Monster();
+            SetActor(probe, state);
+            if (probe.Health != state.Health!.Value) probe.Health = state.Health.Value;
+            Verify(probe, state.Fingerprint);
+            return state;
+        }
+        protected override void CheckPayload(ActorState p) => CheckActor(p, MonsterSchema, true);
+        protected override Monster CreateDetached(EntityId id, ActorState p)
+        {
+            var entity = new Monster();
+            SetActor(entity, p);
+            if (entity.Health != p.Health!.Value) entity.Health = p.Health.Value;
+            Verify(entity, p.Fingerprint);
+            Assign(entity, id);
+            return entity;
+        }
+    }
+}
