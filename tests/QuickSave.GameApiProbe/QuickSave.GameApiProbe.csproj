@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../QuickSave.csproj" />
+    <ProjectReference Include="../../modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj" />
     <Reference Include="StardewValley"><HintPath>$(SdvRefsPath)/StardewValley.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="StardewValley.GameData"><HintPath>$(SdvRefsPath)/StardewValley.GameData.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="MonoGame.Framework"><HintPath>$(SdvRefsPath)/MonoGame.Framework.dll</HintPath><Private>true</Private></Reference>

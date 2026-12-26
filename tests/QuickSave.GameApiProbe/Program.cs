@@ -207,6 +207,118 @@ static (string[] Calls, string[] Fields) PrintMethodReferences(MethodBase method
     return (calls.ToArray(), fields.ToArray());
 }
 
+static HashSet<string> GetAssignedSaveGameFields(MethodBase method)
+{
+    var opcodeMap = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(field => field.FieldType == typeof(OpCode))
+        .Select(field => (OpCode)field.GetValue(null)!)
+        .ToDictionary(opcode => opcode.Value);
+    var assigned = new HashSet<string>(StringComparer.Ordinal);
+    byte[] il = method.GetMethodBody()?.GetILAsByteArray()
+        ?? throw new InvalidOperationException("No IL body for " + method);
+    int offset = 0;
+    Type[]? typeArguments = method.DeclaringType?.GetGenericArguments();
+    Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+
+    while (offset < il.Length)
+    {
+        short value = il[offset++];
+        if (value == 0xFE)
+        {
+            if (offset >= il.Length) break;
+            value = (short)(0xFE00 | il[offset++]);
+        }
+        if (!opcodeMap.TryGetValue(value, out OpCode opcode))
+            throw new InvalidOperationException("Unknown IL opcode in " + method + " at " + (offset - 1));
+
+        if (opcode.OperandType == OperandType.InlineField)
+        {
+            if (offset + 4 > il.Length) throw new InvalidOperationException("Truncated field token in " + method);
+            int token = BitConverter.ToInt32(il, offset);
+            offset += 4;
+            if (opcode == OpCodes.Stfld)
+            {
+                FieldInfo? field = method.Module.ResolveField(token, typeArguments, methodArguments);
+                if (field?.DeclaringType == typeof(SaveGame))
+                    assigned.Add(field.Name);
+            }
+            continue;
+        }
+
+        switch (opcode.OperandType)
+        {
+            case OperandType.InlineMethod:
+            case OperandType.InlineType:
+            case OperandType.InlineTok:
+            case OperandType.InlineString:
+            case OperandType.InlineSig:
+            case OperandType.InlineI:
+            case OperandType.InlineBrTarget:
+                offset += 4;
+                break;
+            case OperandType.ShortInlineBrTarget:
+            case OperandType.ShortInlineI:
+            case OperandType.ShortInlineVar:
+                offset += 1;
+                break;
+            case OperandType.InlineVar:
+                offset += 2;
+                break;
+            case OperandType.InlineI8:
+            case OperandType.InlineR:
+                offset += 8;
+                break;
+            case OperandType.ShortInlineR:
+                offset += 4;
+                break;
+            case OperandType.InlineSwitch:
+                if (offset + 4 > il.Length) throw new InvalidOperationException("Truncated switch token in " + method);
+                int count = BitConverter.ToInt32(il, offset);
+                offset += 4 + (count * 4);
+                break;
+        }
+        if (offset > il.Length)
+            throw new InvalidOperationException("Invalid IL operand length in " + method);
+    }
+    return assigned;
+}
+
+static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type saveType = typeof(SaveGame);
+    Type stateMachine = saveType.GetNestedTypes(flags)
+        .FirstOrDefault(type => type.Name.Contains("getSaveEnumerator", StringComparison.Ordinal))
+        ?? throw new MissingMemberException(saveType.FullName, "getSaveEnumerator state machine");
+    MethodInfo moveNext = stateMachine.GetMethod("MoveNext", flags)
+        ?? throw new MissingMethodException(stateMachine.FullName, "MoveNext");
+
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    MethodInfo builder = sourceType.GetMethod("BuildSaveGame", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
+    MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
+
+    HashSet<string> vanillaFields = GetAssignedSaveGameFields(moveNext);
+    HashSet<string> adapterFields = GetAssignedSaveGameFields(builder);
+    adapterFields.UnionWith(GetAssignedSaveGameFields(tutorial));
+
+    string[] missing = vanillaFields.Except(adapterFields, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    string[] extra = adapterFields.Except(vanillaFields, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    Version? version = saveType.Assembly.GetName().Version;
+
+    Console.WriteLine("WORLD_SAVE_GAME_VERSION " + (version?.ToString() ?? "<unknown>"));
+    Console.WriteLine("WORLD_SAVE_VANILLA_ASSIGNED_FIELDS " + vanillaFields.Count);
+    Console.WriteLine("WORLD_SAVE_ADAPTER_ASSIGNED_FIELDS " + adapterFields.Count);
+    Console.WriteLine("WORLD_SAVE_MISSING_FIELDS " + (missing.Length == 0 ? "<none>" : string.Join(", ", missing)));
+    Console.WriteLine("WORLD_SAVE_EXTRA_FIELDS " + (extra.Length == 0 ? "<none>" : string.Join(", ", extra)));
+
+    Require(missing.Length == 0,
+        "World Save adapter omits vanilla SaveGame.getSaveEnumerator field assignments: " + string.Join(", ", missing));
+    Console.WriteLine("PASS: World Save adapter covers every SaveGame field assigned by the exact checked-in vanilla getSaveEnumerator IL");
+}
+
 static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -662,6 +774,8 @@ static void ProbeXTileTileRestore(Assembly quickSave)
 Assembly quickSave = Assembly.Load("QuickSave");
 ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
+Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
+ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
     ProbeNetPositionCallbacks(quickSave);
