@@ -24,7 +24,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/extract_android_runtime_assembly.py
-            /reference/android-runtime-package-parts/abc.smapi.gameloader.part_000
+            /reference/android-runtime-package-parts/
             /lib/
 
       - name: Install .NET 10 for the current ILSpy command-line tool
@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/runtime-inspection"
           python3 tools/extract_android_runtime_assembly.py \
             --output "$RUNNER_TEMP/runtime-inspection/StardewValley.dll"
-      - name: Inspect packaged Android runtime core library for System.Random layout
+      - name: Reassemble read-only Android package parts and extract runtime core library
         shell: bash
         run: |
           set -euo pipefail
@@ -49,27 +49,44 @@ jobs:
           import shutil
           import zipfile
 
-          package = pathlib.Path("reference/android-runtime-package-parts/abc.smapi.gameloader.part_000")
+          root = pathlib.Path("reference/android-runtime-package-parts")
+          parts = sorted(root.glob("abc.smapi.gameloader.part_*"))
           out = pathlib.Path(os.environ["RUNNER_TEMP"]) / "runtime-inspection"
+          out.mkdir(parents=True, exist_ok=True)
           report = out / "SystemRandomRuntimeReport.txt"
           core_out = out / "RuntimeCoreLib.dll"
           report.write_text("Android runtime core-library inspection\n", encoding="utf-8")
-          if not package.exists():
-              report.write_text(report.read_text(encoding="utf-8") + "PACKAGE_PART_NOT_FOUND\n", encoding="utf-8")
-          else:
-              try:
-                  with zipfile.ZipFile(package) as archive:
-                      names = archive.namelist()
-                      candidates = [name for name in names if name.lower().endswith(("/mscorlib.dll", "/system.private.corelib.dll")) or name.lower() in ("mscorlib.dll", "system.private.corelib.dll")]
-                      report.write_text(report.read_text(encoding="utf-8") + "Candidates:\n" + ("\n".join(candidates) if candidates else "NONE") + "\n", encoding="utf-8")
-                      if candidates:
-                          selected = sorted(candidates, key=lambda name: (0 if name.lower().endswith("/mscorlib.dll") or name.lower() == "mscorlib.dll" else 1, len(name)))[0]
-                          with archive.open(selected) as source, core_out.open("wb") as target:
-                              shutil.copyfileobj(source, target)
-                          digest = hashlib.sha256(core_out.read_bytes()).hexdigest()
-                          report.write_text(report.read_text(encoding="utf-8") + f"Selected: {selected}\nSize: {core_out.stat().st_size}\nSHA256: {digest}\n", encoding="utf-8")
-              except zipfile.BadZipFile:
-                  report.write_text(report.read_text(encoding="utf-8") + "PACKAGE_PART_IS_NOT_A_ZIP\n", encoding="utf-8")
+          if len(parts) != 18:
+              report.write_text(report.read_text(encoding="utf-8") + f"EXPECTED_18_PACKAGE_PARTS_FOUND_{len(parts)}\n", encoding="utf-8")
+              raise SystemExit(1)
+
+          joined = out / "android-runtime-package.zip"
+          with joined.open("wb") as target:
+              for part in parts:
+                  with part.open("rb") as source:
+                      shutil.copyfileobj(source, target, length=1024 * 1024)
+
+          report.write_text(report.read_text(encoding="utf-8") +
+              f"Parts: {len(parts)}\nReassembled size: {joined.stat().st_size}\n", encoding="utf-8")
+          try:
+              with zipfile.ZipFile(joined) as archive:
+                  names = archive.namelist()
+                  candidates = [name for name in names
+                      if name.lower().endswith(("/mscorlib.dll", "/system.private.corelib.dll"))
+                      or name.lower() in ("mscorlib.dll", "system.private.corelib.dll")]
+                  report.write_text(report.read_text(encoding="utf-8") +
+                      "Candidates:\n" + ("\n".join(candidates) if candidates else "NONE") + "\n", encoding="utf-8")
+                  if not candidates:
+                      raise SystemExit("Android package contains no mscorlib.dll/System.Private.CoreLib.dll entry")
+                  selected = sorted(candidates, key=lambda name:
+                      (0 if "system.private.corelib.dll" in name.lower() else 1, len(name)))[0]
+                  with archive.open(selected) as source, core_out.open("wb") as target:
+                      shutil.copyfileobj(source, target)
+                  digest = hashlib.sha256(core_out.read_bytes()).hexdigest()
+                  report.write_text(report.read_text(encoding="utf-8") +
+                      f"Selected: {selected}\nSize: {core_out.stat().st_size}\nSHA256: {digest}\n", encoding="utf-8")
+          finally:
+              joined.unlink(missing_ok=True)
           PY
 
       - name: Install ILSpy command-line decompiler
@@ -97,6 +114,8 @@ jobs:
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.ShadowBrute "$DLL" > "$OUT/ShadowBrute.cs"
           "$ILSPY" --referencepath lib --type StardewValley.NPC "$DLL" > "$OUT/NPC.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Network.NetLocationRef "$DLL" > "$OUT/NetLocationRef.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Network.NetPosition "$DLL" > "$OUT/NetPosition.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Network.NetPosition "$DLL" > "$OUT/NetPosition.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Character "$DLL" > "$OUT/Character.il"
@@ -151,9 +170,9 @@ jobs:
             echo
             echo "Decompiled type files:"
             wc -l "$OUT/MineShaft.cs" "$OUT/VolcanoDungeon.cs" "$OUT/Character.cs" "$OUT/Monster.cs" \
-              "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" \
+              "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" "$OUT/NetPosition.cs" \
               "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
-              "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" \
+              "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" "$OUT/NetPosition.il" \
               "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" \
               "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
@@ -178,6 +197,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/ShadowBrute.cs
             ${{ runner.temp }}/runtime-inspection/NPC.cs
             ${{ runner.temp }}/runtime-inspection/NetLocationRef.cs
+            ${{ runner.temp }}/runtime-inspection/NetPosition.cs
+            ${{ runner.temp }}/runtime-inspection/NetPosition.il
             ${{ runner.temp }}/runtime-inspection/NPC.il
             ${{ runner.temp }}/runtime-inspection/NetLocationRef.il
             ${{ runner.temp }}/runtime-inspection/GreenSlime.il
