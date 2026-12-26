@@ -85,17 +85,17 @@ internal static class DungeonRandomStateAdapter
                 throw new NotSupportedException("Net5CompatSeedImpl does not expose the expected CompatPrng state.");
 
             Type prngType = prng.GetType();
-            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo seedArrayField)
-                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo inextField)
-                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo inextpField))
+            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo compatSeedArrayField)
+                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo compatInextField)
+                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo compatInextpField))
                 throw new NotSupportedException("Net5CompatSeedImpl CompatPrng fields do not match the supported .NET 9 layout.");
 
             var state = new DungeonRandomStateDto
             {
                 Algorithm = Net5CompatAlgorithm,
-                Inext = (int)(inextField.GetValue(prng) ?? -1),
-                Inextp = (int)(inextpField.GetValue(prng) ?? -1),
-                SeedArray = ((int[]?)seedArrayField.GetValue(prng) ?? Array.Empty<int>()).ToArray()
+                Inext = (int)(compatInextField.GetValue(prng) ?? -1),
+                Inextp = (int)(compatInextpField.GetValue(prng) ?? -1),
+                SeedArray = ((int[]?)compatSeedArrayField.GetValue(prng) ?? Array.Empty<int>()).ToArray()
             };
             Validate(state);
             return state;
@@ -168,14 +168,14 @@ internal static class DungeonRandomStateAdapter
                 throw new NotSupportedException("Current Net5CompatSeedImpl has no writable CompatPrng state.");
 
             Type prngType = prng.GetType();
-            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo seedArrayField)
-                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo inextField)
-                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo inextpField))
+            if (!TryGetField(prngType, "_seedArray", typeof(int[]), out FieldInfo compatSeedArrayField)
+                || !TryGetField(prngType, "_inext", typeof(int), out FieldInfo compatInextField)
+                || !TryGetField(prngType, "_inextp", typeof(int), out FieldInfo compatInextpField))
                 throw new NotSupportedException("Current CompatPrng fields do not match the saved .NET 9 state.");
 
-            seedArrayField.SetValue(prng, state.SeedArray.ToArray());
-            inextField.SetValue(prng, state.Inext);
-            inextpField.SetValue(prng, state.Inextp);
+            compatSeedArrayField.SetValue(prng, state.SeedArray.ToArray());
+            compatInextField.SetValue(prng, state.Inext);
+            compatInextpField.SetValue(prng, state.Inextp);
             prngField.SetValue(implementation, prng);
             return;
         }
