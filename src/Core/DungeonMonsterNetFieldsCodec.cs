@@ -373,6 +373,204 @@ internal static class DungeonMonsterNetFieldsCodec
         }
     }
 
+    /// <summary>
+    /// Stardew 1.6.15.3 NetPosition callbacks are accepted only when bound to the
+    /// exact Character.position instance in the same root graph. Their IL and
+    /// field targets are checked, and public forwarding events must have no
+    /// external subscribers before a restore is allowed.
+    /// </summary>
+    private static bool IsReviewedNetPositionCallback(
+        INetSerializable node, Delegate callback, object rootOwner, string fieldName)
+    {
+        if (rootOwner is not Character character
+            || callback.Target is not StardewValley.Network.NetPosition position
+            || !ReferenceEquals(character.position, position))
+            return false;
+
+        FieldInfo? changedEvent = typeof(StardewValley.Network.NetPosition).GetField(
+            "fieldChangeEvent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        FieldInfo? visibleEvent = typeof(StardewValley.Network.NetPosition).GetField(
+            "fieldChangeVisibleEvent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        if (changedEvent == null || visibleEvent == null
+            || changedEvent.GetValue(position) is Delegate
+            || visibleEvent.GetValue(position) is Delegate)
+            return false;
+
+        FieldInfo? positionField = null;
+        for (Type? current = position.GetType(); current != null && positionField == null; current = current.BaseType)
+            positionField = current.GetField("Field", BindingFlags.Instance | BindingFlags.Public
+                | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        object? netVector = positionField?.GetValue(position);
+        FieldInfo? movingField = typeof(StardewValley.Network.NetPosition).GetField(
+            "moving", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+        object? moving = movingField?.GetValue(position);
+        if (netVector == null || moving == null)
+            return false;
+
+        MethodInfo method = callback.Method;
+        if (method.DeclaringType != typeof(StardewValley.Network.NetPosition)
+            || method.IsStatic || !method.IsPrivate || method.ReturnType != typeof(void)
+            || !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            return false;
+
+        ParameterInfo[] parameters = method.GetParameters();
+        bool isPositionVector = node.GetType() == typeof(NetVector2) && ReferenceEquals(netVector, node);
+        bool isMoving = node.GetType() == typeof(NetBool) && ReferenceEquals(moving, node);
+
+        if (isPositionVector && fieldName == "fieldChangeEvent"
+            && method.Name == "<initNetFields>b__21_0"
+            && parameters.Length == 3
+            && parameters[0].ParameterType == typeof(NetVector2)
+            && parameters[1].ParameterType == typeof(Microsoft.Xna.Framework.Vector2)
+            && parameters[2].ParameterType == typeof(Microsoft.Xna.Framework.Vector2))
+            return HasReviewedNetPositionChangedIl(method);
+
+        if (isPositionVector && fieldName == "fieldChangeVisibleEvent"
+            && method.Name == "<initNetFields>b__21_1"
+            && parameters.Length == 3
+            && parameters[0].ParameterType == typeof(NetVector2)
+            && parameters[1].ParameterType == typeof(Microsoft.Xna.Framework.Vector2)
+            && parameters[2].ParameterType == typeof(Microsoft.Xna.Framework.Vector2))
+            return HasReviewedNetPositionVisibleIl(method);
+
+        if (isMoving && fieldName == "fieldChangeEvent"
+            && method.Name == "<initNetFields>b__21_2"
+            && parameters.Length == 3
+            && parameters[0].ParameterType == typeof(NetBool)
+            && parameters[1].ParameterType == typeof(bool)
+            && parameters[2].ParameterType == typeof(bool))
+            return HasReviewedNetPositionMovingIl(method);
+
+        return false;
+    }
+
+    private static bool HasReviewedNetPositionChangedIl(MethodInfo method)
+    {
+        MethodBody? body = method.GetMethodBody();
+        byte[]? il = body?.GetILAsByteArray();
+        if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
+            || il == null || il.Length != 40
+            || il[0] != 0x02 || il[1] != 0x28 || il[6] != 0x2c || il[8] != 0x02
+            || il[9] != 0x7b || il[14] != 0x17 || il[15] != 0x6f
+            || il[20] != 0x02 || il[21] != 0x7b || il[26] != 0x25
+            || il[27] != 0x2d || il[29] != 0x26 || il[30] != 0x2a
+            || il[31] != 0x02 || il[32] != 0x03 || il[33] != 0x04
+            || il[34] != 0x6f || il[39] != 0x2a)
+            return false;
+
+        try
+        {
+            MethodBase? isMaster = method.Module.ResolveMethod(BitConverter.ToInt32(il, 2));
+            FieldInfo? moving = method.Module.ResolveField(BitConverter.ToInt32(il, 10)) as FieldInfo;
+            MethodBase? setValue = method.Module.ResolveMethod(BitConverter.ToInt32(il, 16));
+            FieldInfo? forwardingEvent = method.Module.ResolveField(BitConverter.ToInt32(il, 22)) as FieldInfo;
+            MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 35));
+            return isMaster?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
+                && moving?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && moving.Name == "moving" && moving.FieldType == typeof(NetBool)
+                && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool))
+                && forwardingEvent?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && forwardingEvent.Name == "fieldChangeEvent"
+                && IsNetPositionVectorInvoke(invoke);
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
+            || ex is BadImageFormatException || ex is NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasReviewedNetPositionVisibleIl(MethodInfo method)
+    {
+        MethodBody? body = method.GetMethodBody();
+        byte[]? il = body?.GetILAsByteArray();
+        if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
+            || il == null || il.Length != 20
+            || il[0] != 0x02 || il[1] != 0x7b || il[6] != 0x25
+            || il[7] != 0x2d || il[9] != 0x26 || il[10] != 0x2a
+            || il[11] != 0x02 || il[12] != 0x03 || il[13] != 0x04
+            || il[14] != 0x6f || il[19] != 0x2a)
+            return false;
+
+        try
+        {
+            FieldInfo? forwardingEvent = method.Module.ResolveField(BitConverter.ToInt32(il, 2)) as FieldInfo;
+            MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 15));
+            return forwardingEvent?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && forwardingEvent.Name == "fieldChangeVisibleEvent"
+                && IsNetPositionVectorInvoke(invoke);
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
+            || ex is BadImageFormatException || ex is NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasReviewedNetPositionMovingIl(MethodInfo method)
+    {
+        MethodBody? body = method.GetMethodBody();
+        byte[]? il = body?.GetILAsByteArray();
+        if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
+            || il == null || il.Length != 32
+            || il[0] != 0x02 || il[1] != 0x28 || il[6] != 0x2d || il[8] != 0x02
+            || il[9] != 0x7b || il[14] != 0x04 || il[15] != 0x2c
+            || il[17] != 0x02 || il[18] != 0x7b || il[23] != 0x38
+            || il[25] != 0x16 || il[26] != 0x6f || il[31] != 0x2a)
+            return false;
+
+        try
+        {
+            MethodBase? isMaster = method.Module.ResolveMethod(BitConverter.ToInt32(il, 2));
+            FieldInfo? netField = method.Module.ResolveField(BitConverter.ToInt32(il, 10)) as FieldInfo;
+            FieldInfo? extrapolation = method.Module.ResolveField(BitConverter.ToInt32(il, 19)) as FieldInfo;
+            MethodBase? setter = method.Module.ResolveMethod(BitConverter.ToInt32(il, 27));
+            return isMaster?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
+                && netField?.Name == "Field" && netField.FieldType == typeof(NetVector2)
+                && extrapolation?.DeclaringType == typeof(StardewValley.Network.NetPosition)
+                && extrapolation.Name == "ExtrapolationEnabled" && extrapolation.FieldType == typeof(bool)
+                && IsNetFieldSetter(setter, "set_ExtrapolationEnabled",
+                    typeof(Microsoft.Xna.Framework.Vector2), typeof(NetVector2));
+        }
+        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException
+            || ex is BadImageFormatException || ex is NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsNetFieldSetter(MethodBase? method, string name, Type valueType, Type fieldType)
+    {
+        if (method is not MethodInfo info || info.Name != name || info.ReturnType != typeof(void)
+            || info.DeclaringType == null || !info.DeclaringType.IsGenericType
+            || info.DeclaringType.GetGenericTypeDefinition() != typeof(NetFieldBase<,>))
+            return false;
+        Type[] generic = info.DeclaringType.GetGenericArguments();
+        ParameterInfo[] parameters = info.GetParameters();
+        return generic.Length == 2 && generic[0] == valueType && generic[1] == fieldType
+            && parameters.Length == 1 && parameters[0].ParameterType == valueType;
+    }
+
+    private static bool IsNetPositionVectorInvoke(MethodBase? method)
+    {
+        if (method is not MethodInfo info || info.Name != "Invoke"
+            || info.ReturnType != typeof(void) || info.DeclaringType == null
+            || !info.DeclaringType.IsGenericType
+            || info.DeclaringType.GetGenericTypeDefinition() != typeof(FieldChange<,>))
+            return false;
+        Type[] generic = info.DeclaringType.GetGenericArguments();
+        ParameterInfo[] parameters = info.GetParameters();
+        return generic.Length == 2
+            && generic[0] == typeof(StardewValley.Network.NetPosition)
+            && generic[1] == typeof(Microsoft.Xna.Framework.Vector2)
+            && parameters.Length == 3
+            && parameters[0].ParameterType == typeof(StardewValley.Network.NetPosition)
+            && parameters[1].ParameterType == typeof(Microsoft.Xna.Framework.Vector2)
+            && parameters[2].ParameterType == typeof(Microsoft.Xna.Framework.Vector2);
+    }
+
     private static void ValidateCallbackField(INetSerializable node, Type declaringType, string fieldName, object rootOwner)
     {
         FieldInfo? field = declaringType.GetField(
@@ -387,6 +585,8 @@ internal static class DungeonMonsterNetFieldsCodec
             Type? callbackOwner = callback.Method.DeclaringType;
             bool allowed = fieldName == "fieldChangeVisibleEvent"
                 && IsReviewedNetLocationRefCallback(node, callback);
+            if (!allowed)
+                allowed = IsReviewedNetPositionCallback(node, callback, rootOwner, fieldName);
             if (!allowed && fieldName == "fieldChangeEvent")
                 allowed = IsReviewedCharacterSpriteCallback(node, callback, rootOwner);
             if (!allowed)
