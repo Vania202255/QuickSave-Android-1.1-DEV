@@ -187,19 +187,9 @@ internal sealed class FtmIntegrationEngine
                 || summaryOwners.Length != savedOwnerCount)
                 throw new InvalidDataException("FTM saved owner summary does not match the sidecar manifest owner set.");
 
-            IReadOnlyList<string> activeOwners = Array.Empty<string>();
-            bool activeOwnersResolved = !ftmRuntimeLoaded;
-            if (ftmRuntimeLoaded)
-            {
-                if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
-                    throw new InvalidOperationException("Mods root is unavailable while FTM runtime is loaded.");
-                FtmRuntimeOwnerResolution runtime = FtmRuntimeOwnerResolver.Resolve(
-                    modsRoot, currentOwners, this.runtimeOwnerSource, diagnostics);
-                activeOwnersResolved = runtime.IsResolved;
-                if (runtime.IsResolved)
-                    activeOwners = runtime.ActiveOwnerPaths;
-            }
-
+            // FarmDataList is authoritative only after the target farm has loaded and
+            // FTM has completed its low-priority DayStarted handler. This phase validates
+            // installed manifests and the saved sidecar manifest, not the previous farm.
             FtmStateAssessment preflight = FtmStateVerifier.Assess(
                 enabled,
                 !string.IsNullOrWhiteSpace(modsRoot) && Directory.Exists(modsRoot),
@@ -210,9 +200,9 @@ internal sealed class FtmIntegrationEngine
                 currentSaveEntries.Count,
                 0,
                 ftmRuntimeLoaded,
-                activeOwners,
-                activeOwnersResolved,
-                true);
+                Array.Empty<string>(),
+                true,
+                false);
             if (!preflight.IsComplete)
                 throw new InvalidOperationException("FTM restore preflight rejected: " + preflight.Reason);
 
@@ -231,9 +221,9 @@ internal sealed class FtmIntegrationEngine
                 transaction.RestoredCount,
                 transaction.Skipped.Count,
                 ftmRuntimeLoaded,
-                activeOwners,
-                activeOwnersResolved,
-                true);
+                Array.Empty<string>(),
+                true,
+                false);
             if (!postflight.IsComplete)
             {
                 bool rolledBack = transaction.Rollback();
@@ -244,6 +234,12 @@ internal sealed class FtmIntegrationEngine
             }
 
             result.Transaction = transaction;
+            result.SavedOwnerPaths.AddRange(summaryOwners);
+            result.CurrentSaveEntries.AddRange(currentSaveEntries);
+            result.ModsRoot = modsRoot;
+            result.Diagnostics = diagnostics;
+            result.FtmRuntimeLoaded = ftmRuntimeLoaded;
+            result.Enabled = enabled;
             result.IsComplete = true;
             result.RestoredCount = transaction.RestoredCount;
             result.ExpectedCount = transaction.ExpectedCount;
@@ -255,6 +251,58 @@ internal sealed class FtmIntegrationEngine
                 transaction.Rollback();
             result.Reason = ex.GetType().Name + ": " + ex.Message;
             return result;
+        }
+    }
+
+    /// <summary>
+    /// Completes owner-set validation after the host has allowed vanilla loading and
+    /// FTM's low-priority DayStarted handler to rebuild FarmDataList. This method does
+    /// not subscribe to or dispatch any game lifecycle event.
+    /// </summary>
+    public bool CompleteRestoreAfterDayStarted(FtmRestoreResult restore)
+    {
+        if (restore == null) throw new ArgumentNullException(nameof(restore));
+        if (!restore.IsComplete || restore.Transaction == null)
+            return false;
+
+        try
+        {
+            if (!restore.Enabled || !restore.FtmRuntimeLoaded)
+                throw new InvalidOperationException("FTM runtime is unavailable for post-DayStarted owner validation.");
+
+            List<string> installedOwners = FtmSidecarStore.FindFtmOwners(restore.ModsRoot, restore.Diagnostics);
+            FtmRuntimeOwnerResolution runtime = FtmRuntimeOwnerResolver.Resolve(
+                restore.ModsRoot, installedOwners, this.runtimeOwnerSource, restore.Diagnostics);
+            if (!runtime.IsResolved)
+                throw new InvalidOperationException("FTM active owners could not be resolved after DayStarted: " + runtime.Error);
+
+            FtmStateAssessment assessment = FtmStateVerifier.Assess(
+                restore.Enabled,
+                Directory.Exists(restore.ModsRoot),
+                restore.SavedOwnerPaths,
+                restore.SavedOwnerPaths.Count,
+                restore.CurrentSaveEntries.Count,
+                installedOwners,
+                restore.RestoredCount,
+                restore.Transaction.Skipped.Count,
+                restore.FtmRuntimeLoaded,
+                runtime.ActiveOwnerPaths,
+                true,
+                true);
+            if (!assessment.IsComplete)
+                throw new InvalidOperationException("FTM post-DayStarted validation rejected: " + assessment.Reason);
+
+            VerifyRestoredLiveSidecars(restore.ModsRoot, restore.CurrentSaveEntries);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            bool rolledBack = restore.Transaction.Rollback();
+            restore.Transaction = null;
+            restore.IsComplete = false;
+            restore.Reason = ex.GetType().Name + ": " + ex.Message
+                + (rolledBack ? "; FTM sidecars rolled back." : "; FTM sidecar rollback was incomplete.");
+            return false;
         }
     }
 
@@ -339,4 +387,10 @@ internal sealed class FtmRestoreResult
     public int ExpectedCount { get; internal set; }
     public int RestoredCount { get; internal set; }
     public FtmRestoreTransaction? Transaction { get; internal set; }
+    internal List<string> SavedOwnerPaths { get; } = new List<string>();
+    internal List<FtmManifestEntry> CurrentSaveEntries { get; } = new List<FtmManifestEntry>();
+    internal string ModsRoot { get; set; } = string.Empty;
+    internal bool Diagnostics { get; set; }
+    internal bool FtmRuntimeLoaded { get; set; }
+    internal bool Enabled { get; set; }
 }
