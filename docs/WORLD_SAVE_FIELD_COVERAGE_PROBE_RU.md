@@ -22,8 +22,10 @@ Prevent silent omission of a vanilla SaveGame field when maintaining the Stardew
 - Missing fields: 0
 - Extra fields: 0
 - Result: PASS
-- CI run: [51960618063](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51960618063)
-- Commit: f325240e331851e181f0dfdeac921f1e72863534
+- CI run: [51962480294](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51962480294)
+- Latest code commit: 3f9285101f2351fb3d3d09b8314898606bad2c31
+- Offline suite: 171 passed, 0 failed
+- World Save document schema: v2 (includes location/map asset-path manifest)
 
 ## Limits
 

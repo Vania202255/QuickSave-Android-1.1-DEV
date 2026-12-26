@@ -1,15 +1,16 @@
 # Текущее состояние QuickSave Android
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
-- Current source HEAD: \`f325240e331851e181f0dfdeac921f1e72863534\`.
-- Latest CI [run 51960618063](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51960618063) on exact HEAD — **SUCCESS**.
+- Current source HEAD: \`3f9285101f2351fb3d3d09b8314898606bad2c31\`.
+- Latest CI [run 51962480294](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51962480294) on exact HEAD — **SUCCESS**.
 - .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; Stardew adapter project build: 0 warnings, 0 errors.
-- Offline tests: \`PASSED=165\`, \`FAILED=0\`.
-- Exact Stardew 1.6.15.3 Game API Probe: vanilla \`SaveGame.getSaveEnumerator\` assigns 84 SaveGame fields; World Save adapter assigns 84; missing fields 0; extra fields 0. Probe passed.
+- Offline tests: \`PASSED=171\`, \`FAILED=0\`.
+- Exact Stardew 1.6.15.3 Game API Probe: vanilla \`SaveGame.getSaveEnumerator\` assigns 84 SaveGame fields; World Save adapter assigns 84; missing fields 0; extra fields 0.
+- Location/map identity contract schema v2: captures ordinary location/interior \`NameOrUniqueName\`, runtime type and \`mapPath.Value\`; preflight and post-load validation reject empty/duplicate/missing/changed identities and map asset paths. Does not force-load maps.
 - Game API probe, runtime assembly extractor self-test, JSON/package tooling, \`git diff --check\`, TEST_ONLY packaging/upload passed.
-- TEST_ONLY artifact ID \`17916143672\`; uploaded artifact digest \`sha256:21508f309fe6913fcc0768ff45f3a41c9b6947ea015cdc61c1ecc6b7096323f1\`. Not a production release.
+- TEST_ONLY artifact ID \`17917107928\`; uploaded artifact digest \`sha256:48a456adce6abb9de14ca17fdbd5994c7ad274189f802c594abf1060c4c09e6a\`. Not a production release.
 - Stage 1 **COMPLETE**: QuickSaveCore, registry, module contracts v1, lifecycle dispatcher and operation/result/error contracts.
-- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, and post-load state reader implemented. Exact 1.6.15.3 field-assignment probe confirms 84/84 vanilla SaveGame field writes, no missing/extra fields. Full runtime graph coverage, source-value equivalence and Android round-trip remain pending.
+- Stage 2 **World Save — IN PROGRESS**: independent policy project \`modules/WorldSave\` plus separate Stardew adapter project \`modules/WorldSave.StardewAdapter\`. Vanilla SaveGame/Farmer capture, generated MineShaft/Volcano floor exclusion, known polymorphic-slot audit (unknown mod types fail closed), safe staged-name/busy checks before vanilla \`SaveGame.Load\`, post-load state reader, and location/map asset-path manifest are implemented. World Save document schema is v2; existing enum numeric values preserved. Exact 1.6.15.3 field-assignment probe confirms 84/84 vanilla SaveGame field writes, no missing/extra fields. Full runtime graph/collection coverage, source-value equivalence, map content compatibility and Android round-trip remain pending.
 - Stage 3 **FTM Integration — IMPLEMENTED / CI PASS, AUTONOMOUS**: implementation commit \`1c6e38ce87dd4bdd6e261aaef35b4a8355b0d7d2\`; CI [51957857635](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51957857635) SUCCESS (144 passed, 0 failed).
 - FTM and World Save remain unconnected to QuickSaveCore, ModEntry, SaveService and game lifecycle. The World Save adapter currently fails closed when it finds external mod-owned objects (including FTM objects); FTM in-memory extraction must be handled only during final integration.
 - Generated dungeon floors are excluded from the vanilla world payload; Dungeon Engine owns exactly the current generated floor.

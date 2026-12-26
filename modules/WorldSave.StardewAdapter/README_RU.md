@@ -20,6 +20,7 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 ## Known blockers
 
 - Exact 1.6.15.3 IL probe compares the vanilla getSaveEnumerator state machine's SaveGame field writes with BuildSaveGame + CopyTutorialState: 84 vanilla / 84 adapter / 0 missing / 0 extra. This proves assigned-field coverage, not value equivalence or full runtime graph coverage.
+- Capture and post-load state reader expose a sorted location/map identity manifest: NameOrUniqueName, runtime type full name, mapPath.Value. It does not force maps to load; it validates asset path identity, not tile content.
 - The runtime type audit covers known polymorphic slots; complete coverage of every serialized collection and map/location compatibility is still pending.
 - FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
 - No Android runtime round-trip has been performed.
