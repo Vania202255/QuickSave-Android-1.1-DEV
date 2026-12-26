@@ -5,6 +5,10 @@ using StardewValley;
 using StardewValley.Monsters;
 using System.Text;
 
+Console.WriteLine("CLR_LAYOUT object=" + StardewClrFields.Layout(typeof(StardewValley.Object)));
+Console.WriteLine("CLR_LAYOUT npc=" + StardewClrFields.Layout(typeof(NPC)));
+Console.WriteLine("CLR_LAYOUT monster=" + StardewClrFields.Layout(typeof(Monster)));
+
 int passed = 0;
 int failed = 0;
 void Test(string name, Action run)

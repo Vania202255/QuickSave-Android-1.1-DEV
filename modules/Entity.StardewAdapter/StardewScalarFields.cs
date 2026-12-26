@@ -147,7 +147,7 @@ internal static class StardewScalarFields
         }
     }
 
-    private static object? Decode(NetScalarState state)
+    internal static object? Decode(NetScalarState state)
     {
         JsonElement v = state.Value;
         try
@@ -175,6 +175,14 @@ internal static class StardewScalarFields
                     float x = v.GetProperty("X").GetSingle(), y = v.GetProperty("Y").GetSingle();
                     if (!float.IsFinite(x) || !float.IsFinite(y)) throw new InvalidDataException("Nonfinite vector.");
                     return new Vector2(x, y);
+                case "point":
+                    CheckProperties(v, "X", "Y");
+                    return new Point(v.GetProperty("X").GetInt32(), v.GetProperty("Y").GetInt32());
+                case "color": return v.GetUInt32();
+                case "enum": return v.GetInt32();
+                case "uint": return v.GetUInt32();
+                case "short": return v.GetInt16();
+                case "byte": return v.GetByte();
                 case "rectangle":
                     CheckProperties(v, "X", "Y", "Width", "Height");
                     return new Rectangle(v.GetProperty("X").GetInt32(), v.GetProperty("Y").GetInt32(),
