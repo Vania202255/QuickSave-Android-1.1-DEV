@@ -268,7 +268,17 @@ internal sealed class FtmIntegrationEngine
         try
         {
             if (!restore.Enabled || !restore.FtmRuntimeLoaded)
+            {
+                // A generation with no FTM owners or sidecars is a valid no-op when
+                // FTM is absent/disabled. There is no runtime FarmDataList to validate.
+                if (restore.SavedOwnerPaths.Count == 0
+                    && restore.CurrentSaveEntries.Count == 0
+                    && restore.ExpectedCount == 0
+                    && restore.RestoredCount == 0)
+                    return true;
+
                 throw new InvalidOperationException("FTM runtime is unavailable for post-DayStarted owner validation.");
+            }
 
             List<string> installedOwners = FtmSidecarStore.FindFtmOwners(restore.ModsRoot, restore.Diagnostics);
             FtmRuntimeOwnerResolution runtime = FtmRuntimeOwnerResolver.Resolve(

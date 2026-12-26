@@ -28,6 +28,7 @@ internal static class FtmIntegrationEngineTests
 
     public static void Register(Action<string, Action> run)
     {
+        run("FTM engine treats absent runtime and empty sidecars as a successful no-op", AbsentFtmIsNoOp);
         run("FTM engine captures only freshly written active owners and excludes inactive installed packs", CaptureFreshActiveOwners);
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
         run("FTM engine re-resolves FarmDataList after SavingEvent", RuntimeOwnerSetMustRemainStable);
@@ -97,6 +98,29 @@ internal static class FtmIntegrationEngineTests
             RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"new\"}");
         }
         return engine.CompleteCapture(session);
+    }
+
+    private static void AbsentFtmIsNoOp()
+    {
+        string root = NewRoot("absent-ftm");
+        string mods = Path.Combine(root, "Mods");
+        Directory.CreateDirectory(mods);
+        var engine = NewEngine(new RuntimeSource(null));
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, false, false);
+        if (!session.IsReady) throw new Exception("absent FTM capture should be a no-op: " + session.Error);
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null || capture.Sidecars.Entries.Count != 0)
+            throw new Exception("absent FTM capture should produce a complete empty sidecar set");
+
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+        FtmRestoreResult restore = engine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            Array.Empty<string>(), 0, true, false, false);
+        if (!restore.IsComplete || restore.Transaction == null)
+            throw new Exception("absent FTM restore preflight should be a successful empty transaction: " + restore.Reason);
+        if (!engine.CompleteRestoreAfterDayStarted(restore))
+            throw new Exception("absent FTM post-DayStarted validation should remain a successful no-op: " + restore.Reason);
     }
 
     private static void CaptureFreshActiveOwners()
