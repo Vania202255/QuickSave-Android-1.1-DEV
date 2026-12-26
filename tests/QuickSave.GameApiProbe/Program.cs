@@ -821,7 +821,7 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
 
     foreach (string field in new[]
     {
-        "StardewValley.GameLocation.objects", "StardewValley.Locations.FarmHouse.floor", "StardewValley.Locations.FarmHouse.wallPaper", "StardewValley.Locations.FarmHouse.cellarWarps"
+        "StardewValley.GameLocation.objects", "StardewValley.Locations.DecoratableLocation.floor", "StardewValley.Locations.DecoratableLocation.wallPaper", "StardewValley.Locations.FarmHouse.cellarWarps"
     })
     {
         int dot = field.LastIndexOf('.');
