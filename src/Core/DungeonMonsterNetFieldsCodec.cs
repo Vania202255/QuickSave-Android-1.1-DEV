@@ -460,7 +460,7 @@ internal static class DungeonMonsterNetFieldsCodec
             || il[9] != 0x7b || il[14] != 0x17 || il[15] != 0x6f
             || il[20] != 0x02 || il[21] != 0x7b || il[26] != 0x25
             || il[27] != 0x2d || il[29] != 0x26 || il[30] != 0x2a
-            || il[31] != 0x02 || il[32] != 0x03 || il[33] != 0x04
+            || il[31] != 0x02 || il[32] != 0x04 || il[33] != 0x05
             || il[34] != 0x6f || il[39] != 0x2a)
             return false;
 
@@ -495,7 +495,7 @@ internal static class DungeonMonsterNetFieldsCodec
             || il == null || il.Length != 20
             || il[0] != 0x02 || il[1] != 0x7b || il[6] != 0x25
             || il[7] != 0x2d || il[9] != 0x26 || il[10] != 0x2a
-            || il[11] != 0x02 || il[12] != 0x03 || il[13] != 0x04
+            || il[11] != 0x02 || il[12] != 0x04 || il[13] != 0x05
             || il[14] != 0x6f || il[19] != 0x2a)
             return false;
 
@@ -521,7 +521,7 @@ internal static class DungeonMonsterNetFieldsCodec
         if (body == null || body.LocalVariables.Count != 0 || body.ExceptionHandlingClauses.Count != 0
             || il == null || il.Length != 32
             || il[0] != 0x02 || il[1] != 0x28 || il[6] != 0x2d || il[8] != 0x02
-            || il[9] != 0x7b || il[14] != 0x04 || il[15] != 0x2c
+            || il[9] != 0x7b || il[14] != 0x05 || il[15] != 0x2c
             || il[17] != 0x02 || il[18] != 0x7b || il[23] != 0x2b
             || il[25] != 0x16 || il[26] != 0x6f || il[31] != 0x2a)
             return false;
