@@ -111,12 +111,14 @@ internal sealed class FtmIntegrationEngine
                 session.ExpectedFileName,
                 session.Baseline,
                 session.Diagnostics);
-            FtmRuntimeOwnerResolution runtime = new FtmRuntimeOwnerResolution { IsResolved = true };
-            runtime.ActiveOwnerPaths.AddRange(session.ActiveOwnerPaths);
+            FtmRuntimeOwnerResolution runtime = FtmRuntimeOwnerResolver.Resolve(
+                session.ModsRoot, session.InstalledOwnerPaths, this.runtimeOwnerSource, session.Diagnostics);
+            if (!runtime.IsResolved)
+                throw new InvalidOperationException("FTM active owners became unresolved after SavingEvent: " + runtime.Error);
             FtmRuntimeOwnerCoverageAssessment coverage =
                 FtmRuntimeOwnerCoverage.Assess(runtime, captured.Entries.Select(entry => entry.Owner));
             result.Sidecars = captured;
-            result.ActiveOwnerPaths.AddRange(session.ActiveOwnerPaths);
+            result.ActiveOwnerPaths.AddRange(runtime.ActiveOwnerPaths);
             result.MissingOwners.AddRange(captured.MissingOwners);
             result.UnchangedOwners.AddRange(captured.UnchangedOwners);
             result.IsComplete = coverage.IsComplete && captured.Entries.Count > 0;

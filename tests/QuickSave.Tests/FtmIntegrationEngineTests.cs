@@ -16,13 +16,13 @@ internal static class FtmIntegrationEngineTests
     private sealed class FarmDataStub { public PackStub? Pack { get; set; } }
     private sealed class RuntimeSource : IFtmRuntimeOwnerSource
     {
-        private readonly IEnumerable? entries;
+        public IEnumerable? Entries { get; set; }
         private readonly bool fail;
-        public RuntimeSource(IEnumerable? entries, bool fail = false) { this.entries = entries; this.fail = fail; }
+        public RuntimeSource(IEnumerable? entries, bool fail = false) { this.Entries = entries; this.fail = fail; }
         public IEnumerable? GetFarmDataList()
         {
             if (this.fail) throw new InvalidOperationException("Injected FarmDataList failure.");
-            return this.entries;
+            return this.Entries;
         }
     }
 
@@ -30,6 +30,7 @@ internal static class FtmIntegrationEngineTests
     {
         run("FTM engine captures only freshly written active owners and excludes inactive installed packs", CaptureFreshActiveOwners);
         run("FTM engine rejects missing active sidecars and unresolved runtime owners", CaptureFailsClosed);
+        run("FTM engine re-resolves FarmDataList after SavingEvent", RuntimeOwnerSetMustRemainStable);
         run("FTM engine restore preflight rejects changed active owners before touching live files", RestorePreflightIsReadOnly);
         run("FTM engine restores complete sidecars and rolls back live state exactly", RestoreAndRollback);
     }
@@ -141,6 +142,24 @@ internal static class FtmIntegrationEngineTests
         FtmCaptureSession unresolved = broken.BeginCapture(mods, SidecarName, true, true, false);
         if (unresolved.IsReady || string.IsNullOrWhiteSpace(unresolved.Error))
             throw new Exception("unresolved FarmDataList must reject capture setup");
+    }
+
+    private static void RuntimeOwnerSetMustRemainStable()
+    {
+        string root = NewRoot("runtime-owner-change");
+        string mods = CreateModsTree(root);
+        RuntimeSource source = ActiveRuntime();
+        FtmIntegrationEngine engine = NewEngine(source);
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady) throw new Exception("capture setup failed: " + session.Error);
+
+        RewriteAsFresh(Path.Combine(mods, "FarmTypeManager", "data", SidecarName), "{\"ftm\":\"fresh\"}");
+        RewriteAsFresh(Path.Combine(mods, "Packs", "Active", "data", SidecarName), "{\"active\":\"fresh\"}");
+        source.Entries = new List<FarmDataStub> { new FarmDataStub { Pack = null } };
+
+        FtmCaptureResult result = engine.CompleteCapture(session);
+        if (result.IsComplete || !result.Reason.Contains("missing=", StringComparison.Ordinal))
+            throw new Exception("FarmDataList changes during SavingEvent must fail closed");
     }
 
     private static void RestorePreflightIsReadOnly()
