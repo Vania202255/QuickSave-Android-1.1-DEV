@@ -346,8 +346,6 @@ internal static class StardewWorldSaveMapFingerprint
             })
             .OrderBy(item => item.Id, StringComparer.Ordinal)
             .ToArray();
-        if (tileSheets.Length == 0)
-            throw new InvalidOperationException("loaded xTile map has no tile sheets");
         var knownSheets = new HashSet<string>(StringComparer.Ordinal);
         foreach (var sheet in tileSheets)
         {
@@ -366,8 +364,6 @@ internal static class StardewWorldSaveMapFingerprint
         }
 
         var layers = Enumerate(ReadRequired(map, "Layers")).Where(value => value != null).Cast<object>().ToArray();
-        if (layers.Length == 0)
-            throw new InvalidOperationException("loaded xTile map has no layers");
         for (int layerIndex = 0; layerIndex < layers.Length; layerIndex++)
         {
             object layer = layers[layerIndex];
@@ -498,7 +494,7 @@ internal static class StardewWorldSaveMapFingerprint
     private static int ReadIntFirst(object target, params string[] members) =>
         Convert.ToInt32(ReadFirst(target, members) ?? throw new MissingMemberException(target.GetType().FullName, string.Join("/", members)), CultureInfo.InvariantCulture);
 
-    private static object? ReadRequired(object target, string member) =>
+    private static object ReadRequired(object target, string member) =>
         ReadOptional(target, member) ?? throw new MissingMemberException(target.GetType().FullName, member);
 
     private static object? ReadFirst(object target, params string[] members)

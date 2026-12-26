@@ -283,6 +283,132 @@ static HashSet<string> GetAssignedSaveGameFields(MethodBase method)
     return assigned;
 }
 
+static List<(int Offset, int End, OpCode Opcode, string Text)> DecodeInstructions(MethodBase method)
+{
+    var opcodeMap = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Where(field => field.FieldType == typeof(OpCode))
+        .Select(field => (OpCode)field.GetValue(null)!)
+        .ToDictionary(opcode => opcode.Value);
+    var result = new List<(int, int, OpCode, string)>();
+    byte[] il = method.GetMethodBody()?.GetILAsByteArray()
+        ?? throw new InvalidOperationException("No IL body for " + method);
+    int offset = 0;
+    Type[]? typeArguments = method.DeclaringType?.GetGenericArguments();
+    Type[]? methodArguments = method.IsGenericMethod ? method.GetGenericArguments() : null;
+    while (offset < il.Length)
+    {
+        int start = offset;
+        short value = il[offset++];
+        if (value == 0xFE)
+        {
+            if (offset >= il.Length) throw new InvalidOperationException("Truncated two-byte opcode.");
+            value = (short)(0xFE00 | il[offset++]);
+        }
+        if (!opcodeMap.TryGetValue(value, out OpCode opcode))
+            throw new InvalidOperationException("Unknown IL opcode at " + start);
+        string operand = string.Empty;
+        int token = 0;
+        switch (opcode.OperandType)
+        {
+            case OperandType.InlineNone:
+                break;
+            case OperandType.ShortInlineI:
+                operand = ((sbyte)il[offset++]).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineI:
+                token = BitConverter.ToInt32(il, offset); offset += 4;
+                operand = token.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineI8:
+                operand = BitConverter.ToInt64(il, offset).ToString(System.Globalization.CultureInfo.InvariantCulture); offset += 8;
+                break;
+            case OperandType.ShortInlineR:
+                operand = BitConverter.ToSingle(il, offset).ToString("R", System.Globalization.CultureInfo.InvariantCulture); offset += 4;
+                break;
+            case OperandType.InlineR:
+                operand = BitConverter.ToDouble(il, offset).ToString("R", System.Globalization.CultureInfo.InvariantCulture); offset += 8;
+                break;
+            case OperandType.ShortInlineVar:
+                operand = il[offset++].ToString(System.Globalization.CultureInfo.InvariantCulture);
+                break;
+            case OperandType.InlineVar:
+                operand = BitConverter.ToUInt16(il, offset).ToString(System.Globalization.CultureInfo.InvariantCulture); offset += 2;
+                break;
+            case OperandType.ShortInlineBrTarget:
+                { int delta = (sbyte)il[offset++]; operand = (offset + delta).ToString("X4"); }
+                break;
+            case OperandType.InlineBrTarget:
+                { int delta = BitConverter.ToInt32(il, offset); offset += 4; operand = (offset + delta).ToString("X4"); }
+                break;
+            case OperandType.InlineSwitch:
+                {
+                    int count = BitConverter.ToInt32(il, offset); offset += 4;
+                    int baseOffset = offset + (count * 4);
+                    var targets = new List<string>();
+                    for (int i = 0; i < count; i++)
+                    {
+                        int delta = BitConverter.ToInt32(il, offset); offset += 4;
+                        targets.Add((baseOffset + delta).ToString("X4"));
+                    }
+                    operand = string.Join(",", targets);
+                }
+                break;
+            case OperandType.InlineString:
+            case OperandType.InlineField:
+            case OperandType.InlineMethod:
+            case OperandType.InlineType:
+            case OperandType.InlineTok:
+            case OperandType.InlineSig:
+                token = BitConverter.ToInt32(il, offset); offset += 4;
+                try
+                {
+                    if (opcode.OperandType == OperandType.InlineString)
+                        operand = "\"" + method.Module.ResolveString(token) + "\"";
+                    else if (opcode.OperandType == OperandType.InlineField)
+                    {
+                        FieldInfo? field = method.Module.ResolveField(token, typeArguments, methodArguments);
+                        operand = field == null ? "token:" + token.ToString("X8") : (field.DeclaringType?.FullName ?? "") + "." + field.Name;
+                    }
+                    else if (opcode.OperandType == OperandType.InlineMethod)
+                    {
+                        MethodBase? target = method.Module.ResolveMethod(token, typeArguments, methodArguments);
+                        operand = target?.ToString() ?? "token:" + token.ToString("X8");
+                    }
+                    else if (opcode.OperandType == OperandType.InlineType)
+                        operand = method.Module.ResolveType(token, typeArguments, methodArguments).FullName ?? "token:" + token.ToString("X8");
+                    else if (opcode.OperandType == OperandType.InlineTok)
+                        operand = method.Module.ResolveMember(token, typeArguments, methodArguments)?.ToString() ?? "token:" + token.ToString("X8");
+                    else
+                        operand = "token:" + token.ToString("X8");
+                }
+                catch { operand = "token:" + token.ToString("X8"); }
+                break;
+            default:
+                throw new InvalidOperationException("Unsupported IL operand type " + opcode.OperandType);
+        }
+        result.Add((start, offset, opcode, opcode.Name + (operand.Length == 0 ? string.Empty : " " + operand)));
+    }
+    return result;
+}
+
+static void PrintSaveGameFieldAssignmentContexts(MethodBase method)
+{
+    var instructions = DecodeInstructions(method);
+    for (int i = 0; i < instructions.Count; i++)
+    {
+        var item = instructions[i];
+        if (item.Opcode != OpCodes.Stfld)
+            continue;
+        string operand = item.Text;
+        int dot = operand.LastIndexOf('.');
+        if (dot < 0 || !operand.Contains("StardewValley.SaveGame.", StringComparison.Ordinal))
+            continue;
+        string context = string.Join(" ; ", instructions.Skip(Math.Max(0, i - 10)).Take(11)
+            .Select(instruction => instruction.Offset.ToString("X4") + ":" + instruction.Text));
+        Console.WriteLine("WORLD_SAVE_FIELD_IL " + operand[(dot + 1)..] + " :: " + context);
+    }
+}
+
 static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -299,6 +425,8 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
         ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
     MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
         ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
+
+    PrintSaveGameFieldAssignmentContexts(moveNext);
 
     HashSet<string> vanillaFields = GetAssignedSaveGameFields(moveNext);
     HashSet<string> adapterFields = GetAssignedSaveGameFields(builder);
