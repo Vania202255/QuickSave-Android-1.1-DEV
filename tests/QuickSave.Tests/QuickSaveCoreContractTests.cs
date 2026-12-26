@@ -48,8 +48,9 @@ internal static class QuickSaveCoreContractTests
         run("core registry rejects missing dependencies and cycles", DependencyFailures);
         run("core initialization failure rolls back initialized modules in reverse order", InitializationRollback);
         run("core lifecycle dispatch reports structured failures without skipping peers", LifecycleDispatch);
+        run("error reporter failures do not interrupt lifecycle dispatch", LifecycleReporterFailure);
         run("core shutdown is reverse ordered and idempotent", ShutdownOrder);
-        run("operation result enforces structured error invariants", OperationResultInvariants);
+        run("operation result enforces structured error and terminal state invariants", OperationResultInvariants);
         run("module descriptor validates stable identifiers and dependencies", DescriptorValidation);
     }
 
@@ -125,8 +126,8 @@ internal static class QuickSaveCoreContractTests
         QuickSaveOperationResult result = new QuickSaveCore(registry, Context(new List<string>())).Initialize();
         if (result.Succeeded || result.Error?.Code != QuickSaveErrorCode.ModuleInitializationFailed)
             throw new Exception("initialization failure was not returned");
-        if (string.Join(",", events) != "init:world-save,init:transaction,stop:world-save")
-            throw new Exception("initialized modules were not rolled back in reverse order: " + string.Join(",", events));
+        if (string.Join(",", events) != "init:world-save,init:transaction,stop:transaction,stop:world-save")
+            throw new Exception("partially initialized and prior modules were not rolled back in reverse order: " + string.Join(",", events));
     }
 
     private static void LifecycleDispatch()
@@ -151,6 +152,28 @@ internal static class QuickSaveCoreContractTests
             throw new Exception("module error reporter did not receive exact failure");
     }
 
+    private static void LifecycleReporterFailure()
+    {
+        var events = new List<string>();
+        var registry = new QuickSaveModuleRegistry();
+        var first = new ModuleStub("world-save", events);
+        var second = new ModuleStub("transaction", events, "world-save") { ThrowOnLifecycle = true };
+        var third = new ModuleStub("integrity", events, "transaction");
+        registry.Register(third);
+        registry.Register(second);
+        registry.Register(first);
+        var context = new QuickSaveCoreContext((id, error) =>
+            throw new InvalidOperationException("injected reporter failure"));
+        var core = new QuickSaveCore(registry, context);
+        if (!core.Initialize().Succeeded) throw new Exception("core initialization failed");
+
+        QuickSaveOperationResult result = core.DispatchLifecycle(QuickSaveLifecycleEvent.GameLaunched);
+        if (result.Succeeded || result.Error?.Code != QuickSaveErrorCode.ModuleLifecycleFailed)
+            throw new Exception("original lifecycle failure was not preserved");
+        if (events.FindAll(value => value.StartsWith("event:", StringComparison.Ordinal)).Count != 3)
+            throw new Exception("reporter failure interrupted dispatch to later modules");
+    }
+
     private static void ShutdownOrder()
     {
         var events = new List<string>();
@@ -169,12 +192,40 @@ internal static class QuickSaveCoreContractTests
 
     private static void OperationResultInvariants()
     {
-        bool rejectedSuccessWithError = false;
         try { QuickSaveOperationResult.Success(); }
         catch { throw new Exception("valid success result rejected"); }
+
+        bool rejectedNullError = false;
         try { QuickSaveOperationResult.Failure(null!); }
-        catch (ArgumentNullException) { rejectedSuccessWithError = true; }
-        if (!rejectedSuccessWithError) throw new Exception("null failure error was accepted");
+        catch (ArgumentNullException) { rejectedNullError = true; }
+        if (!rejectedNullError) throw new Exception("null failure error was accepted");
+
+        bool rejectedSuccessfulFailedState = false;
+        try { QuickSaveOperationResult.Success(QuickSaveOperationState.Failed); }
+        catch (ArgumentException) { rejectedSuccessfulFailedState = true; }
+        if (!rejectedSuccessfulFailedState) throw new Exception("successful result accepted a Failed state");
+
+        bool rejectedFailureInProgressState = false;
+        try
+        {
+            QuickSaveOperationResult.Failure(
+                new QuickSaveError(QuickSaveErrorCode.InternalFailure, "test"),
+                QuickSaveOperationState.Capturing);
+        }
+        catch (ArgumentException) { rejectedFailureInProgressState = true; }
+        if (!rejectedFailureInProgressState) throw new Exception("failed result accepted a non-terminal state");
+
+        QuickSaveOperationResult rejected = QuickSaveOperationResult.Failure(
+            new QuickSaveError(QuickSaveErrorCode.PreflightRejected, "rejected"),
+            QuickSaveOperationState.Rejected);
+        if (rejected.Succeeded || rejected.State != QuickSaveOperationState.Rejected)
+            throw new Exception("valid Rejected result was not preserved");
+
+        QuickSaveOperationResult rolledBack = QuickSaveOperationResult.Failure(
+            new QuickSaveError(QuickSaveErrorCode.TransactionFailure, "rolled back"),
+            QuickSaveOperationState.RolledBack);
+        if (rolledBack.Succeeded || rolledBack.State != QuickSaveOperationState.RolledBack)
+            throw new Exception("valid RolledBack result was not preserved");
     }
 
     private static void DescriptorValidation()
