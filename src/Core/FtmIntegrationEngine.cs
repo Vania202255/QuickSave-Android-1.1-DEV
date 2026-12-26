@@ -40,7 +40,8 @@ internal sealed class FtmIntegrationEngine
         {
             if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot))
                 throw new InvalidOperationException("Mods root is unavailable; FTM capture cannot establish owner coverage.");
-            if (!FtmSidecarStore.IsValidSidecarFileName(expectedFileName))
+            if (string.IsNullOrWhiteSpace(expectedFileName)
+                || !FtmSidecarStore.IsValidSidecarFileName(expectedFileName))
                 throw new InvalidDataException("Expected FTM current-save sidecar filename is invalid.");
 
             session.InstalledOwnerPaths.AddRange(FtmSidecarStore.FindFtmOwners(modsRoot, diagnostics));
@@ -161,7 +162,8 @@ internal sealed class FtmIntegrationEngine
         {
             if (savedOwnerPaths == null) throw new ArgumentNullException(nameof(savedOwnerPaths));
             if (savedOwnerCount < 0) throw new ArgumentOutOfRangeException(nameof(savedOwnerCount));
-            if (!FtmSidecarStore.IsValidSidecarFileName(expectedFileName))
+            if (string.IsNullOrWhiteSpace(expectedFileName)
+                || !FtmSidecarStore.IsValidSidecarFileName(expectedFileName))
                 throw new InvalidDataException("Expected FTM current-save sidecar filename is invalid.");
 
             List<string> currentOwners = string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot)
@@ -214,8 +216,10 @@ internal sealed class FtmIntegrationEngine
             if (!preflight.IsComplete)
                 throw new InvalidOperationException("FTM restore preflight rejected: " + preflight.Reason);
 
+            ValidateRestoreTargets(modsRoot, currentOwners, currentSaveEntries);
             transaction = FtmSidecarStore.PrepareRestore(
                 generationDir, modsRoot, quarantineDir, currentOwners, expectedFileName, diagnostics);
+            VerifyRestoredLiveSidecars(modsRoot, currentSaveEntries);
 
             FtmStateAssessment postflight = FtmStateVerifier.Assess(
                 enabled,
@@ -251,6 +255,55 @@ internal sealed class FtmIntegrationEngine
                 transaction.Rollback();
             result.Reason = ex.GetType().Name + ": " + ex.Message;
             return result;
+        }
+    }
+
+    private static void ValidateRestoreTargets(
+        string modsRoot,
+        IReadOnlyList<string> currentOwners,
+        IReadOnlyList<FtmManifestEntry> savedEntries)
+    {
+        string root = Path.GetFullPath(modsRoot);
+        foreach (string owner in currentOwners.Concat(savedEntries.Select(entry => entry.Owner)).Distinct(StringComparer.Ordinal))
+        {
+            if (!FtmSidecarStore.IsValidOwner(owner))
+                throw new InvalidDataException("Unsafe FTM owner path during restore preflight: " + owner);
+            string ownerDir = FtmSidecarStore.ResolveOwnerDir(root, owner);
+            if (Directory.Exists(ownerDir)
+                && (File.GetAttributes(ownerDir) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM owner directory is a symlink/reparse point: " + owner);
+            string dataDir = Path.Combine(ownerDir, "data");
+            if (Directory.Exists(dataDir)
+                && (File.GetAttributes(dataDir) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM data directory is a symlink/reparse point: " + owner);
+        }
+
+        foreach (FtmManifestEntry entry in savedEntries)
+        {
+            string ownerDir = FtmSidecarStore.ResolveOwnerDir(root, entry.Owner);
+            string target = Path.Combine(ownerDir, "data", entry.FileName);
+            if (File.Exists(target)
+                && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("FTM live sidecar is a symlink/reparse point: " + entry.Owner + "/" + entry.FileName);
+        }
+    }
+
+    private static void VerifyRestoredLiveSidecars(
+        string modsRoot,
+        IReadOnlyList<FtmManifestEntry> expectedEntries)
+    {
+        foreach (FtmManifestEntry entry in expectedEntries)
+        {
+            string ownerDir = FtmSidecarStore.ResolveOwnerDir(modsRoot, entry.Owner);
+            string target = Path.Combine(ownerDir, "data", entry.FileName);
+            if (!File.Exists(target))
+                throw new InvalidDataException("Restored FTM sidecar is missing: " + entry.Owner + "/" + entry.FileName);
+            if ((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Restored FTM sidecar became a symlink/reparse point: " + entry.Owner + "/" + entry.FileName);
+
+            FileStamp stamp = Hashing.StampFile(target);
+            if (stamp.Size != entry.Size || !string.Equals(stamp.Sha256, entry.Sha256, StringComparison.Ordinal))
+                throw new InvalidDataException("Restored FTM sidecar failed live size/SHA-256 verification: " + entry.Owner + "/" + entry.FileName);
         }
     }
 }
