@@ -392,7 +392,7 @@ static List<(int Offset, int End, OpCode Opcode, string Text)> DecodeInstruction
     return result;
 }
 
-static void PrintSaveGameFieldAssignmentContexts(MethodBase method)
+static void PrintSaveGameFieldAssignmentContexts(MethodBase method, string source)
 {
     var instructions = DecodeInstructions(method);
     for (int i = 0; i < instructions.Count; i++)
@@ -406,7 +406,7 @@ static void PrintSaveGameFieldAssignmentContexts(MethodBase method)
             continue;
         string context = string.Join(" ; ", instructions.Skip(Math.Max(0, i - 10)).Take(11)
             .Select(instruction => instruction.Offset.ToString("X4") + ":" + instruction.Text));
-        Console.WriteLine("WORLD_SAVE_FIELD_IL " + operand[(dot + 1)..] + " :: " + context);
+        Console.WriteLine("WORLD_SAVE_FIELD_IL_" + source + " " + operand[(dot + 1)..] + " :: " + context);
     }
 }
 
@@ -427,7 +427,9 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
     MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
         ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
 
-    PrintSaveGameFieldAssignmentContexts(moveNext);
+    PrintSaveGameFieldAssignmentContexts(moveNext, "VANILLA");
+    PrintSaveGameFieldAssignmentContexts(builder, "ADAPTER");
+    PrintSaveGameFieldAssignmentContexts(tutorial, "ADAPTER_TUTORIAL");
 
     HashSet<string> vanillaFields = GetAssignedSaveGameFields(moveNext);
     HashSet<string> adapterFields = GetAssignedSaveGameFields(builder);
