@@ -482,14 +482,20 @@ static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter
         .Distinct(StringComparer.Ordinal)
         .OrderBy(name => name, StringComparer.Ordinal)
         .ToArray();
-    string[] reviewedVanillaExclusions =
+    var reviewedVanillaExclusions = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
-        "countdownToWedding", "junimoChest", "obsolete_mailbox", "obsolete_stats"
+        ["countdownToWedding"] = typeof(int?),
+        ["junimoChest"] = typeof(List<Item>),
+        ["obsolete_mailbox"] = typeof(List<string>),
+        ["obsolete_stats"] = typeof(Stats)
     };
-    string[] unexpectedExclusions = uncovered.Except(reviewedVanillaExclusions, StringComparer.Ordinal)
+    string[] unexpectedExclusions = uncovered.Except(reviewedVanillaExclusions.Keys, StringComparer.Ordinal)
         .OrderBy(name => name, StringComparer.Ordinal).ToArray();
-    string[] missingReviewedExclusions = reviewedVanillaExclusions.Except(uncovered, StringComparer.Ordinal)
+    string[] missingReviewedExclusions = reviewedVanillaExclusions.Keys.Except(uncovered, StringComparer.Ordinal)
         .OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    foreach (FieldInfo field in publicFields.Where(field => reviewedVanillaExclusions.ContainsKey(field.Name)))
+        Require(field.FieldType == reviewedVanillaExclusions[field.Name],
+            "Reviewed vanilla-excluded SaveGame field changed type: " + field.Name + " -> " + field.FieldType.FullName);
     foreach (FieldInfo field in publicFields.Where(field => uncovered.Contains(field.Name, StringComparer.Ordinal)))
     {
         string attributes = string.Join(",", field.GetCustomAttributesData().Select(attribute =>
