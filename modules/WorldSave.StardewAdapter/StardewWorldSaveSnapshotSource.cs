@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Xml;
 using Netcode;
 using Microsoft.Xna.Framework;
@@ -294,6 +296,12 @@ public sealed class StardewWorldSaveLoadAdapter
 
 internal static class StardewWorldSaveLocationManifest
 {
+    private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private static readonly FieldInfo MapField = typeof(GameLocation).GetField("map", InstanceFlags)
+        ?? throw new MissingFieldException(typeof(GameLocation).FullName, "map");
+    private static readonly FieldInfo LoadedMapPathField = typeof(GameLocation).GetField("loadedMapPath", InstanceFlags)
+        ?? throw new MissingFieldException(typeof(GameLocation).FullName, "loadedMapPath");
+
     public static IReadOnlyList<WorldSaveLocationDescriptor> Capture(IEnumerable<GameLocation> locations)
     {
         var result = new List<WorldSaveLocationDescriptor>();
@@ -302,10 +310,230 @@ internal static class StardewWorldSaveLocationManifest
             string name = location.NameOrUniqueName ?? string.Empty;
             string runtimeType = location.GetType().FullName ?? location.GetType().Name;
             string mapPath = location.mapPath?.Value ?? string.Empty;
-            result.Add(new WorldSaveLocationDescriptor(name, runtimeType, mapPath));
+            object? loadedMap = MapField.GetValue(location);
+            string loadedMapPath = Convert.ToString(LoadedMapPathField.GetValue(location), CultureInfo.InvariantCulture) ?? string.Empty;
+            bool mapLoaded = loadedMap != null;
+            string fingerprint = mapLoaded ? StardewWorldSaveMapFingerprint.Compute(loadedMap!) : string.Empty;
+            result.Add(new WorldSaveLocationDescriptor(name, runtimeType, mapPath, mapLoaded, loadedMapPath, fingerprint));
         }
         return result.OrderBy(location => location.Name, StringComparer.Ordinal).ToArray();
     }
+}
+
+/// <summary>
+/// Fingerprints only an xTile.Map already held in GameLocation.map. It never calls the lazy
+/// GameLocation.Map getter, requests content assets, or mutates map/cache state.
+/// </summary>
+internal static class StardewWorldSaveMapFingerprint
+{
+    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private const int MaximumCellsPerLayer = 1_000_000;
+
+    public static string Compute(object map)
+    {
+        if (map == null)
+            throw new ArgumentNullException(nameof(map));
+        var text = new StringBuilder(4096);
+        text.Append("xTileMap|").Append(map.GetType().FullName).Append('\n');
+        AppendProperties(text, "map", ReadRequired(map, "Properties"));
+
+        var tileSheets = Enumerate(ReadRequired(map, "TileSheets"))
+            .Where(value => value != null).Cast<object>()
+            .Select(sheet => new
+            {
+                Value = sheet,
+                Id = ReadText(sheet, "Id")
+            })
+            .OrderBy(item => item.Id, StringComparer.Ordinal)
+            .ToArray();
+        if (tileSheets.Length == 0)
+            throw new InvalidOperationException("loaded xTile map has no tile sheets");
+        var knownSheets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sheet in tileSheets)
+        {
+            if (string.IsNullOrWhiteSpace(sheet.Id) || !knownSheets.Add(sheet.Id))
+                throw new InvalidOperationException("loaded xTile map has an empty or duplicate tile-sheet ID");
+            text.Append("SHEET|").Append(Escape(sheet.Id)).Append('|')
+                .Append(Escape(ReadText(sheet.Value, "ImageSource"))).Append('|');
+            AppendSize(text, ReadRequired(sheet.Value, "SheetSize"));
+            text.Append('|');
+            AppendSize(text, ReadRequired(sheet.Value, "TileSize"));
+            text.Append('|').Append(ReadInt(sheet.Value, "MarginWidth"))
+                .Append('|').Append(ReadInt(sheet.Value, "SpacingWidth")).Append('\n');
+            object? properties = ReadOptional(sheet.Value, "Properties");
+            if (properties != null)
+                AppendProperties(text, "sheet:" + sheet.Id, properties);
+        }
+
+        var layers = Enumerate(ReadRequired(map, "Layers")).Where(value => value != null).Cast<object>().ToArray();
+        if (layers.Length == 0)
+            throw new InvalidOperationException("loaded xTile map has no layers");
+        for (int layerIndex = 0; layerIndex < layers.Length; layerIndex++)
+        {
+            object layer = layers[layerIndex];
+            string id = ReadText(layer, "Id");
+            int width = ReadInt(layer, "LayerWidth");
+            int height = ReadInt(layer, "LayerHeight");
+            if (width <= 0 || height <= 0 || (long)width * height > MaximumCellsPerLayer)
+                throw new InvalidOperationException("xTile layer dimensions are invalid or exceed the safe fingerprint limit: " + id);
+            text.Append("LAYER|").Append(layerIndex).Append('|').Append(Escape(id))
+                .Append('|').Append(width).Append('|').Append(height)
+                .Append('|').Append(ReadInt(layer, "TileWidth"))
+                .Append('|').Append(ReadInt(layer, "TileHeight"))
+                .Append('|').Append(ReadInt(layer, "DisplayWidth"))
+                .Append('|').Append(ReadInt(layer, "DisplayHeight")).Append('\n');
+            object tiles = ReadRequired(layer, "Tiles");
+            PropertyInfo indexer = tiles.GetType().GetProperty("Item", Flags, null, null,
+                new[] { typeof(int), typeof(int) }, null)
+                ?? throw new MissingMemberException(tiles.GetType().FullName, "Item[Int32,Int32]");
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                object? tile = indexer.GetValue(tiles, new object[] { x, y });
+                if (tile == null)
+                {
+                    text.Append("EMPTY|").Append(x).Append('|').Append(y).Append('\n');
+                    continue;
+                }
+                AppendTile(text, tile, knownSheets, id, x, y);
+            }
+        }
+
+        using SHA256 sha = SHA256.Create();
+        return Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).ToLowerInvariant();
+    }
+
+    private static void AppendTile(StringBuilder text, object tile, HashSet<string> knownSheets,
+        string layer, int x, int y)
+    {
+        string type = tile.GetType().FullName ?? tile.GetType().Name;
+        object sheet = ReadRequired(tile, "TileSheet");
+        string sheetId = ReadText(sheet, "Id");
+        if (!knownSheets.Contains(sheetId))
+            throw new InvalidOperationException("tile references a sheet absent from its map: " + sheetId);
+        text.Append("TILE|").Append(layer).Append('|').Append(x).Append('|').Append(y)
+            .Append('|').Append(Escape(type)).Append('|').Append(Escape(sheetId))
+            .Append('|').Append(ReadInt(tile, "TileIndex"))
+            .Append('|').Append(Escape(ReadText(tile, "BlendMode"))).Append('\n');
+        AppendProperties(text, "tile:" + layer + ":" + x + ":" + y, ReadRequired(tile, "Properties"));
+
+        if (string.Equals(type, "xTile.Tiles.AnimatedTile", StringComparison.Ordinal))
+        {
+            object frames = ReadFirst(tile, "TileFrames", "Frames", "tiles")
+                ?? throw new MissingMemberException(type, "TileFrames/Frames");
+            int frameInterval = ReadIntFirst(tile, "FrameInterval", "frameInterval");
+            text.Append("ANIM|").Append(frameInterval).Append('\n');
+            int frameIndex = 0;
+            foreach (object? frame in Enumerate(frames))
+            {
+                if (frame == null)
+                    throw new InvalidOperationException("animated tile contains a null frame");
+                object frameTile = ReadOptional(frame, "Tile") ?? frame;
+                text.Append("FRAME|").Append(frameIndex++).Append('\n');
+                AppendTileFrame(text, frameTile, knownSheets);
+            }
+            if (frameIndex == 0)
+                throw new InvalidOperationException("animated tile has no frames");
+        }
+    }
+
+    private static void AppendTileFrame(StringBuilder text, object tile, HashSet<string> knownSheets)
+    {
+        string type = tile.GetType().FullName ?? tile.GetType().Name;
+        object sheet = ReadRequired(tile, "TileSheet");
+        string sheetId = ReadText(sheet, "Id");
+        if (!knownSheets.Contains(sheetId))
+            throw new InvalidOperationException("animated tile frame references an unknown tile sheet");
+        text.Append("FRAME_TILE|").Append(Escape(type)).Append('|').Append(Escape(sheetId))
+            .Append('|').Append(ReadInt(tile, "TileIndex"))
+            .Append('|').Append(Escape(ReadText(tile, "BlendMode"))).Append('\n');
+        AppendProperties(text, "frame", ReadRequired(tile, "Properties"));
+    }
+
+    private static void AppendProperties(StringBuilder text, string scope, object collection)
+    {
+        var entries = new List<(string Key, string Type, string Value)>();
+        foreach (object? pair in Enumerate(collection))
+        {
+            if (pair == null)
+                throw new InvalidOperationException("xTile property collection contains a null entry");
+            string key = ReadText(pair, "Key");
+            object? wrapped = ReadRequired(pair, "Value");
+            object? value = UnwrapPropertyValue(wrapped);
+            string type = value?.GetType().FullName ?? "null";
+            string formatted = value switch
+            {
+                null => string.Empty,
+                string s => s,
+                bool b => b ? "true" : "false",
+                int i => i.ToString(CultureInfo.InvariantCulture),
+                float f when !float.IsNaN(f) && !float.IsInfinity(f) => f.ToString("R", CultureInfo.InvariantCulture),
+                _ => throw new InvalidOperationException("unsupported xTile property value type: " + type)
+            };
+            entries.Add((key, type, formatted));
+        }
+        foreach (var entry in entries.OrderBy(value => value.Key, StringComparer.Ordinal))
+            text.Append("PROP|").Append(Escape(scope)).Append('|').Append(Escape(entry.Key))
+                .Append('|').Append(Escape(entry.Type)).Append('|').Append(Escape(entry.Value)).Append('\n');
+    }
+
+    private static object? UnwrapPropertyValue(object? value)
+    {
+        if (value == null || !string.Equals(value.GetType().FullName, "xTile.ObjectModel.PropertyValue", StringComparison.Ordinal))
+            return value;
+        FieldInfo field = value.GetType().GetField("m_value", Flags)
+            ?? throw new MissingFieldException(value.GetType().FullName, "m_value");
+        return field.GetValue(value);
+    }
+
+    private static void AppendSize(StringBuilder text, object size) =>
+        text.Append(ReadInt(size, "Width")).Append('x').Append(ReadInt(size, "Height"));
+
+    private static string ReadText(object target, string member) =>
+        Convert.ToString(ReadRequired(target, member), CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static int ReadInt(object target, string member) =>
+        Convert.ToInt32(ReadRequired(target, member), CultureInfo.InvariantCulture);
+
+    private static int ReadIntFirst(object target, params string[] members) =>
+        Convert.ToInt32(ReadFirst(target, members) ?? throw new MissingMemberException(target.GetType().FullName, string.Join("/", members)), CultureInfo.InvariantCulture);
+
+    private static object? ReadRequired(object target, string member) =>
+        ReadOptional(target, member) ?? throw new MissingMemberException(target.GetType().FullName, member);
+
+    private static object? ReadFirst(object target, params string[] members)
+    {
+        foreach (string member in members)
+        {
+            object? value = ReadOptional(target, member);
+            if (value != null) return value;
+        }
+        return null;
+    }
+
+    private static object? ReadOptional(object target, string member)
+    {
+        Type type = target.GetType();
+        PropertyInfo? property = type.GetProperty(member, Flags);
+        if (property != null && property.GetIndexParameters().Length == 0)
+            return property.GetValue(target);
+        FieldInfo? field = type.GetField(member, Flags);
+        return field?.GetValue(target);
+    }
+
+    private static IEnumerable<object?> Enumerate(object value)
+    {
+        if (value is not IEnumerable enumerable)
+            throw new InvalidOperationException("xTile member is not enumerable: " + value.GetType().FullName);
+        foreach (object? item in enumerable)
+            yield return item;
+    }
+
+    private static string Escape(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("|", "\\|", StringComparison.Ordinal)
+            .Replace("\r", "\\r", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal);
 }
 
 internal static class WorldSaveRuntimeCoverageAudit

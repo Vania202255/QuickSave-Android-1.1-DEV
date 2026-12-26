@@ -7,7 +7,7 @@ namespace QuickSave.WorldSave;
 public static class WorldSaveContract
 {
     public const string ModuleId = "world-save";
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
     public const string SaveGameRoot = "SaveGame";
     public const string FarmerRoot = "Farmer";
 }
@@ -45,24 +45,48 @@ public sealed class WorldSaveIdentity : IEquatable<WorldSaveIdentity>
 
 public sealed class WorldSaveLocationDescriptor : IEquatable<WorldSaveLocationDescriptor>
 {
-    public WorldSaveLocationDescriptor(string name, string runtimeType, string mapPath)
+    public WorldSaveLocationDescriptor(string name, string runtimeType, string mapPath,
+        bool mapLoaded = false, string? loadedMapPath = null, string? mapFingerprint = null)
     {
         this.Name = name ?? string.Empty;
         this.RuntimeType = runtimeType ?? string.Empty;
         this.MapPath = mapPath ?? string.Empty;
+        this.MapLoaded = mapLoaded;
+        this.LoadedMapPath = loadedMapPath ?? string.Empty;
+        this.MapFingerprint = mapFingerprint ?? string.Empty;
     }
     public string Name { get; }
     public string RuntimeType { get; }
     public string MapPath { get; }
+    public bool MapLoaded { get; }
+    public string LoadedMapPath { get; }
+    public string MapFingerprint { get; }
     public bool IsValid => !string.IsNullOrWhiteSpace(this.Name)
         && !string.IsNullOrWhiteSpace(this.RuntimeType)
-        && !string.IsNullOrWhiteSpace(this.MapPath);
+        && !string.IsNullOrWhiteSpace(this.MapPath)
+        && (this.MapLoaded
+            ? !string.IsNullOrWhiteSpace(this.LoadedMapPath) && IsSha256(this.MapFingerprint)
+            : string.IsNullOrEmpty(this.MapFingerprint));
     public bool Equals(WorldSaveLocationDescriptor? other) => other != null
         && string.Equals(this.Name, other.Name, StringComparison.Ordinal)
         && string.Equals(this.RuntimeType, other.RuntimeType, StringComparison.Ordinal)
-        && string.Equals(this.MapPath, other.MapPath, StringComparison.Ordinal);
+        && string.Equals(this.MapPath, other.MapPath, StringComparison.Ordinal)
+        && this.MapLoaded == other.MapLoaded
+        && string.Equals(this.LoadedMapPath, other.LoadedMapPath, StringComparison.Ordinal)
+        && string.Equals(this.MapFingerprint, other.MapFingerprint, StringComparison.Ordinal);
     public override bool Equals(object? obj) => this.Equals(obj as WorldSaveLocationDescriptor);
-    public override int GetHashCode() => HashCode.Combine(this.Name, this.RuntimeType, this.MapPath);
+    public override int GetHashCode() => HashCode.Combine(this.Name, this.RuntimeType, this.MapPath,
+        this.MapLoaded, this.LoadedMapPath, this.MapFingerprint);
+
+    private static bool IsSha256(string value)
+    {
+        if (value == null || value.Length != 64)
+            return false;
+        foreach (char c in value)
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                return false;
+        return true;
+    }
 }
 
 /// <summary>Captured world date and source game version; version is provenance, not slot identity.</summary>

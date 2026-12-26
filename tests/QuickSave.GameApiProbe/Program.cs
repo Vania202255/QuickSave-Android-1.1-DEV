@@ -377,6 +377,31 @@ static void ProbeWorldSaveMapStructure()
         Console.WriteLine("WORLD_SAVE_TILESHEET_MEMBER " + property.Name + " " + property.PropertyType.FullName);
 }
 
+static void ProbeWorldSaveMapFingerprint(Assembly worldSaveAdapter)
+{
+    Type fingerprintType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveMapFingerprint", throwOnError: true)!;
+    MethodInfo compute = fingerprintType.GetMethod("Compute", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(fingerprintType.FullName, "Compute");
+    var map = new xTile.Map("WorldSaveFingerprintProbe");
+    var sheet = new TileSheet("probe", map, "Maps/probe", new Size(4, 4), new Size(16, 16));
+    map.AddTileSheet(sheet);
+    var layer = new Layer("Back", map, new Size(2, 2), new Size(16, 16));
+    map.AddLayer(layer);
+    layer.Tiles[0, 0] = new StaticTile(layer, sheet, BlendMode.Alpha, 1);
+    string first = Convert.ToString(compute.Invoke(null, new object[] { map }),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    string stable = Convert.ToString(compute.Invoke(null, new object[] { map }),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    Require(first.Length == 64 && first == stable,
+        "xTile map fingerprint must be deterministic SHA-256.");
+    layer.Tiles[0, 0] = new StaticTile(layer, sheet, BlendMode.Alpha, 2);
+    string changedTile = Convert.ToString(compute.Invoke(null, new object[] { map }),
+        System.Globalization.CultureInfo.InvariantCulture)!;
+    Require(first != changedTile, "xTile map fingerprint did not detect a changed tile index.");
+    Console.WriteLine("PASS: deterministic xTile map content fingerprint detects tile mutations without loading a GameLocation map");
+}
+
 static void ProbeGeneratedFloorFactoryMethods()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -836,6 +861,7 @@ Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveLocationIdentityMembers();
 ProbeWorldSaveMapStructure();
+ProbeWorldSaveMapFingerprint(worldSaveAdapter);
 ProbeCharacterSpriteCallbackContract(quickSave);
     ProbeNetLocationRefCallbacks(quickSave);
     ProbeNetPositionCallbacks(quickSave);

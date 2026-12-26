@@ -31,6 +31,8 @@ internal static class WorldSaveCoreTests
         run("World Save capture rejects an empty location/map manifest", CaptureRejectsEmptyLocationManifest);
         run("World Save capture rejects duplicate location identities", CaptureRejectsDuplicateLocationIdentities);
         run("World Save capture rejects a missing map asset path", CaptureRejectsMissingMapPath);
+        run("World Save capture rejects a loaded map without a complete fingerprint", CaptureRejectsLoadedMapWithoutFingerprint);
+        run("World Save capture rejects a fingerprint on a map marked unloaded", CaptureRejectsFingerprintOnUnloadedMap);
         run("World Save capture rejects empty SaveGame and Farmer payloads", CaptureRejectsEmptyPayloads);
         run("World Save capture rejects malformed XML and wrong roots", CaptureRejectsMalformedAndWrongRoots);
         run("World Save capture prohibits DTD and external entity declarations", CaptureRejectsDtd);
@@ -47,6 +49,7 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation rejects identity mismatch", CompleteRestoreRejectsIdentityMismatch);
         run("World Save post-load validation rejects calendar mismatch", CompleteRestoreRejectsMetadataMismatch);
         run("World Save post-load validation rejects location or map identity mismatch", CompleteRestoreRejectsLocationManifestMismatch);
+        run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
         run("World Save post-load validation reports vanilla load failure", CompleteRestoreReportsLoadFailure);
         run("World Save post-load validation reports missing runtime state", CompleteRestoreReportsMissingState);
         run("World Save post-load validation rejects a missing restore plan", CompleteRestoreRejectsMissingPlan);
@@ -105,7 +108,7 @@ internal static class WorldSaveCoreTests
 
     private static void ContractSchemaAndEnumValues()
     {
-        Assert(WorldSaveContract.CurrentVersion == 2, "location manifest requires World Save document schema v2");
+        Assert(WorldSaveContract.CurrentVersion == 3, "map content fingerprint requires World Save document schema v3");
         Assert((int)WorldSaveErrorCode.AdapterFailure == 18, "existing error enum numeric values must remain stable");
         Assert((int)WorldSaveErrorCode.InvalidLocationManifest == 19, "new location error must be appended");
         Assert((int)WorldSaveErrorCode.PostLoadLocationManifestMismatch == 20, "new post-load location error must be appended");
@@ -146,6 +149,24 @@ internal static class WorldSaveCoreTests
         var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, invalid);
         WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(raw));
         Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest, "missing map path must fail closed");
+    }
+
+    private static void CaptureRejectsLoadedMapWithoutFingerprint()
+    {
+        var invalid = new[] { new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+            "Maps/TestFarm", true, "Maps/TestFarm", "") };
+        WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(Raw(locations: invalid)));
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest,
+            "loaded map without a SHA-256 fingerprint must fail closed");
+    }
+
+    private static void CaptureRejectsFingerprintOnUnloadedMap()
+    {
+        var invalid = new[] { new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+            "Maps/TestFarm", false, "", new string('a', 64)) };
+        WorldSaveCaptureResult result = new WorldSaveEngine().Capture(new Source(Raw(locations: invalid)));
+        Assert(!result.Success && result.ErrorCode == WorldSaveErrorCode.InvalidLocationManifest,
+            "unloaded map must not claim a content fingerprint");
     }
 
     private static void CaptureRejectsEmptyPayloads()
@@ -289,6 +310,30 @@ internal static class WorldSaveCoreTests
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
             && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
             "changed location map identity must fail post-load validation");
+    }
+
+    private static void CompleteRestoreRejectsLoadedMapFingerprintMismatch()
+    {
+        WorldSaveDocument valid = CaptureDocument();
+        var expected = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+                "Maps/TestFarm", true, "Maps/TestFarm", new string('a', 64)),
+        };
+        var changed = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+                "Maps/TestFarm", true, "Maps/TestFarm", new string('b', 64)),
+        };
+        var expectedRaw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, expected);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(expectedRaw));
+        Assert(capture.Success && capture.Document != null, "loaded map test snapshot should be valid");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+        var state = new WorldSaveRuntimeState(Identity(), Metadata(), changed);
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan, state);
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
+            && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+            "changed loaded map content fingerprint must fail post-load validation");
     }
 
     private static void CompleteRestoreReportsLoadFailure()
