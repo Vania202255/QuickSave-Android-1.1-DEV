@@ -115,6 +115,20 @@ foreach (object owner in new object[] { new NPC(), new Monster() })
                     }
             }
 }
+Console.WriteLine("BEGIN named fields");
+foreach (object owner in new object[] { new StardewValley.Object(), new NPC(), new Monster() })
+    for (Type? t = owner.GetType(); t is not null && t != typeof(object); t = t.BaseType)
+        foreach (var field in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+            if (new[] { "stack", "itemid", "quality", "tilelocation", "name", "position", "health" }.Any(n => field.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+            {
+                object? value = field.GetValue(owner);
+                Console.WriteLine($"NAMED {owner.GetType().Name} {t.FullName}.{field.Name} type={field.FieldType.FullName} value={value?.GetType().FullName ?? "null"}");
+                if (value is null || value.GetType().Assembly != typeof(StardewValley.Object).Assembly) continue;
+                for (Type? u = value.GetType(); u is not null && u != typeof(object); u = u.BaseType)
+                    foreach (var inner in u.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                        if (inner.Name is "value" or "previousValue" or "targetValue" or "Field")
+                            Console.WriteLine($"NAMEDINNER {u.FullName}.{inner.Name} {inner.FieldType.FullName} {inner.GetValue(value)?.ToString()}");
+            }
 return failed == 0 ? 0 : 1;
 
 sealed class UnreviewedObject : StardewValley.Object { }
