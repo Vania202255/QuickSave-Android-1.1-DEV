@@ -857,19 +857,33 @@ static void ProbeWorldSaveAssignmentHelperSemantics(Assembly worldSaveAdapter)
     MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
         ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
 
+    MethodInfo buildSaveGame = sourceType.GetMethod("BuildSaveGame", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
+    var builderRefs = PrintMethodReferences(buildSaveGame);
+    Require(builderRefs.Fields.Any(value => value.Contains("FarmerTeam.globalInventories:", StringComparison.Ordinal))
+        && builderRefs.Fields.Any(value => value.Contains("FarmerTeam.friendshipData:", StringComparison.Ordinal))
+        && builderRefs.Calls.Any(value => value.Contains("BuildGlobalInventories", StringComparison.Ordinal))
+        && builderRefs.Calls.Any(value => value.Contains("BuildFarmerFriendships", StringComparison.Ordinal)),
+        "BuildSaveGame must pass the exact vanilla FarmerTeam inventory and friendship sources to the isolated converters.");
+
     var globalRefs = PrintMethodReferences(buildGlobal);
-    Require(globalRefs.Fields.Any(value => value.Contains("FarmerTeam.globalInventories:", StringComparison.Ordinal))
-        && globalRefs.Calls.Any(value => value.Contains("HasAny", StringComparison.Ordinal))
-        && globalRefs.Calls.Any(value => value.Contains("ToArray", StringComparison.Ordinal))
+    Require(globalRefs.Calls.Any(value => value.Contains("HasAny", StringComparison.Ordinal))
         && globalRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
             && value.Contains("ArrayFrom", StringComparison.Ordinal)),
-        "World Save global-inventory snapshot no longer mirrors vanilla HasAny/ToArray serialization.");
+        "World Save global-inventory snapshot no longer mirrors vanilla HasAny/ArrayFrom filtering.");
+    Type closure = sourceType.GetNestedTypes(flags)
+        .First(type => type.Name.Contains("<>c", StringComparison.Ordinal));
+    MethodInfo inventoryConverter = closure.GetMethod("<BuildGlobalInventories>b__2_0", flags)
+        ?? throw new MissingMethodException(closure.FullName, "<BuildGlobalInventories>b__2_0");
+    var converterRefs = PrintMethodReferences(inventoryConverter);
+    Require(converterRefs.Calls.Any(value => value.Contains("get_Items", StringComparison.Ordinal))
+        && converterRefs.Calls.Any(value => value.Contains("ToArray", StringComparison.Ordinal)),
+        "World Save global-inventory converter must serialize the same Inventory.Items array as vanilla.");
     Require(!DecodeInstructions(buildGlobal).Any(item => item.Text.Contains("RemoveWhere", StringComparison.Ordinal)),
         "World Save global-inventory snapshot must not mutate the live dictionary.");
 
     var friendshipRefs = PrintMethodReferences(buildFriendships);
-    Require(friendshipRefs.Fields.Any(value => value.Contains("FarmerTeam.friendshipData:", StringComparison.Ordinal))
-        && friendshipRefs.Calls.Any(value => value.Contains("get_Comparer", StringComparison.Ordinal))
+    Require(friendshipRefs.Calls.Any(value => value.Contains("get_Comparer", StringComparison.Ordinal))
         && friendshipRefs.Calls.Any(value => value.Contains("get_Value", StringComparison.Ordinal))
         && friendshipRefs.Calls.Any(value => value.Contains("DictionarySaver", StringComparison.Ordinal)
             && value.Contains("ArrayFrom", StringComparison.Ordinal)),
