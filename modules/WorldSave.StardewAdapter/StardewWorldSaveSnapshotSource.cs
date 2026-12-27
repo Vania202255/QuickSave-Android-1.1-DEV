@@ -601,11 +601,11 @@ internal static class WorldSaveRuntimeCoverageAudit
                 Check(findings, farmName + ".farmAnimals", animal, netFieldsContext);
         }
 
-        foreach (Farmer farmer in Game1.getAllFarmers())
+        var auditedFarmers = new HashSet<Farmer>(ReferenceEqualityComparer.Instance);
+        void AuditFarmer(Farmer farmer, string prefix)
         {
-            string prefix = "farmer[" + SafeFarmerName(farmer) + "]";
             Check(findings, prefix, farmer, netFieldsContext);
-            // Stats is a public serialized member outside the Farmer NetFields graph.
+            // These getter-only public serialized references are audited explicitly as well.
             Check(findings, prefix + ".stats", farmer.stats, netFieldsContext);
             CheckItems(findings, prefix + ".Items", farmer.Items, context: netFieldsContext);
             CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems, context: netFieldsContext);
@@ -621,6 +621,26 @@ internal static class WorldSaveRuntimeCoverageAudit
             Check(findings, prefix + ".toolBeingUpgraded", farmer.toolBeingUpgraded?.Value, netFieldsContext);
             Check(findings, prefix + ".recoveredItem", farmer.recoveredItem, netFieldsContext);
             Check(findings, prefix + ".cursorSlotItem", farmer.CursorSlotItem, netFieldsContext);
+        }
+
+        foreach (Farmer farmer in Game1.getAllFarmers())
+        {
+            if (auditedFarmers.Add(farmer))
+                AuditFarmer(farmer, "farmer[" + SafeFarmerName(farmer) + "]");
+        }
+
+        // SaveGame.farmhands is sourced from farmhandData.Values, which can include
+        // disconnected farmhands not returned by Game1.getAllFarmers(). Audit that exact
+        // serialization source so offline farmhand payloads are never silently skipped.
+        foreach (Farmer? farmhand in worldState.farmhandData.Values)
+        {
+            if (farmhand == null)
+            {
+                findings.Add("netWorldState.farmhandData contains a null Farmer reference");
+                continue;
+            }
+            if (auditedFarmers.Add(farmhand))
+                AuditFarmer(farmhand, "farmhandData[" + SafeFarmerName(farmhand) + "]");
         }
 
         FarmerTeam? team = Game1.player?.team;
