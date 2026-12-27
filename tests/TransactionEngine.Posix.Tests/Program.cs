@@ -76,6 +76,7 @@ try
     RunRetiredCleanupRestart(Path.Combine(root, "retired-empty"), boundaries, leaveEmptyDirectory: true);
     RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
     RunSymlinkPayloadQuarantine(Path.Combine(root, "symlink-payload"));
+    // Symlink targets outside the store must remain untouched across quarantine.
     Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries}; OS process-kill matrix: {boundaries}/{boundaries}; retired cleanup and orphan journal recovery PASS");
 
     Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine, reopen and restart matrix");
