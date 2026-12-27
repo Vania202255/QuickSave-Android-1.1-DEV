@@ -672,12 +672,12 @@ static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
         || call.Contains("System.IO.Directory", StringComparison.Ordinal)),
         "World Save load adapter must not stage or mutate files; staging remains host-owned.");
 
-    var loadAdapter = (StardewWorldSaveLoadAdapter)Activator.CreateInstance(adapterType)!;
+    object loadAdapter = Activator.CreateInstance(adapterType)!;
     foreach (string? invalidName in new string?[] { null, string.Empty, "  ", ".", "..", "../slot", "slot/name", "slot\\\\name", "farm..backup" })
     {
         bool rejected = false;
-        try { loadAdapter.StartVanillaLoad(invalidName!); }
-        catch (ArgumentException) { rejected = true; }
+        try { start.Invoke(loadAdapter, new object?[] { invalidName }); }
+        catch (TargetInvocationException ex) when (ex.InnerException is ArgumentException) { rejected = true; }
         Require(rejected, "World Save load adapter accepted an unsafe staged save name: " + (invalidName ?? "<null>"));
     }
     Console.WriteLine("PASS: World Save vanilla load adapter rejects empty, dot-only and path-traversal names and delegates safe names to SaveGame.Load(name,false,false) without file operations");
