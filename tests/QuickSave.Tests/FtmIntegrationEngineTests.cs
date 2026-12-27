@@ -406,7 +406,9 @@ internal static class FtmIntegrationEngineTests
         engine.WriteCapture(generation, capture);
         List<FtmManifestEntry> manifest = FtmSidecarStore.ParseManifest(
             File.ReadAllBytes(Path.Combine(generation, FtmSidecarStore.ManifestRelPath)));
-        if (manifest.Count != 3 || !FtmSidecarStore.VerifyStoredPayloads(generation, manifest, out string error))
+        if (manifest.Count != 3)
+            throw new Exception("three-owner generation manifest count mismatch: " + manifest.Count);
+        if (!FtmSidecarStore.VerifyStoredPayloads(generation, manifest, out string error))
             throw new Exception("three-owner generation failed manifest/hash validation: " + error);
 
         string[] previousLive =
