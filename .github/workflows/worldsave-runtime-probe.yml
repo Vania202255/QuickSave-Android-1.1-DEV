@@ -1,0 +1,55 @@
+name: World Save isolated Android runtime probe
+
+on:
+  push:
+    branches:
+      - feat/dungeon-entity-stable-identity
+    paths:
+      - "tests/WorldSave.RuntimeProbe/**"
+      - "modules/WorldSave/**"
+      - "modules/WorldSave.StardewAdapter/**"
+      - "lib/**"
+      - ".github/workflows/worldsave-runtime-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Build isolated runtime probe
+        run: dotnet build tests/WorldSave.RuntimeProbe/WorldSave.RuntimeProbe.csproj --configuration Release
+
+      - name: Validate manifest and package TEST_ONLY mod
+        shell: bash
+        run: |
+          python3 -m json.tool tests/WorldSave.RuntimeProbe/manifest.json >/dev/null
+          output="tests/WorldSave.RuntimeProbe/bin/Release/net9.0"
+          test -f "$output/WorldSaveRuntimeProbe.dll"
+          test -f "$output/QuickSave.WorldSave.dll"
+          test -f "$output/QuickSave.WorldSave.StardewAdapter.dll"
+          mkdir -p artifact/WorldSaveRuntimeProbe
+          cp tests/WorldSave.RuntimeProbe/manifest.json artifact/WorldSaveRuntimeProbe/manifest.json
+          cp "$output/WorldSaveRuntimeProbe.dll" artifact/WorldSaveRuntimeProbe/
+          cp "$output/QuickSave.WorldSave.dll" artifact/WorldSaveRuntimeProbe/
+          cp "$output/QuickSave.WorldSave.StardewAdapter.dll" artifact/WorldSaveRuntimeProbe/
+          (cd artifact && zip -r ../WorldSaveRuntimeProbe_TEST_ONLY.zip WorldSaveRuntimeProbe)
+          sha256sum WorldSaveRuntimeProbe_TEST_ONLY.zip
+
+      - name: Upload TEST_ONLY runtime probe ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldSaveRuntimeProbe_TEST_ONLY
+          path: WorldSaveRuntimeProbe_TEST_ONLY.zip
+          if-no-files-found: error
+          retention-days: 14
