@@ -1,31 +1,25 @@
-# Каталог данных и архивов в корне
+# Каталог артефактов и исходных данных
 
-**Это навигационный каталог, а не подтверждение безопасности содержимого.** Все перечисленные файлы остаются по прежним путям.
+Это навигация, а не подтверждение целостности, лицензии или происхождения.
 
-## Сохранения и связанные файлы (не перемещать без резервной копии)
-- `Autosave`, `Autosave_old`, `Autosave_SaveGameInfo`, `Autosave_SaveGameInfo_old`
-- `SaveGameInfo`, `SaveGameInfo_old`
-- `QuickSave_434910128_ManualQS`
-- `Иваньки_434910128`, `Иваньки_434910128_old`
+## Пользовательские данные — оставлены без перемещения
+В корне остаются реальные игровые сохранения, метаданные слотов и персональные QuickSave/SMAPI diagnostics. Содержимое не изменялось. Они по-прежнему публично доступны при текущей видимости репозитория; перенос в другую папку не сделал бы их приватными. Удаление из дерева и очистка Git history требуют отдельного решения.
 
-## Диагностика
-- `QuickSave.log`
-- `StardewModDiagnostics_*.txt`, `StardewModDiagnostics_Forensic_*.txt`
-- `logs/`, `reports/`
+## Исторические QuickSave builds
+- 1.1: artifacts/historical/quicksave/1.1/
+- 1.4: artifacts/historical/quicksave/1.4/
+- 1.5.0: artifacts/historical/quicksave/1.5.0/
+- 1.5.1-dev.3 TEST_ONLY: artifacts/historical/quicksave/1.5.1-dev.3/
+Это исторические/TEST_ONLY ZIP, не актуальная рабочая база.
 
-## Тестовые сборки QuickSave
-- `QuickSave_Android_*_TEST*.zip`, `QuickSave_Android_*_INSTALL.zip`
-- Не считать installable без проверки содержимого, сборки и Android runtime.
+## Сторонние моды
+Архивы сгруппированы в artifacts/third-party/mods/ по имени и версии. SVE parts — artifacts/third-party/sve/. Android/GameLoader parts — artifacts/third-party/gameloader/. CI проверяет CRC/manifest только для SVE, Content Patcher и Farm Type Manager.
 
-## Сторонние моды и инструменты
-- `Content Patcher*.zip`, `Custom Dungeon Floors*.zip`, `Entoarox Framework*.zip`, `Expanded Preconditions Utility*.zip`, `Extra Map Layers*.zip`, `FarmTypeManager*.zip`, `Generic Mod Config Menu*.zip`, `SpaceCore*.zip`, `Spawn.Monsters*.zip`, `Stardust Core*.zip`
-- `SMAPI-Launcher-2.7z`, `Stardew-Valley-v1-6-15-2-patched.7z`, `Папка 2.7z`, `Папка последние даные.7z`
-- `StardewValleyExpanded-master.zip.part*`, `abc.smapi.gameloader.part_*`
-- Прочие ZIP, включая архив с длинным хеш-именем, `dungeon-research-kit.zip`.
+## Немодовые и исследовательские материалы
+- reference/game/ — игровой архив.
+- reference/loaders/ — архив загрузчика.
+- artifacts/research/dungeon/ — исследовательский набор.
+- source-materials/incoming/unclassified/ — источники без подтверждённой классификации.
 
-## Прочие материалы
-- `Документ без назви.pdf`
-- `CHECKSUMS.txt` и исторические заметки.
-
-## Предосторожности
-Публичный репозиторий содержит файлы с именами, похожими на реальные игровые сохранения и логи. Перед публикацией новых данных проверять приватность. Не перемещать бинарные файлы через текстовые GitHub API: это может повредить содержимое.
+## История
+Прототип 1.1: archive/legacy-1.1/. Модельная цепочка находится в models/ и не запускалась при сортировке.

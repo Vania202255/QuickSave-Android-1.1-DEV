@@ -1,25 +1,20 @@
-# Карта репозитория для разработчика и ChatGPT
+# Карта репозитория
 
-## Рабочие каталоги
-- `src/`: C# код. `Core/` — сохранение, загрузка, проверки целостности, FTM и runtime state; `Api/` — интерфейсы; `Lib/` — вспомогательные компоненты.
-- `tests/QuickSave.Tests/`: offline-тесты.
-- `tools/`: инструменты и скрипты; перед запуском прочитать скрипт.
-- `.github/workflows/`: `build.yml` и `validate-mod-archives.yml`.
-- `lib/`: reference assemblies; проверять версии и происхождение.
-- `i18n/`: локализация.
-- `docs/`: спецификации, исследования, индексы.
-- `reports/`, `logs/`, `handoffs/`, `.state/`: отчёты, диагностика, передачи и состояние. Не удалять автоматически.
+## Быстрый вход
+- AGENTS.md — правила.
+- README_RU.md — описание.
+- docs/REPOSITORY_STRUCTURE_RU.md — структура папок.
+- docs/SOURCE_MATERIALS_INDEX_RU.md — моды, немодовые материалы, даты и версии.
+- docs/ARTIFACT_CATALOG_RU.md — архивы и данные.
+- docs/BUILD_AND_TEST_RU.md — сборка и проверки.
 
-## Файлы верхнего уровня, которые оставлены на месте
-- `QuickSave.csproj`, `manifest.json`: критичны для сборки и SMAPI.
-- `AGENTS.md`, `README.md`, `README_RU.md`, `AGENT_START_HERE_RU.md`: точка входа.
-- `run_quicksave_chain.sh`: существующая модельная цепочка; **не запускать без прямого запроса**.
-- `BUILD_STATUS_2026-12-21_RU.md`, `CHANGELOG_1.1_DEV_RU.md`, `REMOTE_BUILD_GUIDE_RU.md`, `MODEL_CHAIN_1.1_DEV.md`, `CHECKSUMS.txt`, `READY`, `NOT_INSTALLABLE.txt`: историческая документация и статусы, могут быть неактуальны.
-- Большие архивы, дампы, сохранения и диагностические файлы: см. `ARTIFACT_CATALOG_RU.md`.
+## Код
+src/ — исходники; modules/ — автономные ядра, если есть; tests/ — тесты/probes; lib/ — compile-time references; i18n/ — локализация; tools/ — инструменты; .github/workflows/ — CI.
 
-## Алгоритм AI-агента
-1. Начни с `AGENTS.md`, затем `README_RU.md` и `AGENT_START_HERE_RU.md`.
-2. Определи конкретный модуль в `src/` и связанные тесты.
-3. Сверь историю и существующие issues; не принимай старые статусы за результаты новой сборки.
-4. Меняй только необходимые файлы; фиксируй проверенные команды и результаты.
-5. Не объявляй совместимость с Android/FTM/SVE подтверждённой без runtime-тестов.
+## Документы и evidence
+docs/ — спецификации и исследования; reports/ — отчёты; logs/ — воспроизводимые логи; handoffs/ — передачи; .state/ — статус, если присутствует.
+
+## Архивы и сторонние материалы
+archive/legacy-1.1/ — исторический прототип; artifacts/historical/quicksave/<version>/ — старые сборки; artifacts/third-party/mods/<Mod>/<Version>/ — моды; artifacts/third-party/sve/ — SVE; artifacts/third-party/gameloader/ — Android package; artifacts/research/dungeon/ — research kit; reference/ — немодовые архивы; source-materials/incoming/unclassified/ — неразобранные источники.
+
+Не объединять специализированные ядра до отдельного финального этапа интеграции.

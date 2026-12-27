@@ -2,6 +2,8 @@ name: Validate uploaded mod archives
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
 
@@ -13,30 +15,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout archive sources
+      - name: Checkout pull request or main
         uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 1
+
+      - name: Check repository layout
+        run: python3 tools/check_repository_layout.py
 
       - name: Assemble SVE archive parts
         shell: bash
         run: |
           set -euo pipefail
+          sve_dir="artifacts/third-party/sve"
           expected=(
-            StardewValleyExpanded-master.zip.part000
-            StardewValleyExpanded-master.zip.part001
-            StardewValleyExpanded-master.zip.part002
-            StardewValleyExpanded-master.zip.part003
-            StardewValleyExpanded-master.zip.part004
-            StardewValleyExpanded-master.zip.part005
+            "$sve_dir/StardewValleyExpanded-master.zip.part000"
+            "$sve_dir/StardewValleyExpanded-master.zip.part001"
+            "$sve_dir/StardewValleyExpanded-master.zip.part002"
+            "$sve_dir/StardewValleyExpanded-master.zip.part003"
+            "$sve_dir/StardewValleyExpanded-master.zip.part004"
+            "$sve_dir/StardewValleyExpanded-master.zip.part005"
           )
           for part in "${expected[@]}"; do
             test -s "$part" || { echo "::error::Missing or empty archive part: $part"; exit 1; }
           done
-          cat "${expected[@]}" > StardewValleyExpanded-master.zip
-          echo "Assembled bytes: $(stat -c %s StardewValleyExpanded-master.zip)"
-          sha256sum StardewValleyExpanded-master.zip | tee sve.sha256
+          cat "${expected[@]}" > "$sve_dir/StardewValleyExpanded-master.zip"
+          echo "Assembled bytes: $(stat -c %s "$sve_dir/StardewValleyExpanded-master.zip")"
+          sha256sum "$sve_dir/StardewValleyExpanded-master.zip" | tee sve.sha256
 
       - name: Verify ZIP integrity and mod manifests
         shell: bash
@@ -44,9 +49,9 @@ jobs:
           python3 - <<'PY'
           import hashlib, json, pathlib, zipfile
           archives = [
-              pathlib.Path("StardewValleyExpanded-master.zip"),
-              pathlib.Path("Content Patcher 2.9.1-1915-2-9-1-1773542770.zip"),
-              pathlib.Path("FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip"),
+              pathlib.Path("artifacts/third-party/sve/StardewValleyExpanded-master.zip"),
+              pathlib.Path("artifacts/third-party/mods/ContentPatcher/2.9.1/Content Patcher 2.9.1-1915-2-9-1-1773542770.zip"),
+              pathlib.Path("artifacts/third-party/mods/FarmTypeManager/1.26.1/FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip"),
           ]
           report = ["# Archive validation report", ""]
           for path in archives:
@@ -63,12 +68,9 @@ jobs:
                       raise SystemExit(f"No manifest.json found in {path}")
                   parsed = []
                   for name in manifests:
-                      try:
-                          data = json.loads(z.read(name))
-                          parsed.append((name, data))
-                      except Exception as exc:
-                          raise SystemExit(f"Invalid manifest {name} in {path}: {exc}")
-                  report += [f"## {path.name}", f"- Bytes: {path.stat().st_size}", f"- SHA-256: {digest}", f"- ZIP entries: {len(names)}", f"- CRC: PASS"]
+                      data = json.loads(z.read(name))
+                      parsed.append((name, data))
+                  report += [f"## {path.name}", f"- Bytes: {path.stat().st_size}", f"- SHA-256: {digest}", f"- ZIP entries: {len(names)}", "- CRC: PASS"]
                   for name, data in parsed:
                       report.append(f"- Manifest: {name}; Name: {data.get('Name','?')}; Version: {data.get('Version','?')}; UniqueID: {data.get('UniqueID','?')}")
                   report.append("")
@@ -81,7 +83,7 @@ jobs:
         with:
           name: verified-mod-archives-${{ github.run_number }}
           path: |
-            StardewValleyExpanded-master.zip
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip
             sve.sha256
             archive-validation-report.md
           if-no-files-found: error
