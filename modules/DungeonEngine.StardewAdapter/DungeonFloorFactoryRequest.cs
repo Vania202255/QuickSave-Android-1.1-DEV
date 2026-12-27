@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using QuickSave.DungeonEngine;
 
-namespace QuickSave.DungeonEngine.StardewAdapter;
+namespace QuickSave.DungeonEngine;
 
 /// <summary>
 /// Immutable input to the exact-build runtime floor factory. Random state is required:
@@ -18,6 +18,19 @@ public sealed class DungeonFloorFactoryRequest
     public int MapHeight { get; }
     public DungeonRandomStateDto RandomState { get; }
 
+    public DungeonFloorFactoryRequest(DungeonFloorSnapshot snapshot)
+        : this(
+            (snapshot ?? throw new ArgumentNullException(nameof(snapshot))).Floor,
+            snapshot.LoadedMapNumber,
+            snapshot.GenerationSeed,
+            snapshot.LayoutIndex,
+            snapshot.MapWidth,
+            snapshot.MapHeight,
+            snapshot.RandomState)
+    {
+        snapshot.Validate();
+    }
+
     public DungeonFloorFactoryRequest(
         DungeonFloorDescriptor floor,
         int? loadedMapNumber,
@@ -32,7 +45,7 @@ public sealed class DungeonFloorFactoryRequest
         if (mapWidth <= 0 || mapHeight <= 0)
             throw new InvalidDataException("Saved dungeon map dimensions must be positive.");
 
-        DungeonRandomStateAdapter.Validate(randomState);
+        randomState.Validate();
 
         if (string.Equals(floor.Kind, "mine", StringComparison.Ordinal))
         {

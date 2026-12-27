@@ -1,30 +1,16 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using QuickSave.DungeonEngine;
 
 namespace QuickSave.DungeonEngine.StardewAdapter;
 
-/// <summary>
-/// Persistable state for the runtime's System.Random implementation used by MineShaft.
-/// This deliberately supports only known internal layouts and fails closed on unknown
-/// runtimes rather than pretending that storing a seed restores an already-consumed stream.
-/// </summary>
-public sealed class DungeonRandomStateDto
-{
-    public string Algorithm { get; set; } = string.Empty;
-    public int Inext { get; set; } = -1;
-    public int Inextp { get; set; } = -1;
-    public int[] SeedArray { get; set; } = Array.Empty<int>();
-    public ulong[] State64 { get; set; } = Array.Empty<ulong>();
-    public uint[] State32 { get; set; } = Array.Empty<uint>();
-}
-
 public static class DungeonRandomStateAdapter
 {
-    private const string LegacyAlgorithm = "mono-legacy-subtractive-v1";
-    private const string Net5CompatAlgorithm = "dotnet-net5-compat-subtractive-v1";
-    private const string Xoshiro256Algorithm = "dotnet-xoshiro256**-v1";
-    private const string Xoshiro128Algorithm = "dotnet-xoshiro128**-v1";
+    private const string LegacyAlgorithm = DungeonRandomStateDto.MonoLegacyAlgorithm;
+    private const string Net5CompatAlgorithm = DungeonRandomStateDto.Net5CompatAlgorithm;
+    private const string Xoshiro256Algorithm = DungeonRandomStateDto.Xoshiro256Algorithm;
+    private const string Xoshiro128Algorithm = DungeonRandomStateDto.Xoshiro128Algorithm;
     private const int LegacyMbig = int.MaxValue;
 
     private const BindingFlags InstanceFields =
@@ -202,40 +188,7 @@ public static class DungeonRandomStateAdapter
     public static void Validate(DungeonRandomStateDto state)
     {
         if (state == null) throw new ArgumentNullException(nameof(state));
-        if (state.Algorithm == LegacyAlgorithm || state.Algorithm == Net5CompatAlgorithm)
-        {
-            if (state.Inext < 0 || state.Inext >= 56 || state.Inextp < 0 || state.Inextp >= 56
-                || state.SeedArray == null || state.SeedArray.Length != 56
-                || state.SeedArray.Any(value => value < 0 || value >= LegacyMbig)
-                || state.State64 == null || state.State64.Length != 0
-                || state.State32 == null || state.State32.Length != 0)
-                throw new InvalidOperationException("Invalid legacy System.Random state payload.");
-            return;
-        }
-
-        if (state.Algorithm == Xoshiro256Algorithm)
-        {
-            if (state.Inext != -1 || state.Inextp != -1
-                || state.SeedArray == null || state.SeedArray.Length != 0
-                || state.State64 == null || state.State64.Length != 4
-                || state.State64.All(value => value == 0)
-                || state.State32 == null || state.State32.Length != 0)
-                throw new InvalidOperationException("Invalid Xoshiro256 System.Random state payload.");
-            return;
-        }
-
-        if (state.Algorithm == Xoshiro128Algorithm)
-        {
-            if (state.Inext != -1 || state.Inextp != -1
-                || state.SeedArray == null || state.SeedArray.Length != 0
-                || state.State32 == null || state.State32.Length != 4
-                || state.State32.All(value => value == 0)
-                || state.State64 == null || state.State64.Length != 0)
-                throw new InvalidOperationException("Invalid Xoshiro128 System.Random state payload.");
-            return;
-        }
-
-        throw new InvalidOperationException("Unsupported System.Random state algorithm: " + state.Algorithm);
+        state.Validate();
     }
 
     private static bool AreEqual(DungeonRandomStateDto actual, DungeonRandomStateDto expected)
