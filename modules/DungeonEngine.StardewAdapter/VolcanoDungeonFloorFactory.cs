@@ -36,7 +36,6 @@ internal static class VolcanoDungeonFloorFactory
             // with callvirt. The subclass suppresses only that call; all map/layout
             // generation continues to use the floor-local generationRandom.
             location.GenerateLevel(use_level_level_as_layout: false);
-            location.CompleteFactoryGenerationSuppression();
 
             FieldInfo generatedField = DungeonRuntimeReflection.FindField(typeof(VolcanoDungeon), "generated");
             if (generatedField.FieldType != typeof(bool))

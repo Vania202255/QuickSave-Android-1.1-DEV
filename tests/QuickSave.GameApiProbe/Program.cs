@@ -1542,11 +1542,15 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && overrideGenerateEntities.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
         "Factory volcano must override the virtual GenerateEntities call.");
 
-    FieldInfo suppression = safeVolcanoType.GetField("_suppressFactoryGenerationSideEffects", flags)
-        ?? throw new MissingFieldException(safeVolcanoType.FullName, "_suppressFactoryGenerationSideEffects");
     object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
-    suppression.SetValue(uninitialized, true);
+    MethodInfo overrideGenerateEntities = safeVolcanoType.GetMethod("GenerateEntities", flags)
+        ?? throw new MissingMethodException(safeVolcanoType.FullName, "GenerateEntities");
+    var entityOverrideInventory = PrintMethodReferences(overrideGenerateEntities);
+    Require(!string.Join(" || ", entityOverrideInventory.Calls).Contains(
+        "StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal),
+        "Factory Volcano GenerateEntities override must never enter the global-RNG vanilla path.");
     overrideGenerateEntities.Invoke(uninitialized, null);
+
     FieldInfo generationRandomField = typeof(VolcanoDungeon).GetField("generationRandom", flags)
         ?? throw new MissingFieldException(typeof(VolcanoDungeon).FullName, "generationRandom");
     var localRandom = new Random(417);
@@ -1557,7 +1561,42 @@ static void ProbeDungeonEngineStandaloneAdapter()
     Require(overrideSpawnChest.DeclaringType == safeVolcanoType
         && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
         "Factory volcano must override virtual SpawnChest.");
+    var spawnOverrideInventory = PrintMethodReferences(overrideSpawnChest);
+    Require(!string.Join(" || ", spawnOverrideInventory.Calls).Contains(
+        "StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal),
+        "Factory SpawnChest override must not enter vanilla PopulateChest.");
     overrideSpawnChest.Invoke(uninitialized, new object[] { 12, 14 });
+    expectedRandom.Next();
+    Require(localRandom.Next() == expectedRandom.Next(),
+        "Suppressed Volcano SpawnChest must preserve exactly one generationRandom draw.");
+
+    MethodInfo applySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
+        ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
+    var setPieceInventory = PrintMethodReferences(applySetPieces);
+    string setPieceCalls = string.Join(" || ", setPieceInventory.Calls);
+    Require(setPieceCalls.Contains("SpawnChest", StringComparison.Ordinal)
+        && setPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal),
+        "Base Volcano ApplySetPieces call graph changed; re-audit global RNG before enabling the factory.");
+
+    MethodInfo barrelFactory = typeof(BreakableContainer).GetMethod("GetBarrelForVolcanoDungeon", flags)
+        ?? throw new MissingMethodException(typeof(BreakableContainer).FullName, "GetBarrelForVolcanoDungeon");
+    var barrelInventory = PrintMethodReferences(barrelFactory);
+    Require(string.Join(" || ", barrelInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Runtime audit no longer matches the known global-RNG barrel helper; review the safe override.");
+
+    MethodInfo overrideApplySetPieces = safeVolcanoType.GetMethod("ApplySetPieces", flags)
+        ?? throw new MissingMethodException(safeVolcanoType.FullName, "ApplySetPieces");
+    Require(overrideApplySetPieces.DeclaringType == safeVolcanoType
+        && overrideApplySetPieces.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
+        "Factory volcano must override virtual ApplySetPieces.");
+    var safeSetPieceInventory = PrintMethodReferences(overrideApplySetPieces);
+    string safeSetPieceCalls = string.Join(" || ", safeSetPieceInventory.Calls);
+    string safeSetPieceFields = string.Join(" || ", safeSetPieceInventory.Fields);
+    Require(!safeSetPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal)
+        && !safeSetPieceFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
+        && safeSetPieceCalls.Contains("BreakableContainer", StringComparison.Ordinal),
+        "Factory ApplySetPieces must create saved barrels directly without the vanilla global-RNG helper.");
+
     expectedRandom.Next();
     Require(localRandom.Next() == expectedRandom.Next(),
         "Suppressed Volcano SpawnChest must preserve exactly one generationRandom draw.");
