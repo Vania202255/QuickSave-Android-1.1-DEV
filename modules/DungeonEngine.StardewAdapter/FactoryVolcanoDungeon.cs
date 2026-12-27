@@ -19,7 +19,7 @@ internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
 
     public override void GenerateEntities()
     {
-        if (_suppressFactoryEntityGeneration)
+        if (_suppressFactoryGenerationSideEffects)
             return;
         base.GenerateEntities();
     }
@@ -41,6 +41,6 @@ internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
 
     public void CompleteFactoryGenerationSuppression()
     {
-        _suppressFactoryEntityGeneration = false;
+        _suppressFactoryGenerationSideEffects = false;
     }
 }

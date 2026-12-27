@@ -1599,6 +1599,12 @@ static void ProbeDungeonEngineStandaloneAdapter()
     DungeonRandomStateAdapter.Restore(random, state);
     Require(random.Next() == expectedNext,
         "Dungeon Random adapter did not restore the exact next System.Random value.");
+    Require(string.Equals(state.Algorithm, "dotnet-net5-compat-subtractive-v1", StringComparison.Ordinal),
+        "Seeded Android .NET 9 Random must use the audited Net5CompatSeedImpl state contract.");
+    var xoshiroRandom = new Random();
+    DungeonRandomStateDto xoshiroState = DungeonRandomStateAdapter.Capture(xoshiroRandom);
+    Require(string.Equals(xoshiroState.Algorithm, "dotnet-xoshiro256**-v1", StringComparison.Ordinal),
+        "Unseeded Android .NET 9 Random must use the audited Xoshiro256 state contract.");
 
     var volcanoDescriptor = new DungeonFloorDescriptor(
         "VolcanoDungeon0", "volcano", 0, "Maps\\Mines\\VolcanoTemplate");

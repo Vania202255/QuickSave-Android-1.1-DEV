@@ -40,3 +40,12 @@ the Desert Festival depth tracker, Calico Egg rating, and Volcano set-piece scra
 It never reads, replaces, advances, or rewinds Game1.random.
 
 The module is not packaged into the main mod and is not integrated into any save/load path.
+
+## Android .NET 9 Random contract
+
+The 2026-12-27 runtime extraction reassembled Android System.Private.CoreLib.dll
+(SHA-256 7597d5031c9176511fd79589216cdd355fbb01b1a5c6eceecc10056e37662912).
+Its System.Random(int) constructor selects Net5CompatSeedImpl with the CompatPrng
+subtractive state; parameterless System.Random selects XoshiroImpl with four mutable
+64-bit words. The adapter supports both layouts and rejects ThreadSafeRandom/Random.Shared
+and any unknown runtime type instead of serializing the global gameplay RNG.
