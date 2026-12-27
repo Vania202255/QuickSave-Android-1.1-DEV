@@ -172,7 +172,17 @@ public sealed class WorldSaveEngine
         foreach (WorldSaveLocationDescriptor location in expected)
         {
             if (!actualByName.TryGetValue(location.Name, out WorldSaveLocationDescriptor? other)
-                || !location.Equals(other))
+                || !string.Equals(location.RuntimeType, other.RuntimeType, StringComparison.Ordinal)
+                || !string.Equals(location.MapPath, other.MapPath, StringComparison.Ordinal))
+                return false;
+
+            // An unloaded map has no captured content fingerprint. It may be loaded by the
+            // normal game startup after restore; that is not evidence of a world mismatch.
+            // Conversely, a map fingerprinted at capture must still be available and match.
+            if (location.MapLoaded
+                && (!other.MapLoaded
+                    || !string.Equals(location.LoadedMapPath, other.LoadedMapPath, StringComparison.Ordinal)
+                    || !string.Equals(location.MapFingerprint, other.MapFingerprint, StringComparison.Ordinal)))
                 return false;
         }
         return true;
