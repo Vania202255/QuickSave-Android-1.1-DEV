@@ -88,6 +88,7 @@ try
     RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
     RunSymlinkPayloadQuarantine(Path.Combine(root, "symlink-payload"));
     RunFifoPayloadQuarantine(Path.Combine(root, "fifo-payload"));
+    RunQuarantineRestoreDoesNotLeakDescriptors(Path.Combine(root, "quarantine-fd-leak"));
     // Symlink targets outside the store must remain untouched across quarantine.
     Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries}; OS process-kill matrix: {boundaries}/{boundaries}; retired cleanup and orphan journal recovery PASS");
 
@@ -281,6 +282,31 @@ static void RunFifoPayloadQuarantine(string storeRoot)
         "FIFO quarantine must not promote an untrusted generation to previous");
     Console.WriteLine("PASS FIFO payload rejected without blocking and quarantined");
 }
+
+static void RunQuarantineRestoreDoesNotLeakDescriptors(string storeRoot)
+{
+    using var store = new AndroidPrivateTransactionStore(storeRoot);
+    var engine = new TransactionEngine(store);
+    Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed,
+        "descriptor-leak seed commit");
+
+    store.QuarantineGeneration("farm_1", TransactionArea.Active, "fd-cycle", "fd-cycle", "g1");
+    int before = CountOpenFileDescriptors();
+    const int cycles = 256;
+    for (int i = 0; i < cycles; i++)
+    {
+        store.RestoreQuarantinedGeneration("farm_1", "fd-cycle", TransactionArea.Active,
+            "fd-cycle", "g1");
+        store.QuarantineGeneration("farm_1", TransactionArea.Active, "fd-cycle", "fd-cycle", "g1");
+    }
+    int after = CountOpenFileDescriptors();
+    Check(after <= before + 1,
+        "quarantine restore leaked file descriptors: before=" + before + ", after=" + after);
+    Console.WriteLine("PASS quarantine restore closes occupied-area probe descriptors (" + cycles + " cycles)");
+}
+
+static int CountOpenFileDescriptors() =>
+    Directory.EnumerateFileSystemEntries("/proc/self/fd").Count();
 
 static void RunProcessKillBoundary(string storeRoot, int interruptAt)
 {
