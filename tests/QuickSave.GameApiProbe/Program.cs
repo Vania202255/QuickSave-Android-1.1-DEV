@@ -675,6 +675,47 @@ static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveRuntimeStateReader(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type readerType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveRuntimeStateReader", throwOnError: true)!;
+    MethodInfo identity = readerType.GetMethod("ReadIdentity", flags)
+        ?? throw new MissingMethodException(readerType.FullName, "ReadIdentity");
+    MethodInfo metadata = readerType.GetMethod("ReadMetadata", flags)
+        ?? throw new MissingMethodException(readerType.FullName, "ReadMetadata");
+    MethodInfo current = readerType.GetMethod("ReadCurrent", flags)
+        ?? throw new MissingMethodException(readerType.FullName, "ReadCurrent");
+
+    var identityRefs = PrintMethodReferences(identity);
+    static bool HasField(string[] fields, string owner, string name) =>
+        fields.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
+            && value.Contains("." + name + ":", StringComparison.Ordinal));
+    static bool HasCall(string[] calls, string owner, string name) =>
+        calls.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
+            && value.Contains(" " + name + "(", StringComparison.Ordinal));
+
+    Require(HasField(identityRefs.Fields, "StardewValley.Game1", "uniqueIDForThisGame")
+        && HasField(identityRefs.Fields, "StardewValley.Game1", "player")
+        && HasCall(identityRefs.Calls, "StardewValley.Game1", "GetSaveGameName")
+        && HasField(identityRefs.Fields, "StardewValley.Farmer", "farmName")
+        && HasCall(identityRefs.Calls, "StardewValley.Farmer", "get_Name"),
+        "World Save runtime identity reader must use the live save ID, save name, player name and farm name.");
+    var metadataRefs = PrintMethodReferences(metadata);
+    Require(HasField(metadataRefs.Fields, "StardewValley.Game1", "dayOfMonth")
+        && HasField(metadataRefs.Fields, "StardewValley.Game1", "year")
+        && HasField(metadataRefs.Fields, "StardewValley.Game1", "version")
+        && HasCall(metadataRefs.Calls, "StardewValley.Game1", "get_currentSeason"),
+        "World Save runtime metadata reader must use the live day, season, year and game version.");
+    var currentRefs = PrintMethodReferences(current);
+    Require(HasCall(currentRefs.Calls, readerType.FullName!, "ReadIdentity")
+        && HasCall(currentRefs.Calls, readerType.FullName!, "ReadMetadata")
+        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveLocationManifest", "Capture"),
+        "World Save post-load state reader must rebuild identity, metadata and location manifest from the loaded game.");
+    Console.WriteLine("PASS: World Save post-load runtime reader sources identity, metadata and location manifest from the live game");
+}
+
+
 static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
@@ -1798,6 +1839,7 @@ ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveAssignmentValueSources(worldSaveAdapter);
 ProbeWorldSaveCaptureMutationBoundary(worldSaveAdapter);
 ProbeWorldSaveVanillaLoadAdapter(worldSaveAdapter);
+ProbeWorldSaveRuntimeStateReader(worldSaveAdapter);
 ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
