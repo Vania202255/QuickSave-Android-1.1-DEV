@@ -892,3 +892,4 @@ internal sealed class FtmRestoreTransaction
         if ((attributes & FileAttributes.Directory) != 0)
             throw new InvalidDataException("FTM rollback target is a directory: " + path);
     }
+}
