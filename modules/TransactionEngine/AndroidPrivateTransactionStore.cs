@@ -105,7 +105,8 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         GenerationEvidence? retired = ReadGeneration(slotFd.Value, "retired");
 
         TransactionJournal? journal = null;
-        bool journalUnreadable = false;
+        bool journalUnreadable = EnumerateNames(slotFd.Value)
+            .Any(name => name.StartsWith(".journal-", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal));
         byte[]? journalBytes;
         try
         {
@@ -286,10 +287,14 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         if (retired is null)
             return;
         GenerationEvidence? evidence = ReadGenerationFromDirectory(retired.Value, "retired");
-        if (evidence is null || evidence.GenerationId != expectedGenerationId)
+        bool emptyCleanupRemainder = evidence?.GenerationId == "empty-retired" &&
+            EnumerateNames(retired.Value).Count == 0;
+        if (evidence is null || (evidence.GenerationId != expectedGenerationId && !emptyCleanupRemainder))
             throw new IOException("Refusing to delete retired generation with an unexpected identity.");
 
-        DeleteDirectoryContents(retired.Value);
+        // Preserve manifest and seal until every payload has been removed. If the process dies
+        // mid-cleanup, recovery can still identify the retired generation and safely resume.
+        DeleteDirectoryContents(retired.Value, preserveGenerationSeal: true);
         if (Native.unlinkat(slotFd.Value, "retired", AtRemovedir) != 0)
             ThrowNative("remove retired generation directory");
         SyncDirectory(slotFd.Value);
@@ -301,8 +306,20 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         ValidateId(recoveryId, TransactionContract.MaxTransactionIdLength);
         using SafeFd slotFd = this.OpenSlot(slot, create: true);
         using SafeFd quarantine = OpenDirectoryAt(slotFd.Value, "quarantine", create: true);
-        string name = "journal-" + recoveryId + "-" + Guid.NewGuid().ToString("N") + ".json";
-        MoveNoReplace(slotFd.Value, "journal.json", quarantine.Value, name);
+        string[] names = EnumerateNames(slotFd.Value)
+            .Where(name => name == "journal.json" ||
+                name.StartsWith(".journal-", StringComparison.Ordinal) &&
+                name.EndsWith(".tmp", StringComparison.Ordinal))
+            .ToArray();
+        if (names.Length == 0)
+            throw new IOException("No unreadable journal or orphan journal temporary file exists to quarantine.");
+
+        foreach (string sourceName in names)
+        {
+            string destinationName = "journal-" + recoveryId + "-" +
+                Guid.NewGuid().ToString("N") + ".evidence";
+            MoveNoReplace(slotFd.Value, sourceName, quarantine.Value, destinationName);
+        }
         SyncDirectory(slotFd.Value);
         SyncDirectory(quarantine.Value);
     }
@@ -342,7 +359,12 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
     {
         byte[]? manifestBytes = TryReadFileAt(areaFd, "manifest.json");
         if (manifestBytes is null)
+        {
+            if (EnumerateNames(areaFd).Count == 0)
+                return new GenerationEvidence("empty-" + areaName, Sha256(Array.Empty<byte>()),
+                    false, false, "empty directory remains after interrupted cleanup");
             return DamagedEvidence(areaName, Array.Empty<byte>(), "generation manifest is missing");
+        }
 
         ManifestEnvelope? manifest;
         try
@@ -453,31 +475,56 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         }
     }
 
-    private static void DeleteDirectoryContents(int directoryFd)
+    private static void DeleteDirectoryContents(int directoryFd, bool preserveGenerationSeal = false)
     {
-        foreach (string name in EnumerateNames(directoryFd))
+        string[] names = EnumerateNames(directoryFd).ToArray();
+        foreach (string name in names)
         {
-            int childDir = Native.openat(directoryFd, name, ORdonly | ODirectory | OCloexec | ONofollow);
-            if (childDir >= 0)
-            {
-                using var child = new SafeFd(childDir);
-                DeleteDirectoryContents(child.Value);
-                if (Native.unlinkat(directoryFd, name, AtRemovedir) != 0)
-                    ThrowNative("remove nested generation directory");
+            if (preserveGenerationSeal && name is "READY" or "manifest.json")
                 continue;
-            }
+            DeleteEntryAt(directoryFd, name);
+        }
 
-            int error = Marshal.GetLastPInvokeError();
-            if (error != ENotdir)
-                throw NativeException("resolve retired entry without following links", error);
-            int childFile = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow);
-            if (childFile < 0)
-                ThrowNative("open retired payload without following links");
-            Native.close(childFile);
-            if (Native.unlinkat(directoryFd, name, 0) != 0)
-                ThrowNative("remove retired payload");
+        if (preserveGenerationSeal)
+        {
+            // READY is removed before manifest. A restart between these two unlinks still has
+            // the manifest identity; a restart after both sees an empty, safely removable dir.
+            foreach (string sealName in new[] { "READY", "manifest.json" })
+            {
+                if (!names.Contains(sealName, StringComparer.Ordinal))
+                    continue;
+                int sealFd = Native.openat(directoryFd, sealName, ORdonly | OCloexec | ONofollow);
+                if (sealFd < 0)
+                    ThrowNative("open retired generation seal for cleanup");
+                Native.close(sealFd);
+                if (Native.unlinkat(directoryFd, sealName, 0) != 0)
+                    ThrowNative("remove retired generation seal");
+            }
         }
         SyncDirectory(directoryFd);
+    }
+
+    private static void DeleteEntryAt(int directoryFd, string name)
+    {
+        int childDir = Native.openat(directoryFd, name, ORdonly | ODirectory | OCloexec | ONofollow);
+        if (childDir >= 0)
+        {
+            using var child = new SafeFd(childDir);
+            DeleteDirectoryContents(child.Value);
+            if (Native.unlinkat(directoryFd, name, AtRemovedir) != 0)
+                ThrowNative("remove nested generation directory");
+            return;
+        }
+
+        int error = Marshal.GetLastPInvokeError();
+        if (error != ENotdir)
+            throw NativeException("resolve retired entry without following links", error);
+        int childFile = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow);
+        if (childFile < 0)
+            ThrowNative("open retired payload without following links");
+        Native.close(childFile);
+        if (Native.unlinkat(directoryFd, name, 0) != 0)
+            ThrowNative("remove retired payload");
     }
 
     private static List<string> EnumerateNames(int directoryFd)
