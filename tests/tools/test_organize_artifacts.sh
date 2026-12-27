@@ -4,7 +4,8 @@ set -euo pipefail
 repo="$(mktemp -d)"
 trap 'rm -rf "$repo"' EXIT
 mkdir -p "$repo/tools"
-cp "$(dirname "$0")/../../tools/organize_artifacts.sh" "$repo/tools/"\ncp "$(dirname "$0")/../../.gitignore" "$repo/.gitignore"
+cp "$(dirname "$0")/../../tools/organize_artifacts.sh" "$repo/tools/"
+cp "$(dirname "$0")/../../.gitignore" "$repo/.gitignore"
 cd "$repo"
 git init -q
 git config user.name test
@@ -19,7 +20,13 @@ printf 'nested diagnostic fixture\n' > nested/StardewModDiagnostics_20261228_tes
 printf 'archive fixture\n' > 'Stardew-Valley-test.7z'
 printf 'nested archive fixture\n' > nested/Other.zip
 git add .
-git commit -qm fixture\nmkdir -p nested/new\ntouch nested/Autosave_new nested/SaveGameInfo_new nested/new/QuickSave.log nested/StardewModDiagnostics_20261228_new.txt\ngit check-ignore -q nested/Autosave_new\ngit check-ignore -q nested/SaveGameInfo_new\ngit check-ignore -q nested/new/QuickSave.log\ngit check-ignore -q nested/StardewModDiagnostics_20261228_new.txt
+git commit -qm fixture
+mkdir -p nested/new
+touch nested/Autosave_new nested/SaveGameInfo_new nested/new/QuickSave.log nested/StardewModDiagnostics_20261228_new.txt
+git check-ignore -q nested/Autosave_new
+git check-ignore -q nested/SaveGameInfo_new
+git check-ignore -q nested/new/QuickSave.log
+git check-ignore -q nested/StardewModDiagnostics_20261228_new.txt
 
 output="$(bash tools/organize_artifacts.sh --dry-run)"
 grep -q 'Tracked Autosave/SaveGameInfo files: 2' <<<"$output"
@@ -51,4 +58,4 @@ test -f StardewModDiagnostics_Forensic_20261228_test.txt
 test -f nested/StardewModDiagnostics_20261228_test.txt
 test -f Stardew-Valley-test.7z
 test -f nested/Other.zip
-echo 'PASS: read-only inventory and apply-block guard'
+echo 'PASS: read-only inventory, ignore rules, and apply-block guard'
