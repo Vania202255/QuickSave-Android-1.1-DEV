@@ -25,6 +25,7 @@
 - COMPATIBILITY_FTM_CONTENT_PATCHER_RU.md - FTM/Content Patcher совместимость и ограничения.
 - ../reports/INTEGRITY_ENGINE_20261227_RU.md - автономное ядро целостности: schema, hashes, coverage, compatibility, preflight и post-restore.
 - ../reports/TRANSACTION_ENGINE_20261227_RU.md - автономное ядро транзакций: staging, journal, two-generation rotation, rollback, quarantine и recovery.
+- ../reports/TRANSACTION_ENGINE_POSIX_PROBE_20261227_RU.md - физический POSIX backend, capability probe, Linux restart/process-kill матрица и границы Android acceptance.
 - superpowers/specs/2026-12-27-transaction-engine-design.md - контракт и crash-consistency invariants Transaction Engine.
 - superpowers/plans/2026-12-27-transaction-engine.md - план реализации и evidence Stage 7.
 - REPOSITORY_STRUCTURE_RU.md - каталоги и классификация материалов.
