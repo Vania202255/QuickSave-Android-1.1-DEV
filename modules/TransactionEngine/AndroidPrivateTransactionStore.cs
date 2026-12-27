@@ -98,7 +98,9 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
     public TransactionStoreState Inspect(string slot)
     {
         ValidateSlot(slot);
-        using SafeFd slotFd = this.OpenSlot(slot, create: true);
+        using SafeFd? slotFd = this.TryOpenSlot(slot);
+        if (slotFd is null)
+            return new TransactionStoreState(null, null, null, null, null, false, false);
         GenerationEvidence? active = ReadGeneration(slotFd.Value, "active");
         GenerationEvidence? previous = ReadGeneration(slotFd.Value, "previous");
         GenerationEvidence? staging = ReadGeneration(slotFd.Value, "staging");
@@ -330,6 +332,19 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
             return;
         this.disposed = true;
         this.root.Dispose();
+    }
+
+    private SafeFd? TryOpenSlot(string slot)
+    {
+        ThrowIfDisposed();
+        ValidateSlot(slot);
+        int fd = Native.openat(this.root.Value, slot, ORdonly | ODirectory | OCloexec | ONofollow);
+        if (fd >= 0)
+            return new SafeFd(fd);
+        int error = Marshal.GetLastPInvokeError();
+        if (error == ENoent)
+            return null;
+        throw NativeException("inspect slot directory without following links", error);
     }
 
     private SafeFd OpenSlot(string slot, bool create)
