@@ -653,7 +653,8 @@ static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
         types: new[] { typeof(string), typeof(bool), typeof(bool) }, modifiers: null)
         ?? throw new MissingMethodException(typeof(SaveGame).FullName, "Load(String, Boolean, Boolean)");
     Require(vanillaLoad.IsStatic && vanillaLoad.ReturnType == typeof(void)
-        && HasCall(refs.Calls, "StardewValley.SaveGame", "Load"),
+        && refs.Calls.Any(call => call.StartsWith("StardewValley.SaveGame.", StringComparison.Ordinal)
+            && call.Contains(" Load(System.String, Boolean, Boolean)", StringComparison.Ordinal)),
         "World Save load adapter must call the exact vanilla SaveGame.Load(String, Boolean, Boolean) method.");
     int loadIndex = instructions.FindIndex(item => item.Text.Contains(
         "Void Load(System.String, Boolean, Boolean)", StringComparison.Ordinal));
