@@ -74,8 +74,7 @@ public static class PosixStorageCapabilityProbe
                 // with EEXIST, proving the no-replace form rather than ordinary rename().
                 Native.unlinkat(probeFd, "move-to", 0x200);
                 int moved = Native.renameat2(probeFd, "move-from", probeFd, "move-to", RenameNoReplace);
-                int moveError = Marshal.GetLastPInvokeError();
-                atomicMoves = moved == 0 && moveError == 0;
+                atomicMoves = moved == 0;
 
                 Native.mkdirat(probeFd, "move-from-2", 0x1C0);
                 int noReplace = Native.renameat2(probeFd, "move-from-2", probeFd, "move-to", RenameNoReplace);
