@@ -16,6 +16,7 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 6. Probe exact field types and relevant lambdas, including global-inventory cleanup and NetRef unwrapping.
 7. Validate RHS source anchors for all 84 assigned fields, including special handling for weddingsToday and the three TutorialManager assignments.
 8. Validate Capture's mutation boundary: only saveTime/gameVersion/gameVersionLabel are temporarily written to Farmer, and the writes are restored through finally.
+9. Assert that the runtime graph scanner recursively inspects public non-XmlIgnore fields/properties and roots the full SaveGame source set, including NetWorldState, FarmerTeam, options, splitscreen options, custom data, world-state IDs, mine changes and dish-of-the-day.
 
 ## Exact CI result
 
@@ -28,6 +29,7 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 - Exact vanilla SaveGame assignments: 84; adapter assignments: 84; missing: 0; extra: 0
 - RHS provenance: 84/84 fields validated against exact Stardew 1.6.15.3 IL
 - Capture mutation boundary: three temporary Farmer metadata fields restored in finally; no direct FarmerTeam/GameLocation field writes
+- Runtime graph audit: recursive public serialized-member traversal plus explicit SaveGame roots
 - CI run: [52136791689](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136791689)
 - Exact source commit: \`2b38236c275eb75ff5861e069fbd18407879e725\`
 
@@ -45,4 +47,4 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 
 ## Limits
 
-The 84 assignment/source anchors do not by themselves prove runtime value equivalence for every field. Manual source review and adapter-specific probes reduce risk, but a live game-state fixture remains pending. The 31-type public non-NetFields member inventory still needs a complete reviewed coverage closure. Texture-only map changes and maps unloaded at capture are not content-fingerprinted. Android XML capture and host-driven vanilla SaveGame.Load round-trip remain separate acceptance gates; Linux CI is not Android acceptance.
+The 84 assignment/source anchors and generic public-member traversal do not by themselves prove runtime value equivalence for every field. Manual source review and adapter-specific probes reduce risk, but a live game-state fixture remains pending. Texture-only map changes and maps unloaded at capture are not content-fingerprinted. The isolated runtime probe verifies capture and self-preflight only; Android XML capture and host-driven vanilla SaveGame.Load round-trip remain separate acceptance gates. Linux CI is not Android acceptance.
