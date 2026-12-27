@@ -66,3 +66,4 @@ dotnet run --project tests/FTM.Tests/QuickSave.FTM.Tests.csproj -c Release
 dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release
 timeout 120s dotnet run --project tests/QuickSave.GameApiProbe/QuickSave.GameApiProbe.csproj -c Release -p:SdvRefsPath="$REFS"
 dotnet run --project tests/DungeonEngine.Tests/QuickSave.DungeonEngine.Tests.csproj -c Release
+dotnet run --project tests/DiagnosticsEngine.Tests/QuickSave.DiagnosticsEngine.Tests.csproj -c Release
