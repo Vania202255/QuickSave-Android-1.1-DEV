@@ -1,6 +1,6 @@
 # World Save — source field audit (Stardew Valley 1.6.15.3)
 
-Date: 2026-12-26  
+Date: 2026-12-27  
 Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`  
 Branch: \`feat/dungeon-entity-stable-identity\`
 
@@ -12,9 +12,9 @@ Exact game assembly: Stardew Valley 1.6.15.3.
 - Adapter \`BuildSaveGame\` + \`CopyTutorialState\`: 84 assignments.
 - Missing fields: 0.
 - Extra fields: 0.
-- CI [51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394): SUCCESS; 174 offline tests passed, 0 failed; adapter build 0 warnings, 0 errors; exact 1.6.15.3 NetFields/dictionary wrapper probe passed.
+- CI [52136791689](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136791689): SUCCESS; 32 World Save core tests passed; Game API probe, adapter build, Android assembly extractor and whitespace checks passed.
 
-The Game API probe emits instruction windows for each vanilla and adapter assignment. This is exact-patch IL evidence; it is not a live world-state value comparison.
+The exact-patch Game API probe now checks the RHS source anchors for all 84 vanilla/adapter assignments, including the three TutorialManager fields and the null-guarded weddingsToday copy. It also verifies the capture method's temporary Farmer metadata writes are restored in a finally block. This is IL/source provenance evidence; it is not a live world-state value comparison.
 
 ## Reviewed source rules
 
@@ -54,9 +54,9 @@ Explicit serialized members outside the NetFields graph are also checked: `GameL
 
 ## Remaining verification
 
-- No automated semantic comparison of every runtime field value exists yet. Assignment/source-context evidence and manual mapping review are not a substitute for a live fixture.
-- Recursive NetFields and known object-bearing collection coverage is implemented. Remaining work is to finish the public non-NetFields serialized member audit and prove semantic source-value equivalence with live fixtures.
-- xTile map fingerprint validates already-loaded map structure/properties/tiles and animated frame state. It does not hash raw texture pixels; texture-only Content Patcher changes and maps unloaded at capture are not content-verified.
-- Android capture and host-driven vanilla SaveGame.Load round-trip remain blocked pending device acceptance.
+- No automated semantic comparison of every runtime field value exists yet. The 84 exact IL source anchors and reviewed mapping rules still need a live game-state fixture.
+- Recursive NetFields traversal and the currently enumerated non-NetFields object members are implemented, but the 31-type public-member inventory still needs a complete reviewed allowlist/coverage closure.
+- Location validation now tolerates a map that was unloaded at capture becoming loaded during normal startup. If a map was fingerprinted at capture, it must still be loaded and match its path and fingerprint after restore. Fingerprints cover xTile structure/properties/tiles/animated frames, not raw texture pixels; texture-only Content Patcher changes and maps unloaded at capture remain unverified.
+- Android capture and host-driven vanilla SaveGame.Load round-trip remain unverified; Linux CI is not Android runtime acceptance.
 
 Do not wire this adapter into QuickSaveCore, ModEntry, SaveService, or the game lifecycle before all independent cores are complete.
