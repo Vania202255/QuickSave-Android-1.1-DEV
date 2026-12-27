@@ -471,12 +471,13 @@ internal static class DungeonMonsterNetFieldsCodec
             MethodBase? setValue = method.Module.ResolveMethod(BitConverter.ToInt32(il, 16));
             FieldInfo? forwardingEvent = method.Module.ResolveField(BitConverter.ToInt32(il, 22)) as FieldInfo;
             MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 35));
-            return string.Equals(isMaster?.DeclaringType?.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
+            return isMaster is not null
+                && string.Equals(isMaster.DeclaringType?.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
-                && moving?.DeclaringType == method.DeclaringType
+                && moving is not null && moving.DeclaringType == method.DeclaringType
                 && moving.Name == "moving" && moving.FieldType == typeof(NetBool)
                 && IsNetFieldSetter(setValue, "set_Value", typeof(bool), typeof(NetBool).FullName!, typeof(bool))
-                && forwardingEvent?.DeclaringType == method.DeclaringType
+                && forwardingEvent is not null && forwardingEvent.DeclaringType == method.DeclaringType
                 && forwardingEvent.Name == "fieldChangeEvent"
                 && IsNetPositionVectorInvoke(invoke);
         }
@@ -503,7 +504,7 @@ internal static class DungeonMonsterNetFieldsCodec
         {
             FieldInfo? forwardingEvent = method.Module.ResolveField(BitConverter.ToInt32(il, 2)) as FieldInfo;
             MethodBase? invoke = method.Module.ResolveMethod(BitConverter.ToInt32(il, 15));
-            return forwardingEvent?.DeclaringType == method.DeclaringType
+            return forwardingEvent is not null && forwardingEvent.DeclaringType == method.DeclaringType
                 && forwardingEvent.Name == "fieldChangeVisibleEvent"
                 && IsNetPositionVectorInvoke(invoke);
         }
@@ -532,10 +533,11 @@ internal static class DungeonMonsterNetFieldsCodec
             FieldInfo? netField = method.Module.ResolveField(BitConverter.ToInt32(il, 10)) as FieldInfo;
             FieldInfo? extrapolation = method.Module.ResolveField(BitConverter.ToInt32(il, 19)) as FieldInfo;
             MethodBase? setter = method.Module.ResolveMethod(BitConverter.ToInt32(il, 27));
-            return string.Equals(isMaster?.DeclaringType?.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
+            return isMaster is not null
+                && string.Equals(isMaster.DeclaringType?.FullName, "StardewValley.Network.NetPosition", StringComparison.Ordinal)
                 && isMaster.Name == "IsMaster" && isMaster.GetParameters().Length == 0
-                && netField?.Name == "Field" && string.Equals(netField.FieldType.FullName, "Netcode.NetVector2", StringComparison.Ordinal)
-                && extrapolation?.DeclaringType == method.DeclaringType
+                && netField is not null && netField.Name == "Field" && string.Equals(netField.FieldType.FullName, "Netcode.NetVector2", StringComparison.Ordinal)
+                && extrapolation is not null && extrapolation.DeclaringType == method.DeclaringType
                 && extrapolation.Name == "ExtrapolationEnabled" && extrapolation.FieldType == typeof(bool)
                 && IsNetFieldSetter(setter, "set_ExtrapolationEnabled",
                     typeof(Microsoft.Xna.Framework.Vector2), "Netcode.NetVector2", typeof(bool));
