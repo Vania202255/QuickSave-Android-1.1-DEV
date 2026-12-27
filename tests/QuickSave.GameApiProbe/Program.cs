@@ -635,6 +635,38 @@ static void ProbeWorldSaveCaptureMutationBoundary(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type adapterType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveLoadAdapter", throwOnError: true)!;
+    MethodInfo start = adapterType.GetMethod("StartVanillaLoad", flags)
+        ?? throw new MissingMethodException(adapterType.FullName, "StartVanillaLoad");
+    ParameterInfo[] parameters = start.GetParameters();
+    Require(start.ReturnType == typeof(void) && parameters.Length == 1
+        && parameters[0].ParameterType == typeof(string),
+        "World Save load adapter API must remain StartVanillaLoad(string) -> void.");
+
+    var instructions = DecodeInstructions(start);
+    int loadIndex = instructions.FindIndex(item => item.Text.Contains("StardewValley.SaveGame.Load", StringComparison.Ordinal));
+    Require(loadIndex >= 2
+        && instructions[loadIndex - 1].Opcode == OpCodes.Ldc_I4_0
+        && instructions[loadIndex - 2].Opcode == OpCodes.Ldc_I4_0,
+        "World Save load adapter must invoke vanilla SaveGame.Load(stagedName, false, false).");
+    Require(instructions.Any(item => item.Text.Contains("IndexOfAny", StringComparison.Ordinal))
+        && instructions.Any(item => item.Text.Contains("Contains", StringComparison.Ordinal))
+        && instructions.Any(item => item.Text.Contains("saveInProgress", StringComparison.Ordinal))
+        && instructions.Any(item => item.Text.Contains("IsProcessing", StringComparison.Ordinal)),
+        "World Save load adapter must validate a single safe path segment and reject a busy vanilla loader.");
+
+    var refs = PrintMethodReferences(start);
+    Require(!refs.Calls.Any(call => call.Contains("System.IO.File", StringComparison.Ordinal)
+        || call.Contains("System.IO.Directory", StringComparison.Ordinal)),
+        "World Save load adapter must not stage or mutate files; staging remains host-owned.");
+    Console.WriteLine("PASS: World Save vanilla load adapter validates staged-name path safety and delegates to SaveGame.Load(name,false,false) without file operations");
+}
+
+
 static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
@@ -1747,6 +1779,7 @@ Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveAssignmentValueSources(worldSaveAdapter);
 ProbeWorldSaveCaptureMutationBoundary(worldSaveAdapter);
+ProbeWorldSaveVanillaLoadAdapter(worldSaveAdapter);
 ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
