@@ -10,6 +10,7 @@ using StardewValley;
 using StardewValley.Objects;
 using StardewValley.Locations;
 using QuickSave.DungeonEngine.StardewAdapter;
+using QuickSave.DungeonEngine;
 
 static void Require(bool condition, string message)
 {
@@ -1527,6 +1528,13 @@ static void ProbeDungeonEngineStandaloneAdapter()
     MethodInfo baseGenerateLevel = typeof(VolcanoDungeon).GetMethod("GenerateLevel", flags)
         ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "GenerateLevel");
     Require(baseGenerateLevel.IsVirtual, "VolcanoDungeon.GenerateLevel is no longer virtual.");
+    var generateLevelInventory = PrintMethodReferences(baseGenerateLevel);
+    string generateLevelCalls = string.Join(" || ", generateLevelInventory.Calls);
+    string generateLevelFields = string.Join(" || ", generateLevelInventory.Fields);
+    Require(generateLevelCalls.Contains("GenerateEntities", StringComparison.Ordinal)
+        && generateLevelCalls.Contains("ApplySetPieces", StringComparison.Ordinal)
+        && !generateLevelFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Volcano GenerateLevel must use local map generation and virtual entity/set-piece hooks.");
 
     MethodInfo overrideGenerateEntities = safeVolcanoType.GetMethod("GenerateEntities", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "GenerateEntities");
@@ -1559,6 +1567,16 @@ static void ProbeDungeonEngineStandaloneAdapter()
     var setPieceInventory = PrintMethodReferences(applySetPieces);
     Require(string.Join(" || ", setPieceInventory.Calls).Contains("SpawnChest", StringComparison.Ordinal),
         "Volcano ApplySetPieces no longer routes set-piece chests through virtual SpawnChest.");
+    string setPieceCalls = string.Join(" || ", setPieceInventory.Calls);
+    string setPieceFields = string.Join(" || ", setPieceInventory.Fields);
+    Require(setPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal)
+        && !setPieceFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Volcano set-piece generation must not directly read Game1.random.");
+    MethodInfo barrelFactory = typeof(BreakableContainer).GetMethod("GetBarrelForVolcanoDungeon", flags)
+        ?? throw new MissingMethodException(typeof(BreakableContainer).FullName, "GetBarrelForVolcanoDungeon");
+    var barrelInventory = PrintMethodReferences(barrelFactory);
+    Require(!string.Join(" || ", barrelInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Volcano barrel factory must not directly read Game1.random.");
 
     Type volcanoFactoryType = adapterAssembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.VolcanoDungeonFloorFactory", throwOnError: true)!;

@@ -122,6 +122,8 @@ jobs:
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Network.NetPosition "$DLL" > "$OUT/NetPosition.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.il"
+          "$ILSPY" --referencepath lib --type StardewValley.Objects.BreakableContainer "$DLL" > "$OUT/BreakableContainer.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewValley.Objects.BreakableContainer "$DLL" > "$OUT/BreakableContainer.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Character "$DLL" > "$OUT/Character.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.NPC "$DLL" > "$OUT/NPC.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Network.NetLocationRef "$DLL" > "$OUT/NetLocationRef.il"
@@ -176,7 +178,8 @@ jobs:
               "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" "$OUT/NetPosition.cs" \
               "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
               "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" "$OUT/NetPosition.il" \
-              "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" \
+              "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" "$OUT/SystemRandom.cs" \
+              "$OUT/BreakableContainer.cs" "$OUT/BreakableContainer.il" \
               "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
               "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" \
@@ -212,6 +215,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/SystemRandom.cs
             ${{ runner.temp }}/runtime-inspection/MineShaft.il
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.il
+            ${{ runner.temp }}/runtime-inspection/BreakableContainer.cs
+            ${{ runner.temp }}/runtime-inspection/BreakableContainer.il
             ${{ runner.temp }}/runtime-inspection/Character.il
             ${{ runner.temp }}/runtime-inspection/Monster.il
             ${{ runner.temp }}/runtime-inspection/Debris.cs
