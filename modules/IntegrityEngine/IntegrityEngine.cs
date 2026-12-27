@@ -161,7 +161,7 @@ public static class SnapshotSchemaValidator
             || snapshot.Versions.Any(v => v is null || !IntegrityRules.Text(v.Product) || !IntegrityRules.VersionValid(v.Version))
             || snapshot.Versions.Select(v => v.Product).Distinct(StringComparer.Ordinal).Count() != snapshot.Versions.Count)
             Add("versions.invalid", "Version evidence is empty, malformed, or duplicated.");
-        if (!IntegrityRules.UniqueTexts(allowedComponents, 128) || allowedComponents.Count == 0)
+        if (allowedComponents is null || !IntegrityRules.UniqueTexts(allowedComponents, 128) || allowedComponents.Count == 0)
             Add("components.policy.invalid", "Allowed component policy is empty, invalid, or duplicated.");
         if (!IntegrityRules.UniqueTexts(snapshot.RequiredComponents, 128) || snapshot.RequiredComponents.Count == 0)
             Add("components.required.invalid", "Required component inventory is empty, invalid, or duplicated.");
