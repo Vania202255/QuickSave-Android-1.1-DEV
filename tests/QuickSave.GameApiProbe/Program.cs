@@ -600,7 +600,7 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
     _ = AssignmentContext(tutorial, "showTutorials");
     _ = AssignmentContext(tutorial, "shopLocationsVisited");
     Console.WriteLine("PASS: World Save validates vanilla and adapter RHS provenance for "
-        + (audited.Length + 3) + " SaveGame fields against exact 1.6.15.3 IL");
+        + (audited.Length + 4) + " SaveGame fields against exact 1.6.15.3 IL");
 }
 
 
