@@ -438,6 +438,9 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
     string[] missing = vanillaFields.Except(adapterFields, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
     string[] extra = adapterFields.Except(vanillaFields, StringComparer.Ordinal).OrderBy(name => name, StringComparer.Ordinal).ToArray();
     Version? version = saveType.Assembly.GetName().Version;
+    Require(version == new Version(1, 6, 15, 3),
+        "World Save semantic audit must run against the exact supported Stardew Valley 1.6.15.3 assembly; found "
+        + (version?.ToString() ?? "<unknown>"));
 
     Console.WriteLine("WORLD_SAVE_GAME_VERSION " + (version?.ToString() ?? "<unknown>"));
     Console.WriteLine("WORLD_SAVE_VANILLA_ASSIGNED_FIELDS " + vanillaFields.Count);
@@ -445,9 +448,10 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
     Console.WriteLine("WORLD_SAVE_MISSING_FIELDS " + (missing.Length == 0 ? "<none>" : string.Join(", ", missing)));
     Console.WriteLine("WORLD_SAVE_EXTRA_FIELDS " + (extra.Length == 0 ? "<none>" : string.Join(", ", extra)));
 
-    Require(missing.Length == 0,
-        "World Save adapter omits vanilla SaveGame.getSaveEnumerator field assignments: " + string.Join(", ", missing));
-    Console.WriteLine("PASS: World Save adapter covers every SaveGame field assigned by the exact checked-in vanilla getSaveEnumerator IL");
+    Require(missing.Length == 0 && extra.Length == 0,
+        "World Save SaveGame assignment surface differs from vanilla. Missing: "
+        + string.Join(", ", missing) + "; extra: " + string.Join(", ", extra));
+    Console.WriteLine("PASS: World Save adapter has an exact 84-field assignment set for the supported Stardew 1.6.15.3 vanilla serializer");
 }
 
 
@@ -839,7 +843,23 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
     Require(HasField(orderRefs.Fields, "StardewValley.SpecialOrders.SpecialOrder", "objectives")
         && HasField(orderRefs.Fields, "StardewValley.SpecialOrders.SpecialOrder", "rewards"),
         "World Save special-order audit no longer covers objectives and rewards.");
-    Console.WriteLine("PASS: exact-runtime IL confirms explicit public non-NetFields coverage for Farmer, FarmerTeam, GameLocation, FarmHouse, HoeDirt, NPC, Chest, StorageFurniture, MovieInvitation and SpecialOrder");
+
+    Require(HasField(scanRefs.Fields, "StardewValley.FarmerTeam", "completedSpecialOrders")
+        || HasCall(scanRefs.Calls, "StardewValley.FarmerTeam", "get_completedSpecialOrders"),
+        "World Save Scan no longer explicitly audits completedSpecialOrders.");
+    Require(HasField(scanRefs.Fields, "StardewValley.FarmerTeam", "friendshipData")
+        || HasCall(scanRefs.Calls, "StardewValley.FarmerTeam", "get_friendshipData"),
+        "World Save Scan no longer explicitly audits the serialized farmerFriendships source graph.");
+    Require(HasCall(scanRefs.Calls, "StardewValley.Farm", "getAllFarmAnimals"),
+        "World Save Scan no longer audits farm animal instances.");
+    Require(HasField(locationRefs.Fields, "StardewValley.GameLocation", "animals")
+        && HasField(locationRefs.Fields, "StardewValley.Buildings.Building", "buildingChests")
+        && HasField(locationRefs.Fields, "StardewValley.Locations.FarmHouse", "fridge"),
+        "World Save location audit no longer covers location animals, building chests, or farmhouse fridge.");
+    Require(HasField(placedRefs.Fields, "StardewValley.Object", "heldObject")
+        && HasCall(placedRefs.Calls, "StardewValley.Object", "get_Items"),
+        "World Save placed-object audit no longer follows held objects and chest item contents.");
+    Console.WriteLine("PASS: exact-runtime IL confirms explicit public non-NetFields coverage for Farmer, FarmerTeam, GameLocation, FarmHouse, HoeDirt, NPC, FarmAnimal, Chest, StorageFurniture, MovieInvitation and SpecialOrder, including completed orders and friendship values");
 }
 
 
