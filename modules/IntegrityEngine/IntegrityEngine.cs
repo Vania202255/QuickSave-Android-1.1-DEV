@@ -29,7 +29,7 @@ public sealed record IntegritySnapshot(
     IReadOnlyList<LocationIdentity> Locations,
     LocationIdentity? CurrentGeneratedFloor,
     ModOwnership ModOwnership);
-public sealed record IntegrityPolicy(IReadOnlyList<IntegrityVersionRule> VersionRules);
+public sealed record IntegrityPolicy(IReadOnlyList<IntegrityVersionRule> VersionRules, IReadOnlyList<string> AllowedComponents);
 public sealed record IntegrityRestoreTarget(
     IntegrityIdentity Identity,
     IReadOnlyList<IntegrityVersion> RuntimeVersions,
@@ -149,7 +149,7 @@ internal static class IntegrityRules
 
 public static class SnapshotSchemaValidator
 {
-    public static IReadOnlyList<IntegrityFinding> Validate(IntegritySnapshot? snapshot)
+    public static IReadOnlyList<IntegrityFinding> Validate(IntegritySnapshot? snapshot, IReadOnlyList<string>? allowedComponents)
     {
         var findings = new List<IntegrityFinding>();
         void Add(string code, string message) => findings.Add(new(code, message));
@@ -161,8 +161,13 @@ public static class SnapshotSchemaValidator
             || snapshot.Versions.Any(v => v is null || !IntegrityRules.Text(v.Product) || !IntegrityRules.VersionValid(v.Version))
             || snapshot.Versions.Select(v => v.Product).Distinct(StringComparer.Ordinal).Count() != snapshot.Versions.Count)
             Add("versions.invalid", "Version evidence is empty, malformed, or duplicated.");
+        if (!IntegrityRules.UniqueTexts(allowedComponents, 128) || allowedComponents.Count == 0)
+            Add("components.policy.invalid", "Allowed component policy is empty, invalid, or duplicated.");
         if (!IntegrityRules.UniqueTexts(snapshot.RequiredComponents, 128) || snapshot.RequiredComponents.Count == 0)
             Add("components.required.invalid", "Required component inventory is empty, invalid, or duplicated.");
+        else if (allowedComponents is not null && !snapshot.RequiredComponents.All(
+            component => allowedComponents.Contains(component, StringComparer.Ordinal)))
+            Add("components.unknown", "Snapshot contains a component not explicitly allowed by policy.");
         if (snapshot.Payloads is null || snapshot.Payloads.Count > 128
             || snapshot.Payloads.Any(p => p is null || !IntegrityRules.Text(p.Component, 128))
             || snapshot.Payloads.Select(p => p.Component).Distinct(StringComparer.Ordinal).Count() != snapshot.Payloads.Count)
@@ -232,7 +237,7 @@ public static class EntityCoverageValidator
                 findings.Add(new("entity.coverage.malformed", "Entity coverage group is malformed or duplicated."));
                 continue;
             }
-            totalEntityIds += group.ExpectedIds.Count + group.UnsupportedIds.Count;
+            totalEntityIds += Math.Max(group.ExpectedIds.Count, group.CapturedIds.Count) + group.UnsupportedIds.Count;
             if (totalEntityIds > IntegrityContract.MaxCollectionItems)
             {
                 findings.Add(new("entity.coverage.limit-exceeded", "Combined entity identity inventory exceeds the global limit."));
@@ -428,13 +433,18 @@ public sealed class IntegrityEngine
 
     public IntegrityEngine(IntegrityPolicy policy)
     {
-        this.policy = policy ?? throw new ArgumentNullException(nameof(policy));
+        ArgumentNullException.ThrowIfNull(policy);
+        this.policy = policy with
+        {
+            VersionRules = policy.VersionRules?.ToArray() ?? Array.Empty<IntegrityVersionRule>(),
+            AllowedComponents = policy.AllowedComponents?.ToArray() ?? Array.Empty<string>()
+        };
     }
 
     public IntegrityValidationResult ValidateSnapshot(IntegritySnapshot snapshot)
     {
         var findings = new List<IntegrityFinding>();
-        findings.AddRange(SnapshotSchemaValidator.Validate(snapshot));
+        findings.AddRange(SnapshotSchemaValidator.Validate(snapshot, policy.AllowedComponents));
         findings.AddRange(SnapshotHashValidator.Validate(snapshot));
         if (snapshot is not null)
         {

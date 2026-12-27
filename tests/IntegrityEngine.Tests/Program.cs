@@ -8,6 +8,7 @@ var tests = new (string Name, Action Run)[]
     ("payload hash mismatch fails closed", HashMismatch),
     ("combined payload size is bounded", PayloadTotalLimit),
     ("missing required payload fails closed", MissingPayload),
+    ("unknown payload component fails closed", UnknownComponent),
     ("entity coverage mismatch fails closed", EntityCoverageMismatch),
     ("combined entity coverage is bounded", EntityCoverageLimit),
     ("unsupported entity fails closed", UnsupportedEntity),
@@ -52,7 +53,7 @@ static (IntegrityEngine Engine, IntegritySnapshot Snapshot, IntegrityRestoreTarg
     {
         new IntegrityVersionRule("stardew", "1.6.15.0", "1.6.15.3", "1.6.15.3"),
         new IntegrityVersionRule("smapi", "4.3.2.5", "4.3.2.5", "4.3.2.5")
-    });
+    }, new[] { "world-save", "ftm-integration", "dungeon", "entity" });
     byte[] world = System.Text.Encoding.UTF8.GetBytes("<SaveGame />");
     byte[] entities = System.Text.Encoding.UTF8.GetBytes("{\"entities\":[]}");
     var locations = new[]
@@ -87,6 +88,18 @@ static void PayloadTotalLimit()
     Check(SnapshotHashValidator.Validate(snapshot).Any(f => f.Code == "hash.total-size.exceeded"));
 }
 static void MissingPayload() { var (e,s,_,_) = Fixture(); Reject(() => e.ValidateSnapshot(s with { Payloads = new[] { s.Payloads[0] } })); }
+static void UnknownComponent()
+{
+    var (e,s,_,_) = Fixture();
+    byte[] bytes = System.Text.Encoding.UTF8.GetBytes("unregistered");
+    var payload = new IntegrityPayload("rogue-component", bytes, bytes.Length, Hash(bytes));
+    var changed = s with
+    {
+        RequiredComponents = new[] { "world-save", "entity", "rogue-component" },
+        Payloads = s.Payloads.Append(payload).ToArray()
+    };
+    Check(e.ValidateSnapshot(changed).Findings.Any(f => f.Code == "components.unknown"));
+}
 static void EntityCoverageMismatch() { var (e,s,_,_) = Fixture(); var c=s.EntityCoverage[0] with { CapturedIds = Array.Empty<string>() }; Reject(() => e.ValidateSnapshot(s with { EntityCoverage = new[] { c } })); }
 static void EntityCoverageLimit()
 {

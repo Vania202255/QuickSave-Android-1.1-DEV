@@ -4,7 +4,7 @@
 Provide an autonomous, deterministic, fail-closed validation kernel for QuickSave snapshots. It is a read-only policy engine: it must decide whether a snapshot is internally complete and whether a proposed restore target matches the captured evidence, without touching files, game objects, caches, RNG, lifecycle, or other kernels.
 
 ## Goals
-- Validate snapshot schema and required component inventory.
+- Validate snapshot schema and required component inventory against an explicit allowed-component policy.
 - Recompute payload sizes and SHA-256 hashes.
 - Verify exact entity identity coverage and reject unsupported entities.
 - Verify ordinary location identity separately from the single current generated floor.
@@ -40,7 +40,7 @@ Provide an autonomous, deterministic, fail-closed validation kernel for QuickSav
 
 ## Constraints and defaults
 - SHA-256 is lowercase hexadecimal; comparisons are constant-time.
-- Bounded payloads, collection counts, IDs, owner names, and location descriptors prevent unbounded input.
+- Bounded aggregate payload bytes, entity identity counts, collection counts, IDs, owner names, and location descriptors prevent unbounded input.
 - Version parsing uses numeric System.Version values and explicit per-product min/max/target rules.
 - No module dependencies; no runtime-specific adapters in this first kernel slice.
 - Build target: .NET 9; warnings are errors in the isolated project.
