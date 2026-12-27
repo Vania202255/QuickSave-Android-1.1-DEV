@@ -24,12 +24,12 @@ jobs:
         run: |
           set -euo pipefail
           expected=(
-            StardewValleyExpanded-master.zip.part000
-            StardewValleyExpanded-master.zip.part001
-            StardewValleyExpanded-master.zip.part002
-            StardewValleyExpanded-master.zip.part003
-            StardewValleyExpanded-master.zip.part004
-            StardewValleyExpanded-master.zip.part005
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part000
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part001
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part002
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part003
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part004
+            artifacts/third-party/sve/StardewValleyExpanded-master.zip.part005
           )
           for part in "${expected[@]}"; do
             test -s "$part" || { echo "::error::Missing or empty archive part: $part"; exit 1; }
@@ -45,8 +45,8 @@ jobs:
           import hashlib, json, pathlib, zipfile
           archives = [
               pathlib.Path("StardewValleyExpanded-master.zip"),
-              pathlib.Path("Content Patcher 2.9.1-1915-2-9-1-1773542770.zip"),
-              pathlib.Path("FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip"),
+              pathlib.Path("artifacts/third-party/mods/Content Patcher 2.9.1-1915-2-9-1-1773542770.zip"),
+              pathlib.Path("artifacts/third-party/mods/FarmTypeManager RUS v1.26.1-45272-1-1776886914.zip"),
           ]
           report = ["# Archive validation report", ""]
           for path in archives:
