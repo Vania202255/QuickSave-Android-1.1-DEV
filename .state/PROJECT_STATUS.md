@@ -1,5 +1,17 @@
 # Текущее состояние QuickSave Android
 
+## Этап 7 — Transaction Engine (2026-12-27)
+
+**Статус: автономное ядро и Linux fault-injection suite PASS; Android storage adapter и acceptance BLOCKED.** Source/test commit: `8f32c0c47b28da7a392d347a8709c0495c5d61d0`. [Изолированный CI run 52112133423](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52112133423) — SUCCESS, **15/15** тестов. [Основной CI run 52112133364](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52112133364) — SUCCESS, **169/169** offline, FTM 11/11, Dungeon policy 10/10, Game API probes и diff check PASS; 6 прежних nullable warnings в `src/Core/DungeonMonsterNetFieldsCodec.cs`.
+
+Создан автономный `modules/TransactionEngine` с версионированными journal contracts, состояниями PREPARING/COMMITTING/ROLLING_BACK/COMMITTED, ordered mutation intents/completions, идемпотентным recovery, rollback exact initial state и quarantine. Успешная ротация оставляет только две loadable committed позиции: active и previous. Staging — непубликуемый кандидат; retired — временное место старого previous, очищаемое только после проверки и seal нового active; quarantine не является loadable поколением. Повреждённые active/previous сохраняются в quarantine и не подменяются молча.
+
+Ядро зависит только от собственного `ITransactionStore` и BCL .NET 9. Backend обязан доказать atomic same-volume moves, durable file writes, durable directory metadata, exclusive per-slot lock и no-follow path resolution; при отсутствии любой гарантии commit отклоняется до мутаций. `Inspect` обязан возвращать evidence для каждой существующей директории, включая повреждённую; null означает только доказанное отсутствие. Реального файлового/Android adapter в этом этапе нет.
+
+**Граница готовности:** это завершённое автономное transaction orchestration ядро с in-memory fault-injection backend, а не Android storage implementation. Не подключено к QuickSaveCore, SlotStore, SaveService, другим ядрам или игровому lifecycle. Android scoped storage, directory fsync, same-volume rename, process death/power loss и R1–R12 остаются BLOCKED. Старый `src/Core/SlotStore.cs` не переносился и не изменялся. Vanilla save path, `saveWholeBackup` и `emergencyBackup` не затронуты. Stage 7 начат раньше формального закрытия Stage 4/5 по прямому запросу пользователя, но архитектурная изоляция сохранена.
+
+Подробности: `reports/TRANSACTION_ENGINE_20261227_RU.md`; спецификация: `docs/superpowers/specs/2026-12-27-transaction-engine-design.md`.
+
 ## Этап 6 — Integrity Engine (2026-12-27)
 
 **Статус: STANDALONE CI PASS.** Автономное policy-ядро реализовано в `modules/IntegrityEngine`. Source/test commit: `6b9f728dacd3b73d49ba17ddfdceb5a4b98d00bd`. [Изолированный CI run 52110078023](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078023) — SUCCESS, **22/22** теста; .NET SDK 9.0.321, warnings-as-errors. [Основной CI run 52110078003](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078003) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, build 0 errors; 6 прежних nullable warnings в DungeonMonsterNetFieldsCodec.
@@ -18,11 +30,11 @@
 
 **Границы готовности.** Поддержаны точные базовые Object, NPC и Monster при воспроизводимом состоянии. Непроверенные подклассы, ссылки и коллекции отклоняются. Полная поддержка реальных игровых разновидностей и Android runtime не доказана. Stage 5 не считать полностью закрытым для игрового мира. Android R1–R12 — BLOCKED. Ядро не интегрировано с другими ядрами или lifecycle. Подробности в `reports/ENTITY_ENGINE_20261226_RU.md`.
 
-## Предыдущие контрольные точки
+## Исторические контрольные точки (до Stage 6–7)
 
 - Repository: \`Vania202255/QuickSave-Android-1.1-DEV\`; active branch: \`feat/dungeon-entity-stable-identity\`.
 - Latest verified code/test commit: \`31f453915964d69ba61028e41505bf20feb04509\` (standalone Dungeon Engine policy slice).
-- Latest CI [run 51996868883](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51996868883) on exact code/test commit `31f453915964d69ba61028e41505bf20feb04509` — **SUCCESS**.
+- Stage 4 CI [run 51996868883](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51996868883) on exact code/test commit `31f453915964d69ba61028e41505bf20feb04509` — **SUCCESS**.
 - .NET 9 build: 0 errors; 6 existing nullable warnings in \`src/Core/DungeonMonsterNetFieldsCodec.cs\`; separate Stardew adapter build: 0 warnings, 0 errors.
 - Offline tests: \`PASSED=169\`, \`FAILED=0\`; FTM isolated tests \`11/11\`; standalone Dungeon Engine policy tests \`10/10\`.
 - Exact Stardew 1.6.15.3 IL field probe: vanilla SaveGame assignments 84, adapter assignments 84, missing 0, extra 0; source-context IL windows emitted.

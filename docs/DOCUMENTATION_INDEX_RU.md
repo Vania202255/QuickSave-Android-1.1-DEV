@@ -24,6 +24,9 @@
 - SAVE_GRAPH_FIELD_MATRIX.md - карта vanilla SaveGame graph с version caveats.
 - COMPATIBILITY_FTM_CONTENT_PATCHER_RU.md - FTM/Content Patcher совместимость и ограничения.
 - ../reports/INTEGRITY_ENGINE_20261227_RU.md - автономное ядро целостности: schema, hashes, coverage, compatibility, preflight и post-restore.
+- ../reports/TRANSACTION_ENGINE_20261227_RU.md - автономное ядро транзакций: staging, journal, two-generation rotation, rollback, quarantine и recovery.
+- superpowers/specs/2026-12-27-transaction-engine-design.md - контракт и crash-consistency invariants Transaction Engine.
+- superpowers/plans/2026-12-27-transaction-engine.md - план реализации и evidence Stage 7.
 - REPOSITORY_STRUCTURE_RU.md - каталоги и классификация материалов.
 - ARCHIVE_INVENTORY_RU.md - сохранённые сторонние бинарные материалы.
 - BRANCH_MAP_RU.md - рабочие, защищённые и исторические ветки.
