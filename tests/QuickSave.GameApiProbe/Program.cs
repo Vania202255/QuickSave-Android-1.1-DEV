@@ -519,16 +519,77 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
         ("weatherForTomorrow", new[] { "Game1.weatherForTomorrow" }, new[] { "Game1.weatherForTomorrow" }),
         ("gameVersion", new[] { "Game1.version" }, new[] { "Game1.version" }),
         ("gameVersionLabel", new[] { "Game1.versionLabel" }, new[] { "Game1.versionLabel" }),
+        ("locations", new[] { "get_locations()" }, new[] { "ldarg.1" }),
+        ("shouldSpawnMonsters", new[] { "get_spawnMonstersAtNight()" }, new[] { "get_spawnMonstersAtNight()" }),
+        ("specialOrders", new[] { "FarmerTeam.specialOrders", "ToList[SpecialOrder]" }, new[] { "FarmerTeam.specialOrders", "ToList[SpecialOrder]" }),
+        ("availableSpecialOrders", new[] { "FarmerTeam.availableSpecialOrders", "ToList[SpecialOrder]" }, new[] { "FarmerTeam.availableSpecialOrders", "ToList[SpecialOrder]" }),
+        ("completedSpecialOrders", new[] { "FarmerTeam.completedSpecialOrders", "ToList[String]" }, new[] { "FarmerTeam.completedSpecialOrders", "ToList[String]" }),
+        ("collectedNutTracker", new[] { "FarmerTeam.collectedNutTracker", "ToList[String]" }, new[] { "FarmerTeam.collectedNutTracker", "ToList[String]" }),
+        ("acceptedSpecialOrderTypes", new[] { "FarmerTeam.acceptedSpecialOrderTypes", "ToList[String]" }, new[] { "FarmerTeam.acceptedSpecialOrderTypes", "ToList[String]" }),
+        ("returnedDonations", new[] { "FarmerTeam.returnedDonations", "ToList[Item]" }, new[] { "FarmerTeam.returnedDonations", "ToList[Item]" }),
+        ("weddingToday", new[] { "Game1.weddingToday" }, new[] { "Game1.weddingToday" }),
+        ("shippingBin", new[] { "getShippingBin", "ToArray[Item]" }, new[] { "getShippingBin", "ToArray[Item]" }),
+        ("globalInventories", new[] { "ArrayFrom[NetRef" }, new[] { "BuildGlobalInventories(" }),
+        ("junimoKartLeaderboards", new[] { "FarmerTeam.junimoKartScores" }, new[] { "FarmerTeam.junimoKartScores" }),
+        ("lastAppliedSaveFix", new[] { "ldc.i4.s 100" }, new[] { "ldc.i4.s 100" }),
+        ("locationWeather", new[] { "BuildFrom[NetRef" }, new[] { "BuildFrom[NetRef" }),
+        ("builders", new[] { "ArrayFrom[NetRef" }, new[] { "ArrayFrom[NetRef" }),
+        ("cellarAssignments", new[] { "ArrayFrom[NetLong" }, new[] { "ArrayFrom[NetLong" }),
+        ("mine_lowestLevelReached", new[] { "get_LowestMineLevel()" }, new[] { "get_LowestMineLevel()" }),
+        ("mine_lowestLevelReachedForOrder", new[] { "get_LowestMineLevelForOrder()" }, new[] { "get_LowestMineLevelForOrder()" }),
+        ("currentGemBirdIndex", new[] { "Game1.currentGemBirdIndex" }, new[] { "Game1.currentGemBirdIndex" }),
+        ("mine_permanentMineChanges", new[] { "MineShaft.permanentMineChanges" }, new[] { "MineShaft.permanentMineChanges" }),
+        ("dishOfTheDay", new[] { "get_dishOfTheDay()" }, new[] { "get_dishOfTheDay()" }),
+        ("latestID", new[] { "Multiplayer.latestID" }, new[] { "Multiplayer.latestID" }),
+        ("highestPlayerLimit", new[] { "get_HighestPlayerLimit()" }, new[] { "get_HighestPlayerLimit()" }),
+        ("splitscreenOptions", new[] { "Game1.splitscreenOptions" }, new[] { "Game1.splitscreenOptions" }),
+        ("CustomData", new[] { "Game1.CustomData" }, new[] { "Game1.CustomData" }),
+        ("worldStateIDs", new[] { "Game1.worldStateIDs" }, new[] { "Game1.worldStateIDs" }),
+        ("goldenWalnuts", new[] { "get_GoldenWalnuts()" }, new[] { "get_GoldenWalnuts()" }),
+        ("goldenWalnutsFound", new[] { "get_GoldenWalnutsFound()" }, new[] { "get_GoldenWalnutsFound()" }),
+        ("miniShippingBinsObtained", new[] { "get_MiniShippingBinsObtained()" }, new[] { "get_MiniShippingBinsObtained()" }),
+        ("goldenCoconutCracked", new[] { "get_GoldenCoconutCracked()" }, new[] { "get_GoldenCoconutCracked()" }),
+        ("parrotPlatformsUnlocked", new[] { "get_ParrotPlatformsUnlocked()" }, new[] { "get_ParrotPlatformsUnlocked()" }),
+        ("farmPerfect", new[] { "FarmerTeam.farmPerfect", "get_Value()" }, new[] { "FarmerTeam.farmPerfect", "get_Value()" }),
+        ("lostBooksFound", new[] { "get_LostBooksFound()" }, new[] { "get_LostBooksFound()" }),
+        ("foundBuriedNuts", new[] { "get_FoundBuriedNuts()", "ToList[String]" }, new[] { "get_FoundBuriedNuts()", "ToList[String]" }),
+        ("checkedGarbage", new[] { "get_CheckedGarbage()", "ToList[String]" }, new[] { "get_CheckedGarbage()", "ToList[String]" }),
+        ("mineShrineActivated", new[] { "FarmerTeam.mineShrineActivated", "get_Value()" }, new[] { "FarmerTeam.mineShrineActivated", "get_Value()" }),
+        ("skullShrineActivated", new[] { "FarmerTeam.skullShrineActivated", "get_Value()" }, new[] { "FarmerTeam.skullShrineActivated", "get_Value()" }),
+        ("timesFedRaccoons", new[] { "get_TimesFedRaccoons()" }, new[] { "get_TimesFedRaccoons()" }),
+        ("treasureTotemsUsed", new[] { "get_TreasureTotemsUsed()" }, new[] { "get_TreasureTotemsUsed()" }),
+        ("perfectionWaivers", new[] { "get_PerfectionWaivers()" }, new[] { "get_PerfectionWaivers()" }),
+        ("seasonOfCurrentRaccoonBundle", new[] { "get_SeasonOfCurrentRacconBundle()" }, new[] { "get_SeasonOfCurrentRacconBundle()" }),
+        ("raccoonBundles", new[] { "raccoonBundles", "ToArray[Boolean]" }, new[] { "raccoonBundles", "ToArray[Boolean]" }),
+        ("activatedGoldenParrot", new[] { "get_ActivatedGoldenParrot()" }, new[] { "get_ActivatedGoldenParrot()" }),
+        ("daysPlayedWhenLastRaccoonBundleWasFinished", new[] { "get_DaysPlayedWhenLastRaccoonBundleWasFinished()" }, new[] { "get_DaysPlayedWhenLastRaccoonBundleWasFinished()" }),
+        ("limitedNutDrops", new[] { "ArrayFrom[NetInt" }, new[] { "ArrayFrom[NetInt" }),
+        ("bundleData", new[] { "get_BundleData()", "ToSaveableArray[String,String]" }, new[] { "get_BundleData()", "ToSaveableArray[String,String]" }),
+        ("moveBuildingPermissionMode", new[] { "farmhandsCanMoveBuildings", "get_Value()" }, new[] { "farmhandsCanMoveBuildings", "get_Value()" }),
+        ("useLegacyRandom", new[] { "FarmerTeam.useLegacyRandom", "get_Value()" }, new[] { "FarmerTeam.useLegacyRandom", "get_Value()" }),
+        ("allowChatCheats", new[] { "FarmerTeam.allowChatCheats", "get_Value()" }, new[] { "ReadTeamNetBool(" }),
+        ("hasDedicatedHost", new[] { "FarmerTeam.hasDedicatedHost", "get_Value()" }, new[] { "ReadTeamNetBool(" }),
+        ("hasApplied1_3_UpdateChanges", new[] { "ldc.i4.1" }, new[] { "ldc.i4.1" }),
+        ("hasApplied1_4_UpdateChanges", new[] { "ldc.i4.1" }, new[] { "ldc.i4.1" }),
+        ("farmerFriendships", new[] { "ArrayFrom[NetRef" }, new[] { "BuildFarmerFriendships(" }),
         ("options", new[] { "get_options()" }, new[] { "get_options()" })
     };
 
+    MethodInfo tutorial = sourceType.GetMethod("CopyTutorialState", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "CopyTutorialState");
     foreach (var item in audited)
     {
         RequireSource(vanilla, item.Field, item.Vanilla, "Vanilla");
         RequireSource(builder, item.Field, item.Adapter, "Adapter");
     }
+    RequireSource(vanilla, "tutorialData", new[] { "getCompletedTutorialsList()" }, "Vanilla");
+    RequireSource(vanilla, "showTutorials", new[] { "TutorialManager.showTheTutorials" }, "Vanilla");
+    RequireSource(vanilla, "shopLocationsVisited", new[] { "TutorialManager.shopLocationsVisited" }, "Vanilla");
+    RequireSource(tutorial, "tutorialData", new[] { "getCompletedTutorialsList" }, "Adapter");
+    RequireSource(tutorial, "showTutorials", new[] { "showTheTutorials" }, "Adapter");
+    RequireSource(tutorial, "shopLocationsVisited", new[] { "shopLocationsVisited" }, "Adapter");
     Console.WriteLine("PASS: World Save validates vanilla and adapter RHS provenance for "
-        + audited.Length + " critical SaveGame fields against exact 1.6.15.3 IL");
+        + (audited.Length + 3) + " SaveGame fields against exact 1.6.15.3 IL");
 }
 
 
