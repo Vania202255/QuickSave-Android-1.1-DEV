@@ -59,7 +59,10 @@ try
     Check(boundaries >= 10, "physical transaction did not expose enough durable boundaries: " + boundaries);
     for (int boundary = 1; boundary <= boundaries; boundary++)
         RunRestartBoundary(Path.Combine(root, "restart-" + boundary), boundary);
-    Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries} durable mutation boundaries recovered");
+    RunRetiredCleanupRestart(Path.Combine(root, "retired-partial"), boundaries, leaveEmptyDirectory: false);
+    RunRetiredCleanupRestart(Path.Combine(root, "retired-empty"), boundaries, leaveEmptyDirectory: true);
+    RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
+    Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries} durable boundaries; retired cleanup and orphan journal recovery PASS");
 
     Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine, reopen and restart matrix");
 }
@@ -204,4 +207,60 @@ sealed class BoundaryStore(ITransactionStore inner, int? interruptAt) : ITransac
         inner.QuarantineUnreadableJournal(slot, recoveryId);
         Hit();
     }
+}
+
+
+static void RunRetiredCleanupRestart(string storeRoot, int totalBoundaries, bool leaveEmptyDirectory)
+{
+    int interruptAt = totalBoundaries - 2; // after COMMITTED journal is durable, before retired cleanup
+    using (var store = new AndroidPrivateTransactionStore(storeRoot))
+    {
+        var engine = new TransactionEngine(store);
+        Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed, "retired seed g1");
+        Check(engine.Commit("farm_1", "seed2", Candidate("g2")).Outcome == TransactionOutcome.Committed, "retired seed g2");
+        var interrupting = new BoundaryStore(store, interruptAt);
+        bool interrupted = false;
+        try { _ = new TransactionEngine(interrupting).Commit("farm_1", "tx3", Candidate("g3")); }
+        catch (OperationCanceledException) { interrupted = true; }
+        Check(interrupted && interrupting.MutationCount == interruptAt, "retired cleanup interruption point");
+    }
+
+    string retiredPath = Path.Combine(storeRoot, "farm_1", "retired");
+    Check(Directory.Exists(retiredPath), "retired directory must remain before cleanup recovery");
+    if (leaveEmptyDirectory)
+    {
+        Directory.Delete(retiredPath, recursive: true);
+        Directory.CreateDirectory(retiredPath);
+    }
+    else
+    {
+        File.Delete(Path.Combine(retiredPath, "payload.bin"));
+    }
+
+    using var reopened = new AndroidPrivateTransactionStore(storeRoot);
+    TransactionResult recovery = new TransactionEngine(reopened).Recover("farm_1",
+        leaveEmptyDirectory ? "empty-retired-retry" : "partial-retired-retry");
+    Check(recovery.Outcome is TransactionOutcome.Committed or TransactionOutcome.Recovered or TransactionOutcome.Clean,
+        "retired cleanup recovery: " + recovery.Error);
+    TransactionStoreState state = reopened.Inspect("farm_1");
+    Check(state.Active?.GenerationId == "g3" && state.Previous?.GenerationId == "g2" &&
+        state.Retired is null && state.Journal is null && state.Staging is null,
+        "retired cleanup must finish after partial or empty-directory interruption");
+}
+
+static void RunOrphanJournalTemporaryRecovery(string storeRoot)
+{
+    using var store = new AndroidPrivateTransactionStore(storeRoot);
+    var engine = new TransactionEngine(store);
+    Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed, "journal temp seed g1");
+    Check(engine.Commit("farm_1", "seed2", Candidate("g2")).Outcome == TransactionOutcome.Committed, "journal temp seed g2");
+    string tempJournal = Path.Combine(storeRoot, "farm_1", ".journal-interrupted.tmp");
+    File.WriteAllText(tempJournal, "{partial");
+    TransactionResult recovery = engine.Recover("farm_1", "journal-temp-recovery");
+    Check(recovery.Outcome == TransactionOutcome.RecoveryRequired,
+        "orphan journal temp must be quarantined and block automatic writers");
+    TransactionStoreState state = store.Inspect("farm_1");
+    Check(state.Active?.GenerationId == "g2" && state.Previous?.GenerationId == "g1" &&
+        state.HasQuarantinedJournal && !File.Exists(tempJournal),
+        "orphan journal temp must be preserved in quarantine without changing generations");
 }
