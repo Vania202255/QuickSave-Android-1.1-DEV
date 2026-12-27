@@ -23,6 +23,7 @@
 - ANDROID16_SAVE_GRAPH_COMPATIBILITY_AUDIT_1.5.1_RU.md - Android 16 / SMAPI storage и save graph audit.
 - SAVE_GRAPH_FIELD_MATRIX.md - карта vanilla SaveGame graph с version caveats.
 - COMPATIBILITY_FTM_CONTENT_PATCHER_RU.md - FTM/Content Patcher совместимость и ограничения.
+- ../reports/INTEGRITY_ENGINE_20261227_RU.md - автономное ядро целостности: schema, hashes, coverage, compatibility, preflight и post-restore.
 - REPOSITORY_STRUCTURE_RU.md - каталоги и классификация материалов.
 - ARCHIVE_INVENTORY_RU.md - сохранённые сторонние бинарные материалы.
 - BRANCH_MAP_RU.md - рабочие, защищённые и исторические ветки.

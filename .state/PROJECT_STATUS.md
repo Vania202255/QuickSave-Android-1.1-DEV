@@ -1,5 +1,17 @@
 # Текущее состояние QuickSave Android
 
+## Этап 6 — Integrity Engine (2026-12-27)
+
+<badge>STANDALONE CI PASS</badge> Автономное policy-ядро реализовано в `modules/IntegrityEngine`. Source/test commit: `6b9f728dacd3b73d49ba17ddfdceb5a4b98d00bd`. [Изолированный CI run 52110078023](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078023) — SUCCESS, **22/22** теста; .NET SDK 9.0.321, warnings-as-errors. [Основной CI run 52110078003](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078003) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, build 0 errors; 6 прежних nullable warnings в DungeonMonsterNetFieldsCodec.
+
+Ядро проверяет schema v1 и allowlist компонентов, размер и SHA-256 payload, точное покрытие entity IDs, обычные location identity отдельно от единственного текущего generated floor, installed/active/captured/restored mod-owner sets, явные диапазоны совместимости версий, restore preflight и post-restore state. Ограничения входа: 64 MiB на payload, 256 MiB суммарно, 100 000 entity identities. Никаких project references на другие QuickSave modules, Stardew, SMAPI или FTM; только чистые DTO и BCL .NET 9.
+
+Архивная основа — `reports/ARCHIVE_FORENSICS_20261225_RU.md`: сохранение 1.6.15.2 / целевая среда 1.6.15.3, Highlands Cavern как обычная SVE location, три активных FTM owners. Компоненты Content Patcher не классифицируются как FTM owner.
+
+**Граница готовности:** это завершённый автономный policy slice с Linux CI, а не интегрированное ядро и не Android acceptance. Ядро не зарегистрировано в QuickSaveCore и не связано с World Save, FTM, Dungeon, Entity, ModEntry, SaveService или игровым lifecycle. Android R1–R12 остаются BLOCKED; живой capture/restore на устройстве не выполнялся. Stage 4 Dungeon и Stage 5 Entity ещё не закрыты полностью; Stage 6 начат раньше их формального закрытия по прямому запросу пользователя, но изоляция сохранена. Обычный vanilla save path и backup-механизмы не менялись.
+
+Подробности: `reports/INTEGRITY_ENGINE_20261227_RU.md`.
+
 ## Этап 5 — Entity Engine
 
 Автономное ядро и адаптеры точных базовых типов Stardew реализованы. Проверенный source commit `56c338ec1c0865109ff6b2558b59fc5a3cba35b1`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673915) — SUCCESS, 24/24 теста ядра и 19/19 тестов адаптера. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673906) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, 0 ошибок сборки и 6 прежних nullable warnings.

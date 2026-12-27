@@ -1,6 +1,6 @@
 # Центральное ядро и общие контракты QuickSave Android 1.5.1
 
-Статус: Foundation завершён; автономное FTM Integration (этап 3) прошло Linux CI. World Save (этап 2) имеет отдельный policy project и отдельный Stardew runtime adapter; schema v3 location/map manifest, map fingerprint и recursive NetFields graph audit реализованы; остаются public non-NetFields member coverage, semantic source-value equivalence и Android runtime acceptance. Специализированные ядра не интегрируются друг с другом до заключительного этапа.
+Статус: Foundation завершён; автономное FTM Integration (этап 3) прошло Linux CI. World Save (этап 2) имеет отдельный policy project и отдельный Stardew runtime adapter; остаются public non-NetFields member coverage, semantic source-value equivalence и Android runtime acceptance. Stage 6 Integrity Engine реализован как отдельная чистая .NET 9 policy library и прошёл 22/22 изолированных теста в CI run 52110078023; он не зарегистрирован и не интегрирован. Специализированные ядра не интегрируются друг с другом до заключительного этапа.
 
 ## Цель
 
@@ -30,7 +30,7 @@
 | `transaction` | Staging, commit, rollback, quarantine, active/previous |
 | `diagnostics` | Пассивное наблюдение и отчётность |
 
-Эти ID — контрактные имена, а не фиктивные регистрации: реальный модуль регистрируется только когда у него есть рабочая реализация и тесты.
+Эти ID — контрактные имена, а не фиктивные регистрации: реальный модуль регистрируется только когда у него есть рабочая реализация и тесты. Для integrity такая автономная реализация уже существует в modules/IntegrityEngine; регистрация и связи с другими ядрами отложены до финальной интеграции.
 
 ## Контрактные правила
 
