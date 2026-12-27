@@ -75,6 +75,7 @@ try
     RunRetiredCleanupRestart(Path.Combine(root, "retired-partial"), boundaries, leaveEmptyDirectory: false);
     RunRetiredCleanupRestart(Path.Combine(root, "retired-empty"), boundaries, leaveEmptyDirectory: true);
     RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
+    RunSymlinkPayloadQuarantine(Path.Combine(root, "symlink-payload"));
     Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries}; OS process-kill matrix: {boundaries}/{boundaries}; retired cleanup and orphan journal recovery PASS");
 
     Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine, reopen and restart matrix");
@@ -214,6 +215,35 @@ static void RunOrphanJournalTemporaryRecovery(string storeRoot)
         "orphan journal temp must be preserved in quarantine without changing generations");
 }
 
+
+
+static void RunSymlinkPayloadQuarantine(string storeRoot)
+{
+    string parent = Path.GetDirectoryName(storeRoot)!;
+    Directory.CreateDirectory(parent);
+    string sentinel = Path.Combine(parent, "outside-sentinel.txt");
+    File.WriteAllText(sentinel, "must-not-be-read-or-modified");
+    using var store = new AndroidPrivateTransactionStore(storeRoot);
+    var engine = new TransactionEngine(store);
+    Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed,
+        "symlink seed commit");
+
+    string payload = Path.Combine(storeRoot, "farm_1", "active", "metadata", "info.json");
+    File.Delete(payload);
+    File.CreateSymbolicLink(payload, sentinel);
+
+    TransactionResult next = engine.Commit("farm_1", "tx-symlink", Candidate("g2"));
+    Check(next.Outcome == TransactionOutcome.Committed, "symlink generation must be quarantined, not followed: " + next.Error);
+    Check(File.ReadAllText(sentinel) == "must-not-be-read-or-modified",
+        "symlink target outside transaction root must remain unchanged");
+    Check(File.Exists(payload) && !new FileInfo(payload).LinkTarget?.Equals(sentinel, StringComparison.Ordinal) == true,
+        "new active payload must replace quarantined symlink generation");
+    Check(store.IsGenerationQuarantined("farm_1", "tx-symlink", TransactionArea.Active,
+        "invalid-active", "g1"), "generation containing a symlink must be preserved in quarantine");
+    TransactionStoreState state = store.Inspect("farm_1");
+    Check(state.Active?.GenerationId == "g2" && state.Previous is null,
+        "symlink quarantine must not promote an untrusted generation to previous");
+}
 
 static void RunProcessKillBoundary(string storeRoot, int interruptAt)
 {
