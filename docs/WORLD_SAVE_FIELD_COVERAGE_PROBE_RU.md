@@ -17,6 +17,8 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 7. Validate RHS source anchors for all 84 assigned fields, including special handling for weddingsToday and the three TutorialManager assignments.
 8. Validate Capture's mutation boundary: only saveTime/gameVersion/gameVersionLabel are temporarily written to Farmer, and the writes are restored through finally.
 9. Assert that the runtime graph scanner recursively inspects public non-XmlIgnore fields/properties and roots the full SaveGame source set, including NetWorldState, FarmerTeam, options, splitscreen options, custom data, world-state IDs, mine changes and dish-of-the-day.
+10. Assert that Farmer graph auditing covers the exact `NetWorldState.farmhandData.Values` source used for `SaveGame.farmhands`, including disconnected farmhands.
+11. Assert that the thin load adapter validates a safe staged-name segment and delegates to the exact vanilla `SaveGame.Load(string, bool, bool)` overload with both flags false, without performing file operations.
 
 ## Exact CI result
 
