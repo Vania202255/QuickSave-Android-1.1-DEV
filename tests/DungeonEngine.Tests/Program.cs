@@ -22,6 +22,7 @@ internal static class Program
         Run("sidecar must match the persisted current floor", RejectsMismatchedSidecar);
         Run("restore uses persisted runtime location identity", ValidatesPersistedRestoreTarget);
         Run("floor descriptors reject unknown kinds and invalid levels", RejectsInvalidDescriptors);
+        Run("Volcano floor zero is a valid generated floor", AcceptsVolcanoFloorZero);
 
         Console.WriteLine("Dungeon Engine tests: PASSED=" + passed + " FAILED=" + failed);
         return failed == 0 ? 0 : 1;
@@ -111,6 +112,14 @@ internal static class Program
             DungeonFloorScope.ValidateRestoreTarget(saved, "UndergroundMine_46"));
         Expect<InvalidDataException>(() =>
             DungeonFloorScope.ValidateRestoreTarget(saved, null));
+    }
+
+    private static void AcceptsVolcanoFloorZero()
+    {
+        var floor = new DungeonFloorDescriptor(
+            "VolcanoDungeon0", "volcano", 0, "Maps\\Mines\\VolcanoTemplate");
+        Assert(floor.Level == 0 && floor.Kind == "volcano",
+            "Volcano level zero was not preserved as a valid generated floor.");
     }
 
     private static void RejectsInvalidDescriptors()

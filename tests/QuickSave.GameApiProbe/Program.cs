@@ -9,6 +9,7 @@ using xTile.Tiles;
 using StardewValley;
 using StardewValley.Objects;
 using StardewValley.Locations;
+using QuickSave.DungeonEngine.StardewAdapter;
 
 static void Require(bool condition, string message)
 {
@@ -1509,6 +1510,86 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
     Console.WriteLine("PASS: direct MineShaft factory bypasses vanilla population and keeps restore off Game1.random");
 }
 
+static void ProbeDungeonEngineStandaloneAdapter()
+{
+    Assembly adapterAssembly = typeof(DungeonFloorFactoryRequest).Assembly;
+    Require(!adapterAssembly.GetReferencedAssemblies().Any(a =>
+            string.Equals(a.Name, "QuickSave", StringComparison.Ordinal)
+            || string.Equals(a.Name, "StardewModdingAPI", StringComparison.Ordinal)),
+        "Dungeon adapter must not reference QuickSaveCore or SMAPI.");
+
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type safeVolcanoType = adapterAssembly.GetType(
+        "QuickSave.DungeonEngine.StardewAdapter.FactoryVolcanoDungeon", throwOnError: true)!;
+    Require(typeof(VolcanoDungeon).IsAssignableFrom(safeVolcanoType),
+        "Factory volcano runtime type must remain assignable to the vanilla VolcanoDungeon contract.");
+
+    MethodInfo baseGenerateLevel = typeof(VolcanoDungeon).GetMethod("GenerateLevel", flags)
+        ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "GenerateLevel");
+    Require(baseGenerateLevel.IsVirtual, "VolcanoDungeon.GenerateLevel is no longer virtual.");
+
+    MethodInfo overrideGenerateEntities = safeVolcanoType.GetMethod("GenerateEntities", flags)
+        ?? throw new MissingMethodException(safeVolcanoType.FullName, "GenerateEntities");
+    Require(overrideGenerateEntities.DeclaringType == safeVolcanoType
+        && overrideGenerateEntities.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
+        "Factory volcano must override the virtual GenerateEntities call.");
+
+    FieldInfo suppression = safeVolcanoType.GetField("_suppressFactoryEntityGeneration", flags)
+        ?? throw new MissingFieldException(safeVolcanoType.FullName, "_suppressFactoryEntityGeneration");
+    object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
+    suppression.SetValue(uninitialized, true);
+    overrideGenerateEntities.Invoke(uninitialized, null);
+
+    Type volcanoFactoryType = adapterAssembly.GetType(
+        "QuickSave.DungeonEngine.StardewAdapter.VolcanoDungeonFloorFactory", throwOnError: true)!;
+    MethodInfo volcanoCreate = volcanoFactoryType.GetMethod("Create", flags)
+        ?? throw new MissingMethodException(volcanoFactoryType.FullName, "Create");
+    var volcanoInventory = PrintMethodReferences(volcanoCreate);
+    string volcanoCalls = string.Join(" || ", volcanoInventory.Calls);
+    string volcanoFields = string.Join(" || ", volcanoInventory.Fields);
+    Require(volcanoCalls.Contains("GenerateLevel", StringComparison.Ordinal)
+        && volcanoCalls.Contains("DungeonRandomStateAdapter", StringComparison.Ordinal)
+        && !volcanoCalls.Contains("GenerateContents", StringComparison.Ordinal)
+        && !volcanoCalls.Contains("GetLevel", StringComparison.Ordinal),
+        "Volcano factory must use saved seed/layout direct generation, not the vanilla name router.");
+    Require(!volcanoFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Volcano factory must not reference Game1.random.");
+
+    Type mineFactoryType = adapterAssembly.GetType(
+        "QuickSave.DungeonEngine.StardewAdapter.MineShaftFloorFactory", throwOnError: true)!;
+    MethodInfo mineCreate = mineFactoryType.GetMethod("Create", flags)
+        ?? throw new MissingMethodException(mineFactoryType.FullName, "Create");
+    var mineInventory = PrintMethodReferences(mineCreate);
+    string mineCalls = string.Join(" || ", mineInventory.Calls);
+    string mineFields = string.Join(" || ", mineInventory.Fields);
+    Require(mineCalls.Contains("loadLevel", StringComparison.Ordinal)
+        && mineCalls.Contains("chooseLevelType", StringComparison.Ordinal)
+        && mineCalls.Contains("DoesAssetExist", StringComparison.Ordinal)
+        && !mineCalls.Contains("generateContents", StringComparison.Ordinal)
+        && !mineCalls.Contains("findLadder", StringComparison.Ordinal)
+        && !mineCalls.Contains("populateLevel", StringComparison.Ordinal),
+        "Mine factory must preflight and load the exact saved layout without vanilla population.");
+    Require(!mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Mine factory must not directly reference Game1.random.");
+
+    var random = new Random(20261227);
+    for (int i = 0; i < 19; i++) random.Next();
+    DungeonRandomStateDto state = DungeonRandomStateAdapter.Capture(random);
+    int expectedNext = random.Next();
+    DungeonRandomStateAdapter.Restore(random, state);
+    Require(random.Next() == expectedNext,
+        "Dungeon Random adapter did not restore the exact next System.Random value.");
+
+    var volcanoDescriptor = new DungeonFloorDescriptor(
+        "VolcanoDungeon0", "volcano", 0, "Maps\\Mines\\VolcanoTemplate");
+    _ = new DungeonFloorFactoryRequest(volcanoDescriptor, null, 12345, 0, 64, 64, state);
+    var mineDescriptor = new DungeonFloorDescriptor(
+        "UndergroundMine_45", "mine", 45, "Maps\\Mines\\45");
+    _ = new DungeonFloorFactoryRequest(mineDescriptor, 45, null, null, 100, 100, state);
+
+    Console.WriteLine("PASS: standalone Dungeon Engine adapter; virtual Volcano entity suppression; exact saved Random state; unregistered factory boundary");
+}
+
 static void ProbeMonsterConstructorInventory()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -1868,6 +1949,7 @@ ProbeCharacterSpriteCallbackContract(quickSave);
 ProbeFloorRandomContracts();
 ProbeGeneratedFloorFactoryMethods();
 ProbeDirectMineFactoryContract(quickSave);
+ProbeDungeonEngineStandaloneAdapter();
 ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();

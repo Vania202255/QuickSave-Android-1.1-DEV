@@ -62,6 +62,7 @@ if ! cmp -s src/Core/FtmRuntimeOwnerResolver.cs modules/FTM/FtmRuntimeOwnerResol
 fi
 dotnet build QuickSave.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
 dotnet build modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
+dotnet build modules/DungeonEngine.StardewAdapter/QuickSave.DungeonEngine.StardewAdapter.csproj -c Release -v minimal -p:SdvRefsPath="$REFS"
 dotnet run --project tests/FTM.Tests/QuickSave.FTM.Tests.csproj -c Release
 dotnet run --project tests/QuickSave.Tests/QuickSave.Tests.csproj -c Release
 timeout 120s dotnet run --project tests/QuickSave.GameApiProbe/QuickSave.GameApiProbe.csproj -c Release -p:SdvRefsPath="$REFS"
