@@ -966,6 +966,18 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
     MethodInfo scan = auditType.GetMethod("Scan", flags)
         ?? throw new MissingMethodException(auditType.FullName, "Scan");
+    MethodInfo graphAudit = auditType.GetMethod("AuditNetFieldsGraph", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "AuditNetFieldsGraph");
+    MethodInfo serializedMembers = auditType.GetMethod("AuditPublicSerializedMembers", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "AuditPublicSerializedMembers");
+    var memberAuditIl = DecodeInstructions(serializedMembers);
+    Require(memberAuditIl.Any(item => item.Text.Contains("GetFields", StringComparison.Ordinal))
+        && memberAuditIl.Any(item => item.Text.Contains("GetProperties", StringComparison.Ordinal))
+        && memberAuditIl.Any(item => item.Text.Contains("XmlIgnoreAttribute", StringComparison.Ordinal))
+        && memberAuditIl.Any(item => item.Text.Contains("AuditNetFieldsGraph", StringComparison.Ordinal)),
+        "World Save public-member audit must recursively inspect non-XmlIgnore public fields and properties.");
+    Require(DecodeInstructions(graphAudit).Any(item => item.Text.Contains("AuditPublicSerializedMembers", StringComparison.Ordinal)),
+        "World Save NetFields graph audit must invoke the public serialized-member audit for Stardew-owned objects.");
     MethodInfo location = auditType.GetMethod("AuditLocation", flags)
         ?? throw new MissingMethodException(auditType.FullName, "AuditLocation");
     MethodInfo placedObject = auditType.GetMethod("CheckPlacedObjectContents", flags)
