@@ -1527,28 +1527,23 @@ static void ProbeDungeonEngineStandaloneAdapter()
 
     MethodInfo baseGenerateLevel = typeof(VolcanoDungeon).GetMethod("GenerateLevel", flags)
         ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "GenerateLevel");
-    Require(baseGenerateLevel.IsVirtual, "VolcanoDungeon.GenerateLevel is no longer virtual.");
     var generateLevelInventory = PrintMethodReferences(baseGenerateLevel);
     string generateLevelCalls = string.Join(" || ", generateLevelInventory.Calls);
     string generateLevelFields = string.Join(" || ", generateLevelInventory.Fields);
-    Require(generateLevelCalls.Contains("GenerateEntities", StringComparison.Ordinal)
+    Require(baseGenerateLevel.IsVirtual
+        && generateLevelCalls.Contains("GenerateEntities", StringComparison.Ordinal)
         && generateLevelCalls.Contains("ApplySetPieces", StringComparison.Ordinal)
         && !generateLevelFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
-        "Volcano GenerateLevel must use local map generation and virtual entity/set-piece hooks.");
+        "Volcano GenerateLevel call graph changed; re-audit its virtual RNG-safe hooks.");
 
     MethodInfo overrideGenerateEntities = safeVolcanoType.GetMethod("GenerateEntities", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "GenerateEntities");
     Require(overrideGenerateEntities.DeclaringType == safeVolcanoType
-        && overrideGenerateEntities.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
-        "Factory volcano must override the virtual GenerateEntities call.");
-
-    object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
-    MethodInfo overrideGenerateEntities = safeVolcanoType.GetMethod("GenerateEntities", flags)
-        ?? throw new MissingMethodException(safeVolcanoType.FullName, "GenerateEntities");
-    var entityOverrideInventory = PrintMethodReferences(overrideGenerateEntities);
-    Require(!string.Join(" || ", entityOverrideInventory.Calls).Contains(
-        "StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal),
+        && overrideGenerateEntities.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon)
+        && !string.Join(" || ", PrintMethodReferences(overrideGenerateEntities).Calls).Contains(
+            "StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal),
         "Factory Volcano GenerateEntities override must never enter the global-RNG vanilla path.");
+    object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
     overrideGenerateEntities.Invoke(uninitialized, null);
 
     FieldInfo generationRandomField = typeof(VolcanoDungeon).GetField("generationRandom", flags)
@@ -1559,23 +1554,21 @@ static void ProbeDungeonEngineStandaloneAdapter()
     MethodInfo overrideSpawnChest = safeVolcanoType.GetMethod("SpawnChest", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "SpawnChest");
     Require(overrideSpawnChest.DeclaringType == safeVolcanoType
-        && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
-        "Factory volcano must override virtual SpawnChest.");
-    var spawnOverrideInventory = PrintMethodReferences(overrideSpawnChest);
-    Require(!string.Join(" || ", spawnOverrideInventory.Calls).Contains(
-        "StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal),
+        && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon)
+        && !string.Join(" || ", PrintMethodReferences(overrideSpawnChest).Calls).Contains(
+            "StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal),
         "Factory SpawnChest override must not enter vanilla PopulateChest.");
     overrideSpawnChest.Invoke(uninitialized, new object[] { 12, 14 });
     expectedRandom.Next();
     Require(localRandom.Next() == expectedRandom.Next(),
-        "Suppressed Volcano SpawnChest must preserve exactly one generationRandom draw.");
+        "Factory SpawnChest must preserve exactly one generationRandom draw.");
 
-    MethodInfo applySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
+    MethodInfo baseApplySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
         ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
-    var setPieceInventory = PrintMethodReferences(applySetPieces);
-    string setPieceCalls = string.Join(" || ", setPieceInventory.Calls);
-    Require(setPieceCalls.Contains("SpawnChest", StringComparison.Ordinal)
-        && setPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal),
+    var baseSetPieceInventory = PrintMethodReferences(baseApplySetPieces);
+    string baseSetPieceCalls = string.Join(" || ", baseSetPieceInventory.Calls);
+    Require(baseSetPieceCalls.Contains("SpawnChest", StringComparison.Ordinal)
+        && baseSetPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal),
         "Base Volcano ApplySetPieces call graph changed; re-audit global RNG before enabling the factory.");
 
     MethodInfo barrelFactory = typeof(BreakableContainer).GetMethod("GetBarrelForVolcanoDungeon", flags)
@@ -1597,25 +1590,14 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && safeSetPieceCalls.Contains("BreakableContainer", StringComparison.Ordinal),
         "Factory ApplySetPieces must create saved barrels directly without the vanilla global-RNG helper.");
 
-    expectedRandom.Next();
-    Require(localRandom.Next() == expectedRandom.Next(),
-        "Suppressed Volcano SpawnChest must preserve exactly one generationRandom draw.");
-
-    MethodInfo applySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
-        ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
-    var setPieceInventory = PrintMethodReferences(applySetPieces);
-    Require(string.Join(" || ", setPieceInventory.Calls).Contains("SpawnChest", StringComparison.Ordinal),
-        "Volcano ApplySetPieces no longer routes set-piece chests through virtual SpawnChest.");
-    string setPieceCalls = string.Join(" || ", setPieceInventory.Calls);
-    string setPieceFields = string.Join(" || ", setPieceInventory.Fields);
-    Require(setPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal)
-        && !setPieceFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
-        "Volcano set-piece generation must not directly read Game1.random.");
-    MethodInfo barrelFactory = typeof(BreakableContainer).GetMethod("GetBarrelForVolcanoDungeon", flags)
-        ?? throw new MissingMethodException(typeof(BreakableContainer).FullName, "GetBarrelForVolcanoDungeon");
-    var barrelInventory = PrintMethodReferences(barrelFactory);
-    Require(!string.Join(" || ", barrelInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
-        "Volcano barrel factory must not directly read Game1.random.");
+    ConstructorInfo barrelConstructor = typeof(BreakableContainer).GetConstructor(new[]
+    {
+        typeof(Microsoft.Xna.Framework.Vector2), typeof(string), typeof(int),
+        typeof(int), typeof(string), typeof(string)
+    }) ?? throw new MissingMethodException(typeof(BreakableContainer).FullName, ".ctor(Vector2,string,int,int,string,string)");
+    Require(!string.Join(" || ", PrintMethodReferences(barrelConstructor).Fields).Contains(
+        "StardewValley.Game1.random", StringComparison.Ordinal),
+        "Direct BreakableContainer constructor must remain free of global RNG.");
 
     Type volcanoFactoryType = adapterAssembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.VolcanoDungeonFloorFactory", throwOnError: true)!;
@@ -1627,10 +1609,9 @@ static void ProbeDungeonEngineStandaloneAdapter()
     Require(volcanoCalls.Contains("GenerateLevel", StringComparison.Ordinal)
         && volcanoCalls.Contains("DungeonRandomStateAdapter", StringComparison.Ordinal)
         && !volcanoCalls.Contains("GenerateContents", StringComparison.Ordinal)
-        && !volcanoCalls.Contains("GetLevel", StringComparison.Ordinal),
-        "Volcano factory must use saved seed/layout direct generation, not the vanilla name router.");
-    Require(!volcanoFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
-        "Volcano factory must not reference Game1.random.");
+        && !volcanoCalls.Contains("GetLevel", StringComparison.Ordinal)
+        && !volcanoFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Volcano factory must use saved seed/layout direct generation without the vanilla name router or global RNG.");
 
     Type mineFactoryType = adapterAssembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.MineShaftFloorFactory", throwOnError: true)!;
@@ -1644,10 +1625,18 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && mineCalls.Contains("DoesAssetExist", StringComparison.Ordinal)
         && !mineCalls.Contains("generateContents", StringComparison.Ordinal)
         && !mineCalls.Contains("findLadder", StringComparison.Ordinal)
-        && !mineCalls.Contains("populateLevel", StringComparison.Ordinal),
-        "Mine factory must preflight and load the exact saved layout without vanilla population.");
-    Require(!mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
-        "Mine factory must not directly reference Game1.random.");
+        && !mineCalls.Contains("populateLevel", StringComparison.Ordinal)
+        && !mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Mine factory must preflight and load the exact saved layout without vanilla population/global RNG.");
+
+    MethodInfo createUnregistered = typeof(DungeonFloorRuntimeFactory).GetMethod("CreateUnregistered", flags)
+        ?? throw new MissingMethodException(typeof(DungeonFloorRuntimeFactory).FullName, "CreateUnregistered");
+    string runtimeFields = string.Join(" || ", PrintMethodReferences(createUnregistered).Fields);
+    Require(!runtimeFields.Contains("Game1.locations", StringComparison.Ordinal)
+        && !runtimeFields.Contains("MineShaft.activeMines", StringComparison.Ordinal)
+        && !runtimeFields.Contains("VolcanoDungeon.activeLevels", StringComparison.Ordinal)
+        && !runtimeFields.Contains("Game1._locationLookup", StringComparison.Ordinal),
+        "Standalone factory must return an unregistered floor and leave game caches to final integration.");
 
     var random = new Random(20261227);
     for (int i = 0; i < 19; i++) random.Next();
@@ -1658,6 +1647,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
         "Dungeon Random adapter did not restore the exact next System.Random value.");
     Require(string.Equals(state.Algorithm, "dotnet-net5-compat-subtractive-v1", StringComparison.Ordinal),
         "Seeded Android .NET 9 Random must use the audited Net5CompatSeedImpl state contract.");
+
     var xoshiroRandom = new Random();
     DungeonRandomStateDto xoshiroState = DungeonRandomStateAdapter.Capture(xoshiroRandom);
     Require(string.Equals(xoshiroState.Algorithm, "dotnet-xoshiro256**-v1", StringComparison.Ordinal),
@@ -1670,7 +1660,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
         "UndergroundMine_45", "mine", 45, "Maps\\Mines\\45");
     _ = new DungeonFloorFactoryRequest(mineDescriptor, 45, null, null, 100, 100, state);
 
-    Console.WriteLine("PASS: standalone Dungeon Engine adapter; virtual Volcano entity suppression; exact saved Random state; unregistered factory boundary");
+    Console.WriteLine("PASS: standalone Dungeon Engine adapter; Volcano map-only generation; local RNG preservation; exact saved Random state; unregistered factory boundary");
 }
 
 static void ProbeMonsterConstructorInventory()
