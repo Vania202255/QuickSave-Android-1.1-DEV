@@ -3,7 +3,7 @@
 **Date:** 2026-12-27  
 **Module:** `modules/TransactionEngine`  
 **Contract schema:** 1  
-**Status:** autonomous orchestration core implemented; physical Android storage adapter and device acceptance are deferred.
+**Status:** autonomous orchestration core and physical POSIX storage backend implemented; Linux restart/process-kill CI passed; Android device acceptance remains deferred.
 
 ## 1. Goal
 
@@ -14,7 +14,7 @@ Provide a standalone, fail-closed transaction orchestrator for snapshot generati
 - No project reference to QuickSaveCore, World Save, FTM, Dungeon, Entity, Integrity, Diagnostics, Stardew Valley, or SMAPI.
 - No module registration, lifecycle hooks, ModEntry, SaveService, or changes to the existing SlotStore.
 - No changes to vanilla save, `saveWholeBackup`, or `emergencyBackup`.
-- No physical filesystem implementation in this slice. The core delegates durable storage operations to `ITransactionStore`.
+- The orchestration core depends only on `ITransactionStore`; the separate `AndroidPrivateTransactionStore` implements that boundary without adding references from the orchestrator to Stardew, SMAPI or other QuickSave modules.
 
 ## 3. Storage boundary
 
@@ -26,7 +26,7 @@ Provide a standalone, fail-closed transaction orchestrator for snapshot generati
 4. Exclusive per-slot writer locking across concurrent writers.
 5. No-follow path resolution and safe relative path enforcement.
 
-If any capability is false, commit/recovery refuses to mutate. `StageCandidate` writes all payloads and the generation seal last. `WriteJournalDurable` atomically replaces and durably syncs the journal. `Inspect` returns non-null opaque evidence for every existing generation directory, even if invalid/unreadable; null means the directory is definitely absent. If presence/identity cannot be established, the backend throws and the engine blocks.
+If any capability is false, commit/recovery refuses to mutate. The physical backend opens the private root and resolves all slot/area/payload paths relative to directory descriptors; each component uses `openat(O_NOFOLLOW)`. Generation moves use `renameat2(RENAME_NOREPLACE)`; payload/journal files use `FileStream.Flush(true)`; parent metadata uses `fsync(directoryFd)`; writer exclusion uses `flock`. The runtime probe checks all five capabilities before use. `StageCandidate` writes all payloads and the generation seal last. `WriteJournalDurable` writes a temporary journal, flushes it, atomically replaces the journal and syncs the slot directory. `Inspect` returns non-null opaque evidence for every existing generation directory, even if invalid/unreadable; null means the directory is definitely absent. If presence/identity cannot be established, the backend throws and the engine blocks.
 
 ## 4. Journal model
 
