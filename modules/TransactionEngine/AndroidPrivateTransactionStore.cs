@@ -499,6 +499,8 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
                 Native.close(sealFd);
                 if (Native.unlinkat(directoryFd, sealName, 0) != 0)
                     ThrowNative("remove retired generation seal");
+                if (sealName == "READY")
+                    SyncDirectory(directoryFd);
             }
         }
         SyncDirectory(directoryFd);
