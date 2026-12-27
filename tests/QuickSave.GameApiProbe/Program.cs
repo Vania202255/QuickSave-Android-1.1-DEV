@@ -696,10 +696,11 @@ static void ProbeWorldSaveRuntimeStateReader(Assembly worldSaveAdapter)
             && value.Contains(" " + name + "(", StringComparison.Ordinal));
 
     Require(HasField(identityRefs.Fields, "StardewValley.Game1", "uniqueIDForThisGame")
-        && HasField(identityRefs.Fields, "StardewValley.Game1", "player")
         && HasCall(identityRefs.Calls, "StardewValley.Game1", "GetSaveGameName")
+        && HasCall(identityRefs.Calls, "StardewValley.Game1", "get_player")
         && HasField(identityRefs.Fields, "StardewValley.Farmer", "farmName")
-        && HasCall(identityRefs.Calls, "StardewValley.Farmer", "get_Name"),
+        && HasCall(identityRefs.Calls, "StardewValley.Character", "get_Name")
+        && identityRefs.Calls.Any(call => call.Contains("get_Value()", StringComparison.Ordinal)),
         "World Save runtime identity reader must use the live save ID, save name, player name and farm name.");
     var metadataRefs = PrintMethodReferences(metadata);
     Require(HasField(metadataRefs.Fields, "StardewValley.Game1", "dayOfMonth")
