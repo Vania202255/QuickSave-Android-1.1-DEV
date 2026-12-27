@@ -21,8 +21,8 @@ public sealed class DungeonFloorDescriptor
         if (!string.Equals(kind, "mine", StringComparison.Ordinal)
             && !string.Equals(kind, "volcano", StringComparison.Ordinal))
             throw new NotSupportedException("Unsupported generated dungeon floor kind: " + (kind ?? "<null>"));
-        if (level <= 0)
-            throw new InvalidDataException("Dungeon floor level must be positive.");
+        if (level < 0 || (string.Equals(kind, "mine", StringComparison.Ordinal) && level == 0))
+            throw new InvalidDataException("Dungeon floor level is outside the supported range.");
         if (string.IsNullOrWhiteSpace(mapPath))
             throw new InvalidDataException("Dungeon floor map path is required.");
 

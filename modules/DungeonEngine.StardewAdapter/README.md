@@ -1,0 +1,39 @@
+# Dungeon Engine — Stardew runtime adapter
+
+This assembly is an autonomous Stage 4 adapter. It references only the pure Dungeon Engine
+contracts and the exact Stardew Valley runtime assemblies. It does not reference QuickSaveCore,
+World Save, FTM Integration, Entity Engine, SMAPI, ModEntry, SaveService, or the game lifecycle.
+
+## Factory boundary
+
+- DungeonFloorRuntimeFactory.CreateUnregistered creates exactly one saved current floor.
+- It does not register the result in Game1.locations, MineShaft.activeMines,
+  VolcanoDungeon.activeLevels, or Game1._locationLookup.
+- Registration is intentionally deferred to the separate final integration transaction.
+- Both factory paths require exact map identity, dimensions, and a complete per-floor Random state.
+- Any unknown runtime shape, missing asset, map mismatch, or Random implementation fails closed.
+
+## MineShaft
+
+The factory supplies the saved loadedMapNumber as forceLayout and preflights the exact
+Maps\\Mines\\<number> asset before calling loadLevel. This bypasses the vanilla fallback
+branch that may consult Game1.random. It then calls chooseLevelType, restores the saved
+mineRandom state, and verifies the read-back.
+
+## VolcanoDungeon
+
+The exact Android 1.6.15.3 IL shows that GenerateLevel(Boolean) calls GenerateEntities
+virtually on the master host. The vanilla GenerateEntities path can read Game1.random
+through createStone and chest population. FactoryVolcanoDungeon overrides that virtual
+method and suppresses only the factory-time call while GenerateLevel builds the saved map
+from generationSeed and layoutIndex. The suppression is lifted immediately afterwards.
+The saved generationRandom state is restored and verified; entity/object collections are
+restored by a later independent stage.
+
+## Side-effect boundary
+
+The factory scope restores current-location identity, music, mine mushroom-level bookkeeping,
+the Desert Festival depth tracker, Calico Egg rating, and Volcano set-piece scratch data.
+It never reads, replaces, advances, or rewinds Game1.random.
+
+The module is not packaged into the main mod and is not integrated into any save/load path.
