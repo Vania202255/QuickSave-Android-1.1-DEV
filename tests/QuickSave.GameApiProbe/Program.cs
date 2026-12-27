@@ -986,6 +986,21 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         ?? throw new MissingMethodException(auditType.FullName, "CheckOrderContents");
 
     var scanRefs = PrintMethodReferences(scan);
+    foreach (string field in new[]
+    {
+        "StardewValley.Game1.netWorldState", "StardewValley.Game1.bannedUsers",
+        "StardewValley.Game1.splitscreenOptions", "StardewValley.Game1.CustomData",
+        "StardewValley.Game1.worldStateIDs", "StardewValley.Game1.weddingToday",
+        "StardewValley.Locations.MineShaft.permanentMineChanges"
+    })
+    {
+        int dot = field.LastIndexOf('.');
+        Require(HasField(scanRefs.Fields, field[..dot], field[(dot + 1)..]),
+            "World Save Scan no longer roots serialized source member " + field);
+    }
+    Require(HasCall(scanRefs.Calls, "StardewValley.Game1", "get_options")
+        && HasCall(scanRefs.Calls, "StardewValley.Game1", "get_dishOfTheDay"),
+        "World Save Scan no longer roots Game1.options or Game1.dishOfTheDay.");
     var locationRefs = PrintMethodReferences(location);
     var placedRefs = PrintMethodReferences(placedObject);
     var orderRefs = PrintMethodReferences(orderContents);
