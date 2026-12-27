@@ -1,7 +1,7 @@
 name: Transaction Engine POSIX capability probe
 on:
   push:
-    branches: [feat/dungeon-entity-stable-identity]
+    branches: [feat/dungeon-entity-stable-identity, fix/transaction-quarantine-fd-leak]
     paths:
       - 'modules/TransactionEngine/**'
       - 'tests/TransactionEngine.Posix.Tests/**'
