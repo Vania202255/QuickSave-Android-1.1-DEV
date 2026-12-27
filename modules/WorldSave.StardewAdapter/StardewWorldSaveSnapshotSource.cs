@@ -303,7 +303,8 @@ public sealed class StardewWorldSaveLoadAdapter
     {
         if (string.IsNullOrWhiteSpace(stagedSaveName))
             throw new ArgumentException("staged save name is required", nameof(stagedSaveName));
-        if (stagedSaveName.IndexOfAny(new[] { '/', '\\' }) >= 0
+        if (string.Equals(stagedSaveName, ".", StringComparison.Ordinal)
+            || stagedSaveName.IndexOfAny(new[] { '/', '\\' }) >= 0
             || stagedSaveName.Contains("..", StringComparison.Ordinal))
             throw new ArgumentException("staged save name must be a single safe path segment", nameof(stagedSaveName));
         if (SaveGame.saveInProgress || SaveGame.IsProcessing)
