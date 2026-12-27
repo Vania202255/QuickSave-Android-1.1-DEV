@@ -27,16 +27,16 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Evidence
 
-- CI [52004654807](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52004654807): success; offline suite 169 passed, 0 failed; Dungeon Engine tests 10 passed, 0 failed; adapter and main project builds succeeded; Game API probe passed.
+- CI [52136791689](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136791689): success; 32 World Save core tests passed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
 - Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
 - Additional exact-runtime IL coverage probe asserts the active audit method still visits Farmer.stats, FarmerTeam leaderboard/status/shop-stock members, GameLocation.objects, FarmHouse decoration/cellar warps, HoeDirt.crop, NPC.DirectionsToNewLocation, chest/storage inventories, MovieInvitation references and SpecialOrder objectives/rewards.
 - Probe confirms Game1.locations source, Building.indoors NetRef<GameLocation> (not XmlIgnore), vanilla global inventory HasAny predicate, and snapshot-only filtering.
-- Map fingerprint regression probe detects static tile index and animated frame interval changes.
+- Map fingerprint regression probe detects static tile index and animated frame interval changes. Restore validation tolerates maps becoming loaded after capture when no capture-time fingerprint existed; maps fingerprinted at capture must remain loaded and match.
 
 ## Known blockers
 
-- Field assignment/source-context IL output is available for vanilla and adapter, but automated per-field semantic value equivalence is not yet proven.
-- Recursive NetFields graph traversal and known object-bearing serialized collections are implemented. The non-NetFields audit has been expanded, but the 31-type public-member inventory still needs a complete reviewed allowlist/coverage closure. Remaining: prove semantic source-value equivalence for all 84 assignments and validate on Android.
+- Exact IL source provenance is checked for all 84 assignments, but automated per-field live runtime value equivalence is not yet proven.
+- Recursive NetFields graph traversal and known object-bearing serialized collections are implemented. The 31-type public-member inventory still needs a complete reviewed allowlist/coverage closure. Remaining: prove semantic source-value equivalence for all 84 assignments and validate capture/load on Android.
 - Fingerprint excludes raw texture pixel bytes; Content Patcher texture-only edits and maps unloaded at capture are not content-verified.
 - FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
 - No Android runtime round-trip has been performed.
