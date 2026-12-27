@@ -1,3 +1,11 @@
+## Этап 3 — FTM Integration (2026-12-27)
+
+**Статус: AUTONOMOUS MODULE + DEDICATED CI 13/13; ANDROID LIVE FTM ACCEPTANCE BLOCKED.** Source/test checkpoint `ed2f49e42bbba258f95372d5ad7eb95618e54d10`. Dedicated FTM workflow [run 52136187453](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136187453) — SUCCESS, assembly build + 13/13 tests. Main CI [run 52135961868](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52135961868) — SUCCESS; FTM 13/13, offline 169/169, World Save 84-field probe, Dungeon 10/10, Diagnostics 19/19, Game API and whitespace checks PASS.
+
+Использованы архивные сведения и forensic logs: три активных owners — FarmTypeManager, Grandpa's Farm FTM pack и SVE FTM pack; sidecar payload sizes 115 B / 6,533 B / 645,260 B. Rollback hardening предотвращает overwrite неожиданного live sidecar, сохраняет failed steps для retry и проверяет успешное восстановление read-back/SHA-256. Добавлены трёх-owner capture/restore/rollback и reflection fixture FTM 1.26.1.
+
+На более позднем HEAD общий CI run 52136570123 упал в отдельном Stage 2 World Save mutation-boundary probe; в нём FTM 13/13 и offline 171/171 прошли. Android private storage, официальный FTM DLL/live event order и Android E2E не проверены. Ядро остаётся автономным; интеграции нет. Подробности: `reports/FTM_INTEGRATION_20261227_RU.md`.
+
 ## Этап 8 — Diagnostics Engine (2026-12-27)
 
 **Статус: AUTONOMOUS CORE + 19/19 TESTS + MAIN CI PASS; ANDROID LIFECYCLE/EXPORT BLOCKED UNTIL FINAL INTEGRATION.** Source/test commit: [f7c3f6fdada7bf2e8fd86b2dacbdb9ec3928387b](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/commit/f7c3f6fdada7bf2e8fd86b2dacbdb9ec3928387b). Main build/test CI [run 52129500193](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52129500193) — SUCCESS. Exact diagnostics suite: 19/19 passed, 0 failed. Same run: offline 169/169, FTM 11/11, Dungeon policy 10/10, .NET 9 builds, Game API probe, Android assembly extractor self-test and git diff check passed. Main build retains 6 pre-existing CS8602 nullable warnings in DungeonMonsterNetFieldsCodec.cs; DiagnosticsEngine project has TreatWarningsAsErrors and produced no diagnostics warnings. TEST_ONLY package steps were skipped; no install artifact was created.
