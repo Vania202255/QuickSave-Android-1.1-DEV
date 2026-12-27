@@ -1020,7 +1020,55 @@ internal static class WorldSaveRuntimeCoverageAudit
                 findings.Add(slot + " -> NetFields property read failed: " + ex.GetType().Name);
             }
         }
+
+        if (assembly == "StardewValley" || assembly == "StardewValley.GameData")
+            AuditPublicSerializedMembers(findings, slot, value, context, depth);
     }
+
+    private static void AuditPublicSerializedMembers(List<string> findings, string slot,
+        object value, NetFieldsAuditContext context, int depth)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+        Type type = value.GetType();
+        foreach (FieldInfo field in type.GetFields(flags))
+        {
+            if (field.IsStatic || field.IsDefined(typeof(XmlIgnoreAttribute), inherit: true)
+                || IsSimpleAuditValue(field.FieldType))
+                continue;
+            try
+            {
+                AuditNetFieldsGraph(findings, slot + "." + field.Name, field.GetValue(value), context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + "." + field.Name + " -> serialized field read failed: " + ex.GetType().Name);
+            }
+        }
+
+        foreach (PropertyInfo property in type.GetProperties(flags))
+        {
+            MethodInfo? getter = property.GetMethod;
+            bool collection = property.PropertyType != typeof(string)
+                && typeof(IEnumerable).IsAssignableFrom(property.PropertyType);
+            if (property.GetIndexParameters().Length != 0 || getter == null || !getter.IsPublic || getter.IsStatic
+                || property.IsDefined(typeof(XmlIgnoreAttribute), inherit: true)
+                || (!collection && property.SetMethod?.IsPublic != true)
+                || IsSimpleAuditValue(property.PropertyType))
+                continue;
+            try
+            {
+                AuditNetFieldsGraph(findings, slot + "." + property.Name, property.GetValue(value), context, depth + 1);
+            }
+            catch (Exception ex)
+            {
+                findings.Add(slot + "." + property.Name + " -> serialized property read failed: " + ex.GetType().Name);
+            }
+        }
+    }
+
+    private static bool IsSimpleAuditValue(Type type) =>
+        type == typeof(string) || type.IsPrimitive || type.IsEnum || type == typeof(decimal)
+        || type == typeof(DateTime) || type == typeof(Guid);
 
     private static bool IsPairType(Type type) =>
         type == typeof(DictionaryEntry)
