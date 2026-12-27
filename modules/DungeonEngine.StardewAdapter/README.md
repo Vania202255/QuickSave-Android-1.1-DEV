@@ -6,10 +6,11 @@ World Save, FTM Integration, Entity Engine, SMAPI, ModEntry, SaveService, or the
 
 ## Factory boundary
 
-- DungeonFloorRuntimeFactory.CreateUnregistered creates exactly one saved current floor.
+- DungeonFloorRuntimeFactory.CreateMapOnlyUnregistered creates exactly one saved current floor's deterministic base map.
+- It intentionally omits entities, chests, objects, and saved map mutations; the returned result explicitly requires World Save map-state restore and Entity Engine entity restore.
 - It does not register the result in Game1.locations, MineShaft.activeMines,
   VolcanoDungeon.activeLevels, or Game1._locationLookup.
-- Registration is intentionally deferred to the separate final integration transaction.
+- Registration is intentionally deferred until all restore stages complete in the separate final integration transaction.
 - Both factory paths require exact map identity, dimensions, and a complete per-floor Random state.
 - Any unknown runtime shape, missing asset, map mismatch, or Random implementation fails closed.
 

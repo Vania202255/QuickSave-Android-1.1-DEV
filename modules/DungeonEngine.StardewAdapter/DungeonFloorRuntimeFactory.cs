@@ -6,13 +6,13 @@ using StardewValley.Locations;
 namespace QuickSave.DungeonEngine.StardewAdapter;
 
 /// <summary>
-/// Standalone generated-floor factory. It creates exactly one saved floor but deliberately
-/// does not register it in Game1.locations, activeMines, activeLevels, or _locationLookup.
-/// Registration belongs to the later integration transaction.
+/// Reconstructs only the deterministic base map for the one saved current floor.
+/// The returned location remains unregistered until World Save and Entity Engine have
+/// applied the saved map mutations and entity payloads in the final integration stage.
 /// </summary>
 public static class DungeonFloorRuntimeFactory
 {
-    public static GameLocation CreateUnregistered(DungeonFloorFactoryRequest request)
+    public static DungeonFloorRuntimeResult CreateMapOnlyUnregistered(DungeonFloorFactoryRequest request)
     {
         if (request == null)
             throw new ArgumentNullException(nameof(request));
@@ -31,14 +31,23 @@ public static class DungeonFloorRuntimeFactory
                     DungeonRuntimeReflection.UnwrapNetFieldValue(
                         DungeonRuntimeReflection.ReadMember(created, "mapPath")),
                     CultureInfo.InvariantCulture) ?? string.Empty;
+                object? rawMap = DungeonRuntimeReflection.ReadMember(created, "Map")
+                    ?? DungeonRuntimeReflection.ReadMember(created, "map");
+                if (rawMap is not xTile.Map map || map.Layers.Count == 0)
+                    throw new InvalidOperationException("Dungeon map-only factory did not produce a readable xTile map.");
+
+                int width = map.Layers[0].LayerWidth;
+                int height = map.Layers[0].LayerHeight;
                 if (!string.Equals(actualName, request.Floor.Name, StringComparison.Ordinal)
-                    || !string.Equals(actualMapPath, request.Floor.MapPath, StringComparison.Ordinal))
-                    throw new InvalidOperationException("Dungeon factory result does not match the saved floor identity/map path.");
+                    || !string.Equals(actualMapPath, request.Floor.MapPath, StringComparison.Ordinal)
+                    || width != request.MapWidth || height != request.MapHeight)
+                    throw new InvalidOperationException("Dungeon map-only factory result does not match the saved floor identity/map contract.");
 
                 if (created is not MineShaft && created is not VolcanoDungeon)
                     throw new InvalidOperationException("Dungeon factory returned an unsupported runtime location type.");
 
-                return created;
+                return new DungeonFloorRuntimeResult(
+                    created, actualName, actualMapPath, width, height);
             });
         }
         catch

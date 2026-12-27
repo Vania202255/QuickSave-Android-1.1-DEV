@@ -122,22 +122,14 @@ internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
                     {
                         if (Game1.IsMasterGame)
                         {
-                            var barrel = new BreakableContainer(
-                                new Vector2(targetX, targetY), "174", 4, 14, "clank", "boulderBreak");
-                            barrel.showNextIndex.Value = false;
-                            objects.Add(new Vector2(targetX, targetY), barrel);
+                            // Entity Engine will create the saved BreakableContainer after map restoration.
                         }
                     }
                     else if (tileIndex == GetTileIndex(15, 20) && generationRandom.NextBool())
                     {
                         if (Game1.IsMasterGame)
                         {
-                            Vector2 key = new Vector2(targetX, targetY);
-                            objects.Add(key, new StardewValley.Object("852", 1)
-                            {
-                                IsSpawnedObject = true,
-                                CanBeGrabbed = true
-                            });
+                            // Entity Engine will create the saved object after map restoration.
                         }
                     }
                     else if (tileIndex == GetTileIndex(10, 21))

@@ -1587,7 +1587,8 @@ static void ProbeDungeonEngineStandaloneAdapter()
     string safeSetPieceFields = string.Join(" || ", safeSetPieceInventory.Fields);
     Require(!safeSetPieceCalls.Contains("GetBarrelForVolcanoDungeon", StringComparison.Ordinal)
         && !safeSetPieceFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
-        && safeSetPieceCalls.Contains("BreakableContainer", StringComparison.Ordinal),
+        && !safeSetPieceCalls.Contains("BreakableContainer", StringComparison.Ordinal)
+        && !safeSetPieceCalls.Contains("StardewValley.Object", StringComparison.Ordinal),
         "Factory ApplySetPieces must create saved barrels directly without the vanilla global-RNG helper.");
 
     ConstructorInfo barrelConstructor = typeof(BreakableContainer).GetConstructor(new[]
@@ -1629,9 +1630,13 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && !mineFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
         "Mine factory must preflight and load the exact saved layout without vanilla population/global RNG.");
 
-    MethodInfo createUnregistered = typeof(DungeonFloorRuntimeFactory).GetMethod("CreateUnregistered", flags)
-        ?? throw new MissingMethodException(typeof(DungeonFloorRuntimeFactory).FullName, "CreateUnregistered");
+    MethodInfo createUnregistered = typeof(DungeonFloorRuntimeFactory).GetMethod("CreateMapOnlyUnregistered", flags)
+        ?? throw new MissingMethodException(typeof(DungeonFloorRuntimeFactory).FullName, "CreateMapOnlyUnregistered");
     string runtimeFields = string.Join(" || ", PrintMethodReferences(createUnregistered).Fields);
+    Require(typeof(DungeonFloorRuntimeResult).GetProperty("RequiresMapStateRestore") != null
+        && typeof(DungeonFloorRuntimeResult).GetProperty("RequiresEntityRestore") != null
+        && typeof(DungeonFloorRuntimeResult).GetProperty("IsRegistered") != null,
+        "Dungeon map-only factory result must explicitly require map/entity restore and remain unregistered.");
     Require(!runtimeFields.Contains("Game1.locations", StringComparison.Ordinal)
         && !runtimeFields.Contains("MineShaft.activeMines", StringComparison.Ordinal)
         && !runtimeFields.Contains("VolcanoDungeon.activeLevels", StringComparison.Ordinal)
