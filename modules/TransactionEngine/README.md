@@ -41,7 +41,7 @@ Committed loadable areas are only `active` and `previous`. `staging` is unpublis
 
 `tests/TransactionEngine.Tests` covers the isolated orchestration state machine. `tests/TransactionEngine.Posix.Tests` exercises the physical store on 64-bit Linux: capability checks, lock contention, first commit, rotation, payload tamper detection, quarantine, reopen persistence, interruption after every durable store mutation boundary, partial retired cleanup, empty retired cleanup and orphan journal-temp quarantine.
 
-The POSIX test runner uses the 64-bit Linux/Bionic `dirent` layout for descriptor-based directory enumeration. A 64-bit Android runtime is required.
+The POSIX test runner uses the 64-bit Linux/Bionic `dirent` layout for descriptor-based directory enumeration. A 64-bit Android runtime is required. The Linux suite performs both restart-by-reopen fault injection and actual child-process termination (`Environment.FailFast`) after each durable store mutation boundary; these process-kill checks are still not Android power-loss acceptance.
 
 ## Acceptance boundary
 
