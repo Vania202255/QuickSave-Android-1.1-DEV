@@ -649,6 +649,27 @@ internal static class WorldSaveRuntimeCoverageAudit
                 Check(findings, "team.availableSpecialOrders", order, netFieldsContext);
                 CheckOrderContents(findings, order, "team.availableSpecialOrders", netFieldsContext);
             }
+
+            // completedSpecialOrders is serialized independently from the active/available
+            // lists. Audit its object graph explicitly instead of assuming FarmerTeam.NetFields
+            // always exposes every serialized reference.
+            foreach (SpecialOrder order in team.completedSpecialOrders)
+            {
+                Check(findings, "team.completedSpecialOrders", order, netFieldsContext);
+                CheckOrderContents(findings, order, "team.completedSpecialOrders", netFieldsContext);
+            }
+
+            // SaveGame.farmerFriendships is built from this dictionary. Audit the exact values
+            // that the adapter will serialize so unknown subclasses or unreadable entries fail
+            // closed before XML capture.
+            Dictionary<FarmerPair, NetRef<Friendship>> friendshipData = team.friendshipData?.FieldDict
+                ?? throw new InvalidOperationException("team.friendshipData or its FieldDict is null");
+            foreach (var pair in friendshipData)
+            {
+                Friendship friendship = pair.Value?.Value
+                    ?? throw new InvalidOperationException("team.friendshipData contains a null friendship reference");
+                Check(findings, "team.friendshipData[" + pair.Key + "]", friendship, netFieldsContext);
+            }
         }
 
         if (farm != null && Game1.player != null)
