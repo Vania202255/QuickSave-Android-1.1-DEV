@@ -1041,6 +1041,9 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
     Require(HasCall(scanRefs.Calls, "StardewValley.Game1", "get_options")
         && HasCall(scanRefs.Calls, "StardewValley.Game1", "get_dishOfTheDay"),
         "World Save Scan no longer roots Game1.options or Game1.dishOfTheDay.");
+    Require(HasField(scanRefs.Fields, "StardewValley.Network.NetWorldState", "farmhandData")
+        && scanRefs.Calls.Any(call => call.Contains("get_Values()", StringComparison.Ordinal)),
+        "World Save Scan must audit the exact NetWorldState.farmhandData.Values source used for SaveGame.farmhands.");
     var locationRefs = PrintMethodReferences(location);
     var placedRefs = PrintMethodReferences(placedObject);
     var orderRefs = PrintMethodReferences(orderContents);
