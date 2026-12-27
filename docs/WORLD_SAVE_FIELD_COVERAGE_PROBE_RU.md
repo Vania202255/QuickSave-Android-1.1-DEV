@@ -19,6 +19,8 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 9. Assert that the runtime graph scanner recursively inspects public non-XmlIgnore fields/properties and roots the full SaveGame source set, including NetWorldState, FarmerTeam, options, splitscreen options, custom data, world-state IDs, mine changes and dish-of-the-day.
 10. Assert that Farmer graph auditing covers the exact `NetWorldState.farmhandData.Values` source used for `SaveGame.farmhands`, including disconnected farmhands.
 11. Assert that the thin load adapter validates a safe staged-name segment and delegates to the exact vanilla `SaveGame.Load(string, bool, bool)` overload with both flags false, without performing file operations.
+12. Execute the staged-name guard with null, empty, whitespace, dot-only, slash, backslash and traversal inputs; verify each is rejected before vanilla loader state is touched.
+13. Validate the post-load identity/metadata/location-manifest reader source members against exact 1.6.15.3 IL.
 
 ## Exact CI result
 
