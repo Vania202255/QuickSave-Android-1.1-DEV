@@ -455,6 +455,83 @@ static void ProbeWorldSaveSerializerFieldCoverage(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    MethodInfo builder = sourceType.GetMethod("BuildSaveGame", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "BuildSaveGame");
+    Type stateMachine = typeof(SaveGame).GetNestedTypes(flags)
+        .FirstOrDefault(type => type.Name.Contains("getSaveEnumerator", StringComparison.Ordinal))
+        ?? throw new MissingMemberException(typeof(SaveGame).FullName, "getSaveEnumerator state machine");
+    MethodInfo vanilla = stateMachine.GetMethod("MoveNext", flags)
+        ?? throw new MissingMethodException(stateMachine.FullName, "MoveNext");
+
+    static string AssignmentContext(MethodBase method, string fieldName)
+    {
+        var instructions = DecodeInstructions(method);
+        int index = instructions.FindIndex(item => item.Opcode == OpCodes.Stfld
+            && item.Text.Contains("StardewValley.SaveGame." + fieldName, StringComparison.Ordinal));
+        if (index < 0)
+            throw new InvalidOperationException(method.Name + " does not assign SaveGame." + fieldName);
+        return string.Join(" ; ", instructions.Skip(Math.Max(0, index - 10)).Take(11)
+            .Select(item => item.Text));
+    }
+
+    static void RequireSource(MethodBase method, string fieldName, string[] anchors, string source)
+    {
+        string context = AssignmentContext(method, fieldName);
+        string[] missing = anchors.Where(anchor => !context.Contains(anchor, StringComparison.Ordinal)).ToArray();
+        Require(missing.Length == 0,
+            source + " SaveGame." + fieldName + " value-source IL is missing expected anchors: "
+            + string.Join(", ", missing) + ". Actual: " + context);
+    }
+
+    // These anchors are the audited RHS provenance, not merely field-presence checks.
+    // Keep this list intentionally explicit: a changed vanilla source or adapter mapping
+    // must fail the exact-runtime probe and receive a reviewed mapping update.
+    var audited = new (string Field, string[] Vanilla, string[] Adapter)[]
+    {
+        ("player", new[] { "get_player()" }, new[] { "get_player()" }),
+        ("farmhands", new[] { "farmhandData", "get_Values()" }, new[] { "farmhandData", "get_Values()" }),
+        ("currentSeason", new[] { "get_currentSeason()" }, new[] { "get_currentSeason()" }),
+        ("samBandName", new[] { "Game1.samBandName" }, new[] { "Game1.samBandName" }),
+        ("broadcastedMail", new[] { "FarmerTeam.broadcastedMail" }, new[] { "FarmerTeam.broadcastedMail" }),
+        ("constructedBuildings", new[] { "FarmerTeam.constructedBuildings" }, new[] { "FarmerTeam.constructedBuildings" }),
+        ("bannedUsers", new[] { "Game1.bannedUsers" }, new[] { "Game1.bannedUsers" }),
+        ("skullCavesDifficulty", new[] { "get_SkullCavesDifficulty()" }, new[] { "get_SkullCavesDifficulty()" }),
+        ("minesDifficulty", new[] { "get_MinesDifficulty()" }, new[] { "get_MinesDifficulty()" }),
+        ("visitsUntilY1Guarantee", new[] { "get_VisitsUntilY1Guarantee()" }, new[] { "get_VisitsUntilY1Guarantee()" }),
+        ("shuffleMineChests", new[] { "get_ShuffleMineChests()" }, new[] { "get_ShuffleMineChests()" }),
+        ("elliottBookName", new[] { "get_elliottBookName()" }, new[] { "get_elliottBookName()" }),
+        ("dayOfMonth", new[] { "Game1.dayOfMonth" }, new[] { "Game1.dayOfMonth" }),
+        ("year", new[] { "Game1.year" }, new[] { "Game1.year" }),
+        ("dailyLuck", new[] { "sharedDailyLuck", "get_Value()" }, new[] { "sharedDailyLuck", "get_Value()" }),
+        ("isRaining", new[] { "Game1.isRaining" }, new[] { "Game1.isRaining" }),
+        ("isLightning", new[] { "Game1.isLightning" }, new[] { "Game1.isLightning" }),
+        ("isSnowing", new[] { "Game1.isSnowing" }, new[] { "Game1.isSnowing" }),
+        ("isDebrisWeather", new[] { "Game1.isDebrisWeather" }, new[] { "Game1.isDebrisWeather" }),
+        ("whichFarm", new[] { "GetFarmTypeID()" }, new[] { "GetFarmTypeID()" }),
+        ("uniqueIDForThisGame", new[] { "Game1.uniqueIDForThisGame" }, new[] { "Game1.uniqueIDForThisGame" }),
+        ("musicVolume", new[] { "musicVolumeLevel" }, new[] { "musicVolumeLevel" }),
+        ("soundVolume", new[] { "soundVolumeLevel" }, new[] { "soundVolumeLevel" }),
+        ("weatherForTomorrow", new[] { "Game1.weatherForTomorrow" }, new[] { "Game1.weatherForTomorrow" }),
+        ("gameVersion", new[] { "Game1.version" }, new[] { "Game1.version" }),
+        ("gameVersionLabel", new[] { "Game1.versionLabel" }, new[] { "Game1.versionLabel" }),
+        ("options", new[] { "Game1.options" }, new[] { "Game1.options" })
+    };
+
+    foreach (var item in audited)
+    {
+        RequireSource(vanilla, item.Field, item.Vanilla, "Vanilla");
+        RequireSource(builder, item.Field, item.Adapter, "Adapter");
+    }
+    Console.WriteLine("PASS: World Save validates vanilla and adapter RHS provenance for "
+        + audited.Length + " critical SaveGame fields against exact 1.6.15.3 IL");
+}
+
+
 static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
@@ -1538,6 +1615,7 @@ ProbeAndroidStorageCompatibility(quickSave);
 ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
+ProbeWorldSaveAssignmentValueSources(worldSaveAdapter);
 ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
