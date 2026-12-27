@@ -3,94 +3,79 @@
 **Дата:** 2026-12-27  
 **Репозиторий:** `Vania202255/QuickSave-Android-1.1-DEV`  
 **Ветка:** `feat/dungeon-entity-stable-identity`  
-**Source/test commit:** `8f32c0c47b28da7a392d347a8709c0495c5d61d0`  
-**Итог:** автономное orchestration ядро — PASS; Android storage adapter/device acceptance — BLOCKED.
+**Точный source/test checkpoint:** `aac4ba2e7f8385971e4329a95d46c8bc8a8fb9f2`  
+**Итог:** автономное ядро и физический POSIX backend прошли Linux CI; Android device acceptance остаётся BLOCKED.
 
-## 1. Что создано
+## 1. Архитектурные границы
 
-Новый самостоятельный .NET 9 модуль:
+Самостоятельный .NET 9 модуль:
 - `modules/TransactionEngine/QuickSave.TransactionEngine.csproj`
 - `modules/TransactionEngine/TransactionContracts.cs`
 - `modules/TransactionEngine/TransactionEngine.cs`
-- `tests/TransactionEngine.Tests/QuickSave.TransactionEngine.Tests.csproj`
-- `tests/TransactionEngine.Tests/Program.cs`
-- `.github/workflows/transaction-engine-tests.yml`
+- `modules/TransactionEngine/AndroidPrivateTransactionStore.cs`
+- `modules/TransactionEngine/PosixStorageCapabilityProbe.cs`
 
-Модуль не имеет ProjectReference на другие QuickSave kernels, Stardew Valley или SMAPI. Он не зарегистрирован в QuickSaveCore и не подключён к ModEntry, SaveService, старому SlotStore или игровому lifecycle.
+Тестовые проекты:
+- `tests/TransactionEngine.Tests` — независимая orchestration state machine.
+- `tests/TransactionEngine.Posix.Tests` — физическое хранилище, POSIX primitives и restart/process-kill tests.
 
-## 2. Протокол поколений
+Модуль не имеет ProjectReference на другие QuickSave kernels, Stardew Valley или SMAPI. Он не зарегистрирован в QuickSaveCore и не подключён к ModEntry, SaveService, SlotStore или игровому lifecycle.
 
-Loadable committed areas — строго две: `active` и `previous`.
+## 2. Протокол поколений и транзакций
 
-- `staging` — временный непубликуемый кандидат; seal записывается последним.
-- `retired` — временное место старого previous во время ротации. Оно удаляется только после проверки нового active и durable COMMITTED journal.
-- `quarantine` — не-loadable forensic storage для повреждённых, orphan или недоверенных данных.
+Загрузочными committed-позициями являются строго две директории: `active` и `previous`.
+- `staging` — временный, незагрузочный кандидат; seal `READY` создаётся последним.
+- `retired` — временная позиция прежнего `previous` во время ротации; очищается только после проверки нового active и durable COMMITTED journal.
+- `quarantine` — forensic storage повреждённых, orphan и недоверенных данных; никогда не является источником загрузки.
 
-Обычная ротация: предыдущий previous перемещается в retired, active перемещается в previous, staging перемещается в active. После проверки active и записи COMMITTED retired очищается. Повреждённый active/previous сохраняется в quarantine. При отсутствующем/повреждённом active валидный previous не продвигается автоматически и остаётся на своей позиции.
+Journal phases: PREPARING, COMMITTING, ROLLING_BACK, COMMITTED. Для каждой мутации сначала durable pending intent, затем filesystem mutation, проверка идентичности source/destination/quarantine и durable completion. Recovery идемпотентен. При невозможности безопасно определить identity или завершить rollback система сохраняет журнал/данные и блокирует новые записи, а не угадывает состояние.
 
-## 3. Journal и crash recovery
+## 3. Физический storage backend
 
-Реализованы фазы:
-- PREPARING — фиксирует исходные active/previous identity до staging.
-- COMMITTING — содержит упорядоченный mutation plan.
-- ROLLING_BACK — фиксирует обратный план и прогресс.
-- COMMITTED — новый active и ожидаемый previous уже проверены; остаётся cleanup.
+`AndroidPrivateTransactionStore` реализует `ITransactionStore` через POSIX libc:
+- descriptor-relative `openat` traversal с `O_NOFOLLOW`;
+- атомарные same-volume moves через `renameat2(RENAME_NOREPLACE)`;
+- durable file writes через `FileStream.Flush(true)`;
+- directory metadata через `fsync(directoryFd)`;
+- независимый per-slot writer lock через `flock(LOCK_EX | LOCK_NB)`;
+- точный payload SHA-256 inventory, canonical manifest SHA-256 и seal-last generation;
+- атомарное durable journal replacement;
+- карантин повреждённых поколений и restart-safe retired cleanup.
 
-Для каждой мутации:
-1. Durable pending intent в журнале.
-2. Move/quarantine/restore.
-3. Повторная проверка source/destination/quarantine identity.
-4. Durable completed-step update.
+Capability probe проверяет все пять обязательных возможностей и не допускает commit при неполной поддержке.
 
-Повторное выполнение распознаёт уже завершённую операцию по идентичности исходной и целевой областей. Если rollback не удаётся завершить, журнал и данные сохраняются, новые записи блокируются. Нечитаемый/некорректный журнал помещается в quarantine; active/previous не меняются и автоматическая запись блокируется.
+Защитные исправления последнего прохода:
+- повреждённый FIFO payload открывается nonblocking и отвергается по отсутствию seekable-file semantics; он не может навсегда заблокировать Inspect/Recover;
+- ошибки `readdir` отличены от нормального EOF; ошибки перечисления директории приводят к fail-closed отказу, а не к неполному inventory;
+- тест проверяет quarantine поколения с FIFO без зависания и без продвижения его в previous.
 
-## 4. Storage capability gate
+## 4. Проверки и CI на точном checkpoint
 
-`ITransactionStore` — единственная внешняя граница ядра. Backend обязан заявить и реально обеспечить:
-- atomic same-volume directory moves без overwrite;
-- durable file writes;
-- durable parent-directory metadata sync;
-- exclusive per-slot writer lock;
-- no-follow path resolution.
+Все три workflow завершились SUCCESS на source/test checkpoint `aac4ba2e7f8385971e4329a95d46c8bc8a8fb9f2`:
 
-Если хотя бы одна capability отсутствует, commit отклоняется до мутаций. `Inspect` обязан возвращать evidence для любой существующей директории, даже повреждённой; null означает только доказанное отсутствие. Если backend не может безопасно определить наличие/identity, он должен выбросить ошибку, и ядро остановится fail-closed.
+- [Transaction Engine isolated tests — run 52128655996](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52128655996): **15/15**.
+- [Transaction Engine POSIX capability probe — run 52128656006](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52128656006):
+  - AtomicSameVolumeMoves=True
+  - DurableFileWrites=True
+  - DurableDirectoryMetadata=True
+  - ExclusiveWriterLock=True
+  - NoFollowPathResolution=True
+  - FIFO payload rejected and quarantined without blocking;
+  - restart/reopen fault-injection: **15/15**;
+  - actual child-process termination and recovery: **15/15**;
+  - lock contention, commit/rotation, payload tamper, quarantine, reopen persistence and retired cleanup: PASS.
+- [QuickSave main build/test — run 52128656002](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52128656002): **SUCCESS**; offline tests **169/169**, FTM **11/11**, Dungeon policy **10/10**, Game API probes and `git diff --check` PASS. Android-only live runtime checks were skipped because this runner is Linux; skips are not Android passes.
 
-В этой реализации нет физического filesystem backend. Это намеренно оставляет platform-specific fsync, path resolution, locking и Android scoped storage за отдельной адаптерной работой, а не делает неподтверждённых заявлений о durability.
+## 5. Что остаётся до закрытия Stage 7
 
-## 5. Тесты и CI
+1. Запустить capability probe и физический backend на Android 16 в private storage именно SMAPI-приложения.
+2. Подтвердить реальные Bionic symbols, storage permissions, atomic moves и durable file/directory sync на устройстве.
+3. Провести forced process-kill и device restart/power-loss tests на Android.
+4. Выполнить Android R1–R12 по `docs/ANDROID_RUNTIME_TEST_CHECKLIST.md` на disposable save.
+5. Только на отдельном финальном этапе интеграции подключать Transaction Engine к другим ядрам и QuickSave runtime.
 
-Изолированный CI [run 52112133423](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52112133423) — SUCCESS:
-- **15/15** тестов;
-- crash injection после каждой durable mutation boundary;
-- first commit / rotation / exactly two loadable positions;
-- damaged active/previous quarantine;
-- PREPARING recovery, orphan staging, unreadable journal;
-- rollback exact original layout, включая invalid evidence;
-- idempotent recovery;
-- durability capability gate, writer lock, unsafe paths и duplicate generation IDs.
+Linux CI не доказывает Android power-loss ordering, Android scoped-storage поведение или SMAPI lifecycle. Поэтому Stage 7 не объявляется полностью принятым для устройства или production.
 
-Основной CI [run 52112133364](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52112133364) — SUCCESS:
-- offline tests **169/169**;
-- FTM **11/11**;
-- Dungeon policy **10/10**;
-- Game API probes и `git diff --check` PASS;
-- 6 прежних CS8602 nullable warnings в `src/Core/DungeonMonsterNetFieldsCodec.cs`; Stage 7 не изменял этот файл.
+## 6. Сохранность проекта
 
-## 6. Исследования и архивные источники
-
-- GitHub: проверены текущий `src/Core/SlotStore.cs`, `tests/QuickSave.Tests/Program.cs` и исторический `archive/legacy-1.0/docs/TRANSACTION_AND_RECOVERY_1.0.md`. Использованы сценарии PREPARED/COMMITTING, READY-last, rotation, rollback, unreadable journal и crash recovery. Старый SlotStore не копировался и не менялся.
-- Floot: прочитан QSL research protocol и сохранена отдельная запись `static/__dev/notes/transaction-engine-stage7.md` в QuickSave Android Research Lab. Floot использован как исследовательский журнал, не как QuickSave runtime/code repo.
-- Firecrawl: проверен исходник AndroidX `AtomicFile.java` на androidx-main. Он sync-ит временный файл до rename и прямо указывает, что не предоставляет file-locking; взаимное исключение остаётся обязанностью вызывающей стороны. Источник: [AndroidX AtomicFile.java](https://github.com/androidx/androidx/blob/androidx-main/core/core/src/main/java/androidx/core/util/AtomicFile.java).
-- Context7: получены сведения о `FileStream.Flush(true)`/Unix fsync. Context7 предупредил, что точного ответа для .NET 9.0.23 не нашёл и использовал документацию .NET Runtime 11.0.1. Поэтому это не считается доказательством .NET 9 или Android поведения. Отдельный durable-directory-metadata capability оставлен обязательным.
-- Dropbox: поиск свежих transaction-specific binary archives не вернул доступных файлов. Дополнительный бинарный архив в этом проходе не скачивался и не распаковывался.
-- Firecrawl credit usage: отображаемый остаток был 1422 до и после поиска/скрейпа; доступный индикатор не показал уменьшения. Выделенный лимит 100 не исчерпан.
-
-## 7. Что ещё не закрыто
-
-1. Реализовать физический `ITransactionStore` backend для Android private storage.
-2. Подтвердить реальную atomic directory rename, durable journal replace, file fsync и parent-directory fsync на целевой Android/SMAPI среде.
-3. Проверить lock между конкурентными writer'ами и восстановление после process kill/power loss на устройстве.
-4. Пройти Android R1–R12 с disposable save.
-5. Только в финальном интеграционном этапе подключать модуль к другим ядрам и QuickSaveCore.
-
-Stage 7 начат раньше формального завершения Stage 4/5 по прямому запросу пользователя; изоляция соблюдена. Ни `main`, ни protected branches не изменялись; PR/merge/release не создавались. Установочный ZIP не создавался. Vanilla save path, `saveWholeBackup`, `emergencyBackup` и `src/Core/SlotStore.cs` не изменялись.
+Ветка `main` и protected branches не изменялись. PR, merge, tag и release не создавались. Transaction Engine не интегрирован с другими ядрами. Vanilla save path, `saveWholeBackup`, `emergencyBackup` и существующий `src/Core/SlotStore.cs` не менялись. Пользовательские save-файлы и логи не добавлялись в репозиторий.
