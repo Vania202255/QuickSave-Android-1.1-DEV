@@ -30,10 +30,10 @@ count_matches() {
     done | wc -l | tr -d ' '
 }
 
-save_metadata=$(count_matches 'Autosave*')
-save_metadata=$((save_metadata + $(count_matches 'SaveGameInfo*')))
-logs=$(count_matches 'QuickSave.log')
-diagnostics=$(count_matches 'StardewModDiagnostics_*.txt')
+save_metadata=$(count_matches '*Autosave*')
+save_metadata=$((save_metadata + $(count_matches '*SaveGameInfo*')))
+logs=$(count_matches '*QuickSave.log')
+diagnostics=$(count_matches '*StardewModDiagnostics_*.txt')
 archives=$(git ls-files -z -- '*.zip' '*.7z' '*.part*' | tr -cd '\0' | wc -c | tr -d ' ')
 
 printf 'READ-ONLY ARTIFACT INVENTORY\n'
