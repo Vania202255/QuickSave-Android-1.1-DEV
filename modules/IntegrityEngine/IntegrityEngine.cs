@@ -7,6 +7,7 @@ public static class IntegrityContract
     public const string ModuleId = "integrity";
     public const int CurrentSchema = 1;
     public const int MaxPayloadBytes = 64 * 1024 * 1024;
+    public const long MaxTotalPayloadBytes = 256L * 1024 * 1024;
     public const int MaxCollectionItems = 100_000;
 }
 
@@ -184,6 +185,11 @@ public static class SnapshotHashValidator
     {
         var findings = new List<IntegrityFinding>();
         if (snapshot?.Payloads is null) return new[] { new IntegrityFinding("hash.payloads.missing", "Payload inventory is missing.") };
+        long totalBytes = 0;
+        foreach (IntegrityPayload? payload in snapshot.Payloads)
+            if (payload?.Content is not null) totalBytes += payload.Content.LongLength;
+        if (totalBytes > IntegrityContract.MaxTotalPayloadBytes)
+            return new[] { new IntegrityFinding("hash.total-size.exceeded", "Combined payload bytes exceed the snapshot size limit.") };
         foreach (IntegrityPayload? payload in snapshot.Payloads)
         {
             if (payload is null || payload.Content is null || payload.Content.Length == 0
@@ -216,6 +222,7 @@ public static class EntityCoverageValidator
         if (coverage is null || coverage.Count > 256)
             return new[] { new IntegrityFinding("entity.coverage.missing", "Entity coverage is missing or exceeds limits.") };
         var kinds = new HashSet<string>(StringComparer.Ordinal);
+        long totalEntityIds = 0;
         foreach (EntityCoverage? group in coverage)
         {
             if (group is null || !IntegrityRules.Text(group.Kind) || !kinds.Add(group.Kind)
@@ -224,6 +231,12 @@ public static class EntityCoverageValidator
             {
                 findings.Add(new("entity.coverage.malformed", "Entity coverage group is malformed or duplicated."));
                 continue;
+            }
+            totalEntityIds += group.ExpectedIds.Count + group.UnsupportedIds.Count;
+            if (totalEntityIds > IntegrityContract.MaxCollectionItems)
+            {
+                findings.Add(new("entity.coverage.limit-exceeded", "Combined entity identity inventory exceeds the global limit."));
+                break;
             }
             if (group.UnsupportedIds.Count != 0)
                 findings.Add(new("entity.unsupported", "Unsupported entities are present in kind " + group.Kind + "."));

@@ -6,8 +6,10 @@ var tests = new (string Name, Action Run)[]
     ("valid snapshot passes every integrity gate", ValidSnapshot),
     ("unsupported schema fails closed", UnsupportedSchema),
     ("payload hash mismatch fails closed", HashMismatch),
+    ("combined payload size is bounded", PayloadTotalLimit),
     ("missing required payload fails closed", MissingPayload),
     ("entity coverage mismatch fails closed", EntityCoverageMismatch),
+    ("combined entity coverage is bounded", EntityCoverageLimit),
     ("unsupported entity fails closed", UnsupportedEntity),
     ("duplicate location identity fails closed", DuplicateLocation),
     ("generated floor is isolated from ordinary locations", GeneratedFloorIsolation),
@@ -74,8 +76,28 @@ static (IntegrityEngine Engine, IntegritySnapshot Snapshot, IntegrityRestoreTarg
 static void ValidSnapshot() { var (e,s,_,_) = Fixture(); Check(e.ValidateSnapshot(s).IsValid); }
 static void UnsupportedSchema() { var (e,s,_,_) = Fixture(); Reject(() => e.ValidateSnapshot(s with { SchemaVersion = 99 })); }
 static void HashMismatch() { var (e,s,_,_) = Fixture(); var p=s.Payloads[0] with { Content = new byte[] { 1,2,3 } }; Reject(() => e.ValidateSnapshot(s with { Payloads = new[] { p, s.Payloads[1] } })); }
+static void PayloadTotalLimit()
+{
+    var (e,s,_,_) = Fixture();
+    byte[] large = new byte[IntegrityContract.MaxPayloadBytes];
+    string hash = Hash(large);
+    var payloads = Enumerable.Range(0, 5)
+        .Select(i => new IntegrityPayload("component-" + i, large, large.Length, hash)).ToArray();
+    var snapshot = s with { RequiredComponents = payloads.Select(p => p.Component).ToArray(), Payloads = payloads };
+    Check(SnapshotHashValidator.Validate(snapshot).Any(f => f.Code == "hash.total-size.exceeded"));
+}
 static void MissingPayload() { var (e,s,_,_) = Fixture(); Reject(() => e.ValidateSnapshot(s with { Payloads = new[] { s.Payloads[0] } })); }
 static void EntityCoverageMismatch() { var (e,s,_,_) = Fixture(); var c=s.EntityCoverage[0] with { CapturedIds = Array.Empty<string>() }; Reject(() => e.ValidateSnapshot(s with { EntityCoverage = new[] { c } })); }
+static void EntityCoverageLimit()
+{
+    string[] ids = Enumerable.Range(0, 50_001).Select(i => "id:" + i).ToArray();
+    var coverage = new[]
+    {
+        new EntityCoverage("object", ids, ids, Array.Empty<string>()),
+        new EntityCoverage("monster", ids, ids, Array.Empty<string>())
+    };
+    Check(EntityCoverageValidator.Validate(coverage).Any(f => f.Code == "entity.coverage.limit-exceeded"));
+}
 static void UnsupportedEntity() { var (e,s,_,_) = Fixture(); var c=s.EntityCoverage[0] with { UnsupportedIds = new[] { "modded:1" } }; Reject(() => e.ValidateSnapshot(s with { EntityCoverage = new[] { c } })); }
 static void DuplicateLocation() { var (e,s,_,_) = Fixture(); Reject(() => e.ValidateSnapshot(s with { Locations = new[] { s.Locations[0], s.Locations[0] } })); }
 static void GeneratedFloorIsolation() { var (e,s,_,_) = Fixture(); Reject(() => e.ValidateSnapshot(s with { Locations = new[] { s.Locations[0], s.CurrentGeneratedFloor! } })); }
