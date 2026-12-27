@@ -4,7 +4,7 @@ set -euo pipefail
 repo="$(mktemp -d)"
 trap 'rm -rf "$repo"' EXIT
 mkdir -p "$repo/tools"
-cp "$(dirname "$0")/../../tools/organize_artifacts.sh" "$repo/tools/"
+cp "$(dirname "$0")/../../tools/organize_artifacts.sh" "$repo/tools/"\ncp "$(dirname "$0")/../../.gitignore" "$repo/.gitignore"
 cd "$repo"
 git init -q
 git config user.name test
@@ -19,7 +19,7 @@ printf 'nested diagnostic fixture\n' > nested/StardewModDiagnostics_20261228_tes
 printf 'archive fixture\n' > 'Stardew-Valley-test.7z'
 printf 'nested archive fixture\n' > nested/Other.zip
 git add .
-git commit -qm fixture
+git commit -qm fixture\ntouch nested/Autosave_new nested/SaveGameInfo_new nested/QuickSave.log.new nested/StardewModDiagnostics_20261228_new.txt\ngit check-ignore -q nested/Autosave_new\ngit check-ignore -q nested/SaveGameInfo_new\ngit check-ignore -q nested/StardewModDiagnostics_20261228_new.txt
 
 output="$(bash tools/organize_artifacts.sh --dry-run)"
 grep -q 'Tracked Autosave/SaveGameInfo files: 2' <<<"$output"
