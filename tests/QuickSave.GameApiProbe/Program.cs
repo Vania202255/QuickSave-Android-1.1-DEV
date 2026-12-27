@@ -582,6 +582,12 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
         RequireSource(vanilla, item.Field, item.Vanilla, "Vanilla");
         RequireSource(builder, item.Field, item.Adapter, "Adapter");
     }
+    RequireSource(vanilla, "weddingsToday", new[] { "Game1.weddingsToday", "ToList[Int64]" }, "Vanilla");
+    string builderIl = string.Join(" ; ", DecodeInstructions(builder).Select(item => item.Text));
+    Require(builderIl.Contains("Game1.weddingsToday", StringComparison.Ordinal)
+        && builderIl.Contains("ToList[Int64]", StringComparison.Ordinal),
+        "Adapter weddingsToday must copy the exact vanilla list source before its null fail-closed guard.");
+    _ = AssignmentContext(builder, "weddingsToday");
     RequireSource(vanilla, "tutorialData", new[] { "getCompletedTutorialsList()" }, "Vanilla");
     RequireSource(vanilla, "showTutorials", new[] { "TutorialManager.showTheTutorials" }, "Vanilla");
     RequireSource(vanilla, "shopLocationsVisited", new[] { "TutorialManager.shopLocationsVisited" }, "Vanilla");
