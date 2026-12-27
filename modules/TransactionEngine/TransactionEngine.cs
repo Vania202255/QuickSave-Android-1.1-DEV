@@ -552,9 +552,18 @@ public sealed class TransactionEngine
         if (!SameEvidence(state.Previous, expectedPrevious) || state.Staging is not null)
             return false;
 
-        if (state.Retired is not null &&
-            (!IsUsable(journal.InitialPrevious) || !SameEvidence(state.Retired, journal.InitialPrevious)))
-            return false;
+        if (state.Retired is not null)
+        {
+            bool exactRetired = IsUsable(journal.InitialPrevious) &&
+                SameEvidence(state.Retired, journal.InitialPrevious);
+            bool resumableCommittedCleanup = journal.Phase == TransactionJournalPhase.Committed &&
+                journal.InitialPrevious is not null &&
+                (state.Retired.GenerationId == journal.InitialPrevious.GenerationId &&
+                 state.Retired.ManifestSha256 == journal.InitialPrevious.ManifestSha256 ||
+                 state.Retired.GenerationId == "empty-retired");
+            if (!exactRetired && !resumableCommittedCleanup)
+                return false;
+        }
         return true;
     }
 
