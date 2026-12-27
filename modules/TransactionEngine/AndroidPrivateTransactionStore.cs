@@ -334,6 +334,7 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         this.root.Dispose();
     }
 
+    // Read-only lookup: absence is data, not a reason to create an empty slot directory.
     private SafeFd? TryOpenSlot(string slot)
     {
         ThrowIfDisposed();
