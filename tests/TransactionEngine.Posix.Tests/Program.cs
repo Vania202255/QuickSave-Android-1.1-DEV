@@ -10,7 +10,7 @@ if (args.Length == 3 && args[0] == "--crash-child")
     int target = int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
     var crashing = new BoundaryStore(childStore, target, crashProcess: true);
     _ = new TransactionEngine(crashing).Commit("farm_1", "tx3", Candidate("g3"));
-    Environment.Exit(90); // target boundary was not reached
+    return; // a normal exit means the target boundary was not reached
 }
 
 string root = Path.Combine(Path.GetTempPath(), "quicksave-posix-tests-" + Guid.NewGuid().ToString("N"));
