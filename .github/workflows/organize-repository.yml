@@ -1,0 +1,46 @@
+name: Organize repository files (review PR)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Create review branch
+        run: git switch -c chore/organized-artifacts-${{ github.run_id }}
+      - name: Organize tracked archives only
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The organizer also handles diagnostics; do not include raw logs in a public PR.
+          # Temporarily stage the archives with git mv, leaving log files untouched.
+          shopt -s nullglob
+          move() { local f="$1" dest="$2"; test -f "$f" || return 0; test ! -e "$dest"; mkdir -p "$(dirname "$dest")"; git mv -- "$f" "$dest"; }
+          for f in QuickSave_Android_*.zip; do move "$f" "artifacts/builds/quicksave/$f"; done
+          for f in 'Content Patcher'*.zip 'Custom Dungeon Floors'*.zip 'Entoarox Framework'*.zip 'Expanded Preconditions Utility'*.zip 'Extra Map Layers'*.zip 'FarmTypeManager'*.zip 'Generic Mod Config Menu'*.zip 'SpaceCore'*.zip 'Spawn.Monsters'*.zip 'Stardust Core'*.zip; do move "$f" "artifacts/third-party/mods/$f"; done
+          for f in SMAPI-Launcher-*.7z Stardew-Valley-*.7z; do move "$f" "artifacts/third-party/loaders/$f"; done
+          for f in StardewValleyExpanded-master.zip.part*; do move "$f" "artifacts/third-party/sve/$f"; done
+          for f in abc.smapi.gameloader.part_*; do move "$f" "artifacts/third-party/gameloader/$f"; done
+          git diff --cached --check
+          git diff --cached --name-status
+      - name: Commit and open review PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --cached --quiet; then echo 'Nothing to organize'; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'chore: organize archive paths'
+          git push -u origin HEAD
+          gh pr create --base main --head "$(git branch --show-current)" --title 'chore: organize archive files into folders' --body 'Automated archive-only move. No logs or saves moved. Review third-party licenses and update validation workflow paths before merging.'
