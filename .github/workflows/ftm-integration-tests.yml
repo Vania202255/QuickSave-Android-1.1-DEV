@@ -1,0 +1,48 @@
+name: FTM Integration isolated tests
+on:
+  push:
+    branches: [feat/dungeon-entity-stable-identity]
+    paths:
+      - 'modules/FTM/**'
+      - 'src/Core/FtmSidecarStore.cs'
+      - 'src/Core/FtmStateVerifier.cs'
+      - 'src/Core/FileOps.cs'
+      - 'src/Core/Hashing.cs'
+      - 'src/Core/KeyValueFile.cs'
+      - 'src/Core/ModLog.cs'
+      - 'tests/FTM.Tests/**'
+      - 'tests/FTM.RuntimeStub/**'
+      - 'tests/QuickSave.Tests/FtmIntegrationEngineTests.cs'
+      - '.github/workflows/ftm-integration-tests.yml'
+  workflow_dispatch:
+concurrency:
+  group: ftm-integration-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /global.json
+            /modules/FTM/
+            /src/Core/FtmSidecarStore.cs
+            /src/Core/FtmStateVerifier.cs
+            /src/Core/FileOps.cs
+            /src/Core/Hashing.cs
+            /src/Core/KeyValueFile.cs
+            /src/Core/ModLog.cs
+            /tests/FTM.Tests/
+            /tests/FTM.RuntimeStub/
+            /tests/QuickSave.Tests/FtmIntegrationEngineTests.cs
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build standalone FTM assembly
+        run: dotnet build modules/FTM/QuickSave.FTM.csproj --configuration Release --verbosity minimal
+      - name: Run FTM integration and reflection-contract tests
+        run: dotnet run --project tests/FTM.Tests/QuickSave.FTM.Tests.csproj --configuration Release
