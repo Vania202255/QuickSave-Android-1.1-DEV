@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - fix/transaction-quarantine-fd-leak
     paths:
       - '.github/workflows/inspect-stardew-runtime.yml'
       - 'tools/extract_android_runtime_assembly.py'
