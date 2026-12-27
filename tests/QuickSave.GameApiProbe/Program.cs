@@ -1513,7 +1513,9 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
 
 static void ProbeDungeonEngineStandaloneAdapter()
 {
-    Assembly adapterAssembly = typeof(DungeonFloorFactoryRequest).Assembly;
+    Assembly adapterAssembly = typeof(DungeonFloorRuntimeFactory).Assembly;
+    Require(string.Equals(adapterAssembly.GetName().Name, "QuickSave.DungeonEngine.StardewAdapter", StringComparison.Ordinal),
+        "Dungeon runtime adapter probe resolved the pure contract assembly instead of the Stardew adapter assembly.");
     Require(!adapterAssembly.GetReferencedAssemblies().Any(a =>
             string.Equals(a.Name, "QuickSave", StringComparison.Ordinal)
             || string.Equals(a.Name, "StardewModdingAPI", StringComparison.Ordinal)),
