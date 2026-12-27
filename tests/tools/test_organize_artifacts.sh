@@ -20,6 +20,7 @@ printf 'nested diagnostic fixture\n' > nested/StardewModDiagnostics_20261228_tes
 printf 'archive fixture\n' > 'Stardew-Valley-test.7z'
 printf 'nested archive fixture\n' > nested/Other.zip
 git add .
+git add -f Autosave nested/SaveGameInfo_old QuickSave.log nested/QuickSave.log StardewModDiagnostics_Forensic_20261228_test.txt nested/StardewModDiagnostics_20261228_test.txt
 git commit -qm fixture
 mkdir -p nested/new
 touch nested/Autosave_new nested/SaveGameInfo_new nested/new/QuickSave.log nested/StardewModDiagnostics_20261228_new.txt
