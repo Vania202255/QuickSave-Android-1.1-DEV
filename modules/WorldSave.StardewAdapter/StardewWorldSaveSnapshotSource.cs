@@ -602,31 +602,10 @@ internal static class WorldSaveRuntimeCoverageAudit
         }
 
         var auditedFarmers = new HashSet<Farmer>(ReferenceEqualityComparer.Instance);
-        void AuditFarmer(Farmer farmer, string prefix)
-        {
-            Check(findings, prefix, farmer, netFieldsContext);
-            // These getter-only public serialized references are audited explicitly as well.
-            Check(findings, prefix + ".stats", farmer.stats, netFieldsContext);
-            CheckItems(findings, prefix + ".Items", farmer.Items, context: netFieldsContext);
-            CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems, context: netFieldsContext);
-            CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath, context: netFieldsContext);
-            foreach (StardewValley.Quests.Quest quest in farmer.questLog)
-                Check(findings, prefix + ".questLog", quest, netFieldsContext);
-            Check(findings, prefix + ".hat", farmer.hat?.Value, netFieldsContext);
-            Check(findings, prefix + ".boots", farmer.boots?.Value, netFieldsContext);
-            Check(findings, prefix + ".leftRing", farmer.leftRing?.Value, netFieldsContext);
-            Check(findings, prefix + ".rightRing", farmer.rightRing?.Value, netFieldsContext);
-            Check(findings, prefix + ".shirtItem", farmer.shirtItem?.Value, netFieldsContext);
-            Check(findings, prefix + ".pantsItem", farmer.pantsItem?.Value, netFieldsContext);
-            Check(findings, prefix + ".toolBeingUpgraded", farmer.toolBeingUpgraded?.Value, netFieldsContext);
-            Check(findings, prefix + ".recoveredItem", farmer.recoveredItem, netFieldsContext);
-            Check(findings, prefix + ".cursorSlotItem", farmer.CursorSlotItem, netFieldsContext);
-        }
-
         foreach (Farmer farmer in Game1.getAllFarmers())
         {
             if (auditedFarmers.Add(farmer))
-                AuditFarmer(farmer, "farmer[" + SafeFarmerName(farmer) + "]");
+                AuditFarmer(findings, farmer, "farmer[" + SafeFarmerName(farmer) + "]", netFieldsContext);
         }
 
         // SaveGame.farmhands is sourced from farmhandData.Values, which can include
@@ -640,7 +619,7 @@ internal static class WorldSaveRuntimeCoverageAudit
                 continue;
             }
             if (auditedFarmers.Add(farmhand))
-                AuditFarmer(farmhand, "farmhandData[" + SafeFarmerName(farmhand) + "]");
+                AuditFarmer(findings, farmhand, "farmhandData[" + SafeFarmerName(farmhand) + "]", netFieldsContext);
         }
 
         FarmerTeam? team = Game1.player?.team;
@@ -761,6 +740,28 @@ internal static class WorldSaveRuntimeCoverageAudit
         if (location is VolcanoDungeon volcano && VolcanoDungeon.IsGeneratedLevel(volcano.NameOrUniqueName))
             return true;
         return false;
+    }
+
+    private static void AuditFarmer(List<string> findings, Farmer farmer, string prefix,
+        NetFieldsAuditContext netFieldsContext)
+    {
+        Check(findings, prefix, farmer, netFieldsContext);
+        // These getter-only public serialized references are audited explicitly as well.
+        Check(findings, prefix + ".stats", farmer.stats, netFieldsContext);
+        CheckItems(findings, prefix + ".Items", farmer.Items, context: netFieldsContext);
+        CheckItems(findings, prefix + ".trinketItems", farmer.trinketItems, context: netFieldsContext);
+        CheckItems(findings, prefix + ".itemsLostLastDeath", farmer.itemsLostLastDeath, context: netFieldsContext);
+        foreach (StardewValley.Quests.Quest quest in farmer.questLog)
+            Check(findings, prefix + ".questLog", quest, netFieldsContext);
+        Check(findings, prefix + ".hat", farmer.hat?.Value, netFieldsContext);
+        Check(findings, prefix + ".boots", farmer.boots?.Value, netFieldsContext);
+        Check(findings, prefix + ".leftRing", farmer.leftRing?.Value, netFieldsContext);
+        Check(findings, prefix + ".rightRing", farmer.rightRing?.Value, netFieldsContext);
+        Check(findings, prefix + ".shirtItem", farmer.shirtItem?.Value, netFieldsContext);
+        Check(findings, prefix + ".pantsItem", farmer.pantsItem?.Value, netFieldsContext);
+        Check(findings, prefix + ".toolBeingUpgraded", farmer.toolBeingUpgraded?.Value, netFieldsContext);
+        Check(findings, prefix + ".recoveredItem", farmer.recoveredItem, netFieldsContext);
+        Check(findings, prefix + ".cursorSlotItem", farmer.CursorSlotItem, netFieldsContext);
     }
 
     private static void AuditLocation(GameLocation location, List<string> findings, HashSet<GameLocation> visited, NetFieldsAuditContext netFieldsContext)
