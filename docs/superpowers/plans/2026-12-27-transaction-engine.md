@@ -1,6 +1,6 @@
 # Transaction Engine implementation plan
 
-**Status:** autonomous orchestration core implemented and isolated CI passed. Physical Android storage adapter and Android acceptance are deferred.
+**Status:** autonomous orchestration core and physical POSIX backend implemented; Linux physical/restart/process-kill CI passed. Android device acceptance remains deferred.
 
 ## Task 1 — Contracts and storage boundary
 - [x] Create standalone .NET 9 project with no references to other QuickSave modules.
@@ -34,7 +34,10 @@
 - [x] Research AndroidX AtomicFile's sync/rename and no-lock guarantees with Firecrawl.
 - [x] Cross-check .NET Flush(true) documentation with Context7; version caveat recorded.
 - [x] Record Stage 7 status, limitations, evidence and next steps.
-- [ ] Implement physical ITransactionStore adapter with Android-compatible durable directory sync.
-- [ ] Run filesystem fault-injection tests on real Linux storage.
-- [ ] Execute Android R1 storage durability and same-volume move tests on a disposable save/device.
+- [x] Implement descriptor-relative physical `AndroidPrivateTransactionStore` with `openat(O_NOFOLLOW)`, `renameat2(RENAME_NOREPLACE)`, file/directory fsync and per-slot flock.
+- [x] Run physical filesystem tests on 64-bit Linux: commit, rotation, lock contention, tamper/quarantine, reopen and all five capability probes.
+- [x] Run restart/reopen fault-injection matrix at all 15 durable store-mutation boundaries.
+- [x] Run actual child-process termination matrix at all 15 durable store-mutation boundaries; recover after opening a new store instance.
+- [x] Verify partial retired cleanup, empty retired-directory recovery and orphan journal-temp quarantine.
+- [ ] Execute Android 16 R1 private-storage durability and same-volume move tests on a disposable device/save; run Android process-kill/power-loss tests and complete R1-R12.
 - [ ] Integrate only during the final integration phase after all kernels are complete.
