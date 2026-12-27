@@ -93,7 +93,7 @@ public static class PosixStorageCapabilityProbe
             int lockFd1 = Native.openat(probeFd, "lock-probe",
                 OWronly | OCreat | OCloexec | ONofollow, 0x180);
             int lockFd2 = Native.openat(probeFd, "lock-probe",
-                ORdonly | OCreat | OCloexec | ONofollow, 0x180);
+                OWronly | OCreat | OCloexec | ONofollow, 0x180);
             if (lockFd1 >= 0 && lockFd2 >= 0)
             {
                 bool first = Native.flock(lockFd1, LockExclusive | LockNonBlocking) == 0;
