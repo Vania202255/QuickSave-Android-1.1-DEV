@@ -356,6 +356,14 @@ public sealed class TransactionEngine
         }
     }
 
+    private TransactionResult ResumeFinalization(TransactionJournal journal)
+    {
+        TransactionStoreState state = this.store.Inspect(journal.Slot);
+        if (!this.IsCommittedState(state, journal))
+            return Result(TransactionOutcome.RecoveryRequired, false, "COMMITTED journal does not match the verified active/previous layout");
+        return this.FinalizeCommitted(journal);
+    }
+
     private TransactionResult FinalizeCommitted(TransactionJournal journal)
     {
         TransactionStoreState state = this.store.Inspect(journal.Slot);
@@ -454,63 +462,56 @@ public sealed class TransactionEngine
         return steps;
     }
 
-    private static IReadOnlyList<TransactionStep> BuildRollbackSteps(TransactionStoreState state, TransactionJournal journal)
+    private IReadOnlyList<TransactionStep> BuildRollbackSteps(TransactionStoreState state, TransactionJournal journal)
     {
         var steps = new List<TransactionStep>();
         int sequence = 0;
+
+        // First vacate any candidate location. These operations are persisted before they run,
+        // so a restart can recognize an already-quarantined candidate and continue safely.
         if (Matches(state.Active, journal.Candidate.GenerationId))
             steps.Add(QuarantineStep(sequence++, TransactionArea.Active, CandidateRollbackReason, journal.Candidate.GenerationId));
         if (Matches(state.Staging, journal.Candidate.GenerationId))
             steps.Add(QuarantineStep(sequence++, TransactionArea.Staging, CandidateRollbackReason, journal.Candidate.GenerationId));
 
-        AddRestoreOriginalStep(steps, ref sequence, state, journal.InitialActive, TransactionArea.Active, InvalidActiveReason);
-        AddRestoreOriginalStep(steps, ref sequence, state, journal.InitialPrevious, TransactionArea.Previous, InvalidPreviousReason);
+        GenerationEvidence? oldActive = journal.InitialActive;
+        if (oldActive is not null && !SameEvidence(state.Active, oldActive))
+        {
+            if (IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId))
+                steps.Add(MoveStep(sequence++, TransactionArea.Previous, TransactionArea.Active, oldActive.GenerationId));
+            else if (!IsUsable(oldActive) && state.Active is null &&
+                     this.store.IsGenerationQuarantined(journal.Slot, journal.TransactionId, TransactionArea.Active, InvalidActiveReason, oldActive.GenerationId))
+                steps.Add(RestoreStep(sequence++, TransactionArea.Active, InvalidActiveReason, oldActive.GenerationId));
+            else if (!IsUsable(oldActive) && Matches(state.Active, journal.Candidate.GenerationId) &&
+                     this.store.IsGenerationQuarantined(journal.Slot, journal.TransactionId, TransactionArea.Active, InvalidActiveReason, oldActive.GenerationId))
+                steps.Add(RestoreStep(sequence++, TransactionArea.Active, InvalidActiveReason, oldActive.GenerationId));
+            else
+                throw new InvalidOperationException("original active generation cannot be located unambiguously");
+        }
 
+        GenerationEvidence? oldPrevious = journal.InitialPrevious;
+        if (oldPrevious is not null && !SameEvidence(state.Previous, oldPrevious))
+        {
+            if (IsUsable(oldPrevious) && Matches(state.Retired, oldPrevious.GenerationId))
+                steps.Add(MoveStep(sequence++, TransactionArea.Retired, TransactionArea.Previous, oldPrevious.GenerationId));
+            else if (!IsUsable(oldPrevious) &&
+                     (state.Previous is null || IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)) &&
+                     this.store.IsGenerationQuarantined(journal.Slot, journal.TransactionId, TransactionArea.Previous, InvalidPreviousReason, oldPrevious.GenerationId))
+                steps.Add(RestoreStep(sequence++, TransactionArea.Previous, InvalidPreviousReason, oldPrevious.GenerationId));
+            else
+                throw new InvalidOperationException("original previous generation cannot be located unambiguously");
+        }
+
+        if (oldActive is null && state.Active is not null && !Matches(state.Active, journal.Candidate.GenerationId))
+            throw new InvalidOperationException("unexpected active generation during rollback");
+        if (oldPrevious is null && state.Previous is not null &&
+            !(IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)))
+            throw new InvalidOperationException("unexpected previous generation during rollback");
         if (state.Retired is not null &&
-            !Matches(state.Retired, journal.InitialPrevious?.GenerationId))
+            !Matches(state.Retired, oldPrevious?.GenerationId))
             throw new InvalidOperationException("unexpected generation occupies retired area during rollback");
+
         return steps;
-    }
-
-    private static void AddRestoreOriginalStep(
-        List<TransactionStep> steps,
-        ref int sequence,
-        TransactionStoreState state,
-        GenerationEvidence? original,
-        TransactionArea area,
-        string quarantineReason)
-    {
-        GenerationEvidence? current = GetArea(state, area);
-        if (original is null)
-        {
-            if (current is not null)
-                throw new InvalidOperationException("unexpected generation occupies " + area);
-            return;
-        }
-
-        if (SameEvidence(current, original))
-            return;
-
-        if (area == TransactionArea.Active && IsUsable(original) && Matches(state.Previous, original.GenerationId))
-        {
-            steps.Add(MoveStep(sequence++, TransactionArea.Previous, TransactionArea.Active, original.GenerationId));
-            return;
-        }
-
-        if (area == TransactionArea.Previous && IsUsable(original) && Matches(state.Retired, original.GenerationId))
-        {
-            steps.Add(MoveStep(sequence++, TransactionArea.Retired, TransactionArea.Previous, original.GenerationId));
-            return;
-        }
-
-        if (current is null)
-        {
-            // Invalid generations are restored from quarantine exactly as they were found.
-            steps.Add(RestoreStep(sequence, area, quarantineReason, original.GenerationId));
-            return;
-        }
-
-        throw new InvalidOperationException("original generation cannot be located unambiguously for " + area);
     }
 
     private static TransactionStep MoveStep(int sequence, TransactionArea source, TransactionArea destination, string id) =>

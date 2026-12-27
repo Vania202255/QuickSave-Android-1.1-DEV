@@ -158,5 +158,7 @@ public interface ITransactionStore
         string reason,
         string expectedGenerationId);
 
+    void DeleteRetiredGeneration(string slot, string transactionId, string expectedGenerationId);
+
     void QuarantineUnreadableJournal(string slot, string recoveryId);
 }

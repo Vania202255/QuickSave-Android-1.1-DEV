@@ -121,6 +121,7 @@ static void OrphanStaging()
 static void FailureRollsBack()
 {
     var store = WithTwoGenerations();
+    store.ResetMutationCounter();
     store.FailAfterMutationNumber = 7;
     var result = Engine(store).Commit("farm_1", "tx3", Candidate("g3"));
     Check(result.Outcome == TransactionOutcome.RolledBack || result.Outcome == TransactionOutcome.RecoveryRequired, "failure must roll back or preserve a pending journal");
@@ -138,6 +139,7 @@ static void FailureRollsBack()
 static void RecoveryIdempotent()
 {
     var store = WithTwoGenerations();
+    store.ResetMutationCounter();
     store.CrashAfterMutationNumber = 6;
     try { _ = Engine(store).Commit("farm_1", "tx3", Candidate("g3")); }
     catch (OperationCanceledException) { }
@@ -212,6 +214,7 @@ static void RollbackRestoresInvalidEvidence()
     var invalidPrevious = Evidence("g1", valid: false);
     store.Set("farm_1", TransactionArea.Active, invalidActive);
     store.Set("farm_1", TransactionArea.Previous, invalidPrevious);
+    store.ResetMutationCounter();
     store.FailAfterMutationNumber = 6;
     var result = Engine(store).Commit("farm_1", "tx3", Candidate("g3"));
     store.FailAfterMutationNumber = null;
