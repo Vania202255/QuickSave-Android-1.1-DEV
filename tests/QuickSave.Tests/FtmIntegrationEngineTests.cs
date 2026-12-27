@@ -38,6 +38,8 @@ internal static class FtmIntegrationEngineTests
         run("FTM engine rejects symlinked owner ancestors before reading sidecars", CaptureRejectsSymlinkedOwnerAncestor);
         run("FTM engine rejects symlinked live sidecar targets before mutation", RestoreRejectsSymlinkTargets);
         run("FTM engine restores complete sidecars and rolls back live state exactly", RestoreAndRollback);
+        run("FTM engine captures and restores the three real FTM owners with archive-sized payloads", ThreeOwnerArchiveProfileRoundTrip);
+        run("FTM rollback never overwrites unexpected files and retains failed steps for retry", RollbackPreservesUnexpectedFilesAndCanRetry);
     }
 
     private static string NewRoot(string name)
@@ -323,6 +325,163 @@ internal static class FtmIntegrationEngineTests
             throw new Exception("rejected restore changed or followed the original symlink");
         if (File.ReadAllText(external) != """{"external":"unchanged"}""")
             throw new Exception("rejected restore modified the symlink target outside the Mods tree");
+    }
+
+    private static string BuildJsonPayload(int byteLength, string marker)
+    {
+        const string prefix = "{\"data\":\"";
+        const string suffix = "\"}";
+        int padding = byteLength - System.Text.Encoding.UTF8.GetByteCount(prefix + marker + suffix);
+        if (padding < 0) throw new ArgumentOutOfRangeException(nameof(byteLength));
+        return prefix + marker + new string('x', padding) + suffix;
+    }
+
+    private static string CreateThreeOwnerModsTree(string root)
+    {
+        string mods = Path.Combine(root, "Mods");
+        string ftm = Path.Combine(mods, "FarmTypeManager");
+        string grandpas = Path.Combine(mods, "Grandpa's Farm", "[FTM] Grandpa's Farm");
+        string sve = Path.Combine(mods, "Stardew Valley Expanded", "[FTM] Stardew Valley Expanded");
+        string[] dataDirs = { Path.Combine(ftm, "data"), Path.Combine(grandpas, "data"), Path.Combine(sve, "data") };
+        foreach (string dir in dataDirs) Directory.CreateDirectory(dir);
+
+        File.WriteAllText(Path.Combine(ftm, "manifest.json"), "{\"UniqueID\":\"Esca.FarmTypeManager\"}");
+        File.WriteAllText(Path.Combine(grandpas, "manifest.json"),
+            "{\"UniqueID\":\"FlashShifter.GrandpasFarmFTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+        File.WriteAllText(Path.Combine(sve, "manifest.json"),
+            "{\"UniqueID\":\"FlashShifter.SVE-FTM\",\"ContentPackFor\":{\"UniqueID\":\"Esca.FarmTypeManager\"}}");
+
+        File.WriteAllText(Path.Combine(ftm, "data", SidecarName), BuildJsonPayload(115, "old-ftm"));
+        File.WriteAllText(Path.Combine(grandpas, "data", SidecarName), BuildJsonPayload(6533, "old-grandpas"));
+        File.WriteAllText(Path.Combine(sve, "data", SidecarName), BuildJsonPayload(645260, "old-sve"));
+        return mods;
+    }
+
+    private static RuntimeSource ThreeOwnerRuntime()
+    {
+        return new RuntimeSource(new List<FarmDataStub>
+        {
+            new FarmDataStub { Pack = null },
+            new FarmDataStub { Pack = new PackStub { Manifest = new ManifestStub { UniqueID = "FlashShifter.GrandpasFarmFTM" } } },
+            new FarmDataStub { Pack = new PackStub { Manifest = new ManifestStub { UniqueID = "FlashShifter.SVE-FTM" } } },
+        });
+    }
+
+    private static void ThreeOwnerArchiveProfileRoundTrip()
+    {
+        string root = NewRoot("three-owner-archive-profile");
+        string mods = CreateThreeOwnerModsTree(root);
+        FtmIntegrationEngine engine = NewEngine(ThreeOwnerRuntime());
+        FtmCaptureSession session = engine.BeginCapture(mods, SidecarName, true, true, false);
+        if (!session.IsReady) throw new Exception("three-owner capture setup failed: " + session.Error);
+        if (session.ActiveOwnerPaths.Count != 3)
+            throw new Exception("expected the FTM local owner plus Grandpa's Farm and SVE owners");
+
+        string[] owners =
+        {
+            "FarmTypeManager",
+            "Grandpa's Farm/[FTM] Grandpa's Farm",
+            "Stardew Valley Expanded/[FTM] Stardew Valley Expanded",
+        };
+        int[] sizes = { 115, 6533, 645260 };
+        string[] markers = { "captured-ftm", "captured-grandpas", "captured-sve" };
+        for (int i = 0; i < owners.Length; i++)
+        {
+            string live = Path.Combine(mods, owners[i].Replace('/', Path.DirectorySeparatorChar), "data", SidecarName);
+            RewriteAsFresh(live, BuildJsonPayload(sizes[i], markers[i]));
+        }
+
+        FtmCaptureResult capture = engine.CompleteCapture(session);
+        if (!capture.IsComplete || capture.Sidecars == null)
+            throw new Exception("three-owner capture rejected: " + capture.Reason);
+        if (capture.Sidecars.Entries.Count != 3 || capture.ActiveOwnerPaths.Count != 3)
+            throw new Exception("three-owner sidecar coverage was not exact");
+        for (int i = 0; i < capture.Sidecars.Entries.Count; i++)
+        {
+            if (capture.Sidecars.Entries[i].Size != sizes[i])
+                throw new Exception("archive-profile sidecar size mismatch for entry " + i);
+        }
+
+        string generation = Path.Combine(root, "generation");
+        engine.WriteCapture(generation, capture);
+        List<FtmManifestEntry> manifest = FtmSidecarStore.ParseManifest(
+            File.ReadAllBytes(Path.Combine(generation, FtmSidecarStore.ManifestRelPath)));
+        if (manifest.Count != 3 || !FtmSidecarStore.VerifyStoredPayloads(generation, manifest, out string error))
+            throw new Exception("three-owner generation failed manifest/hash validation: " + error);
+
+        string[] previousLive =
+        {
+            "{\"live\":\"before-ftm\"}",
+            "{\"live\":\"before-grandpas\"}",
+            "{\"live\":\"before-sve\"}",
+        };
+        for (int i = 0; i < owners.Length; i++)
+        {
+            string live = Path.Combine(mods, owners[i].Replace('/', Path.DirectorySeparatorChar), "data", SidecarName);
+            File.WriteAllText(live, previousLive[i]);
+        }
+
+        FtmRestoreResult restore = engine.PrepareRestore(
+            generation, mods, Path.Combine(root, "quarantine"), SidecarName,
+            capture.ActiveOwnerPaths, 3, true, true, false);
+        if (!restore.IsComplete || restore.Transaction == null)
+            throw new Exception("three-owner restore failed: " + restore.Reason);
+        if (!engine.CompleteRestoreAfterDayStarted(restore))
+            throw new Exception("three-owner post-DayStarted validation failed: " + restore.Reason);
+
+        for (int i = 0; i < owners.Length; i++)
+        {
+            string live = Path.Combine(mods, owners[i].Replace('/', Path.DirectorySeparatorChar), "data", SidecarName);
+            string expected = BuildJsonPayload(sizes[i], markers[i]);
+            if (File.ReadAllText(live) != expected)
+                throw new Exception("three-owner restored payload mismatch for " + owners[i]);
+        }
+
+        if (!restore.Transaction.Rollback())
+            throw new Exception("three-owner rollback did not complete");
+        for (int i = 0; i < owners.Length; i++)
+        {
+            string live = Path.Combine(mods, owners[i].Replace('/', Path.DirectorySeparatorChar), "data", SidecarName);
+            if (File.ReadAllText(live) != previousLive[i])
+                throw new Exception("three-owner rollback did not restore exact prior bytes for " + owners[i]);
+        }
+    }
+
+    private static void RollbackPreservesUnexpectedFilesAndCanRetry()
+    {
+        string root = NewRoot("rollback-conflict");
+        string original = Path.Combine(root, "Mods", "FarmTypeManager", "data", SidecarName);
+        string quarantined = Path.Combine(root, "quarantine", "ftm", "FarmTypeManager", "data", SidecarName);
+        Directory.CreateDirectory(Path.GetDirectoryName(original)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(quarantined)!);
+        File.WriteAllText(original, "{\"unexpected\":true}");
+        File.WriteAllText(quarantined, "{\"stale\":true}");
+
+        var transaction = new FtmRestoreTransaction();
+        transaction.Quarantined.Add((original, quarantined));
+        if (transaction.Rollback())
+            throw new Exception("rollback must not claim success when an unexpected live file blocks restoration");
+        if (File.ReadAllText(original) != "{\"unexpected\":true}"
+            || File.ReadAllText(quarantined) != "{\"stale\":true}"
+            || transaction.Quarantined.Count != 1)
+            throw new Exception("rollback overwrote the unexpected file or discarded its retry record");
+
+        File.Delete(original);
+        if (!transaction.Rollback())
+            throw new Exception("rollback retry did not restore the quarantined sidecar");
+        if (File.ReadAllText(original) != "{\"stale\":true}" || File.Exists(quarantined)
+            || transaction.Quarantined.Count != 0)
+            throw new Exception("rollback retry did not finish the exact quarantine move");
+
+        string blockedTarget = Path.Combine(root, "blocked-target");
+        Directory.CreateDirectory(blockedTarget);
+        var applied = new FtmRestoreTransaction();
+        applied.Applied.Add((blockedTarget, System.Text.Encoding.UTF8.GetBytes("previous-bytes")));
+        if (applied.Rollback() || applied.Applied.Count != 1)
+            throw new Exception("failed applied-file rollback must retain its retry record");
+        Directory.Delete(blockedTarget);
+        if (!applied.Rollback() || File.ReadAllText(blockedTarget) != "previous-bytes")
+            throw new Exception("applied-file rollback retry did not restore original bytes");
     }
 
     private static void RestoreAndRollback()

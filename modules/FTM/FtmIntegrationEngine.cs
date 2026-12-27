@@ -247,9 +247,17 @@ internal sealed class FtmIntegrationEngine
         }
         catch (Exception ex)
         {
-            if (transaction != null)
-                transaction.Rollback();
-            result.Reason = ex.GetType().Name + ": " + ex.Message;
+            if (transaction == null && ex is FtmRestoreRollbackException rollbackFailure)
+                transaction = rollbackFailure.Transaction;
+
+            bool rollbackComplete = transaction == null || transaction.Rollback();
+            if (!rollbackComplete)
+                result.Transaction = transaction;
+
+            result.Reason = ex.GetType().Name + ": " + ex.Message
+                + (transaction == null ? string.Empty
+                    : rollbackComplete ? "; FTM sidecars rolled back."
+                    : "; rollback is incomplete; retry state remains available.");
             return result;
         }
     }
@@ -308,10 +316,12 @@ internal sealed class FtmIntegrationEngine
         catch (Exception ex)
         {
             bool rolledBack = restore.Transaction.Rollback();
-            restore.Transaction = null;
+            if (rolledBack)
+                restore.Transaction = null;
             restore.IsComplete = false;
             restore.Reason = ex.GetType().Name + ": " + ex.Message
-                + (rolledBack ? "; FTM sidecars rolled back." : "; FTM sidecar rollback was incomplete.");
+                + (rolledBack ? "; FTM sidecars rolled back."
+                    : "; FTM sidecar rollback is incomplete; retry state remains available.");
             return false;
         }
     }
@@ -393,6 +403,7 @@ internal sealed class FtmCaptureResult
 internal sealed class FtmRestoreResult
 {
     public bool IsComplete { get; internal set; }
+    public bool RollbackPending => !this.IsComplete && this.Transaction != null;
     public string Reason { get; internal set; } = string.Empty;
     public int ExpectedCount { get; internal set; }
     public int RestoredCount { get; internal set; }

@@ -711,9 +711,10 @@ internal static class FtmSidecarStore
                 }
             }
         }
-        catch
+        catch (Exception ex)
         {
-            transaction.Rollback();
+            if (!transaction.Rollback())
+                throw new FtmRestoreRollbackException(ex, transaction);
             throw;
         }
 
@@ -759,6 +760,17 @@ internal static class FtmSidecarStore
     }
 }
 
+internal sealed class FtmRestoreRollbackException : IOException
+{
+    public FtmRestoreTransaction Transaction { get; }
+
+    public FtmRestoreRollbackException(Exception cause, FtmRestoreTransaction transaction)
+        : base("FTM restore failed and rollback is incomplete; retry state has been preserved. " + cause.Message, cause)
+    {
+        this.Transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
+    }
+}
+
 internal sealed class FtmRestoreTransaction
 {
     public List<(string Target, byte[]? Previous)> Applied { get; } = new List<(string, byte[]?)>();
@@ -773,30 +785,43 @@ internal sealed class FtmRestoreTransaction
 
     public int RestoredCount => this.Applied.Count;
 
-    /// <summary>Returns the live FTM folders to their exact pre-restore state. Best effort.</summary>
+    /// <summary>
+    /// Returns the live FTM folders to their exact pre-restore state. Successful steps
+    /// are removed; failed steps remain available for a later retry. Unexpected files
+    /// are never overwritten during quarantine restoration.
+    /// </summary>
     public bool Rollback()
     {
-        bool ok = true;
         for (int index = this.Applied.Count - 1; index >= 0; index--)
         {
             var item = this.Applied[index];
             try
             {
+                bool exists = TryGetAttributes(item.Target, out FileAttributes attributes);
+                RejectSpecialTarget(item.Target, exists, attributes);
+
                 if (item.Previous == null)
                 {
-                    if (File.Exists(item.Target))
-                    {
+                    if (exists)
                         File.Delete(item.Target);
-                    }
+                    if (TryGetAttributes(item.Target, out _))
+                        throw new IOException("FTM rollback target still exists after deletion.");
                 }
                 else
                 {
                     FileOps.WriteAllBytesDurable(item.Target, item.Previous);
+                    if (!TryGetAttributes(item.Target, out FileAttributes restoredAttributes))
+                        throw new IOException("FTM rollback target is missing after rewrite.");
+                    RejectSpecialTarget(item.Target, true, restoredAttributes);
+                    byte[] actual = File.ReadAllBytes(item.Target);
+                    if (!actual.AsSpan().SequenceEqual(item.Previous))
+                        throw new InvalidDataException("FTM rollback read-back differs from the original sidecar bytes.");
                 }
+
+                this.Applied.RemoveAt(index);
             }
             catch (Exception ex)
             {
-                ok = false;
                 ModLog.Error("FTM sidecar rollback failed for '" + item.Target + "': " + ex.Message);
             }
         }
@@ -806,20 +831,64 @@ internal sealed class FtmRestoreTransaction
             var item = this.Quarantined[index];
             try
             {
-                if (File.Exists(item.Quarantined))
-                {
-                    File.Move(item.Quarantined, item.Original, overwrite: true);
-                }
+                if (!TryGetAttributes(item.Quarantined, out FileAttributes quarantinedAttributes))
+                    throw new FileNotFoundException("Quarantined FTM sidecar is missing; recovery state is retained.", item.Quarantined);
+                RejectSpecialTarget(item.Quarantined, true, quarantinedAttributes);
+
+                if (TryGetAttributes(item.Original, out _))
+                    throw new IOException("FTM rollback refused to overwrite an unexpected live sidecar: " + item.Original);
+
+                string? parent = Path.GetDirectoryName(item.Original);
+                if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
+                    throw new DirectoryNotFoundException("Original FTM sidecar directory is unavailable: " + parent);
+
+                FileStamp before = Hashing.StampFile(item.Quarantined);
+                File.Move(item.Quarantined, item.Original);
+                if (!TryGetAttributes(item.Original, out FileAttributes restoredAttributes))
+                    throw new IOException("Quarantined FTM sidecar did not reappear at its original path.");
+                RejectSpecialTarget(item.Original, true, restoredAttributes);
+                FileStamp after = Hashing.StampFile(item.Original);
+                if (before.Size != after.Size || !string.Equals(before.Sha256, after.Sha256, StringComparison.Ordinal))
+                    throw new InvalidDataException("Quarantined FTM sidecar changed during rollback move.");
+                if (TryGetAttributes(item.Quarantined, out _))
+                    throw new IOException("Quarantine source still exists after rollback move.");
+
+                this.Quarantined.RemoveAt(index);
             }
             catch (Exception ex)
             {
-                ok = false;
                 ModLog.Error("FTM quarantined sidecar could not be moved back: " + ex.Message);
             }
         }
 
-        this.Applied.Clear();
-        this.Quarantined.Clear();
-        return ok;
+        return this.Applied.Count == 0 && this.Quarantined.Count == 0;
     }
-}
+
+    private static bool TryGetAttributes(string path, out FileAttributes attributes)
+    {
+        try
+        {
+            attributes = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            attributes = 0;
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            attributes = 0;
+            return false;
+        }
+    }
+
+    private static void RejectSpecialTarget(string path, bool exists, FileAttributes attributes)
+    {
+        if (!exists)
+            return;
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("FTM rollback refused a symlink/reparse-point target: " + path);
+        if ((attributes & FileAttributes.Directory) != 0)
+            throw new InvalidDataException("FTM rollback target is a directory: " + path);
+    }
