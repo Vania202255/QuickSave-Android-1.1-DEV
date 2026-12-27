@@ -1,0 +1,6 @@
+# Private game saves and diagnostics: do not add these to the public repository.
+**/Autosave*
+**/SaveGameInfo*
+**/QuickSave.log
+**/StardewModDiagnostics_*.txt
+**/StardewModDiagnostics_Forensic_*.txt

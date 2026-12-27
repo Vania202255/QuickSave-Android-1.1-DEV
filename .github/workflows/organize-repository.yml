@@ -1,46 +1,27 @@
-name: Organize repository files (review PR)
+name: Audit repository artifacts (read-only)
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  organize:
+  inventory:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
+      - name: Checkout repository without write credentials
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
-          fetch-depth: 0
-      - name: Create review branch
-        run: git switch -c chore/organized-artifacts-${{ github.run_id }}
-      - name: Organize tracked archives only
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify organizer safety contract
         shell: bash
-        run: |
-          set -euo pipefail
-          # The organizer also handles diagnostics; do not include raw logs in a public PR.
-          # Temporarily stage the archives with git mv, leaving log files untouched.
-          shopt -s nullglob
-          move() { local f="$1" dest="$2"; test -f "$f" || return 0; test ! -e "$dest"; mkdir -p "$(dirname "$dest")"; git mv -- "$f" "$dest"; }
-          for f in QuickSave_Android_*.zip; do move "$f" "artifacts/builds/quicksave/$f"; done
-          for f in 'Content Patcher'*.zip 'Custom Dungeon Floors'*.zip 'Entoarox Framework'*.zip 'Expanded Preconditions Utility'*.zip 'Extra Map Layers'*.zip 'FarmTypeManager'*.zip 'Generic Mod Config Menu'*.zip 'SpaceCore'*.zip 'Spawn.Monsters'*.zip 'Stardust Core'*.zip; do move "$f" "artifacts/third-party/mods/$f"; done
-          for f in SMAPI-Launcher-*.7z Stardew-Valley-*.7z; do move "$f" "artifacts/third-party/loaders/$f"; done
-          for f in StardewValleyExpanded-master.zip.part*; do move "$f" "artifacts/third-party/sve/$f"; done
-          for f in abc.smapi.gameloader.part_*; do move "$f" "artifacts/third-party/gameloader/$f"; done
-          git diff --cached --check
-          git diff --cached --name-status
-      - name: Commit and open review PR
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: bash tests/tools/test_organize_artifacts.sh
+
+      - name: Run read-only artifact inventory
         shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --cached --quiet; then echo 'Nothing to organize'; exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'chore: organize archive paths'
-          git push -u origin HEAD
-          gh pr create --base main --head "$(git branch --show-current)" --title 'chore: organize archive files into folders' --body 'Automated archive-only move. No logs or saves moved. Review third-party licenses and update validation workflow paths before merging.'
+        run: bash tools/organize_artifacts.sh --dry-run
