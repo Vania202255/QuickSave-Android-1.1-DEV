@@ -581,6 +581,18 @@ internal static class WorldSaveRuntimeCoverageAudit
         foreach (GameLocation location in locations)
             AuditLocation(location, findings, visited, netFieldsContext);
 
+        NetWorldState worldState = Game1.netWorldState?.Value
+            ?? throw new InvalidOperationException("Game1.netWorldState.Value is missing");
+        Check(findings, "netWorldState", worldState, netFieldsContext);
+        Check(findings, "Game1.bannedUsers", Game1.bannedUsers, netFieldsContext);
+        Check(findings, "Game1.options", Game1.options, netFieldsContext);
+        Check(findings, "Game1.splitscreenOptions", Game1.splitscreenOptions, netFieldsContext);
+        Check(findings, "Game1.CustomData", Game1.CustomData, netFieldsContext);
+        Check(findings, "Game1.worldStateIDs", Game1.worldStateIDs, netFieldsContext);
+        Check(findings, "MineShaft.permanentMineChanges", MineShaft.permanentMineChanges, netFieldsContext);
+        Check(findings, "Game1.dishOfTheDay", Game1.dishOfTheDay, netFieldsContext);
+        Check(findings, "Game1.weddingToday", Game1.weddingToday, netFieldsContext);
+
         Farm? farm = Game1.getFarm();
         if (farm != null)
         {
@@ -614,6 +626,7 @@ internal static class WorldSaveRuntimeCoverageAudit
         FarmerTeam? team = Game1.player?.team;
         if (team != null)
         {
+            Check(findings, "team", team, netFieldsContext);
             foreach (var pair in team.globalInventories.FieldDict)
             {
                 Inventory inventory = pair.Value?.Value
@@ -1033,6 +1046,7 @@ internal static class WorldSaveRuntimeCoverageAudit
         foreach (FieldInfo field in type.GetFields(flags))
         {
             if (field.IsStatic || field.IsDefined(typeof(XmlIgnoreAttribute), inherit: true)
+                || field.IsDefined(typeof(NonSerializedAttribute), inherit: true)
                 || IsSimpleAuditValue(field.FieldType))
                 continue;
             try
