@@ -106,14 +106,21 @@ internal static class IntegrityRules
 
     internal static bool SameVersions(IReadOnlyList<IntegrityVersion>? left, IReadOnlyList<IntegrityVersion>? right)
     {
-        if (left is null || right is null || left.Count != right.Count) return false;
+        if (left is null || right is null || left.Count != right.Count
+            || left.Any(x => x is null || !Text(x.Product) || !VersionValid(x.Version))
+            || right.Any(x => x is null || !Text(x.Product) || !VersionValid(x.Version))
+            || left.Select(x => x.Product).Distinct(StringComparer.Ordinal).Count() != left.Count
+            || right.Select(x => x.Product).Distinct(StringComparer.Ordinal).Count() != right.Count) return false;
         var map = left.ToDictionary(x => x.Product, x => x.Version, StringComparer.Ordinal);
         return right.All(x => map.TryGetValue(x.Product, out string? version) && version == x.Version);
     }
 
     internal static bool SameLocations(IReadOnlyList<LocationIdentity>? left, IReadOnlyList<LocationIdentity>? right)
     {
-        if (left is null || right is null || left.Count != right.Count) return false;
+        if (left is null || right is null || left.Count != right.Count
+            || left.Any(x => x is null) || right.Any(x => x is null)
+            || left.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() != left.Count
+            || right.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() != right.Count) return false;
         var map = left.ToDictionary(x => x.Name, StringComparer.Ordinal);
         return right.All(x => map.TryGetValue(x.Name, out LocationIdentity? other) && other == x);
     }
@@ -122,7 +129,11 @@ internal static class IntegrityRules
 
     internal static bool SameCoverage(IReadOnlyList<EntityCoverage>? left, IReadOnlyList<EntityCoverage>? right)
     {
-        if (left is null || right is null || left.Count != right.Count) return false;
+        if (left is null || right is null || left.Count != right.Count
+            || left.Any(x => x is null || !Text(x.Kind))
+            || right.Any(x => x is null || !Text(x.Kind))
+            || left.Select(x => x.Kind).Distinct(StringComparer.Ordinal).Count() != left.Count
+            || right.Select(x => x.Kind).Distinct(StringComparer.Ordinal).Count() != right.Count) return false;
         var map = left.ToDictionary(x => x.Kind, StringComparer.Ordinal);
         return right.All(x => map.TryGetValue(x.Kind, out EntityCoverage? other)
             && SetEqual(x.ExpectedIds, other.ExpectedIds)
@@ -130,8 +141,9 @@ internal static class IntegrityRules
             && SetEqual(x.UnsupportedIds, other.UnsupportedIds));
     }
 
-    internal static bool SetEqual(IReadOnlyList<string> left, IReadOnlyList<string> right) =>
-        left.Count == right.Count && left.ToHashSet(StringComparer.Ordinal).SetEquals(right);
+    internal static bool SetEqual(IReadOnlyList<string>? left, IReadOnlyList<string>? right) =>
+        left is not null && right is not null && left.Count == right.Count
+        && left.ToHashSet(StringComparer.Ordinal).SetEquals(right);
 }
 
 public static class SnapshotSchemaValidator
@@ -233,10 +245,11 @@ public static class LocationIdentityValidator
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (LocationIdentity? location in locations)
         {
-            if (!Valid(location) || location!.IsGeneratedFloor || !names.Add(location.Name))
+            if (!Valid(location) || LooksGenerated(location!) || !names.Add(location!.Name))
                 findings.Add(new("location.identity.invalid", "Ordinary location identity is invalid, duplicated, or contains a generated floor."));
         }
-        if (currentGeneratedFloor is not null && (!Valid(currentGeneratedFloor) || !currentGeneratedFloor.IsGeneratedFloor))
+        if (currentGeneratedFloor is not null && (!Valid(currentGeneratedFloor)
+            || !currentGeneratedFloor.IsGeneratedFloor || !LooksGenerated(currentGeneratedFloor)))
             findings.Add(new("location.current-floor.invalid", "Current generated floor identity is invalid."));
         return findings;
     }
@@ -252,6 +265,12 @@ public static class LocationIdentityValidator
             findings.Add(new("location.current-floor.mismatch", "Current generated floor identity differs from the snapshot."));
         return findings;
     }
+
+    private static bool LooksGenerated(LocationIdentity value) => value.IsGeneratedFloor
+        || value.Name.StartsWith("UndergroundMine", StringComparison.Ordinal)
+        || value.Name.StartsWith("VolcanoDungeon", StringComparison.Ordinal)
+        || value.RuntimeType.Contains("MineShaft", StringComparison.Ordinal)
+        || value.RuntimeType.Contains("VolcanoDungeon", StringComparison.Ordinal);
 
     private static bool Valid(LocationIdentity? value)
     {

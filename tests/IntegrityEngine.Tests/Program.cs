@@ -53,7 +53,11 @@ static (IntegrityEngine Engine, IntegritySnapshot Snapshot, IntegrityRestoreTarg
     });
     byte[] world = System.Text.Encoding.UTF8.GetBytes("<SaveGame />");
     byte[] entities = System.Text.Encoding.UTF8.GetBytes("{\"entities\":[]}");
-    var locations = new[] { new LocationIdentity("Farm", "StardewValley.Locations.Farm", "Maps/Farm", true, "Maps/Farm", new string('a', 64), false) };
+    var locations = new[]
+    {
+        new LocationIdentity("Farm", "StardewValley.Locations.Farm", "Maps/Farm", true, "Maps/Farm", new string('a', 64), false),
+        new LocationIdentity("Custom_HighlandsCavern", "StardewValley.GameLocation", "Maps/Custom_HighlandsCavern", false, "", "", false)
+    };
     var floor = new LocationIdentity("UndergroundMine95", "StardewValley.Locations.MineShaft", "Maps/Mines/mine", true, "Maps/Mines/mine", new string('b', 64), true);
     var coverage = new[] { new EntityCoverage("object", new[] { "object:1" }, new[] { "object:1" }, Array.Empty<string>()) };
     var owners = new ModOwnership(new[] { "Esca.FarmTypeManager", "FlashShifter.StardewValleyExpandedCP", "FlashShifter.GrandpasFarm" },
