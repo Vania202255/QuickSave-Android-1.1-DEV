@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Runtime.InteropServices;
 using QuickSave.Transaction;
 
 if (args.Length == 3 && args[0] == "--crash-child")
@@ -86,6 +87,7 @@ try
     RunRetiredCleanupRestart(Path.Combine(root, "retired-empty"), boundaries, leaveEmptyDirectory: true);
     RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
     RunSymlinkPayloadQuarantine(Path.Combine(root, "symlink-payload"));
+    RunFifoPayloadQuarantine(Path.Combine(root, "fifo-payload"));
     // Symlink targets outside the store must remain untouched across quarantine.
     Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries}; OS process-kill matrix: {boundaries}/{boundaries}; retired cleanup and orphan journal recovery PASS");
 
@@ -256,6 +258,30 @@ static void RunSymlinkPayloadQuarantine(string storeRoot)
         "symlink quarantine must not promote an untrusted generation to previous");
 }
 
+static void RunFifoPayloadQuarantine(string storeRoot)
+{
+    using var store = new AndroidPrivateTransactionStore(storeRoot);
+    var engine = new TransactionEngine(store);
+    Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed,
+        "FIFO seed commit");
+
+    string payload = Path.Combine(storeRoot, "farm_1", "active", "payload.bin");
+    File.Delete(payload);
+    if (NativeTest.mkfifo(payload, 0x180) != 0)
+        throw new IOException("Could not create FIFO regression fixture (errno=" +
+            Marshal.GetLastPInvokeError().ToString(System.Globalization.CultureInfo.InvariantCulture) + ").");
+
+    TransactionResult next = engine.Commit("farm_1", "tx-fifo", Candidate("g2"));
+    Check(next.Outcome == TransactionOutcome.Committed,
+        "FIFO generation must be quarantined without blocking: " + next.Error);
+    Check(store.IsGenerationQuarantined("farm_1", "tx-fifo", TransactionArea.Active,
+        "invalid-active", "g1"), "generation containing FIFO must be preserved in quarantine");
+    TransactionStoreState state = store.Inspect("farm_1");
+    Check(state.Active?.GenerationId == "g2" && state.Previous is null,
+        "FIFO quarantine must not promote an untrusted generation to previous");
+    Console.WriteLine("PASS FIFO payload rejected without blocking and quarantined");
+}
+
 static void RunProcessKillBoundary(string storeRoot, int interruptAt)
 {
     using (var store = new AndroidPrivateTransactionStore(storeRoot))
@@ -301,6 +327,12 @@ static void RunProcessKillBoundary(string storeRoot, int interruptAt)
     Check(oldPair || newPair, "process kill produced ambiguous generations at boundary " + interruptAt);
     Check(state.Staging is null && state.Retired is null && state.Journal is null,
         "process kill left pending transaction data at boundary " + interruptAt);
+}
+
+static class NativeTest
+{
+    [DllImport("libc", EntryPoint = "mkfifo", SetLastError = true)]
+    internal static extern int mkfifo(string path, int mode);
 }
 
 sealed class BoundaryStore(ITransactionStore inner, int? interruptAt, bool crashProcess = false) : ITransactionStore

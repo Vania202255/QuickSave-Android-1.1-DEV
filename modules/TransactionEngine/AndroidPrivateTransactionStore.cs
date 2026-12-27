@@ -20,6 +20,7 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
     private const int OExcl = 0x80;
     private const int ODirectory = 0x10000;
     private const int ONofollow = 0x20000;
+    private const int ONonblock = 0x800;
     private const int OCloexec = 0x80000;
     private const int AtRemovedir = 0x200;
     private const int LockExclusive = 2;
@@ -31,6 +32,7 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
     private const int ENoent = 2;
     private const int ENotdir = 20;
     private const int ELoop = 40;
+    private const int ESpipe = 29;
 
     private readonly string rootPath;
     private readonly SafeFd root;
@@ -483,9 +485,7 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
             int error = Marshal.GetLastPInvokeError();
             if (error != ENotdir)
                 throw NativeException("resolve generation entry without following links", error);
-            int childFile = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow);
-            if (childFile < 0)
-                ThrowNative("open generation payload without following links");
+            int childFile = OpenPayloadFileAt(directoryFd, name);
             Native.close(childFile);
             files.Add(relative);
         }
@@ -537,9 +537,7 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         int error = Marshal.GetLastPInvokeError();
         if (error != ENotdir)
             throw NativeException("resolve retired entry without following links", error);
-        int childFile = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow);
-        if (childFile < 0)
-            ThrowNative("open retired payload without following links");
+        int childFile = OpenPayloadFileAt(directoryFd, name);
         Native.close(childFile);
         if (Native.unlinkat(directoryFd, name, 0) != 0)
             ThrowNative("remove retired payload");
@@ -582,15 +580,34 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         return names;
     }
 
-    private static byte[]? TryReadFileAt(int directoryFd, string name)
+    // O_NONBLOCK prevents a corrupted FIFO payload from hanging Inspect/Recover. lseek
+    // distinguishes regular seekable files from FIFOs/sockets before FileStream can read them.
+    private static int OpenPayloadFileAt(int directoryFd, string name)
     {
-        int fd = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow);
+        int fd = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow | ONonblock);
         if (fd < 0)
+            ThrowNative("open payload without following links or blocking on special files");
+        if (Native.lseek(fd, 0, 1) < 0)
         {
             int error = Marshal.GetLastPInvokeError();
-            if (error == ENoent)
-                return null;
-            throw NativeException("open file without following links", error);
+            Native.close(fd);
+            if (error == ESpipe)
+                throw new IOException("Transaction payload is not a regular seekable file.");
+            throw NativeException("validate seekable transaction payload", error);
+        }
+        return fd;
+    }
+
+    private static byte[]? TryReadFileAt(int directoryFd, string name)
+    {
+        int fd;
+        try
+        {
+            fd = OpenPayloadFileAt(directoryFd, name);
+        }
+        catch (IOException) when (Marshal.GetLastPInvokeError() == ENoent)
+        {
+            return null;
         }
 
         using var handle = new SafeFileHandle((IntPtr)fd, ownsHandle: true);
@@ -819,6 +836,8 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         internal static extern IntPtr readdir(IntPtr directory);
         [DllImport("libc", EntryPoint = "closedir", SetLastError = true)]
         internal static extern int closedir(IntPtr directory);
+        [DllImport("libc", EntryPoint = "lseek", SetLastError = true)]
+        internal static extern long lseek(int fd, long offset, int whence);
         [DllImport("libc", EntryPoint = "close", SetLastError = true)]
         internal static extern int close(int fd);
     }
