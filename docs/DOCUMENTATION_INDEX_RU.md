@@ -26,6 +26,8 @@
 - ../reports/INTEGRITY_ENGINE_20261227_RU.md - автономное ядро целостности: schema, hashes, coverage, compatibility, preflight и post-restore.
 - ../reports/TRANSACTION_ENGINE_20261227_RU.md - автономное ядро транзакций: staging, journal, two-generation rotation, rollback, quarantine и recovery.
 - ../reports/TRANSACTION_ENGINE_POSIX_PROBE_20261227_RU.md - физический POSIX backend, capability probe, Linux restart/process-kill матрица и границы Android acceptance.
+- ../reports/DIAGNOSTICS_ENGINE_20261227_RU.md - автономное ядро пассивной диагностики: event contract, bounded buffer, privacy rules, JSON report и CI 19/19.
+- superpowers/specs/2026-12-27-diagnostics-engine-design.md - контракт, ограничения изоляции и acceptance Stage 8.
 - superpowers/specs/2026-12-27-transaction-engine-design.md - контракт и crash-consistency invariants Transaction Engine.
 - superpowers/plans/2026-12-27-transaction-engine.md - план реализации и evidence Stage 7.
 - REPOSITORY_STRUCTURE_RU.md - каталоги и классификация материалов.

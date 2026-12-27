@@ -1,3 +1,17 @@
+## Этап 8 — Diagnostics Engine (2026-12-27)
+
+**Статус: AUTONOMOUS CORE + 19/19 TESTS + MAIN CI PASS; ANDROID LIFECYCLE/EXPORT BLOCKED UNTIL FINAL INTEGRATION.** Source/test commit: [f7c3f6fdada7bf2e8fd86b2dacbdb9ec3928387b](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/commit/f7c3f6fdada7bf2e8fd86b2dacbdb9ec3928387b). Main build/test CI [run 52129500193](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52129500193) — SUCCESS. Exact diagnostics suite: 19/19 passed, 0 failed. Same run: offline 169/169, FTM 11/11, Dungeon policy 10/10, .NET 9 builds, Game API probe, Android assembly extractor self-test and git diff check passed. Main build retains 6 pre-existing CS8602 nullable warnings in DungeonMonsterNetFieldsCodec.cs; DiagnosticsEngine project has TreatWarningsAsErrors and produced no diagnostics warnings. TEST_ONLY package steps were skipped; no install artifact was created.
+
+Implemented autonomous module: modules/DiagnosticsEngine (net9.0, BCL only), with DiagnosticEventInput/DiagnosticEvent contracts, session lifecycle, per-session monotonic sequence, 32-hex opaque operation correlation IDs, SHA-256-only subject identity, payload format/length/hash metadata, coverage and observed/expected counts, explicit phase/outcome/reason, exception type/HResult/stack digest only, bounded ring buffer (4,096 events / 2 MiB), dropped/rejected counters and UTF-8 JSON report serialization (4 MiB cap). Test project: tests/DiagnosticsEngine.Tests; integrated into tools/build_and_test.sh.
+
+Isolation manually verified: no references to Stardew Valley, SMAPI, QuickSaveCore or other specialized modules; no lifecycle hooks, API subscriptions, Harmony, callbacks, game objects, file/network I/O, vanilla save mutation or direct report file writes. TryCreateReport returns bytes only. Automatic start on game entry and Downloads export after game exit are intentionally deferred to final integration. This is an autonomous diagnostics engine, not yet a live in-game diagnostics mod.
+
+Research evidence applied: the inspected QuickSave_Android_1.5.1-dev.8 TEST_ONLY package says unsupported floor/entity states remain PARTIAL/UNKNOWN/FAILED, FTM owner/sidecar coverage must fail closed, and its isolated System.Random probe must not touch Game1.random. Historical SMAPI trace shows distinct FTM owner discovery, type audit, serialization, three sidecar captures, commit and terminal result; load separately records sidecar preparation and vanilla loader progress. The engine records these as separate events and never infers final success from an intermediate event. Existing StardewModDiagnostics 2.0 code was used only as a reference for bounded forensic capture, not as a dependency. Папка 34.7z was inspected; Нова папка.7z exceeded the 100 MiB materialization limit and was not inspected.
+
+Stage 7 remains AUTONOMOUS ENGINE + PHYSICAL POSIX BACKEND + LINUX RESTART/PROCESS-KILL CI PASS; Android device acceptance BLOCKED (see Transaction Engine checkpoint below). Stage 8 does not authorize early integration. Remaining earlier-core work must still be completed independently before final integration.
+
+Report: reports/DIAGNOSTICS_ENGINE_20261227_RU.md. Design: docs/superpowers/specs/2026-12-27-diagnostics-engine-design.md.
+
 # Текущее состояние QuickSave Android
 
 ## Этап 7 — Transaction Engine (2026-12-27)
