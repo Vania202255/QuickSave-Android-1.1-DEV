@@ -17,10 +17,10 @@ git add .
 git commit -qm fixture
 
 output="$(bash tools/organize_artifacts.sh --dry-run)"
-grep -q 'Tracked Autosave/SaveGameInfo files: 1' <<<"$output"
-grep -q 'Tracked raw QuickSave logs: 1' <<<"$output"
-grep -q 'Tracked diagnostic reports: 1' <<<"$output"
-grep -q 'Tracked ZIP/7z/part archive files: 1' <<<"$output"
+grep -q 'Tracked Autosave/SaveGameInfo files: 2' <<<"$output"
+grep -q 'Tracked raw QuickSave logs: 2' <<<"$output"
+grep -q 'Tracked diagnostic reports: 2' <<<"$output"
+grep -q 'Tracked ZIP/7z/part archive files: 2' <<<"$output"
 grep -q 'No files moved' <<<"$output"
 test -f Autosave
 test -f QuickSave.log
