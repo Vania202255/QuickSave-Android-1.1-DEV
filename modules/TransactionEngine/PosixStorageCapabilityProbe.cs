@@ -10,7 +10,6 @@ namespace QuickSave.Transaction;
 /// </summary>
 public static class PosixStorageCapabilityProbe
 {
-    private const int AtFdcwd = -100;
     private const int ORdonly = 0;
     private const int OWronly = 1;
     private const int OCreat = 0x40;
@@ -60,8 +59,8 @@ public static class PosixStorageCapabilityProbe
             if (fileFd >= 0)
             {
                 byte[] bytes = Encoding.UTF8.GetBytes("transaction-store-probe");
-                long written = Native.write(fileFd, bytes, (nuint)bytes.Length);
-                durableFiles = written == bytes.Length && Native.fsync(fileFd) == 0;
+                nint written = Native.write(fileFd, bytes, (nuint)bytes.Length);
+                durableFiles = written == (nint)bytes.Length && Native.fsync(fileFd) == 0;
                 Native.close(fileFd);
             }
 
@@ -93,7 +92,7 @@ public static class PosixStorageCapabilityProbe
             }
 
             int lockFd1 = Native.openat(probeFd, "lock-probe",
-                ORdonly | OCreat | OCloexec | ONofollow, 0x180);
+                OWronly | OCreat | OCloexec | ONofollow, 0x180);
             int lockFd2 = Native.openat(probeFd, "lock-probe",
                 ORdonly | OCreat | OCloexec | ONofollow, 0x180);
             if (lockFd1 >= 0 && lockFd2 >= 0)
@@ -170,7 +169,7 @@ public static class PosixStorageCapabilityProbe
         internal static extern int flock(int fd, int operation);
 
         [DllImport("libc", EntryPoint = "write", SetLastError = true)]
-        internal static extern long write(int fd, byte[] buffer, nuint count);
+        internal static extern nint write(int fd, byte[] buffer, nuint count);
 
         [DllImport("libc", EntryPoint = "close", SetLastError = true)]
         internal static extern int close(int fd);
