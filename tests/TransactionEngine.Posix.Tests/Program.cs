@@ -55,7 +55,13 @@ try
             "committed generations must survive store reconstruction");
     }
 
-    Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine and reopen");
+    int boundaries = CountPhysicalMutationBoundaries(Path.Combine(root, "boundary-count"));
+    Check(boundaries >= 10, "physical transaction did not expose enough durable boundaries: " + boundaries);
+    for (int boundary = 1; boundary <= boundaries; boundary++)
+        RunRestartBoundary(Path.Combine(root, "restart-" + boundary), boundary);
+    Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries} durable mutation boundaries recovered");
+
+    Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine, reopen and restart matrix");
 }
 catch (Exception ex)
 {
@@ -82,4 +88,120 @@ static void Check(bool condition, string message)
 {
     if (!condition)
         throw new InvalidOperationException(message);
+}
+
+
+static int CountPhysicalMutationBoundaries(string storeRoot)
+{
+    using var store = new AndroidPrivateTransactionStore(storeRoot);
+    var engine = new TransactionEngine(store);
+    Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed, "boundary seed g1");
+    Check(engine.Commit("farm_1", "seed2", Candidate("g2")).Outcome == TransactionOutcome.Committed, "boundary seed g2");
+    var counting = new BoundaryStore(store, interruptAt: null);
+    TransactionResult result = new TransactionEngine(counting).Commit("farm_1", "tx3", Candidate("g3"));
+    Check(result.Outcome == TransactionOutcome.Committed, "boundary counting commit: " + result.Error);
+    return counting.MutationCount;
+}
+
+static void RunRestartBoundary(string storeRoot, int interruptAt)
+{
+    using (var store = new AndroidPrivateTransactionStore(storeRoot))
+    {
+        var engine = new TransactionEngine(store);
+        Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed, "restart seed g1");
+        Check(engine.Commit("farm_1", "seed2", Candidate("g2")).Outcome == TransactionOutcome.Committed, "restart seed g2");
+        var interrupting = new BoundaryStore(store, interruptAt);
+        bool interrupted = false;
+        try
+        {
+            _ = new TransactionEngine(interrupting).Commit("farm_1", "tx3", Candidate("g3"));
+        }
+        catch (OperationCanceledException)
+        {
+            interrupted = true;
+        }
+        Check(interrupted && interrupting.MutationCount == interruptAt,
+            "expected interruption at durable boundary " + interruptAt);
+    }
+
+    using (var reopened = new AndroidPrivateTransactionStore(storeRoot))
+    {
+        var engine = new TransactionEngine(reopened);
+        TransactionResult recovery = engine.Recover("farm_1", "restart-" + interruptAt);
+        if (recovery.Outcome == TransactionOutcome.RecoveryRequired)
+            recovery = engine.Recover("farm_1", "restart-retry-" + interruptAt);
+        Check(recovery.Outcome is TransactionOutcome.Committed or TransactionOutcome.Recovered or
+            TransactionOutcome.RolledBack or TransactionOutcome.Clean,
+            "restart recovery failed at boundary " + interruptAt + ": " + recovery.Error);
+
+        TransactionStoreState state = reopened.Inspect("farm_1");
+        bool oldPair = state.Active?.GenerationId == "g2" && state.Previous?.GenerationId == "g1";
+        bool newPair = state.Active?.GenerationId == "g3" && state.Previous?.GenerationId == "g2";
+        Check(oldPair || newPair, "restart produced an ambiguous generation pair at boundary " + interruptAt);
+        Check(state.Staging is null && state.Retired is null && state.Journal is null,
+            "restart left pending transaction data at boundary " + interruptAt);
+    }
+}
+
+sealed class BoundaryStore(ITransactionStore inner, int? interruptAt) : ITransactionStore
+{
+    public TransactionCapabilities Capabilities => inner.Capabilities;
+    public int MutationCount { get; private set; }
+
+    private void Hit()
+    {
+        MutationCount++;
+        if (interruptAt == MutationCount)
+            throw new OperationCanceledException("simulated process interruption after durable filesystem mutation");
+    }
+
+    public IDisposable? TryAcquireExclusiveLock(string slot, string transactionId) =>
+        inner.TryAcquireExclusiveLock(slot, transactionId);
+    public TransactionStoreState Inspect(string slot) => inner.Inspect(slot);
+    public void StageCandidate(string slot, string transactionId, TransactionCandidate candidate)
+    {
+        inner.StageCandidate(slot, transactionId, candidate);
+        Hit();
+    }
+    public void WriteJournalDurable(TransactionJournal journal)
+    {
+        inner.WriteJournalDurable(journal);
+        Hit();
+    }
+    public void DeleteJournalDurable(string slot, string transactionId)
+    {
+        inner.DeleteJournalDurable(slot, transactionId);
+        Hit();
+    }
+    public void MoveGeneration(string slot, TransactionArea source, TransactionArea destination,
+        string transactionId, string expectedGenerationId)
+    {
+        inner.MoveGeneration(slot, source, destination, transactionId, expectedGenerationId);
+        Hit();
+    }
+    public void QuarantineGeneration(string slot, TransactionArea source, string transactionId,
+        string reason, string expectedGenerationId)
+    {
+        inner.QuarantineGeneration(slot, source, transactionId, reason, expectedGenerationId);
+        Hit();
+    }
+    public bool IsGenerationQuarantined(string slot, string transactionId, TransactionArea originalArea,
+        string reason, string expectedGenerationId) =>
+        inner.IsGenerationQuarantined(slot, transactionId, originalArea, reason, expectedGenerationId);
+    public void RestoreQuarantinedGeneration(string slot, string transactionId, TransactionArea originalArea,
+        string reason, string expectedGenerationId)
+    {
+        inner.RestoreQuarantinedGeneration(slot, transactionId, originalArea, reason, expectedGenerationId);
+        Hit();
+    }
+    public void DeleteRetiredGeneration(string slot, string transactionId, string expectedGenerationId)
+    {
+        inner.DeleteRetiredGeneration(slot, transactionId, expectedGenerationId);
+        Hit();
+    }
+    public void QuarantineUnreadableJournal(string slot, string recoveryId)
+    {
+        inner.QuarantineUnreadableJournal(slot, recoveryId);
+        Hit();
+    }
 }
