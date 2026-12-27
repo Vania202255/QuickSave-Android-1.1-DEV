@@ -604,6 +604,37 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
 }
 
 
+static void ProbeWorldSaveCaptureMutationBoundary(Assembly worldSaveAdapter)
+{
+    const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+    Type sourceType = worldSaveAdapter.GetType(
+        "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", throwOnError: true)!;
+    MethodInfo capture = sourceType.GetMethod("Capture", flags)
+        ?? throw new MissingMethodException(sourceType.FullName, "Capture");
+    MethodBody body = capture.GetMethodBody()
+        ?? throw new InvalidOperationException("World Save Capture has no IL body.");
+    Require(body.ExceptionHandlingClauses.Any(clause => clause.Flags == ExceptionHandlingClauseOptions.Finally),
+        "World Save Capture must restore temporary Farmer metadata through a finally block.");
+
+    var instructions = DecodeInstructions(capture);
+    foreach (string field in new[] { "saveTime", "gameVersion", "gameVersionLabel" })
+    {
+        string target = "StardewValley.Farmer." + field;
+        int reads = instructions.Count(item => item.Opcode == OpCodes.Ldfld && item.Text.Contains(target, StringComparison.Ordinal));
+        int writes = instructions.Count(item => item.Opcode == OpCodes.Stfld && item.Text.Contains(target, StringComparison.Ordinal));
+        Require(reads >= 1 && writes == 2,
+            "World Save Capture must save, temporarily replace, and finally restore Farmer." + field
+            + "; reads=" + reads + ", writes=" + writes);
+    }
+
+    Require(!instructions.Any(item => item.Opcode == OpCodes.Stfld
+        && (item.Text.Contains("StardewValley.FarmerTeam.", StringComparison.Ordinal)
+            || item.Text.Contains("StardewValley.GameLocation.", StringComparison.Ordinal))),
+        "World Save Capture must not directly mutate FarmerTeam or GameLocation fields.");
+    Console.WriteLine("PASS: World Save Capture confines live-object writes to three temporary Farmer metadata fields and restores them in finally");
+}
+
+
 static void ProbeWorldSavePublicSerializedFieldSurface(Assembly worldSaveAdapter)
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
@@ -1688,6 +1719,7 @@ ProbeGeneratedFloorClassifier();
 Assembly worldSaveAdapter = Assembly.Load("QuickSave.WorldSave.StardewAdapter");
 ProbeWorldSaveSerializerFieldCoverage(worldSaveAdapter);
 ProbeWorldSaveAssignmentValueSources(worldSaveAdapter);
+ProbeWorldSaveCaptureMutationBoundary(worldSaveAdapter);
 ProbeWorldSavePublicSerializedFieldSurface(worldSaveAdapter);
 ProbeWorldSaveFieldTypesAndLocationGraph();
 ProbeWorldSaveNetFieldsShape();
