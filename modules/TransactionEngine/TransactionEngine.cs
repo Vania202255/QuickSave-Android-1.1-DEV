@@ -385,9 +385,19 @@ public sealed class TransactionEngine
         state = this.store.Inspect(sealedJournal.Slot);
         if (state.Retired is not null)
         {
-            if (!Matches(state.Retired, sealedJournal.InitialPrevious, requireValid: true))
-                return Result(TransactionOutcome.RecoveryRequired, true, "retired generation does not match the recorded previous generation; journal retained");
-            this.store.DeleteRetiredGeneration(sealedJournal.Slot, sealedJournal.TransactionId, state.Retired.GenerationId);
+            GenerationEvidence? expectedRetired = sealedJournal.InitialPrevious;
+            bool exactValidRetired = Matches(state.Retired, expectedRetired, requireValid: true);
+            bool sameRetiredIdentity = expectedRetired is not null &&
+                state.Retired.GenerationId == expectedRetired.GenerationId &&
+                state.Retired.ManifestSha256 == expectedRetired.ManifestSha256;
+            bool emptyCleanupRemainder = expectedRetired is not null &&
+                state.Retired.GenerationId == "empty-retired";
+            if (!exactValidRetired && !sameRetiredIdentity && !emptyCleanupRemainder)
+                return Result(TransactionOutcome.RecoveryRequired, true, "retired generation does not match the recorded previous identity; journal retained");
+            // COMMITTED is durable and active/previous are verified. Retired cleanup is
+            // idempotent; allow resuming a partially deleted retired directory by its sealed
+            // manifest identity, or removing the empty directory left after seal unlink.
+            this.store.DeleteRetiredGeneration(sealedJournal.Slot, sealedJournal.TransactionId, expectedRetired?.GenerationId ?? state.Retired.GenerationId);
         }
 
         state = this.store.Inspect(sealedJournal.Slot);
