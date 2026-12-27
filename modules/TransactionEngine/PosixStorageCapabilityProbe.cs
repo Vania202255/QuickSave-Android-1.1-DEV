@@ -19,7 +19,7 @@ public static class PosixStorageCapabilityProbe
     private const int OCloexec = 0x80000;
     private const int LockExclusive = 2;
     private const int LockNonBlocking = 4;
-    private const int RenameNoReplace = 1;
+    private const uint RenameNoReplace = 1;
     private const int EExist = 17;
     private const int ELoop = 40;
     private const int EWouldBlock = 11;
