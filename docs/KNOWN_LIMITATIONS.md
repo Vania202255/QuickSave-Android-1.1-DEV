@@ -22,6 +22,13 @@ Status: active development branch `feat/dungeon-entity-stable-identity`. PROJECT
 - **Factory rollback is bounded.** The factory transaction restores known game caches and RNG references, but cannot guarantee rollback of every arbitrary mod/world side effect triggered by factory generation.
 - **Exact target reference assemblies are required.** The GitHub workflow builds against the checked-in reference set and runs offline logic tests; device-side behavior remains unproven.
 
+## Transaction Engine — Stage 7 acceptance boundary (2026-12-27)
+
+- The autonomous Transaction Engine now includes a physical `AndroidPrivateTransactionStore` using descriptor-relative `openat(O_NOFOLLOW)`, `renameat2(RENAME_NOREPLACE)`, file and directory fsync, and per-slot `flock`. The runtime capability probe fails closed if any primitive is unavailable.
+- Linux CI on exact source/test checkpoint `bfa33b3361eec1435bf9da71384d2ed51a02de65`: [POSIX backend/process-kill run 52120200677](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52120200677) SUCCESS; five capabilities true; physical commit/rotation/quarantine/reopen PASS; restart/reopen 15/15; actual child-process termination 15/15; partial retired cleanup and orphan journal quarantine PASS. [Main CI run 52120200711](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52120200711) SUCCESS.
+- These are 64-bit Linux results, not Android runtime evidence. Android 16 app-private storage probe, target SMAPI permissions/lifecycle, Android process-kill/power-loss and R1–R12 remain BLOCKED. The module remains autonomous and is not integrated with QuickSaveCore, SaveService, ModEntry, other kernels or game lifecycle.
+- Details: `modules/TransactionEngine/README.md`, `reports/TRANSACTION_ENGINE_POSIX_PROBE_20261227_RU.md`.
+
 ## Implemented source-level safeguards
 
 - Generated-floor DTOs use a versioned JSON sidecar contract, separate from the historical XML sidecar format. Generation build/verification checks DTO schema, save unique ID, game version, floor names and mine/volcano counts.
