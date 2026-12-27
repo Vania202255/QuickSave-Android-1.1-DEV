@@ -1534,8 +1534,8 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && overrideGenerateEntities.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
         "Factory volcano must override the virtual GenerateEntities call.");
 
-    FieldInfo suppression = safeVolcanoType.GetField("_suppressFactoryEntityGeneration", flags)
-        ?? throw new MissingFieldException(safeVolcanoType.FullName, "_suppressFactoryEntityGeneration");
+    FieldInfo suppression = safeVolcanoType.GetField("_suppressFactoryGenerationSideEffects", flags)
+        ?? throw new MissingFieldException(safeVolcanoType.FullName, "_suppressFactoryGenerationSideEffects");
     object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
     suppression.SetValue(uninitialized, true);
     overrideGenerateEntities.Invoke(uninitialized, null);

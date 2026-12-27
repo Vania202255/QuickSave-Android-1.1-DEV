@@ -132,12 +132,11 @@ jobs:
 
           # Decompile the core library only to extract type/field metadata; do not upload the assembly or method bodies.
           if [ -f "$OUT/RuntimeCoreLib.dll" ]; then
-            if "$ILSPY" --referencepath lib --type System.Random "$OUT/RuntimeCoreLib.dll" > "$OUT/SystemRandom.full.tmp" 2> "$OUT/SystemRandom.ilspy.err"; then
-              grep -E '(^[[:space:]]*(public|private|protected|internal).*(SeedArray|inextp?|_impl|_s[0-3])[[:space:];{]|class .*Random)' "$OUT/SystemRandom.full.tmp" > "$OUT/SystemRandomMetadata.txt" || true
+            if "$ILSPY" --referencepath lib --type System.Random "$OUT/RuntimeCoreLib.dll" > "$OUT/SystemRandom.cs" 2> "$OUT/SystemRandom.ilspy.err"; then
+              grep -E '(^[[:space:]]*(public|private|protected|internal).*(SeedArray|inextp?|_impl|_s[0-3])[[:space:];{]|class .*Random)' "$OUT/SystemRandom.cs" > "$OUT/SystemRandomMetadata.txt" || true
             else
               printf 'SYSTEM_RANDOM_DECOMPILATION_FAILED\n' > "$OUT/SystemRandomMetadata.txt"
             fi
-            rm -f "$OUT/SystemRandom.full.tmp"
           else
             printf 'ANDROID_RUNTIME_CORELIB_NOT_FOUND_IN_PACKAGE_PART\n' > "$OUT/SystemRandomMetadata.txt"
           fi
@@ -210,6 +209,7 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/ShadowBrute.il
             ${{ runner.temp }}/runtime-inspection/SystemRandomRuntimeReport.txt
             ${{ runner.temp }}/runtime-inspection/SystemRandomMetadata.txt
+            ${{ runner.temp }}/runtime-inspection/SystemRandom.cs
             ${{ runner.temp }}/runtime-inspection/MineShaft.il
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.il
             ${{ runner.temp }}/runtime-inspection/Character.il
