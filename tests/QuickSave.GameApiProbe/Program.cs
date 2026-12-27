@@ -850,14 +850,14 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
     Require(HasField(scanRefs.Fields, "StardewValley.FarmerTeam", "friendshipData")
         || HasCall(scanRefs.Calls, "StardewValley.FarmerTeam", "get_friendshipData"),
         "World Save Scan no longer explicitly audits the serialized farmerFriendships source graph.");
-    Require(HasCall(scanRefs.Calls, "StardewValley.Farm", "getAllFarmAnimals"),
+    Require(HasCall(scanRefs.Calls, "StardewValley.GameLocation", "getAllFarmAnimals"),
         "World Save Scan no longer audits farm animal instances.");
     Require(HasField(locationRefs.Fields, "StardewValley.GameLocation", "animals")
         && HasField(locationRefs.Fields, "StardewValley.Buildings.Building", "buildingChests")
         && HasField(locationRefs.Fields, "StardewValley.Locations.FarmHouse", "fridge"),
         "World Save location audit no longer covers location animals, building chests, or farmhouse fridge.");
     Require(HasField(placedRefs.Fields, "StardewValley.Object", "heldObject")
-        && HasCall(placedRefs.Calls, "StardewValley.Object", "get_Items"),
+        && HasCall(placedRefs.Calls, "StardewValley.Objects.Chest", "get_Items"),
         "World Save placed-object audit no longer follows held objects and chest item contents.");
     Console.WriteLine("PASS: exact-runtime IL confirms explicit public non-NetFields coverage for Farmer, FarmerTeam, GameLocation, FarmHouse, HoeDirt, NPC, FarmAnimal, Chest, StorageFurniture, MovieInvitation and SpecialOrder, including completed orders and friendship values");
 }
