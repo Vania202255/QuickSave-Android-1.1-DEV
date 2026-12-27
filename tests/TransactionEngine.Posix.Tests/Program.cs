@@ -1,6 +1,17 @@
+using System.Diagnostics;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using QuickSave.Transaction;
+
+if (args.Length == 3 && args[0] == "--crash-child")
+{
+    using var childStore = new AndroidPrivateTransactionStore(args[1]);
+    int target = int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
+    var crashing = new BoundaryStore(childStore, target, crashProcess: true);
+    _ = new TransactionEngine(crashing).Commit("farm_1", "tx3", Candidate("g3"));
+    Environment.Exit(90); // target boundary was not reached
+}
 
 string root = Path.Combine(Path.GetTempPath(), "quicksave-posix-tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
@@ -59,10 +70,12 @@ try
     Check(boundaries >= 10, "physical transaction did not expose enough durable boundaries: " + boundaries);
     for (int boundary = 1; boundary <= boundaries; boundary++)
         RunRestartBoundary(Path.Combine(root, "restart-" + boundary), boundary);
+    for (int boundary = 1; boundary <= boundaries; boundary++)
+        RunProcessKillBoundary(Path.Combine(root, "process-kill-" + boundary), boundary);
     RunRetiredCleanupRestart(Path.Combine(root, "retired-partial"), boundaries, leaveEmptyDirectory: false);
     RunRetiredCleanupRestart(Path.Combine(root, "retired-empty"), boundaries, leaveEmptyDirectory: true);
     RunOrphanJournalTemporaryRecovery(Path.Combine(root, "orphan-journal-temp"));
-    Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries} durable boundaries; retired cleanup and orphan journal recovery PASS");
+    Console.WriteLine($"PASS physical restart matrix: {boundaries}/{boundaries}; OS process-kill matrix: {boundaries}/{boundaries}; retired cleanup and orphan journal recovery PASS");
 
     Console.WriteLine("PASS POSIX primitives, writer lock, physical commit, rotation, integrity rejection, quarantine, reopen and restart matrix");
 }
@@ -202,7 +215,7 @@ static void RunOrphanJournalTemporaryRecovery(string storeRoot)
 }
 
 
-sealed class BoundaryStore(ITransactionStore inner, int? interruptAt) : ITransactionStore
+sealed class BoundaryStore(ITransactionStore inner, int? interruptAt, bool crashProcess = false) : ITransactionStore
 {
     public TransactionCapabilities Capabilities => inner.Capabilities;
     public int MutationCount { get; private set; }
@@ -211,7 +224,11 @@ sealed class BoundaryStore(ITransactionStore inner, int? interruptAt) : ITransac
     {
         MutationCount++;
         if (interruptAt == MutationCount)
+        {
+            if (crashProcess)
+                Environment.FailFast("simulated OS process death after durable filesystem mutation");
             throw new OperationCanceledException("simulated process interruption after durable filesystem mutation");
+        }
     }
 
     public IDisposable? TryAcquireExclusiveLock(string slot, string transactionId) =>
@@ -263,4 +280,52 @@ sealed class BoundaryStore(ITransactionStore inner, int? interruptAt) : ITransac
         inner.QuarantineUnreadableJournal(slot, recoveryId);
         Hit();
     }
+}
+
+
+static void RunProcessKillBoundary(string storeRoot, int interruptAt)
+{
+    using (var store = new AndroidPrivateTransactionStore(storeRoot))
+    {
+        var engine = new TransactionEngine(store);
+        Check(engine.Commit("farm_1", "seed1", Candidate("g1")).Outcome == TransactionOutcome.Committed, "process-kill seed g1");
+        Check(engine.Commit("farm_1", "seed2", Candidate("g2")).Outcome == TransactionOutcome.Committed, "process-kill seed g2");
+    }
+
+    var start = new ProcessStartInfo("dotnet")
+    {
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true
+    };
+    start.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
+    start.ArgumentList.Add("--crash-child");
+    start.ArgumentList.Add(storeRoot);
+    start.ArgumentList.Add(interruptAt.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    using Process child = Process.Start(start) ?? throw new InvalidOperationException("Could not start crash-test child process.");
+    Task<string> stdout = child.StandardOutput.ReadToEndAsync();
+    Task<string> stderr = child.StandardError.ReadToEndAsync();
+    if (!child.WaitForExit(60000))
+    {
+        child.Kill(entireProcessTree: true);
+        throw new TimeoutException("Crash-test child did not terminate at durable boundary " + interruptAt);
+    }
+    Task.WaitAll(stdout, stderr);
+    Check(child.ExitCode != 0, "child process did not terminate at requested durable boundary " + interruptAt);
+
+    using var reopened = new AndroidPrivateTransactionStore(storeRoot);
+    TransactionResult recovery = new TransactionEngine(reopened).Recover("farm_1", "process-restart-" + interruptAt);
+    if (recovery.Outcome == TransactionOutcome.RecoveryRequired)
+        recovery = new TransactionEngine(reopened).Recover("farm_1", "process-restart-retry-" + interruptAt);
+    Check(recovery.Outcome is TransactionOutcome.Committed or TransactionOutcome.Recovered or
+        TransactionOutcome.RolledBack or TransactionOutcome.Clean,
+        "process-kill recovery failed at boundary " + interruptAt + ": " + recovery.Error);
+
+    TransactionStoreState state = reopened.Inspect("farm_1");
+    bool oldPair = state.Active?.GenerationId == "g2" && state.Previous?.GenerationId == "g1";
+    bool newPair = state.Active?.GenerationId == "g3" && state.Previous?.GenerationId == "g2";
+    Check(oldPair || newPair, "process kill produced ambiguous generations at boundary " + interruptAt);
+    Check(state.Staging is null && state.Retired is null && state.Journal is null,
+        "process kill left pending transaction data at boundary " + interruptAt);
 }
