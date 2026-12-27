@@ -495,7 +495,7 @@ public sealed class TransactionEngine
             if (IsUsable(oldPrevious) && Matches(state.Retired, oldPrevious.GenerationId))
                 steps.Add(MoveStep(sequence++, TransactionArea.Retired, TransactionArea.Previous, oldPrevious.GenerationId));
             else if (!IsUsable(oldPrevious) &&
-                     (state.Previous is null || IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)) &&
+                     (state.Previous is null || oldActive is not null && IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)) &&
                      this.store.IsGenerationQuarantined(journal.Slot, journal.TransactionId, TransactionArea.Previous, InvalidPreviousReason, oldPrevious.GenerationId))
                 steps.Add(RestoreStep(sequence++, TransactionArea.Previous, InvalidPreviousReason, oldPrevious.GenerationId));
             else
@@ -505,7 +505,7 @@ public sealed class TransactionEngine
         if (oldActive is null && state.Active is not null && !Matches(state.Active, journal.Candidate.GenerationId))
             throw new InvalidOperationException("unexpected active generation during rollback");
         if (oldPrevious is null && state.Previous is not null &&
-            !(IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)))
+            !(oldActive is not null && IsUsable(oldActive) && Matches(state.Previous, oldActive.GenerationId)))
             throw new InvalidOperationException("unexpected previous generation during rollback");
         if (state.Retired is not null &&
             !Matches(state.Retired, oldPrevious?.GenerationId))
@@ -578,15 +578,24 @@ public sealed class TransactionEngine
         error = string.Empty;
         if (journal.SchemaVersion != TransactionContract.CurrentSchema || journal.Slot != slot ||
             !ValidateSlot(journal.Slot) || !ValidateId(journal.TransactionId, TransactionContract.MaxTransactionIdLength) ||
-            journal.Revision < 1 || journal.Steps is null || journal.Steps.Count > TransactionContract.MaxSteps ||
+            journal.Revision < 1 || !Enum.IsDefined(journal.Phase) || journal.Steps is null || journal.Steps.Count > TransactionContract.MaxSteps ||
             journal.CompletedStepCount < 0 || journal.CompletedStepCount > journal.Steps.Count)
         {
             error = "journal header, schema, revision, or step count is invalid";
             return false;
         }
-        if (!IsValidEvidence(journal.Candidate, requireUsable: true))
+        if (!IsValidEvidence(journal.Candidate, requireUsable: true) ||
+            journal.InitialActive?.GenerationId == journal.Candidate.GenerationId ||
+            journal.InitialPrevious?.GenerationId == journal.Candidate.GenerationId)
         {
-            error = "candidate evidence is invalid";
+            error = "candidate evidence is invalid or reuses an existing generation identity";
+            return false;
+        }
+        if (journal.Phase == TransactionJournalPhase.Preparing && journal.Steps.Count != 0 ||
+            journal.Phase == TransactionJournalPhase.Committed &&
+                (journal.CompletedStepCount != journal.Steps.Count || journal.PendingStepIndex is not null))
+        {
+            error = "journal phase and step progress are inconsistent";
             return false;
         }
         if (journal.InitialActive is not null && !IsValidEvidence(journal.InitialActive, requireUsable: false) ||
@@ -610,14 +619,25 @@ public sealed class TransactionEngine
         for (int i = 0; i < journal.Steps.Count; i++)
         {
             TransactionStep step = journal.Steps[i];
+            bool allowedMove = step.Source == TransactionArea.Previous && step.Destination == TransactionArea.Retired ||
+                step.Source == TransactionArea.Active && step.Destination == TransactionArea.Previous ||
+                step.Source == TransactionArea.Staging && step.Destination == TransactionArea.Active ||
+                step.Source == TransactionArea.Previous && step.Destination == TransactionArea.Active ||
+                step.Source == TransactionArea.Retired && step.Destination == TransactionArea.Previous;
+            bool allowedRestore = step.Source is TransactionArea.Active or TransactionArea.Previous;
             if (step.Sequence != i || !Enum.IsDefined(step.Kind) || !Enum.IsDefined(step.Source) ||
                 step.Destination is TransactionArea destination && !Enum.IsDefined(destination) ||
                 !ValidateId(step.ExpectedGenerationId, TransactionContract.MaxGenerationIdLength) ||
-                step.Kind == TransactionStepKind.Move && (step.Destination is null || step.Source == step.Destination) ||
+                step.Kind == TransactionStepKind.Move && !allowedMove ||
                 step.Kind != TransactionStepKind.Move && step.Destination is not null ||
-                step.Kind != TransactionStepKind.Move && string.IsNullOrWhiteSpace(step.Reason))
+                step.Kind == TransactionStepKind.Quarantine && string.IsNullOrWhiteSpace(step.Reason) ||
+                step.Kind == TransactionStepKind.RestoreQuarantine && (!allowedRestore || string.IsNullOrWhiteSpace(step.Reason)) ||
+                journal.Phase == TransactionJournalPhase.Committing && step.Kind == TransactionStepKind.RestoreQuarantine ||
+                journal.Phase == TransactionJournalPhase.RollingBack && step.Kind == TransactionStepKind.Move &&
+                    !(step.Source == TransactionArea.Previous && step.Destination == TransactionArea.Active ||
+                      step.Source == TransactionArea.Retired && step.Destination == TransactionArea.Previous))
             {
-                error = "journal step is malformed";
+                error = "journal step is malformed or outside the allowed transaction transition graph";
                 return false;
             }
         }
@@ -638,7 +658,7 @@ public sealed class TransactionEngine
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pair in candidate.Files)
         {
-            if (!ValidateRelativePath(pair.Key) || pair.Value is null || !paths.Add(pair.Key))
+            if (!ValidateRelativePath(pair.Key) || pair.Key == "READY" || pair.Value is null || !paths.Add(pair.Key))
             {
                 error = "candidate contains an unsafe path, null payload, or duplicate path";
                 return false;
