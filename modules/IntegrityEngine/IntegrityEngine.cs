@@ -439,7 +439,7 @@ public sealed class IntegrityEngine
         var findings = new List<IntegrityFinding>(validation.Findings);
         if (snapshot is not null && validation.IsValid)
             findings.AddRange(RestorePreflightValidator.Validate(snapshot, target, policy));
-        return findings.Count == 0
+        return findings.Count == 0 && snapshot is not null && target is not null
             ? new IntegrityPreflightResult(new IntegrityRestorePlan(snapshot, target), findings)
             : new IntegrityPreflightResult(null, findings);
     }
