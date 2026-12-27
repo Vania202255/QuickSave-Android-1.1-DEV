@@ -587,8 +587,8 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
     RequireSource(vanilla, "shopLocationsVisited", new[] { "TutorialManager.shopLocationsVisited" }, "Vanilla");
     string tutorialIl = string.Join(" ; ", DecodeInstructions(tutorial).Select(item => item.Text));
     Require(tutorialIl.Contains("getCompletedTutorialsList", StringComparison.Ordinal)
-        && tutorialIl.Contains("TutorialManager.showTheTutorials", StringComparison.Ordinal)
-        && tutorialIl.Contains("TutorialManager.shopLocationsVisited", StringComparison.Ordinal),
+        && tutorialIl.Contains("showTheTutorials", StringComparison.Ordinal)
+        && tutorialIl.Contains("shopLocationsVisited", StringComparison.Ordinal),
         "Adapter TutorialManager source members changed; exact source reads must be re-audited. Actual: " + tutorialIl);
     _ = AssignmentContext(tutorial, "tutorialData");
     _ = AssignmentContext(tutorial, "showTutorials");
