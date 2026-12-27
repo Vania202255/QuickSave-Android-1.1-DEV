@@ -25,6 +25,16 @@ try
     Console.WriteLine($"NoFollowPathResolution={capabilities.NoFollowPathResolution}");
     Check(capabilities.IsSufficient, "all required POSIX capabilities must be available");
 
+    string inspectRoot = Path.Combine(root, "read-only-inspect");
+    using (var inspectStore = new AndroidPrivateTransactionStore(inspectRoot))
+    {
+        TransactionStoreState missing = inspectStore.Inspect("missing_slot");
+        Check(missing.Active is null && missing.Previous is null && missing.Staging is null &&
+            missing.Retired is null && missing.Journal is null && !Directory.Exists(Path.Combine(inspectRoot, "missing_slot")),
+            "Inspect on an absent slot must not create filesystem state");
+        Console.WriteLine("PASS absent-slot inspection is read-only");
+    }
+
     string storeRoot = Path.Combine(root, "store");
     using (var store = new AndroidPrivateTransactionStore(storeRoot))
     {
