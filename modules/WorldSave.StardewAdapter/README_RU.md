@@ -27,7 +27,7 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Evidence
 
-- CI [52139398719](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52139398719): success; 171 offline tests passed, 0 failed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
+- CI [52140419467](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52140419467): success; 171 offline tests passed, 0 failed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
 - Isolated runtime probe package: [workflow run](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52139365434); artifact `WorldSaveRuntimeProbe_TEST_ONLY`, SHA-256 `f0f1d39c690ddf29eb714cab5f36870e170d0717ab20587ef662cc3e4d33143e4`.
 - Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
 - Additional exact-runtime IL coverage probe asserts the active audit method still visits Farmer.stats, FarmerTeam leaderboard/status/shop-stock members, GameLocation.objects, FarmHouse decoration/cellar warps, HoeDirt.crop, NPC.DirectionsToNewLocation, chest/storage inventories, MovieInvitation references and SpecialOrder objectives/rewards.
@@ -37,7 +37,7 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 ## Known blockers
 
 - Exact IL source provenance is checked for all 84 assignments, and recursive public serialized-member traversal now covers reached Stardew-owned objects. Automated per-field live runtime value equivalence is not yet proven.
-- The separate runtime probe tests in-memory capture and self-preflight only. The Game API probe also verifies that the load adapter uses the exact vanilla SaveGame.Load(name, false, false) call and that staging/file operations remain host-owned. Remaining: execute it on Android with a clean vanilla test save, prove semantic source-value equivalence for all 84 assignments, and validate host-driven vanilla load/restore.
+- The separate runtime probe tests in-memory capture and self-preflight only. The Game API probe also verifies that the load adapter rejects unsafe names, uses the exact vanilla SaveGame.Load(name, false, false) call, and that post-load identity/metadata/location state is read from the live game. Staging/file operations remain host-owned. Remaining: execute it on Android with a clean vanilla test save, prove semantic source-value equivalence for all 84 assignments, and validate host-driven vanilla load/restore.
 - Fingerprint excludes raw texture pixel bytes; Content Patcher texture-only edits and maps unloaded at capture are not content-verified.
 - FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
 - No Android runtime capture or restore round-trip has been performed. The isolated test mod does not subscribe to lifecycle events and does not write/load save files.
