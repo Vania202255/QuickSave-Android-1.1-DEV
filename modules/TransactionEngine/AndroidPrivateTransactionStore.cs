@@ -273,7 +273,8 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         using SafeFd? source = TryOpenDirectoryAt(quarantine.Value, name);
         if (source is null)
             throw new IOException("Quarantined generation evidence is missing.");
-        if (TryOpenDirectoryAt(slotFd.Value, AreaName(originalArea)) is not null)
+        using SafeFd? occupiedArea = TryOpenDirectoryAt(slotFd.Value, AreaName(originalArea));
+        if (occupiedArea is not null)
             throw new IOException("Cannot restore quarantine over an occupied generation area.");
 
         MoveNoReplace(quarantine.Value, name, slotFd.Value, AreaName(originalArea));
