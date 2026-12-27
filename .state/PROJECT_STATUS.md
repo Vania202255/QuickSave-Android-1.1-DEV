@@ -2,7 +2,7 @@
 
 ## Этап 6 — Integrity Engine (2026-12-27)
 
-<badge>STANDALONE CI PASS</badge> Автономное policy-ядро реализовано в `modules/IntegrityEngine`. Source/test commit: `6b9f728dacd3b73d49ba17ddfdceb5a4b98d00bd`. [Изолированный CI run 52110078023](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078023) — SUCCESS, **22/22** теста; .NET SDK 9.0.321, warnings-as-errors. [Основной CI run 52110078003](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078003) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, build 0 errors; 6 прежних nullable warnings в DungeonMonsterNetFieldsCodec.
+**Статус: STANDALONE CI PASS.** Автономное policy-ядро реализовано в `modules/IntegrityEngine`. Source/test commit: `6b9f728dacd3b73d49ba17ddfdceb5a4b98d00bd`. [Изолированный CI run 52110078023](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078023) — SUCCESS, **22/22** теста; .NET SDK 9.0.321, warnings-as-errors. [Основной CI run 52110078003](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52110078003) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, build 0 errors; 6 прежних nullable warnings в DungeonMonsterNetFieldsCodec.
 
 Ядро проверяет schema v1 и allowlist компонентов, размер и SHA-256 payload, точное покрытие entity IDs, обычные location identity отдельно от единственного текущего generated floor, installed/active/captured/restored mod-owner sets, явные диапазоны совместимости версий, restore preflight и post-restore state. Ограничения входа: 64 MiB на payload, 256 MiB суммарно, 100 000 entity identities. Никаких project references на другие QuickSave modules, Stardew, SMAPI или FTM; только чистые DTO и BCL .NET 9.
 

@@ -7,7 +7,7 @@
 
 ## Результат
 
-<badge>PASS — автономная реализация</badge>
+**Статус: PASS — автономная реализация.**
 
 Создан самостоятельный .NET 9 модуль в modules/IntegrityEngine. Он не имеет ProjectReference на другие QuickSave kernels, Stardew Valley, SMAPI или FTM. Модуль состоит из чистых evidence DTO, validators и read-only engine API.
 
