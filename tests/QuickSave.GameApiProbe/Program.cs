@@ -1006,6 +1006,8 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", throwOnError: true)!;
     MethodInfo scan = auditType.GetMethod("Scan", flags)
         ?? throw new MissingMethodException(auditType.FullName, "Scan");
+    MethodInfo farmerAudit = auditType.GetMethod("AuditFarmer", flags)
+        ?? throw new MissingMethodException(auditType.FullName, "AuditFarmer");
     MethodInfo graphAudit = auditType.GetMethod("AuditNetFieldsGraph", flags)
         ?? throw new MissingMethodException(auditType.FullName, "AuditNetFieldsGraph");
     MethodInfo serializedMembers = auditType.GetMethod("AuditPublicSerializedMembers", flags)
@@ -1026,6 +1028,9 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         ?? throw new MissingMethodException(auditType.FullName, "CheckOrderContents");
 
     var scanRefs = PrintMethodReferences(scan);
+    var farmerRefs = PrintMethodReferences(farmerAudit);
+    Require(HasCall(scanRefs.Calls, "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", "AuditFarmer"),
+        "World Save Scan must route active and farmhandData farmers through the shared farmer graph audit.");
     foreach (string field in new[]
     {
         "StardewValley.Game1.netWorldState", "StardewValley.Game1.bannedUsers",
@@ -1055,9 +1060,11 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
         calls.Any(value => value.StartsWith(owner + ".", StringComparison.Ordinal)
             && value.Contains(" " + name + "(", StringComparison.Ordinal));
 
+    Require(HasField(farmerRefs.Fields, "StardewValley.Farmer", "stats"),
+        "World Save farmer graph audit no longer covers Farmer.stats.");
     foreach (string field in new[]
     {
-        "StardewValley.Farmer.stats", "StardewValley.FarmerTeam.junimoKartScores", "StardewValley.FarmerTeam.sleepStatus",
+        "StardewValley.FarmerTeam.junimoKartScores", "StardewValley.FarmerTeam.sleepStatus",
         "StardewValley.FarmerTeam.endOfNightStatus", "StardewValley.FarmerTeam.festivalScoreStatus",
         "StardewValley.FarmerTeam.junimoKartStatus", "StardewValley.FarmerTeam.synchronizedShopStock"
     })
@@ -1069,8 +1076,8 @@ static void ProbeWorldSaveNonNetFieldsAuditCoverage(Assembly worldSaveAdapter)
     Require(HasCall(scanRefs.Calls, "StardewValley.MovieInvitation", "get_farmer")
         && HasCall(scanRefs.Calls, "StardewValley.MovieInvitation", "get_invitedNPC"),
         "World Save Scan no longer audits MovieInvitation farmer/NPC references.");
-    Require(HasCall(scanRefs.Calls, "StardewValley.Farmer", "get_CursorSlotItem")
-        && HasCall(scanRefs.Calls, "StardewValley.Farmer", "get_recoveredItem"),
+    Require(HasCall(farmerRefs.Calls, "StardewValley.Farmer", "get_CursorSlotItem")
+        && HasCall(farmerRefs.Calls, "StardewValley.Farmer", "get_recoveredItem"),
         "World Save Scan no longer audits Farmer cursor/recovered item references.");
 
     foreach (string field in new[]
