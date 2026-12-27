@@ -1,0 +1,19 @@
+{
+  "button.save.done": "Quick save created: {{save}}",
+  "button.save.failed": "Quick save failed: {{reason}}",
+  "button.load.done": "Quick save loaded: {{save}}",
+  "button.load.nosave": "No quick save found.",
+  "button.load.corrupt": "Quick save is damaged and was not loaded.",
+  "button.load.failed": "Quick load failed: {{reason}}",
+  "notify.busy": "QuickSave is busy, please wait.",
+  "notify.notready": "QuickSave: load a save first.",
+  "notify.multiplayer": "QuickSave works only in single-player.",
+  "notify.event": "QuickSave is unavailable during an event.",
+  "notify.playerbusy": "QuickSave: the game is saving or loading right now.",
+  "notify.saving": "Creating quick save...",
+  "notify.loading": "Loading quick save...",
+  "notify.save.ready": "Quick save ready.",
+  "notify.load.ready": "Quick save load complete.",
+  "notify.recovered": "QuickSave finished an interrupted operation.",
+  "button.load.partial": "Quick load was partial: {{reason}}"
+}

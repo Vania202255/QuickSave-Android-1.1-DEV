@@ -1,0 +1,19 @@
+QuickSave Android 1.1 DEV — build preflight update
+Date: 2026-12-21
+
+Reference DLL package:
+- 9/9 required DLLs present in lib/.
+- REFERENCE_DLL_SHA256SUMS.txt verified: 9/9 PASS.
+- Stardew Valley Android 1.6.15.3 Build 26177 identified from game assembly informational version strings.
+- SMAPI Android 4.3.2.5 identified by matching StardewModdingAPI.dll SHA-256 to the prior decompilation log, which records Constants.ApiVersionForAndroid => "4.3.2.5".
+
+Local build result:
+- BLOCKED before dotnet build because .NET 9 SDK is not installed in the current container.
+- DNS/network is unavailable in this container, so the SDK cannot be installed here.
+- No C# compile, offline test run, installable DLL, or installable mod ZIP has been produced.
+
+Remote CI preparation:
+- Added .github/workflows/build.yml using GitHub Actions and .NET 9 SDK.
+- Workflow validates references, invokes tools/build_and_test.sh, then packages QuickSave.dll + manifest + i18n only if build and offline tests pass.
+- Workflow has NOT been run; a private GitHub repository must be created and source uploaded first.
+- Android runtime tests remain NOT TESTED.

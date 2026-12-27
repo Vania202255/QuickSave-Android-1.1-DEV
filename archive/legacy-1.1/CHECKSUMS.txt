@@ -1,0 +1,15 @@
+# HISTORICAL ONLY — inherited QuickSave Android 1.0 values; NOT valid for QuickSave 1.1 DEV.
+# No installable 1.1 ZIP or DLL exists yet. Do not use the values below as current release hashes.
+# QuickSave Android 1.0 checksums (SHA-256)
+# Generated: 2026-12-19 22:55:00 UTC (refreshed for current build)
+
+f5de49f1e9a5fb42f79e3b96b8ec21fe50db8ea1bf54b6af318f6fcbe6c8acca  release/QuickSave_ANDROID_1.0.zip
+
+# Mod ZIP internal DLL
+78ba411706a84ec886234bb5d4dfb434b27a5f5723e4c516a75ab91e425b718e  QuickSave/QuickSave.dll (inside mod ZIP)
+
+# Build DLL
+78ba411706a84ec886234bb5d4dfb434b27a5f5723e4c516a75ab91e425b718e  bin/Release/QuickSave.dll
+
+# Source/report ZIP
+(see release/QuickSave_SOURCE_AND_TECHNICAL_REPORT_1.0.zip.sha256)

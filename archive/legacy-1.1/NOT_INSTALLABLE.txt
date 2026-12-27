@@ -1,0 +1,6 @@
+THIS IS A SOURCE-ONLY DEVELOPMENT PROTOTYPE.
+
+There is no compiled QuickSave.dll in this archive.
+The project has NOT been built and has NOT been tested in Stardew Valley Android.
+Do NOT copy this folder into Mods and do NOT replace the working QuickSave Android 1.0 installation.
+Build only after supplying exact Stardew Valley Android 1.6.15.3 and SMAPI Android 4.3.2.5 reference assemblies.

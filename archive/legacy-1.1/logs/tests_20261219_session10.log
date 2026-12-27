@@ -1,0 +1,35 @@
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+PASS generation build and verify
+PASS signed generation with wrong XML root is rejected
+PASS commit first generation
+PASS commit rotates generations and cleans trash
+PASS commit over damaged active moves it to corrupt
+PASS prepared journal recovery removes staging
+PASS orphan staging removed without journal
+PASS recovery rolls COMMITTING forward before moves
+PASS recovery rolls COMMITTING forward after previous stashed
+PASS recovery rolls COMMITTING forward after active rotated
+PASS recovery finalizes already committed active
+PASS recovery rolls back with invalid staging
+PASS recovery rolls back after active rotated
+PASS recovery rolls back discard when staging invalid
+PASS recovery handles unreadable journal conservatively
+PASS unreadable journal promotes previous when active missing
+PASS load selection prefers active, falls back to previous
+PASS load selection reports nosave and corrupt
+PASS FTM discovery finds mod and content pack only
+PASS FTM capture, store and restore with quarantine and rollback
+PASS FTM tampered payload is rejected before touching live files
+PASS FTM manifest rejects unsafe entries
+PASS FTM missing owner folder is skipped
+PASS startup RecoverAll processes every slot
+
+=== QuickSave offline logic tests ===
+PASSED=30
+FAILED=0
+RESULT=PASS

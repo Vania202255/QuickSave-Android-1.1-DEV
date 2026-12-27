@@ -1,0 +1,18 @@
+# .NET build output
+**/bin/
+**/obj/
+TestResults/
+artifacts/build/
+
+# IDE / local tooling
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# OS
+.DS_Store
+Thumbs.db

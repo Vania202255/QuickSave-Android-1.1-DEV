@@ -1,0 +1,30 @@
+name: Integrity Engine isolated tests
+on:
+  push:
+    branches: [feat/dungeon-entity-stable-identity]
+    paths:
+      - 'modules/IntegrityEngine/**'
+      - 'tests/IntegrityEngine.Tests/**'
+      - '.github/workflows/integrity-engine-tests.yml'
+  workflow_dispatch:
+concurrency:
+  group: integrity-engine-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /global.json
+            /modules/IntegrityEngine/
+            /tests/IntegrityEngine.Tests/
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build and run isolated tests
+        run: dotnet run --project tests/IntegrityEngine.Tests/QuickSave.IntegrityEngine.Tests.csproj --configuration Release

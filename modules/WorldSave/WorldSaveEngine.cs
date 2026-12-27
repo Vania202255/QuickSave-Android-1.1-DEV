@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Xml;
+
+namespace QuickSave.WorldSave;
+
+/// <summary>
+/// Autonomous policy engine for the vanilla world-save contract. It has no SMAPI, Game1,
+/// SaveService, file-transaction, FTM, dungeon, or lifecycle dependency.
+/// </summary>
+public sealed class WorldSaveEngine
+{
+    public WorldSaveCaptureResult Capture(IWorldSaveSnapshotSource source)
+    {
+        if (source == null)
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.AdapterFailure, "snapshot source is null");
+
+        WorldSaveRawSnapshot raw;
+        try
+        {
+            raw = source.Capture();
+        }
+        catch (Exception ex)
+        {
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.AdapterFailure, "snapshot source failed: " + ex.GetType().Name + ": " + ex.Message);
+        }
+
+        if (raw == null)
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.AdapterFailure, "snapshot source returned null");
+        if (!raw.Identity.IsValid)
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidIdentity, "vanilla save identity is incomplete or invalid");
+        if (!raw.Metadata.IsValid)
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidMetadata, "vanilla world date or game-version metadata is invalid");
+        if (!ValidateLocationManifest(raw.Locations, out string locationMessage))
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.InvalidLocationManifest, locationMessage);
+        if (!raw.CoverageComplete)
+        {
+            string detail = string.Join("; ", raw.UnsupportedFindings);
+            return WorldSaveCaptureResult.Failed(WorldSaveErrorCode.IncompleteCoverage,
+                detail.Length == 0 ? "vanilla save graph coverage is incomplete" : "vanilla save graph coverage is incomplete: " + detail);
+        }
+
+        byte[] saveGameXml = raw.SaveGameXml;
+        byte[] farmerXml = raw.FarmerXml;
+        WorldSaveErrorCode validation = ValidateXml(saveGameXml, WorldSaveContract.SaveGameRoot,
+            WorldSaveErrorCode.EmptySaveGamePayload, WorldSaveErrorCode.InvalidSaveGameXml,
+            WorldSaveErrorCode.WrongSaveGameRoot, out string message);
+        if (validation != WorldSaveErrorCode.None)
+            return WorldSaveCaptureResult.Failed(validation, message);
+        validation = ValidateXml(farmerXml, WorldSaveContract.FarmerRoot,
+            WorldSaveErrorCode.EmptyFarmerPayload, WorldSaveErrorCode.InvalidFarmerXml,
+            WorldSaveErrorCode.WrongFarmerRoot, out message);
+        if (validation != WorldSaveErrorCode.None)
+            return WorldSaveCaptureResult.Failed(validation, message);
+
+        var document = new WorldSaveDocument(WorldSaveContract.CurrentVersion, raw.Identity, raw.Metadata, raw.Locations,
+            saveGameXml, farmerXml, Sha256(saveGameXml), Sha256(farmerXml));
+        return WorldSaveCaptureResult.Succeeded(document);
+    }
+
+    /// <summary>
+    /// Creates an immutable load plan only after validating schema, stable slot identity,
+    /// payload hashes and both vanilla XML documents. No runtime or filesystem action occurs.
+    /// </summary>
+    public WorldSavePreflightResult PrepareRestore(WorldSaveDocument document, WorldSaveIdentity expectedIdentity)
+    {
+        if (document == null || expectedIdentity == null)
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidIdentity, "document or expected identity is null");
+        if (document.SchemaVersion != WorldSaveContract.CurrentVersion)
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.UnsupportedSchemaVersion, "unsupported world-save schema version " + document.SchemaVersion);
+        if (!expectedIdentity.IsValid || !document.Identity.IsValid || !document.Identity.Equals(expectedIdentity))
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.IdentityMismatch, "snapshot identity does not match the expected save identity");
+        if (!document.Metadata.IsValid)
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidMetadata, "snapshot world metadata is invalid");
+        if (!ValidateLocationManifest(document.Locations, out string locationMessage))
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidLocationManifest, locationMessage);
+
+        byte[] saveGameXml = document.SaveGameXml;
+        byte[] farmerXml = document.FarmerXml;
+        if (!FixedTimeEquals(Sha256(saveGameXml), document.SaveGameSha256))
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.SaveGameHashMismatch, "SaveGame XML SHA-256 mismatch");
+        if (!FixedTimeEquals(Sha256(farmerXml), document.FarmerSha256))
+            return new WorldSavePreflightResult(null, WorldSaveErrorCode.FarmerHashMismatch, "Farmer XML SHA-256 mismatch");
+
+        WorldSaveErrorCode validation = ValidateXml(saveGameXml, WorldSaveContract.SaveGameRoot,
+            WorldSaveErrorCode.EmptySaveGamePayload, WorldSaveErrorCode.InvalidSaveGameXml,
+            WorldSaveErrorCode.WrongSaveGameRoot, out string message);
+        if (validation != WorldSaveErrorCode.None)
+            return new WorldSavePreflightResult(null, validation, message);
+        validation = ValidateXml(farmerXml, WorldSaveContract.FarmerRoot,
+            WorldSaveErrorCode.EmptyFarmerPayload, WorldSaveErrorCode.InvalidFarmerXml,
+            WorldSaveErrorCode.WrongFarmerRoot, out message);
+        if (validation != WorldSaveErrorCode.None)
+            return new WorldSavePreflightResult(null, validation, message);
+
+        return new WorldSavePreflightResult(new WorldSaveRestorePlan(document), WorldSaveErrorCode.None, string.Empty);
+    }
+
+    /// <summary>
+    /// Completes post-load validation after the host has run vanilla SaveGame.Load and
+    /// observed its normal asynchronous lifecycle. The core never calls SaveGame.Load itself.
+    /// </summary>
+    public WorldSaveRestoreResult CompleteRestore(
+        WorldSaveRestorePlan plan,
+        WorldSaveRuntimeState? actualState,
+        string? runtimeLoadError = null)
+    {
+        if (plan == null)
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PreflightRejected, WorldSaveErrorCode.InvalidIdentity, "restore plan is null");
+
+        if (!string.IsNullOrWhiteSpace(runtimeLoadError))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.LoadFailed, WorldSaveErrorCode.RuntimeLoadFailed,
+                "vanilla SaveGame.Load failed: " + runtimeLoadError);
+
+        if (actualState == null)
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadValidationFailed, WorldSaveErrorCode.PostLoadIdentityUnavailable,
+                "the host did not provide a post-load world identity");
+
+        if (!actualState.Identity.Equals(plan.Identity))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadMismatch, WorldSaveErrorCode.PostLoadIdentityMismatch,
+                "live save identity differs from the captured vanilla snapshot");
+
+        if (!actualState.Metadata.MatchesRestoredWorld(plan.Metadata))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadWorldStateMismatch, WorldSaveErrorCode.PostLoadWorldStateMismatch,
+                "live day/season/year differs from the captured vanilla snapshot");
+
+        if (!ValidateLocationManifest(actualState.Locations, out string locationMessage))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadLocationMismatch, WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+                "post-load location/map manifest is invalid: " + locationMessage);
+        if (!LocationManifestsEqual(plan.Locations, actualState.Locations))
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadLocationMismatch, WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+                "location identity, runtime type, or map asset path changed after vanilla load");
+
+        return new WorldSaveRestoreResult(WorldSaveRestoreStatus.Restored, WorldSaveErrorCode.None, string.Empty);
+    }
+
+    private static bool ValidateLocationManifest(IReadOnlyList<WorldSaveLocationDescriptor> locations, out string message)
+    {
+        message = string.Empty;
+        if (locations == null || locations.Count == 0)
+        {
+            message = "vanilla location/map manifest is empty";
+            return false;
+        }
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor? location in locations)
+        {
+            if (location == null || !location.IsValid)
+            {
+                message = "location manifest contains an empty name, runtime type, or map path";
+                return false;
+            }
+            if (!names.Add(location.Name))
+            {
+                message = "location manifest contains duplicate location identity '" + location.Name + "'";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool LocationManifestsEqual(IReadOnlyList<WorldSaveLocationDescriptor> expected, IReadOnlyList<WorldSaveLocationDescriptor> actual)
+    {
+        if (expected.Count != actual.Count)
+            return false;
+        var actualByName = new Dictionary<string, WorldSaveLocationDescriptor>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor location in actual)
+            actualByName[location.Name] = location;
+        foreach (WorldSaveLocationDescriptor location in expected)
+        {
+            if (!actualByName.TryGetValue(location.Name, out WorldSaveLocationDescriptor? other)
+                || !location.Equals(other))
+                return false;
+        }
+        return true;
+    }
+
+    private static WorldSaveErrorCode ValidateXml(byte[] bytes, string expectedRoot,
+        WorldSaveErrorCode emptyCode, WorldSaveErrorCode invalidCode, WorldSaveErrorCode wrongRootCode, out string message)
+    {
+        message = string.Empty;
+        if (bytes == null || bytes.Length == 0)
+        {
+            message = expectedRoot + " XML payload is empty";
+            return emptyCode;
+        }
+
+        try
+        {
+            var settings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                IgnoreComments = true,
+                IgnoreProcessingInstructions = true,
+                IgnoreWhitespace = true,
+                CloseInput = true,
+                MaxCharactersInDocument = bytes.LongLength,
+            };
+            using var stream = new MemoryStream(bytes, writable: false);
+            using XmlReader reader = XmlReader.Create(stream, settings);
+            string root = string.Empty;
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.Element && root.Length == 0)
+                    root = reader.Name;
+            }
+            if (root.Length == 0)
+            {
+                message = expectedRoot + " XML document has no root element";
+                return invalidCode;
+            }
+            if (!string.Equals(root, expectedRoot, StringComparison.Ordinal))
+            {
+                message = "expected XML root '" + expectedRoot + "', found '" + root + "'";
+                return wrongRootCode;
+            }
+            return WorldSaveErrorCode.None;
+        }
+        catch (Exception ex)
+        {
+            message = expectedRoot + " XML validation failed: " + ex.GetType().Name + ": " + ex.Message;
+            return invalidCode;
+        }
+    }
+
+    private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static bool FixedTimeEquals(string left, string right)
+    {
+        if (left.Length != right.Length)
+            return false;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(left), Encoding.ASCII.GetBytes(right));
+    }
+}

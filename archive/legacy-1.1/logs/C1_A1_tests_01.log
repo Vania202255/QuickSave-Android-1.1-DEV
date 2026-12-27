@@ -1,0 +1,58 @@
+PASS hashing known vector
+PASS file path safety
+PASS durable write
+PASS key-value escaping and parsing
+PASS busy guard single flight
+PASS XML root probe
+FAIL generation build and verify -> invalid key 'createdUtc'
+FAIL signed generation with wrong XML root is rejected -> invalid key 'createdUtc'
+FAIL commit first generation -> invalid key 'createdUtc'
+FAIL commit rotates generations and cleans trash -> invalid key 'createdUtc'
+FAIL commit over damaged active moves it to corrupt -> invalid key 'createdUtc'
+FAIL prepared journal recovery removes staging -> invalid key 'createdUtc'
+FAIL orphan staging removed without journal -> invalid key 'createdUtc'
+FAIL recovery rolls COMMITTING forward before moves -> invalid key 'createdUtc'
+FAIL recovery rolls COMMITTING forward after previous stashed -> invalid key 'createdUtc'
+FAIL recovery rolls COMMITTING forward after active rotated -> invalid key 'createdUtc'
+FAIL recovery finalizes already committed active -> invalid key 'createdUtc'
+FAIL recovery rolls back with invalid staging -> invalid key 'createdUtc'
+FAIL recovery rolls back after active rotated -> invalid key 'createdUtc'
+FAIL recovery rolls back discard when staging invalid -> invalid key 'createdUtc'
+FAIL recovery handles unreadable journal conservatively -> invalid key 'createdUtc'
+FAIL unreadable journal promotes previous when active missing -> invalid key 'createdUtc'
+FAIL load selection prefers active, falls back to previous -> invalid key 'createdUtc'
+FAIL load selection reports nosave and corrupt -> invalid key 'createdUtc'
+PASS FTM discovery finds mod and content pack only
+FAIL FTM capture, store and restore with quarantine and rollback -> invalid key 'createdUtc'
+FAIL FTM tampered payload is rejected before touching live files -> invalid key 'createdUtc'
+PASS FTM manifest rejects unsafe entries
+FAIL FTM missing owner folder is skipped -> invalid key 'createdUtc'
+FAIL startup RecoverAll processes every slot -> invalid key 'createdUtc'
+
+=== QuickSave offline logic tests ===
+PASSED=8
+FAILED=22
+FAIL: generation build and verify -> invalid key 'createdUtc'
+FAIL: signed generation with wrong XML root is rejected -> invalid key 'createdUtc'
+FAIL: commit first generation -> invalid key 'createdUtc'
+FAIL: commit rotates generations and cleans trash -> invalid key 'createdUtc'
+FAIL: commit over damaged active moves it to corrupt -> invalid key 'createdUtc'
+FAIL: prepared journal recovery removes staging -> invalid key 'createdUtc'
+FAIL: orphan staging removed without journal -> invalid key 'createdUtc'
+FAIL: recovery rolls COMMITTING forward before moves -> invalid key 'createdUtc'
+FAIL: recovery rolls COMMITTING forward after previous stashed -> invalid key 'createdUtc'
+FAIL: recovery rolls COMMITTING forward after active rotated -> invalid key 'createdUtc'
+FAIL: recovery finalizes already committed active -> invalid key 'createdUtc'
+FAIL: recovery rolls back with invalid staging -> invalid key 'createdUtc'
+FAIL: recovery rolls back after active rotated -> invalid key 'createdUtc'
+FAIL: recovery rolls back discard when staging invalid -> invalid key 'createdUtc'
+FAIL: recovery handles unreadable journal conservatively -> invalid key 'createdUtc'
+FAIL: unreadable journal promotes previous when active missing -> invalid key 'createdUtc'
+FAIL: load selection prefers active, falls back to previous -> invalid key 'createdUtc'
+FAIL: load selection reports nosave and corrupt -> invalid key 'createdUtc'
+FAIL: FTM capture, store and restore with quarantine and rollback -> invalid key 'createdUtc'
+FAIL: FTM tampered payload is rejected before touching live files -> invalid key 'createdUtc'
+FAIL: FTM missing owner folder is skipped -> invalid key 'createdUtc'
+FAIL: startup RecoverAll processes every slot -> invalid key 'createdUtc'
+RESULT=FAIL
+EXIT=1

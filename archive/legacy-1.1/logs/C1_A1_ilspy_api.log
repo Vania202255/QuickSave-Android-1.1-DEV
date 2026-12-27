@@ -1,0 +1,352 @@
+--- QuickSave.Lib.Main ---
+using System;
+using QuickSave.Core;
+
+namespace QuickSave.Lib;
+
+public static class Main
+{
+	private static SaveService? service;
+
+	internal static void Initialize(SaveService saveService)
+	{
+		service = saveService;
+	}
+
+	public static void TrySave()
+	{
+		try
+		{
+			SaveService saveService = service;
+			if (saveService == null)
+			{
+				ModLog.Error("QuickSave button: service is not initialized.");
+			}
+			else
+			{
+				saveService.TryManualSave("SMAPI Android QuickSave button");
+			}
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("QuickSave button TrySave threw: " + (object)ex);
+		}
+	}
+
+	public static void TryLoad()
+	{
+		try
+		{
+			SaveService saveService = service;
+			if (saveService == null)
+			{
+				ModLog.Error("QuickLoad button: service is not initialized.");
+			}
+			else
+			{
+				saveService.TryManualLoad("SMAPI Android QuickLoad button");
+			}
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("QuickLoad button TryLoad threw: " + (object)ex);
+		}
+	}
+}
+You are not using the latest version of the tool, please update.
+Latest version is '11.3.0.10298' (yours is '9.0.0.7889')
+--- QuickSave.API.IQuickSaveAPI ---
+namespace QuickSave.API;
+
+public interface IQuickSaveAPI
+{
+	public delegate void SavingDelegate(object sender, ISavingEventArgs e);
+
+	public delegate void SavedDelegate(object sender, ISavedEventArgs e);
+
+	public delegate void LoadingDelegate(object sender, ILoadingEventArgs e);
+
+	public delegate void LoadedDelegate(object sender, ILoadedEventArgs e);
+
+	bool IsSaving { get; }
+
+	bool IsLoading { get; }
+
+	event SavingDelegate SavingEvent;
+
+	event SavedDelegate SavedEvent;
+
+	event LoadingDelegate LoadingEvent;
+
+	event LoadedDelegate LoadedEvent;
+}
+You are not using the latest version of the tool, please update.
+Latest version is '11.3.0.10298' (yours is '9.0.0.7889')
+--- QuickSave.ModEntry ---
+using System;
+using System.IO;
+using QuickSave.API;
+using QuickSave.Core;
+using QuickSave.Lib;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+
+namespace QuickSave;
+
+public sealed class ModEntry : Mod
+{
+	private ModConfig config = new ModConfig();
+
+	private readonly QuickSaveApi api = new QuickSaveApi();
+
+	private SaveService? service;
+
+	private bool fileLoggingConfigured;
+
+	public override void Entry(IModHelper helper)
+	{
+		try
+		{
+			config = helper.ReadConfig<ModConfig>() ?? new ModConfig();
+		}
+		catch (global::System.Exception ex)
+		{
+			config = new ModConfig();
+			((Mod)this).Monitor.Log("config.json could not be read; defaults are used: " + ex.Message, (LogLevel)3);
+		}
+		ModLog.Configure(null, WriteConsole);
+		service = new SaveService(config, api, GetSavesRoot, GetModsRoot, Translate, ShowHud);
+		Main.Initialize(service);
+		helper.ConsoleCommands.Add("quicksave_manual", "Create a verified manual quick save of the current world. Usage: quicksave_manual", (Action<string, string[]>)CommandSave);
+		helper.ConsoleCommands.Add("quickload_manual", "Load the last manual quick save of the current world. Usage: quickload_manual", (Action<string, string[]>)CommandLoad);
+		helper.Events.GameLoop.GameLaunched += OnGameLaunched;
+		helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
+		helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
+		helper.Events.GameLoop.DayStarted += OnDayStarted;
+		helper.Events.GameLoop.ReturnedToTitle += OnReturnedToTitle;
+		((Mod)this).Monitor.Log("QuickSave Android 1.0.0 ready. Touch buttons: options tab (provided by SMAPI Android). Commands: quicksave_manual, quickload_manual.", (LogLevel)2);
+	}
+
+	public override object GetApi()
+	{
+		return api;
+	}
+
+	private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+	{
+		try
+		{
+			ConfigureFileLogging();
+			service?.RecoverOnStartup();
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("GameLaunched handling failed: " + (object)ex);
+		}
+	}
+
+	private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+	{
+		try
+		{
+			service?.OnUpdateTicked();
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("UpdateTicked handling failed: " + (object)ex);
+		}
+	}
+
+	private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
+	{
+		try
+		{
+			service?.OnSaveLoaded();
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("SaveLoaded handling failed: " + (object)ex);
+		}
+	}
+
+	private void OnDayStarted(object? sender, DayStartedEventArgs e)
+	{
+		try
+		{
+			service?.OnDayStarted();
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("DayStarted handling failed: " + (object)ex);
+		}
+	}
+
+	private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
+	{
+		try
+		{
+			service?.OnReturnedToTitle();
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("ReturnedToTitle handling failed: " + (object)ex);
+		}
+	}
+
+	private void CommandSave(string command, string[] args)
+	{
+		bool flag = false;
+		try
+		{
+			flag = service != null && service.TryManualSave("console command " + command);
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("Command " + command + " threw: " + (object)ex);
+		}
+		((Mod)this).Monitor.Log("quicksave_manual: " + (flag ? "completed successfully." : "failed (see QuickSave log for details)."), (LogLevel)(flag ? 2 : 4));
+	}
+
+	private void CommandLoad(string command, string[] args)
+	{
+		bool flag = false;
+		try
+		{
+			flag = service != null && service.TryManualLoad("console command " + command);
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Error("Command " + command + " threw: " + (object)ex);
+		}
+		((Mod)this).Monitor.Log("quickload_manual: " + (flag ? "scheduled; the load starts on the next game tick." : "rejected (see QuickSave log for details)."), (LogLevel)(flag ? 2 : 4));
+	}
+
+	private void ConfigureFileLogging()
+	{
+		if (fileLoggingConfigured)
+		{
+			return;
+		}
+		try
+		{
+			string text = Path.Combine(GetSavesRoot(), "QuickSaveAndroid", "logs", "QuickSave.log");
+			ModLog.Configure(text, WriteConsole);
+			fileLoggingConfigured = true;
+			ModLog.Info("File logging enabled: " + text);
+		}
+		catch (global::System.Exception ex)
+		{
+			((Mod)this).Monitor.Log("QuickSave file logging could not be enabled; logging to the SMAPI console only: " + ex.Message, (LogLevel)3);
+		}
+	}
+
+	private void WriteConsole(string message, int level)
+	{
+		//IL_000f: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0017: Unknown result type (might be due to invalid IL or missing references)
+		LogLevel val = (LogLevel)(level switch
+		{
+			1 => 3, 
+			2 => 4, 
+			_ => 2, 
+		});
+		try
+		{
+			((Mod)this).Monitor.Log(message, val);
+		}
+		catch
+		{
+		}
+	}
+
+	private string Translate(string key, object? tokens)
+	{
+		try
+		{
+			return ((object)((tokens == null) ? ((Mod)this).Helper.Translation.Get(key) : ((Mod)this).Helper.Translation.Get(key, tokens))).ToString() ?? key;
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Warn("Translation key '" + key + "' failed: " + ex.Message);
+			return key;
+		}
+	}
+
+	private void ShowHud(string text, bool error)
+	{
+		//IL_0007: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0011: Expected O, but got Unknown
+		try
+		{
+			Game1.addHUDMessage(new HUDMessage(text, 3500f, false));
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Warn("HUD message could not be shown: " + ex.Message);
+		}
+	}
+
+	private string GetSavesRoot()
+	{
+		//IL_002a: Unknown result type (might be due to invalid IL or missing references)
+		string text = null;
+		try
+		{
+			text = Game1.savesPath;
+		}
+		catch
+		{
+			text = null;
+		}
+		if (string.IsNullOrEmpty(text))
+		{
+			text = Program.GetSavesFolder();
+		}
+		if (string.IsNullOrEmpty(text))
+		{
+			throw new InvalidOperationException("the Stardew Valley saves folder is unavailable");
+		}
+		return text;
+	}
+
+	private string? GetModsRoot()
+	{
+		//IL_0053: Unknown result type (might be due to invalid IL or missing references)
+		//IL_0059: Expected O, but got Unknown
+		if (!string.IsNullOrWhiteSpace(config.ModsRootPath))
+		{
+			string text = config.ModsRootPath.Trim();
+			if (Directory.Exists(text))
+			{
+				return Path.GetFullPath(text);
+			}
+			ModLog.Warn("ModsRootPath in config.json does not exist: " + text + "; falling back to auto-detection.");
+		}
+		try
+		{
+			DirectoryInfo val = new DirectoryInfo(((Mod)this).Helper.DirectoryPath);
+			DirectoryInfo parent = val.Parent;
+			int num = 0;
+			while (num < 4 && parent != null)
+			{
+				if (string.Equals(((FileSystemInfo)parent).Name, "Mods", (StringComparison)5))
+				{
+					return ((FileSystemInfo)parent).FullName;
+				}
+				num++;
+				parent = parent.Parent;
+			}
+			if (val.Parent != null && Directory.Exists(((FileSystemInfo)val.Parent).FullName))
+			{
+				ModLog.Warn("No ancestor named 'Mods' was found for '" + ((Mod)this).Helper.DirectoryPath + "'; using the parent folder for Farm Type Manager discovery.");
+				return ((FileSystemInfo)val.Parent).FullName;
+			}
+		}
+		catch (global::System.Exception ex)
+		{
+			ModLog.Warn("Could not determine the Mods folder: " + ex.Message);
+		}
+		return null;
+	}
+}

@@ -1,0 +1,14 @@
+QuickSave Android 1.1 DEV reference assembly provenance
+
+Stardew Valley Android 1.6.15.3 Build 26177
+- Verified from StardewValley.dll and StardewValley.GameData.dll informational version strings.
+- Both assemblies identify 1.6.15.3, build 26177.
+
+SMAPI Android 4.3.2.5
+- StardewModdingAPI.dll SHA-256: 08d8d1af83d6f138af13d76c0f6d82eed35f5ac6157449b60fd75be3f0b0a193
+- This exact SHA-256 is recorded in the prior SMAPI Android 4.3.2.5 decompilation log.
+- The same log records the decompiled constant: Constants.ApiVersionForAndroid => "4.3.2.5".
+- SMAPI.Toolkit and SMAPI.Toolkit.CoreInterfaces assembly/informational version: 4.3.2.0 / 4.3.2+4a39c1e88400b09212d47276437b5b5007cb07b7.
+
+Source archive: abc.smapi.gameloader.zip supplied by the user.
+Only the nine required reference DLLs are included. This record documents provenance; it does not imply a successful compile or Android runtime test.

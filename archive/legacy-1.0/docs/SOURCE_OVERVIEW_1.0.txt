@@ -1,0 +1,597 @@
+
+
+========== BACKUP_CONTENTS.txt ==========
+QUICKSAVE PROJECT BACKUP
+Дата: 2026-12-19
+
+MOD_VERSION_1.6.3 — manifest сообщает 1.6.3.
+MOD_VERSION_1.6.0 — manifest сообщает 1.6.0.
+WORKING_SOURCE_1.6.3_API_AND_AUDITOR — дополнительная рабочая копия;
+не подтверждена как релиз 1.6.4.
+
+Дополнительные архивы скопированы только если найдены.
+Сборка Direct Fix: в отчёте указано Build succeeded, 0 warnings, 0 errors.
+Это не подтверждает Android runtime-тестирование.
+
+
+========== SHA256SUMS.txt ==========
+b9e75d7c375edf83e96b8ad2c90330596dd64f8b0f689d3bb6517982228d101b  BACKUP_CONTENTS.txt
+f888658bbe116bd5506294a8bc2ab1b146480d0f50de78bdc49d920bc7fea921  MOD_VERSION_1.6.0/.github/workflows/build.yml
+97d9e1af3dd91f366724e66962a0c5995e7f6b5fb92965407fd853ab3aa6c5fe  MOD_VERSION_1.6.0/ModConfig.cs
+efbe00fc61aafe451f94965caa27c666c87a6e709880840999a6e6cd671705cc  MOD_VERSION_1.6.0/ModEntry.cs
+229609e40408eb819d6c67d80aa3f9c84100e821336c9a3baa2271a5baf71c6d  MOD_VERSION_1.6.0/QuickSave.csproj
+422e28fb8d0f7dd86e7603a3b37356f66f16c69595acd8b9ac01c9d8b9621d41  MOD_VERSION_1.6.0/README.md
+708db0628c0ecb887725576894a6e2d2706e4eedf7c807f10bf9796bec1d5846  MOD_VERSION_1.6.0/SaveManager.cs
+62c45ce2b64aa61d02d28f90c9d5f874547c386b39a1883817cac0c7940ae975  MOD_VERSION_1.6.0/TouchHudButtons.cs
+cf26dffd12ceda789de87a19f34d3f1b067121ea1ca2537d0d251af1e69a2a9d  MOD_VERSION_1.6.0/i18n/default.json
+582ceb67170737b81360e1719f2861aa7c7aeda6b5158912e1447ab3fa349a3a  MOD_VERSION_1.6.0/i18n/ru.json
+e50f31d2079fb6d71f17621ea33f24625a7bec2814d55475d71da736ae7f0377  MOD_VERSION_1.6.0/manifest.json
+649aa92702a881cc5133c65c2324c0a4b7bab611bf1b3e31a04b5d67d4ac7aa1  MOD_VERSION_1.6.0/refs/BmFont.dll
+3bd68f6581bdc20eedcf7f6ff6764edb2ca005510030d27c7746f67e41984100  MOD_VERSION_1.6.0/refs/Lidgren.Network.dll
+b3cbf24dd2ddbc6ef42ca3f402c7d4e73269b6513eba76a048d5818a3540ef06  MOD_VERSION_1.6.0/refs/MonoGame.Framework.dll
+9d19ff558bb36bf7ec24d641e200400daa5ac19ffbe6d310adf851251a955801  MOD_VERSION_1.6.0/refs/SMAPI.Toolkit.CoreInterfaces.dll
+066bc3ed8daf269343652309c0f278cc787892ab972853894e6b1cd00007ea91  MOD_VERSION_1.6.0/refs/SMAPI.Toolkit.dll
+08d8d1af83d6f138af13d76c0f6d82eed35f5ac6157449b60fd75be3f0b0a193  MOD_VERSION_1.6.0/refs/StardewModdingAPI.dll
+06e1b2836ae6a0dc1d26abea04ba67a4fced519596b7497bbed4e616d5e35a43  MOD_VERSION_1.6.0/refs/StardewValley.GameData.dll
+0eb868a35f3055d29af0f49cf726c23512b0b4882d5d0e77618b367d346fdd9e  MOD_VERSION_1.6.0/refs/StardewValley.dll
+cf19e45313d1cc8eab70234da7dd955c59d74d6045d6a5b997d093fd26fd0869  MOD_VERSION_1.6.0/refs/xTile.dll
+009bea860e5df2148c7b21adefab1a6f2db8c4f0dd18ed61922925980b5dcf83  MOD_VERSION_1.6.3/.github/workflows/build.yml
+fbe05600a2fe84acd7a5a0f9c71105785355d13f0cff69133693d8a53bfdcd62  MOD_VERSION_1.6.3/.opencode/agents/qs-mimo-worker.md
+c4892ee70173c328a437ecfb065356ad3f99071e7a0bb3c7b2cd645bed456293  MOD_VERSION_1.6.3/.opencode/agents/qs-nemotron-lead.md
+8c851292d7d5bb68209e4d37144094bb1df2f7572649a2404a327f877996db6d  MOD_VERSION_1.6.3/Lib/Main.cs
+d2660739d481981ee855c80325a5ac0747b5e7013cdcfa708f0b061962eca95a  MOD_VERSION_1.6.3/ModConfig.cs
+55e4ea6798690d534b2346e6d70bf042386300ed65197081e978ffe6db013052  MOD_VERSION_1.6.3/ModEntry.cs
+b5a941a441f293d69747c0cb1344f208c86b760ab6fae83370c70c9580d68cc3  MOD_VERSION_1.6.3/OptionsPageButtons.cs
+539725b1e67e596552ae010de716a98623a4655ef2fc7ce2f806129c34c170f8  MOD_VERSION_1.6.3/OptionsPageButtons.cs.working
+f3842dca10931e3830f19a86b87f1cb3f742320bee557fa906dc44fe793548d1  MOD_VERSION_1.6.3/QuickSave.csproj
+3f2f62c8e402800bec1d1207c43ef69b85c43388293ec3c011dd595330f2fdc4  MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_221715.tar.gz
+daa5e85c0ffe941e50216f58cfa0838e773ffdc7d73d8660badeee60bf95f7de  MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_221741.tar.gz
+1ecba450356b45e8cbecab0e06899581b9affd4390c85ace82ffb75bcb7134e3  MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_233511.tar.gz
+ebcf09e152308543c96e706e7400d470a0d8ca6e2a52cacfbe3bee69f7d4599e  MOD_VERSION_1.6.3/QuickSave_SOURCE_BACKUP_20261217_233525.tar.gz
+a8d630dbb352ede1bc75b66eb21c39f25b94845ed114853a989485a7290dd943  MOD_VERSION_1.6.3/README.md
+6a3f76e44574544410a973c8c3f1b43f3748cccd54beb115526d5c80f76e3b0e  MOD_VERSION_1.6.3/SaveManager.cs
+c2bb18395f97ba09e8e62b7defdd1f46880d1c44c6ebda316efd8b2df156bb49  MOD_VERSION_1.6.3/SaveManager.cs.bak
+1782554cd2c92d66b60663706dbaccdbeb942e3bc3f6df6168fc9091eebe2d7b  MOD_VERSION_1.6.3/SaveManager.cs.bak2
+3f2edd9e0435347031abb6f0e5630ca6be3799dc86b814d6590c949b9fc85c44  MOD_VERSION_1.6.3/SaveManager.cs.bak3
+065a7a8a71feb606a94a93dfe7df13751269c15abde4eebdbacbc3db74ad172c  MOD_VERSION_1.6.3/SaveManager.cs.bak4
+58364888b58c790625d34dde4b668a6eabc8d5af2131a67878f10c20303f36da  MOD_VERSION_1.6.3/SaveManager.cs.working
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  MOD_VERSION_1.6.3/build.exitcode
+b35a1630d68b950f79de02c5f4f19afd05c88ff66d27c272472c469ba7614b09  MOD_VERSION_1.6.3/build.log
+10d97dbb6423829a8f92e73a43119cc6c280a62bbbc1ac8f7bcfcfa6fd2b1e37  MOD_VERSION_1.6.3/build_output.txt
+76a50c996cb2eb98af2c5b5df3d968ae3514f046bb7910f0bf7a60930d2f6691  MOD_VERSION_1.6.3/i18n/default.json
+06744425fb0f6a2a8d03e2affaa5538657efd44272f02469e12450aaf6ea78b5  MOD_VERSION_1.6.3/i18n/ru.json
+0705cccedf3b905ef26a710d0ee6b52dfea398c40d244e5c7eacdbc3b50b56ff  MOD_VERSION_1.6.3/manifest.json
+649aa92702a881cc5133c65c2324c0a4b7bab611bf1b3e31a04b5d67d4ac7aa1  MOD_VERSION_1.6.3/refs/BmFont.dll
+3bd68f6581bdc20eedcf7f6ff6764edb2ca005510030d27c7746f67e41984100  MOD_VERSION_1.6.3/refs/Lidgren.Network.dll
+b3cbf24dd2ddbc6ef42ca3f402c7d4e73269b6513eba76a048d5818a3540ef06  MOD_VERSION_1.6.3/refs/MonoGame.Framework.dll
+9d19ff558bb36bf7ec24d641e200400daa5ac19ffbe6d310adf851251a955801  MOD_VERSION_1.6.3/refs/SMAPI.Toolkit.CoreInterfaces.dll
+066bc3ed8daf269343652309c0f278cc787892ab972853894e6b1cd00007ea91  MOD_VERSION_1.6.3/refs/SMAPI.Toolkit.dll
+08d8d1af83d6f138af13d76c0f6d82eed35f5ac6157449b60fd75be3f0b0a193  MOD_VERSION_1.6.3/refs/StardewModdingAPI.dll
+06e1b2836ae6a0dc1d26abea04ba67a4fced519596b7497bbed4e616d5e35a43  MOD_VERSION_1.6.3/refs/StardewValley.GameData.dll
+0eb868a35f3055d29af0f49cf726c23512b0b4882d5d0e77618b367d346fdd9e  MOD_VERSION_1.6.3/refs/StardewValley.dll
+cf19e45313d1cc8eab70234da7dd955c59d74d6045d6a5b997d093fd26fd0869  MOD_VERSION_1.6.3/refs/xTile.dll
+053a1cf3410d0126db0a883347fea9f7f419d3cad511f9cd9beb205be4288206  SUCCESSFUL_AND_HANDOFF_PACKAGES/QUICKSAVE_DIRECT_FIX_STAGE_20261218_204941.zip
+368f5677d4b4bd4dfa054713f8f454c63a5e243f4ae85adb9f811a5d2c6e63f4  SUCCESSFUL_AND_HANDOFF_PACKAGES/QUICKSAVE_FTM_RECOVERY_20261219_082632.zip
+b79f7e204ed4d3edcd593ba730956222a745f5e4548af73337bbe0560d9af956  SUCCESSFUL_AND_HANDOFF_PACKAGES/QuickSave_1.6.4_Complete_Handoff_20261219_084744.tar.gz
+36d460f79c0ae95975323acf671455fdc59ec2148b254f9b549e31bcc9e187bb  SUCCESSFUL_AND_HANDOFF_PACKAGES/QuickSave_164_C7_Research_and_Fix_Package.zip
+009bea860e5df2148c7b21adefab1a6f2db8c4f0dd18ed61922925980b5dcf83  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/.github/workflows/build.yml
+fbe05600a2fe84acd7a5a0f9c71105785355d13f0cff69133693d8a53bfdcd62  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/.opencode/agents/qs-mimo-worker.md
+c4892ee70173c328a437ecfb065356ad3f99071e7a0bb3c7b2cd645bed456293  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/.opencode/agents/qs-nemotron-lead.md
+eba9b66b307388c591d55aa12653b208379a4eff534deea2b66c874ef5ad38e3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/Api/IQuickSaveAPI.cs
+eba9b66b307388c591d55aa12653b208379a4eff534deea2b66c874ef5ad38e3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/Api/IQuickSaveAPI.cs.bak_stage4_20261218_185932
+e66bb6f04c16089e3477febb14f8d6ea7e2f8f172974237a215e60fb91113ed3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/Api/QuickSaveApi.cs
+e66bb6f04c16089e3477febb14f8d6ea7e2f8f172974237a215e60fb91113ed3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/Api/QuickSaveApi.cs.bak_stage4_20261218_185932
+8c851292d7d5bb68209e4d37144094bb1df2f7572649a2404a327f877996db6d  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/Lib/Main.cs
+3983b0a86233a5d2f96610a366bf294432a390755637ce7d2007539107fee49b  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModConfig.cs
+c8331ff4d3eec5dc3234d0a2b84dfd0cd15b4acd5da34292120647c73c9f1df0  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModEntry.cs
+55e4ea6798690d534b2346e6d70bf042386300ed65197081e978ffe6db013052  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/ModEntry.cs.bak_stage4_20261218_185932
+b5a941a441f293d69747c0cb1344f208c86b760ab6fae83370c70c9580d68cc3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/OptionsPageButtons.cs
+539725b1e67e596552ae010de716a98623a4655ef2fc7ce2f806129c34c170f8  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/OptionsPageButtons.cs.working
+f3842dca10931e3830f19a86b87f1cb3f742320bee557fa906dc44fe793548d1  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave.csproj
+3f2f62c8e402800bec1d1207c43ef69b85c43388293ec3c011dd595330f2fdc4  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_221715.tar.gz
+daa5e85c0ffe941e50216f58cfa0838e773ffdc7d73d8660badeee60bf95f7de  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_221741.tar.gz
+1ecba450356b45e8cbecab0e06899581b9affd4390c85ace82ffb75bcb7134e3  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_233511.tar.gz
+ebcf09e152308543c96e706e7400d470a0d8ca6e2a52cacfbe3bee69f7d4599e  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/QuickSave_SOURCE_BACKUP_20261217_233525.tar.gz
+a8d630dbb352ede1bc75b66eb21c39f25b94845ed114853a989485a7290dd943  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/README.md
+ce948e67a2724ad27403cfe57630c9bc5a0304ff3fbb5d5300157a7251441587  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveGraphAuditor.cs
+0603893e6a33a9a6d489112c622d78cae98c74e54161e56e7e06f2a1b9ff0696  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveGraphAuditor.cs.bak_stage4_20261218_190527
+ab91b110b8aa207476cd8bbed1d404436c402d7ff4ebc198186cf800a4ad31aa  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs
+c2bb18395f97ba09e8e62b7defdd1f46880d1c44c6ebda316efd8b2df156bb49  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak
+1782554cd2c92d66b60663706dbaccdbeb942e3bc3f6df6168fc9091eebe2d7b  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak2
+3f2edd9e0435347031abb6f0e5630ca6be3799dc86b814d6590c949b9fc85c44  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak3
+065a7a8a71feb606a94a93dfe7df13751269c15abde4eebdbacbc3db74ad172c  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak4
+6a3f76e44574544410a973c8c3f1b43f3748cccd54beb115526d5c80f76e3b0e  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak_stage4_20261218_185932
+0564688292184260c8d41bb3d975498f23d82e686fb1269730f3b8c780f69855  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.bak_stage6resume_20261218_193839
+58364888b58c790625d34dde4b668a6eabc8d5af2131a67878f10c20303f36da  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/SaveManager.cs.working
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build.exitcode
+b35a1630d68b950f79de02c5f4f19afd05c88ff66d27c272472c469ba7614b09  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build.log
+10d97dbb6423829a8f92e73a43119cc6c280a62bbbc1ac8f7bcfcfa6fd2b1e37  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_output.txt
+433c21d19cb55e4d64985944bf0c7489de89d287d84d28216ed0194ebf51379b  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_stage4_20261218_190800.log
+884d8be22f2f50e68cba5c12f9275adb7a9351484e3a49fc5a1b8aa20fa974fa  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_stage6resume_20261218.log
+76a50c996cb2eb98af2c5b5df3d968ae3514f046bb7910f0bf7a60930d2f6691  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/i18n/default.json
+06744425fb0f6a2a8d03e2affaa5538657efd44272f02469e12450aaf6ea78b5  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/i18n/ru.json
+0705cccedf3b905ef26a710d0ee6b52dfea398c40d244e5c7eacdbc3b50b56ff  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/manifest.json
+0705cccedf3b905ef26a710d0ee6b52dfea398c40d244e5c7eacdbc3b50b56ff  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/manifest.json.bak_stage4_20261218_185932
+649aa92702a881cc5133c65c2324c0a4b7bab611bf1b3e31a04b5d67d4ac7aa1  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/BmFont.dll
+3bd68f6581bdc20eedcf7f6ff6764edb2ca005510030d27c7746f67e41984100  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/Lidgren.Network.dll
+b3cbf24dd2ddbc6ef42ca3f402c7d4e73269b6513eba76a048d5818a3540ef06  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/MonoGame.Framework.dll
+9d19ff558bb36bf7ec24d641e200400daa5ac19ffbe6d310adf851251a955801  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/SMAPI.Toolkit.CoreInterfaces.dll
+066bc3ed8daf269343652309c0f278cc787892ab972853894e6b1cd00007ea91  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/SMAPI.Toolkit.dll
+08d8d1af83d6f138af13d76c0f6d82eed35f5ac6157449b60fd75be3f0b0a193  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/StardewModdingAPI.dll
+06e1b2836ae6a0dc1d26abea04ba67a4fced519596b7497bbed4e616d5e35a43  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/StardewValley.GameData.dll
+0eb868a35f3055d29af0f49cf726c23512b0b4882d5d0e77618b367d346fdd9e  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/StardewValley.dll
+cf19e45313d1cc8eab70234da7dd955c59d74d6045d6a5b997d093fd26fd0869  WORKING_SOURCE_1.6.3_API_AND_AUDITOR/refs/xTile.dll
+
+
+========== MOD_VERSION_1.6.3/README.md ==========
+# QuickSave (Android) 1.6.1
+
+Переработанная версия QuickSave для **Stardew Valley 1.6.15 на Android / SMAPI 4.3+**.
+
+Вместо клавиш F5/F7 и вместо старых «плавающих» HUD-кнопок мод добавляет **две настоящие кнопки
+в штатное меню игры**: **Quick Save** и **Quick Load**.
+
+## Где находятся кнопки
+
+`Меню игры (иконка робота/геймпада) → вкладка настроек (таб с иконкой геймпада)`,
+**сразу под** кнопками «Выйти в главное меню» и «Откатиться к прошлому сохранению».
+
+- Это реальные элементы `StardewValley.Menus.OptionsButton`, вставленные в список
+  `OptionsPage.options`, поэтому игра сама занимается раскладкой, прокруткой, отрисовкой,
+  подсветкой, обработкой касаний и навигацией геймпадом — включая `Game1.uiScale`.
+- Мод **не рисует ничего поверх экрана**: нет HUD, нет плавающих кнопок, нет отдельных окон,
+  перетаскивания и настройки позиции — элементы всегда стоят ровно в потоке страницы настроек
+  и не перекрывают существующие пункты.
+- Пока мир/событие/диалог/мини-игра/другое меню не позволяют сохраняться, кнопки серые
+  (`OptionsButton.enabled = false`) и не реагируют на нажатие.
+
+## Что делает мод
+
+- **Quick Save** — ручное сохранение в отдельный слот `*_ManualQS`.
+- **Quick Load** — загрузка именно ручного сохранения (предварительно проверяется, что файл
+  существует, имеет осмысленный размер, корневой элемент `SaveGame` и является полным XML);
+  если его ещё нет или файл повреждено, показывается сообщение.
+- **Консольные команды**: `quicksave_manual` и `quickload_manual` (в SMAPI-консоли).
+- **Отдельный ручной слот `_ManualQS`**:
+  - файлы лежат в `Saves/ManualSaves/`, т.е. **вне** папки обычного слота `Saves/<слот>/`:
+    `<слот>_ManualQS`, `<слот>_ManualQS_SaveGameInfo`, резерв `<слот>_ManualQS_old`,
+    временный `<слот>_ManualQS_STARDEWVALLEYSAVETMP`;
+  - обычные файлы `SaveGameInfo` и `<слот>` никогда не читаются и не перезаписываются,
+    поэтому переход «день → ночь», автосохранения и резервные копии игры работают как раньше;
+  - запись идёт во временный файл с проверкой размера, затем атомарным `File.Move`,
+    поэтому прерывание не портит предыдущее ручное сохранение;
+  - загрузка идёт через штатный конвейер игры (`SaveGame.Load`), поэтому мир, моды и данные
+    1.6 восстанавливаются так же, как при обычной загрузке;
+  - операция выполняется синхронно на главном потоке под атомарным флагом
+    (`Interlocked.CompareExchange`) — повторное нажатие во время сохранения/загрузки
+    игнорируется.
+- **Совместимость**: Content Patcher, Farm Type Manager, Stardew Valley Expanded и другие
+  моды данных работают, т.к. сохраняются и загружаются штатными сериализаторами игры.
+  Harmony-патчи не используются.
+- **Проверки перед сохранением/загрузкой** (`SaveManager.CanRun`):
+  - `Context.IsWorldReady`, `Game1.gameMode == 3`, есть текущая локация и игрок;
+  - только одиночная игра (без split-screen / remote players);
+  - нет события/катсцены/фестиваля/диалога/мини-игры/чатa
+    (`Game1.eventUp`, `Game1.CurrentEvent`, `Game1.farmEvent`, `Game1.isFestival()`,
+    `Game1.dialogueUp`, `Game1.IsChatting`, `Game1.currentMinigame`);
+  - из открытых меню допускается только `GameMenu` (в нём живут наши кнопки), остальные
+    нужно закрыть; без открытого меню дополнительно проверяется `Context.IsPlayerFree`
+    и `player.CanMove`; всегда проверяется `!Game1.isWarping`;
+  - нет идущего обычного сохранения (`SaveGame.IsProcessing`, `SaveGame.saveInProgress`,
+    `Game1.game1.IsSaving`);
+  - защита от параллельного выполнения (`IsBusy` на `Interlocked`).
+- **FarmTypeManager / BuriedItems**: перед `SaveSerializer.Serialize` объекты, CLR-тип которых
+  игра не знает (модовые классы вида `FarmTypeManager.ModEntry+BuriedItems`), временно
+  извлекаются из `GameLocation.Objects` в словарь с ключами `Point` и **всегда** возвращаются
+  в `finally` (обратно — с ключами `Vector2`), иначе сериализатор падает с
+  «The type ... is not expected by the game's XML serializer».
+- Все этапы и ошибки пишутся в лог SMAPI через `Monitor.Log` с префиксами `[ManualSave]`,
+  `[ManualLoad]`, `[QuickSave]`.
+
+## Установка (Android)
+
+1. Папку `QuickSave` из архива `QuickSave-Android-FINAL.zip` скопируйте в `Mods` SMAPI
+   (обычно `/storage/emulated/0/StardewValley/Mods/QuickSave`) либо установите кнопкой
+   «+» в менеджере модов SMAPI Android.
+2. Запустите игру. В логе SMAPI появится строка `[QuickSave] Ready (v1.6.1)...`.
+3. Откройте меню игры → вкладку настроек: под «Выйти в главное меню» и
+   «Откатиться к прошлому сохранению» появятся **Quick Save** и **Quick Load**.
+
+## config.json (создаётся автоматически при первом запуске)
+
+```json
+{
+  "EnableQuickSaveButtons": true
+}
+```
+
+- `EnableQuickSaveButtons` — показывать кнопки на странице настроек. Даже при `false`
+  работают команды `quicksave_manual` / `quickload_manual`.
+
+## Консольные команды
+
+- `quicksave_manual` — ручное сохранение в слот `_ManualQS`.
+- `quickload_manual` — загрузка последнего ручного сохранения `_ManualQS`.
+
+## Где лежат ручные сохранения
+
+В папке сохранений игры (на Android обычно `/storage/emulated/0/StardewValley/Saves/`):
+
+```
+Saves/
+  <FarmName>_<uniqueID>/
+    SaveGameInfo                     <- обычное сохранение (не трогается)
+    <FarmName>_<uniqueID>            <- обычное сохранение (не трогается)
+  ManualSaves/
+    <FarmName>_<uniqueID>_ManualQS              <- ручное сохранение (данные мира)
+    <FarmName>_<uniqueID>_ManualQS_SaveGameInfo <- сводка фермера
+    <FarmName>_<uniqueID>_ManualQS_old          <- предыдущее ручное (резерв)
+```
+
+## Сборка из исходников
+
+Проект: `QuickSave.csproj` (C#, `net9.0`, т.к. Stardew Valley 1.6.15 Android / SMAPI 4.3.2.5
+используют сборки .NET 9). Референсные DLL (`StardewModdingAPI.dll`, `StardewValley.dll`,
+`MonoGame.Framework.dll` и др.) лежат в `refs/`, поэтому сборка не требует установленной игры:
+
+```bash
+dotnet clean -c Release
+dotnet restore
+dotnet build QuickSave.csproj -c Release
+```
+
+Готовый мод появится в `bin/Release/` (`QuickSave.dll`, `QuickSave.pdb`, `manifest.json`,
+`i18n/`). Для GitHub Actions в архиве исходников есть `.github/workflows/build.yml`.
+
+## Файлы проекта
+
+- `QuickSave.csproj` — проект сборки.
+- `ModEntry.cs` — точка входа, загрузка конфига, консольные команды.
+- `ModConfig.cs` — модель `config.json`.
+- `OptionsPageButtons.cs` — вставка кнопок Quick Save / Quick Load в `OptionsPage`.
+- `SaveManager.cs` — ручное сохранение/загрузка, проверки, извлечение BuriedItems, логирование.
+- `manifest.json`, `i18n/default.json`, `i18n/ru.json`, `README.md`.
+
+
+========== MOD_VERSION_1.6.3/manifest.json ==========
+{
+  "Name": "QuickSave (Android)",
+  "Author": "DeLiXx (Android rework)",
+  "Version": "1.6.3",
+  "Description": "Adds two real buttons, Quick Save and Quick Load, to the game menu's options tab (the tab with the gamepad icon), directly below Exit to main menu and Restore previous save, plus the quicksave_manual / quickload_manual console commands. Manual saves use a separate *_ManualQS slot under Saves/ManualSaves and never overwrite the vanilla day-to-day save. Reworked for Stardew Valley 1.6 / SMAPI 4.3+ on Android.",
+  "UniqueID": "DLX.QuickSave",
+  "EntryDll": "QuickSave.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": [ "Nexus:26194" ],
+  "Dependencies": [
+    {
+      "UniqueID": "Pathoschild.ContentPatcher",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "Esca.FarmTypeManager",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "FlashShifter.StardewValleyExpandedCP",
+      "IsRequired": false
+    }
+  ]
+}
+
+
+========== MOD_VERSION_1.6.3/build_output.txt ==========
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/quicksave-fix/QuickSave_Android_Fixed/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:51.51
+
+
+========== MOD_VERSION_1.6.0/README.md ==========
+# QuickSave (Android Touch Buttons) 1.6.0
+
+Переработанная версия QuickSave 1.5.0 для **Stardew Valley 1.6.15 на Android / SMAPI 4.3+**.
+Вместо клавиш F5/F7 мод рисует две удобные сенсорные кнопки прямо на HUD: **Save** и **Load**.
+
+## Что изменилось
+
+- **Две сенсорные кнопки на экране** (через `Display.RenderedHud` + `Input.ButtonPressed` / `ButtonReleased`):
+  - **Save** — ручное сохранение в отдельный слот `*_ManualQS`.
+  - **Load** — загрузка последнего ручного сохранения; если его ещё нет, показывается HUD-сообщение.
+  - Кнопки можно **перетаскивать** пальцем — позиция автоматически записывается в `config.json`.
+  - Позиция, масштаб, прозрачность, подписи и возможность перетаскивания настраиваются в `config.json`.
+- **Консольные команды**: `quicksave_manual` и `quickload_manual` (в SMAPI-консоли).
+- **Отдельный ручной слот `_ManualQS`**:
+  - Файл сохраняется внутри папки текущей фермы: `Saves/<Farm>_<uniqueID>/<Farm>_<uniqueID>_ManualQS` (+ `_ManualQS_SaveGameInfo`, резервная копия `_old`, временный `_STARDEWVALLEYSAVETMP`).
+  - Обычные файлы `SaveGameInfo` и `<Farm>_<uniqueID>` никогда не перезаписываются и не изменяются, поэтому обычное сохранение «день → ночь» работает как раньше.
+  - Загрузка идёт через штатный конвейер игры (`SaveGame.Load`), поэтому мир, моды и данные 1.6 восстанавливаются корректно.
+- **Совместимость**: Content Patcher, Farm Type Manager, Stardew Valley Expanded и другие моды данных работают, т.к. сохраняются и загружаются штатными сериализаторами игры. Harmony-патчи не используются.
+- **Проверки перед сохранением/загрузкой**:
+  - `Context.IsWorldReady`, `Game1.gameMode == 3`;
+  - только одиночная игра (без split-screen / remote players);
+  - `Context.IsPlayerFree`, `!Game1.isWarping`, `player.CanMove`;
+  - нет события/катсцены/диалога/мини-игры/фестиваля (`Game1.eventUp`, `Game1.CurrentEvent`, `Game1.farmEvent`, `Game1.isFestival()`, `Game1.dialogueUp`, `Game1.IsChatting`, `Game1.currentMinigame`);
+  - нет открытого блокирующего меню (`Game1.activeClickableMenu`);
+  - нет идущего обычного сохранения (`SaveGame.IsProcessing`, `SaveGame.saveInProgress`, `Game1.game1.IsSaving`);
+  - защита от двойного нажатия `isBusy`.
+- Все этапы и ошибки пишутся в лог SMAPI через `Monitor.Log` с префиксами `[ManualSave]`, `[ManualLoad]`, `[TouchHud]`.
+
+## Установка (Android)
+
+1. Папку `QuickSave` из архива `QuickSave-Android-TouchButtons.zip` скопируйте в `Mods` SMAPI (обычно `/storage/emulated/0/StardewValley/Mods/QuickSave`).
+2. Запустите игру. В логе SMAPI появится строка `[QuickSave] Ready (v1.6.0)...`.
+3. В игре слева сверху появятся две кнопки: зелёная **Save** (дискета) и синяя **Load** (стрелка в лоток).
+4. При необходимости перетащите кнопки пальцем в удобное место или отредактируйте `config.json` рядом с `QuickSave.dll`.
+
+## config.json (создаётся автоматически при первом запуске)
+
+```json
+{
+  "EnableTouchButtons": true,
+  "ShowButtonLabels": true,
+  "EnableDragging": true,
+  "SaveButtonX": 20,
+  "SaveButtonY": 90,
+  "LoadButtonX": 20,
+  "LoadButtonY": 190,
+  "ButtonScale": 1.0,
+  "ButtonOpacity": 0.95
+}
+```
+
+- `SaveButtonX/Y`, `LoadButtonX/Y` — координаты в UI-пикселях от левого верхнего угла (масштабируются относительно `uiScale` игры).
+- `ButtonScale` — 0.5–3.0 (1.0 = кнопка 84×84 UI-пикселя).
+- `ButtonOpacity` — 0.3–1.0.
+- `ShowButtonLabels` — показывать подписи «Save»/«Load» (локализованы: `i18n/default.json`, `i18n/ru.json`).
+- `EnableDragging` — разрешить перетаскивание кнопок.
+
+## Консольные команды
+
+- `quicksave_manual` — ручное сохранение в слот `_ManualQS`.
+- `quickload_manual` — загрузка последнего ручного сохранения `_ManualQS`.
+
+## Где лежат ручные сохранения
+
+В папке сохранений игры (на Android обычно `/storage/emulated/0/StardewValley/Saves/`):
+
+```
+Saves/
+  <FarmName>_<uniqueID>/
+    SaveGameInfo                     <- обычное сохранение (не трогается)
+    <FarmName>_<uniqueID>            <- обычное сохранение (не трогается)
+    <FarmName>_<uniqueID>_ManualQS                  <- ручное сохранение
+    <FarmName>_<uniqueID>_ManualQS_SaveGameInfo
+    <FarmName>_<uniqueID>_ManualQS_old              <- предыдущее ручное (резерв)
+```
+
+## Сборка из исходников
+
+Проект: `QuickSave.csproj` (C#, `net9.0`, т.к. Stardew Valley 1.6.15 Android / SMAPI 4.3.2.5 используют сборки .NET 9).
+Референсные DLL (`StardewModdingAPI.dll`, `StardewValley.dll`, `MonoGame.Framework.dll` и др.) лежат в `refs/`, поэтому сборка не требует установленной игры:
+
+```bash
+dotnet build QuickSave.csproj -c Release
+```
+
+Готовый мод появится в `bin/Release/` (`QuickSave.dll`, `manifest.json`, `i18n/`).
+Для GitHub Actions в архиве исходников есть `.github/workflows/build.yml` — сборка запускается автоматически и выкладывает артефакт `QuickSave-Android-TouchButtons`.
+
+## Файлы проекта
+
+- `QuickSave.csproj` — проект сборки.
+- `ModEntry.cs` — точка входа, конфиг, консольные команды.
+- `ModConfig.cs` — модель `config.json`.
+- `TouchHudButtons.cs` — отрисовка и обработка сенсорных кнопок.
+- `SaveManager.cs` — ручное сохранение/загрузка, проверки, логирование.
+- `manifest.json`, `i18n/default.json`, `i18n/ru.json`.
+
+
+========== MOD_VERSION_1.6.0/manifest.json ==========
+{
+  "Name": "QuickSave (Android Touch Buttons)",
+  "Author": "DeLiXx (Android touch-button rework)",
+  "Version": "1.6.0",
+  "Description": "On-screen Save/Load touch HUD buttons and quicksave_manual/quickload_manual commands. Manual saves use a separate *_ManualQS slot and never overwrite the vanilla day-to-day save. Reworked for Stardew Valley 1.6 / SMAPI 4.3+ on Android.",
+  "UniqueID": "DLX.QuickSave",
+  "EntryDll": "QuickSave.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": [ "Nexus:26194" ],
+  "Dependencies": [
+    {
+      "UniqueID": "Pathoschild.ContentPatcher",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "Esca.FarmTypeManager",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "FlashShifter.StardewValleyExpandedCP",
+      "IsRequired": false
+    }
+  ]
+}
+
+
+========== WORKING_SOURCE_1.6.3_API_AND_AUDITOR/README.md ==========
+# QuickSave (Android) 1.6.1
+
+Переработанная версия QuickSave для **Stardew Valley 1.6.15 на Android / SMAPI 4.3+**.
+
+Вместо клавиш F5/F7 и вместо старых «плавающих» HUD-кнопок мод добавляет **две настоящие кнопки
+в штатное меню игры**: **Quick Save** и **Quick Load**.
+
+## Где находятся кнопки
+
+`Меню игры (иконка робота/геймпада) → вкладка настроек (таб с иконкой геймпада)`,
+**сразу под** кнопками «Выйти в главное меню» и «Откатиться к прошлому сохранению».
+
+- Это реальные элементы `StardewValley.Menus.OptionsButton`, вставленные в список
+  `OptionsPage.options`, поэтому игра сама занимается раскладкой, прокруткой, отрисовкой,
+  подсветкой, обработкой касаний и навигацией геймпадом — включая `Game1.uiScale`.
+- Мод **не рисует ничего поверх экрана**: нет HUD, нет плавающих кнопок, нет отдельных окон,
+  перетаскивания и настройки позиции — элементы всегда стоят ровно в потоке страницы настроек
+  и не перекрывают существующие пункты.
+- Пока мир/событие/диалог/мини-игра/другое меню не позволяют сохраняться, кнопки серые
+  (`OptionsButton.enabled = false`) и не реагируют на нажатие.
+
+## Что делает мод
+
+- **Quick Save** — ручное сохранение в отдельный слот `*_ManualQS`.
+- **Quick Load** — загрузка именно ручного сохранения (предварительно проверяется, что файл
+  существует, имеет осмысленный размер, корневой элемент `SaveGame` и является полным XML);
+  если его ещё нет или файл повреждено, показывается сообщение.
+- **Консольные команды**: `quicksave_manual` и `quickload_manual` (в SMAPI-консоли).
+- **Отдельный ручной слот `_ManualQS`**:
+  - файлы лежат в `Saves/ManualSaves/`, т.е. **вне** папки обычного слота `Saves/<слот>/`:
+    `<слот>_ManualQS`, `<слот>_ManualQS_SaveGameInfo`, резерв `<слот>_ManualQS_old`,
+    временный `<слот>_ManualQS_STARDEWVALLEYSAVETMP`;
+  - обычные файлы `SaveGameInfo` и `<слот>` никогда не читаются и не перезаписываются,
+    поэтому переход «день → ночь», автосохранения и резервные копии игры работают как раньше;
+  - запись идёт во временный файл с проверкой размера, затем атомарным `File.Move`,
+    поэтому прерывание не портит предыдущее ручное сохранение;
+  - загрузка идёт через штатный конвейер игры (`SaveGame.Load`), поэтому мир, моды и данные
+    1.6 восстанавливаются так же, как при обычной загрузке;
+  - операция выполняется синхронно на главном потоке под атомарным флагом
+    (`Interlocked.CompareExchange`) — повторное нажатие во время сохранения/загрузки
+    игнорируется.
+- **Совместимость**: Content Patcher, Farm Type Manager, Stardew Valley Expanded и другие
+  моды данных работают, т.к. сохраняются и загружаются штатными сериализаторами игры.
+  Harmony-патчи не используются.
+- **Проверки перед сохранением/загрузкой** (`SaveManager.CanRun`):
+  - `Context.IsWorldReady`, `Game1.gameMode == 3`, есть текущая локация и игрок;
+  - только одиночная игра (без split-screen / remote players);
+  - нет события/катсцены/фестиваля/диалога/мини-игры/чатa
+    (`Game1.eventUp`, `Game1.CurrentEvent`, `Game1.farmEvent`, `Game1.isFestival()`,
+    `Game1.dialogueUp`, `Game1.IsChatting`, `Game1.currentMinigame`);
+  - из открытых меню допускается только `GameMenu` (в нём живут наши кнопки), остальные
+    нужно закрыть; без открытого меню дополнительно проверяется `Context.IsPlayerFree`
+    и `player.CanMove`; всегда проверяется `!Game1.isWarping`;
+  - нет идущего обычного сохранения (`SaveGame.IsProcessing`, `SaveGame.saveInProgress`,
+    `Game1.game1.IsSaving`);
+  - защита от параллельного выполнения (`IsBusy` на `Interlocked`).
+- **FarmTypeManager / BuriedItems**: перед `SaveSerializer.Serialize` объекты, CLR-тип которых
+  игра не знает (модовые классы вида `FarmTypeManager.ModEntry+BuriedItems`), временно
+  извлекаются из `GameLocation.Objects` в словарь с ключами `Point` и **всегда** возвращаются
+  в `finally` (обратно — с ключами `Vector2`), иначе сериализатор падает с
+  «The type ... is not expected by the game's XML serializer».
+- Все этапы и ошибки пишутся в лог SMAPI через `Monitor.Log` с префиксами `[ManualSave]`,
+  `[ManualLoad]`, `[QuickSave]`.
+
+## Установка (Android)
+
+1. Папку `QuickSave` из архива `QuickSave-Android-FINAL.zip` скопируйте в `Mods` SMAPI
+   (обычно `/storage/emulated/0/StardewValley/Mods/QuickSave`) либо установите кнопкой
+   «+» в менеджере модов SMAPI Android.
+2. Запустите игру. В логе SMAPI появится строка `[QuickSave] Ready (v1.6.1)...`.
+3. Откройте меню игры → вкладку настроек: под «Выйти в главное меню» и
+   «Откатиться к прошлому сохранению» появятся **Quick Save** и **Quick Load**.
+
+## config.json (создаётся автоматически при первом запуске)
+
+```json
+{
+  "EnableQuickSaveButtons": true
+}
+```
+
+- `EnableQuickSaveButtons` — показывать кнопки на странице настроек. Даже при `false`
+  работают команды `quicksave_manual` / `quickload_manual`.
+
+## Консольные команды
+
+- `quicksave_manual` — ручное сохранение в слот `_ManualQS`.
+- `quickload_manual` — загрузка последнего ручного сохранения `_ManualQS`.
+
+## Где лежат ручные сохранения
+
+В папке сохранений игры (на Android обычно `/storage/emulated/0/StardewValley/Saves/`):
+
+```
+Saves/
+  <FarmName>_<uniqueID>/
+    SaveGameInfo                     <- обычное сохранение (не трогается)
+    <FarmName>_<uniqueID>            <- обычное сохранение (не трогается)
+  ManualSaves/
+    <FarmName>_<uniqueID>_ManualQS              <- ручное сохранение (данные мира)
+    <FarmName>_<uniqueID>_ManualQS_SaveGameInfo <- сводка фермера
+    <FarmName>_<uniqueID>_ManualQS_old          <- предыдущее ручное (резерв)
+```
+
+## Сборка из исходников
+
+Проект: `QuickSave.csproj` (C#, `net9.0`, т.к. Stardew Valley 1.6.15 Android / SMAPI 4.3.2.5
+используют сборки .NET 9). Референсные DLL (`StardewModdingAPI.dll`, `StardewValley.dll`,
+`MonoGame.Framework.dll` и др.) лежат в `refs/`, поэтому сборка не требует установленной игры:
+
+```bash
+dotnet clean -c Release
+dotnet restore
+dotnet build QuickSave.csproj -c Release
+```
+
+Готовый мод появится в `bin/Release/` (`QuickSave.dll`, `QuickSave.pdb`, `manifest.json`,
+`i18n/`). Для GitHub Actions в архиве исходников есть `.github/workflows/build.yml`.
+
+## Файлы проекта
+
+- `QuickSave.csproj` — проект сборки.
+- `ModEntry.cs` — точка входа, загрузка конфига, консольные команды.
+- `ModConfig.cs` — модель `config.json`.
+- `OptionsPageButtons.cs` — вставка кнопок Quick Save / Quick Load в `OptionsPage`.
+- `SaveManager.cs` — ручное сохранение/загрузка, проверки, извлечение BuriedItems, логирование.
+- `manifest.json`, `i18n/default.json`, `i18n/ru.json`, `README.md`.
+
+
+========== WORKING_SOURCE_1.6.3_API_AND_AUDITOR/manifest.json ==========
+{
+  "Name": "QuickSave (Android)",
+  "Author": "DeLiXx (Android rework)",
+  "Version": "1.6.3",
+  "Description": "Adds two real buttons, Quick Save and Quick Load, to the game menu's options tab (the tab with the gamepad icon), directly below Exit to main menu and Restore previous save, plus the quicksave_manual / quickload_manual console commands. Manual saves use a separate *_ManualQS slot under Saves/ManualSaves and never overwrite the vanilla day-to-day save. Reworked for Stardew Valley 1.6 / SMAPI 4.3+ on Android.",
+  "UniqueID": "DLX.QuickSave",
+  "EntryDll": "QuickSave.dll",
+  "MinimumApiVersion": "4.3.0",
+  "UpdateKeys": [ "Nexus:26194" ],
+  "Dependencies": [
+    {
+      "UniqueID": "Pathoschild.ContentPatcher",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "Esca.FarmTypeManager",
+      "IsRequired": false
+    },
+    {
+      "UniqueID": "FlashShifter.StardewValleyExpandedCP",
+      "IsRequired": false
+    }
+  ]
+}
+
+
+========== WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build_output.txt ==========
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  QuickSave -> /data/data/com.termux/files/home/quicksave-fix/QuickSave_Android_Fixed/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:51.51
+
+
+========== WORKING_SOURCE_1.6.3_API_AND_AUDITOR/build.log ==========
+  QuickSave -> /data/data/com.termux/files/home/quicksave-fix/QuickSave_Android_Fixed/bin/Release/QuickSave.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:01:13.81
