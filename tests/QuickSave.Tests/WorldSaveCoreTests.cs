@@ -49,6 +49,8 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation rejects identity mismatch", CompleteRestoreRejectsIdentityMismatch);
         run("World Save post-load validation rejects calendar mismatch", CompleteRestoreRejectsMetadataMismatch);
         run("World Save post-load validation rejects location or map identity mismatch", CompleteRestoreRejectsLocationManifestMismatch);
+        run("World Save post-load validation accepts a map loaded after an unloaded snapshot", CompleteRestoreAcceptsMapLoadedAfterCapture);
+        run("World Save post-load validation rejects an unavailable map fingerprint captured as loaded", CompleteRestoreRejectsCapturedLoadedMapNowUnloaded);
         run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
         run("World Save post-load validation reports vanilla load failure", CompleteRestoreReportsLoadFailure);
         run("World Save post-load validation reports missing runtime state", CompleteRestoreReportsMissingState);
@@ -310,6 +312,51 @@ internal static class WorldSaveCoreTests
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
             && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
             "changed location map identity must fail post-load validation");
+    }
+
+    private static void CompleteRestoreAcceptsMapLoadedAfterCapture()
+    {
+        var capturedLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm"),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, capturedLocations);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(capture.Success && capture.Document != null, "unloaded map snapshot should be valid");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+
+        var loadedAfterRestore = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+                "Maps/TestFarm", true, "Maps/TestFarm", new string('c', 64)),
+        };
+        WorldSaveRuntimeState state = new WorldSaveRuntimeState(Identity(), Metadata(), loadedAfterRestore);
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan, state);
+        Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored,
+            "a map that was unloaded at capture may be loaded during normal startup without a false mismatch");
+    }
+
+    private static void CompleteRestoreRejectsCapturedLoadedMapNowUnloaded()
+    {
+        var capturedLoaded = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
+                "Maps/TestFarm", true, "Maps/TestFarm", new string('d', 64)),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, capturedLoaded);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(capture.Success && capture.Document != null, "loaded map snapshot should be valid");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+
+        var nowUnloaded = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm"),
+        };
+        WorldSaveRuntimeState state = new WorldSaveRuntimeState(Identity(), Metadata(), nowUnloaded);
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan, state);
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
+            && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
+            "a map fingerprinted at capture must remain available for content verification after restore");
     }
 
     private static void CompleteRestoreRejectsLoadedMapFingerprintMismatch()
