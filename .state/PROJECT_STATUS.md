@@ -24,6 +24,17 @@
 
 Подробности: `reports/INTEGRITY_ENGINE_20261227_RU.md`.
 
+
+## Этап 7 — Transaction Engine (2026-12-27)
+
+**Статус: AUTONOMOUS ORCHESTRATION + POSIX PRIMITIVE PROBE PASS; PHYSICAL ANDROID STORE BLOCKED.** Кодовый контрольный commit: `934b253cda1ce92a1522cabca1a379bec8128820`; последующая запись отчёта: `c47e8c1cc1037ee7eb0b5f4d867ab38db7ab0276`. [Isolated Transaction Engine CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52118444756) — SUCCESS, 15/15. [POSIX capability probe](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52118444699) — SUCCESS; Linux CI подтверждает пять примитивов: renameat2(RENAME_NOREPLACE), fsync файла, fsync каталога, flock exclusive и openat(O_NOFOLLOW). [Main CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52118444709) — SUCCESS на том же точном code/test commit.
+
+Добавлены `modules/TransactionEngine/PosixStorageCapabilityProbe.cs`, smoke-test project `tests/TransactionEngine.Posix.Tests` и workflow `.github/workflows/transaction-engine-posix-tests.yml`. Probe использует отдельную временную директорию под указанным private root и удаляет тестовые данные. Сохранения Stardew Valley не затрагиваются.
+
+**Ограничение:** probe проверяет доступность низкоуровневых POSIX-примитивов, но ещё не является физической реализацией `ITransactionStore`. Необходимо реализовать Android private-storage backend, направить все операции через descriptor-relative no-follow resolution, добавить реальные filesystem/crash tests и выполнить Android 16 device acceptance. Поэтому Stage 7 пока НЕ ЗАКРЫТ; Android R1–R12 остаются BLOCKED. Ядро автономно, не связано с QuickSaveCore, SaveService, ModEntry, другими ядрами или lifecycle. Vanilla save path, `saveWholeBackup` и `emergencyBackup` не менялись.
+
+Подробности: `reports/TRANSACTION_ENGINE_POSIX_PROBE_20261227_RU.md`.
+
 ## Этап 5 — Entity Engine
 
 Автономное ядро и адаптеры точных базовых типов Stardew реализованы. Проверенный source commit `56c338ec1c0865109ff6b2558b59fc5a3cba35b1`. [Изолированный CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673915) — SUCCESS, 24/24 теста ядра и 19/19 тестов адаптера. [Основной CI](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52010673906) — SUCCESS, 169/169 offline, FTM 11/11, Dungeon policy 10/10, 0 ошибок сборки и 6 прежних nullable warnings.
