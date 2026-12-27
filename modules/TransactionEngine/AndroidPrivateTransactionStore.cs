@@ -214,7 +214,8 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         GenerationEvidence? evidence = ReadGeneration(slotFd.Value, AreaName(source));
         if (evidence is null || evidence.GenerationId != expectedGenerationId)
             throw new IOException("Generation move source identity does not match the journal.");
-        if (TryOpenDirectoryAt(slotFd.Value, AreaName(destination)) is not null)
+        using SafeFd? destinationDirectory = TryOpenDirectoryAt(slotFd.Value, AreaName(destination));
+        if (destinationDirectory is not null)
             throw new IOException("Generation move destination already exists.");
 
         MoveNoReplace(slotFd.Value, AreaName(source), slotFd.Value, AreaName(destination));
@@ -573,11 +574,15 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
 
         for (int i = 0; i < segments.Length - 1; i++)
         {
-            if (create && Native.mkdirat(current.Value, segments[i], 0x1C0) != 0 &&
-                Marshal.GetLastPInvokeError() != EExist)
+            if (create)
             {
-                current.Dispose();
-                ThrowNative("create nested payload directory");
+                if (Native.mkdirat(current.Value, segments[i], 0x1C0) == 0)
+                    SyncDirectory(current.Value);
+                else if (Marshal.GetLastPInvokeError() != EExist)
+                {
+                    current.Dispose();
+                    ThrowNative("create nested payload directory");
+                }
             }
             int next = Native.openat(current.Value, segments[i], ORdonly | ODirectory | OCloexec | ONofollow);
             if (next < 0)
@@ -593,9 +598,13 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
 
     private static SafeFd OpenDirectoryAt(int parentFd, string name, bool create)
     {
-        if (create && Native.mkdirat(parentFd, name, 0x1C0) != 0 &&
-            Marshal.GetLastPInvokeError() != EExist)
-            ThrowNative("create transaction directory");
+        if (create)
+        {
+            if (Native.mkdirat(parentFd, name, 0x1C0) == 0)
+                SyncDirectory(parentFd);
+            else if (Marshal.GetLastPInvokeError() != EExist)
+                ThrowNative("create transaction directory");
+        }
         int fd = Native.openat(parentFd, name, ORdonly | ODirectory | OCloexec | ONofollow);
         if (fd < 0)
             ThrowNative("open transaction directory without following links");
