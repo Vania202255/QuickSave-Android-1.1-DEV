@@ -236,7 +236,7 @@ static void RunSymlinkPayloadQuarantine(string storeRoot)
     Check(next.Outcome == TransactionOutcome.Committed, "symlink generation must be quarantined, not followed: " + next.Error);
     Check(File.ReadAllText(sentinel) == "must-not-be-read-or-modified",
         "symlink target outside transaction root must remain unchanged");
-    Check(File.Exists(payload) && !new FileInfo(payload).LinkTarget?.Equals(sentinel, StringComparison.Ordinal) == true,
+    Check(File.Exists(payload) && new FileInfo(payload).LinkTarget is null,
         "new active payload must replace quarantined symlink generation");
     Check(store.IsGenerationQuarantined("farm_1", "tx-symlink", TransactionArea.Active,
         "invalid-active", "g1"), "generation containing a symlink must be preserved in quarantine");
