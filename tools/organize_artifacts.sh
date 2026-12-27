@@ -19,7 +19,7 @@ EOF
   exit 3
 fi
 
-# Count tracked files by broad class without printing filenames or file contents.
+# Count tracked paths without printing filenames or file contents.
 count_matches() {
   local pattern="$1"
   git ls-files -z -- . |
@@ -30,14 +30,14 @@ count_matches() {
     done | wc -l | tr -d ' '
 }
 
-saves=$(count_matches 'Autosave*' )
-saves=$((saves + $(count_matches 'SaveGameInfo*')))
+save_metadata=$(count_matches 'Autosave*')
+save_metadata=$((save_metadata + $(count_matches 'SaveGameInfo*')))
 logs=$(count_matches 'QuickSave.log')
 diagnostics=$(count_matches 'StardewModDiagnostics_*.txt')
 archives=$(git ls-files -z -- '*.zip' '*.7z' '*.part*' | tr -cd '\0' | wc -c | tr -d ' ')
 
 printf 'READ-ONLY ARTIFACT INVENTORY\n'
-printf 'Tracked save-related files: %s\n' "$saves"
+printf 'Tracked Autosave/SaveGameInfo files: %s\n' "$save_metadata"
 printf 'Tracked raw QuickSave logs: %s\n' "$logs"
 printf 'Tracked diagnostic reports: %s\n' "$diagnostics"
 printf 'Tracked ZIP/7z/part archive files: %s\n' "$archives"
