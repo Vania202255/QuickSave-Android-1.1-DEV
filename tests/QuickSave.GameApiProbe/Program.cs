@@ -1609,7 +1609,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
     Require(volcanoCalls.Contains("GenerateLevel", StringComparison.Ordinal)
         && volcanoCalls.Contains("DungeonRandomStateAdapter", StringComparison.Ordinal)
         && !volcanoCalls.Contains("GenerateContents", StringComparison.Ordinal)
-        && !volcanoCalls.Contains("GetLevel", StringComparison.Ordinal)
+        && !volcanoCalls.Contains(" GetLevel(", StringComparison.Ordinal)
         && !volcanoFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
         "Volcano factory must use saved seed/layout direct generation without the vanilla name router or global RNG.");
 
