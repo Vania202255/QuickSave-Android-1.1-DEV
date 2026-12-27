@@ -73,7 +73,7 @@ public static class PosixStorageCapabilityProbe
             {
                 // First move must succeed. A second move onto an existing destination must fail
                 // with EEXIST, proving the no-replace form rather than ordinary rename().
-                Native.rmdir(probeName + "/move-to");
+                Native.unlinkat(probeFd, "move-to", 0x200);
                 int moved = Native.renameat2(probeFd, "move-from", probeFd, "move-to", RenameNoReplace);
                 int moveError = Marshal.GetLastPInvokeError();
                 atomicMoves = moved == 0 && moveError == 0;
@@ -154,8 +154,8 @@ public static class PosixStorageCapabilityProbe
         [DllImport("libc", EntryPoint = "mkdirat", SetLastError = true)]
         internal static extern int mkdirat(int dirfd, string path, int mode);
 
-        [DllImport("libc", EntryPoint = "rmdir", SetLastError = true)]
-        internal static extern int rmdir(string path);
+        [DllImport("libc", EntryPoint = "unlinkat", SetLastError = true)]
+        internal static extern int unlinkat(int dirfd, string path, int flags);
 
         [DllImport("libc", EntryPoint = "renameat2", SetLastError = true)]
         internal static extern int renameat2(int olddirfd, string oldpath, int newdirfd, string newpath, uint flags);
