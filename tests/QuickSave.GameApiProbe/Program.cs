@@ -519,7 +519,7 @@ static void ProbeWorldSaveAssignmentValueSources(Assembly worldSaveAdapter)
         ("weatherForTomorrow", new[] { "Game1.weatherForTomorrow" }, new[] { "Game1.weatherForTomorrow" }),
         ("gameVersion", new[] { "Game1.version" }, new[] { "Game1.version" }),
         ("gameVersionLabel", new[] { "Game1.versionLabel" }, new[] { "Game1.versionLabel" }),
-        ("options", new[] { "Game1.options" }, new[] { "Game1.options" })
+        ("options", new[] { "get_options()" }, new[] { "get_options()" })
     };
 
     foreach (var item in audited)
