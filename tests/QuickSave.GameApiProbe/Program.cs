@@ -1539,6 +1539,26 @@ static void ProbeDungeonEngineStandaloneAdapter()
     object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
     suppression.SetValue(uninitialized, true);
     overrideGenerateEntities.Invoke(uninitialized, null);
+    FieldInfo generationRandomField = typeof(VolcanoDungeon).GetField("generationRandom", flags)
+        ?? throw new MissingFieldException(typeof(VolcanoDungeon).FullName, "generationRandom");
+    var localRandom = new Random(417);
+    var expectedRandom = new Random(417);
+    generationRandomField.SetValue(uninitialized, localRandom);
+    MethodInfo overrideSpawnChest = safeVolcanoType.GetMethod("SpawnChest", flags)
+        ?? throw new MissingMethodException(safeVolcanoType.FullName, "SpawnChest");
+    Require(overrideSpawnChest.DeclaringType == safeVolcanoType
+        && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon),
+        "Factory volcano must override virtual SpawnChest.");
+    overrideSpawnChest.Invoke(uninitialized, new object[] { 12, 14 });
+    expectedRandom.Next();
+    Require(localRandom.Next() == expectedRandom.Next(),
+        "Suppressed Volcano SpawnChest must preserve exactly one generationRandom draw.");
+
+    MethodInfo applySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
+        ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
+    var setPieceInventory = PrintMethodReferences(applySetPieces);
+    Require(string.Join(" || ", setPieceInventory.Calls).Contains("SpawnChest", StringComparison.Ordinal),
+        "Volcano ApplySetPieces no longer routes set-piece chests through virtual SpawnChest.");
 
     Type volcanoFactoryType = adapterAssembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.VolcanoDungeonFloorFactory", throwOnError: true)!;

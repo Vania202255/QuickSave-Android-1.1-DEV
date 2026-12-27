@@ -26,7 +26,10 @@ The exact Android 1.6.15.3 IL shows that GenerateLevel(Boolean) calls GenerateEn
 virtually on the master host. The vanilla GenerateEntities path can read Game1.random
 through createStone and chest population. FactoryVolcanoDungeon overrides that virtual
 method and suppresses only the factory-time call while GenerateLevel builds the saved map
-from generationSeed and layoutIndex. The suppression is lifted immediately afterwards.
+from generationSeed and layoutIndex. ApplySetPieces also calls SpawnChest virtually; the
+factory override consumes exactly the same one generationRandom seed draw as vanilla but
+skips PopulateChest, which can consume Game1.random. Both suppressions are lifted immediately
+after map generation.
 The saved generationRandom state is restored and verified; entity/object collections are
 restored by a later independent stage.
 

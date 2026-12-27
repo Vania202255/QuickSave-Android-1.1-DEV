@@ -10,7 +10,7 @@ namespace QuickSave.DungeonEngine.StardewAdapter;
 /// </summary>
 internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
 {
-    private bool _suppressFactoryEntityGeneration = true;
+    private bool _suppressFactoryGenerationSideEffects = true;
 
     public FactoryVolcanoDungeon(int level)
         : base(level)
@@ -24,7 +24,22 @@ internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
         base.GenerateEntities();
     }
 
-    public void CompleteFactoryEntitySuppression()
+    public override void SpawnChest(int tile_x, int tile_y)
+    {
+        if (_suppressFactoryGenerationSideEffects)
+        {
+            // Vanilla SpawnChest consumes exactly one generationRandom value to seed
+            // the chest-local Random, then PopulateChest can consume Game1.random.
+            // Preserve the per-floor stream position without creating a chest.
+            if (generationRandom == null)
+                throw new System.InvalidOperationException("Volcano generationRandom is unavailable during set-piece chest suppression.");
+            _ = generationRandom.Next();
+            return;
+        }
+        base.SpawnChest(tile_x, tile_y);
+    }
+
+    public void CompleteFactoryGenerationSuppression()
     {
         _suppressFactoryEntityGeneration = false;
     }
