@@ -12,8 +12,8 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 - Fingerprint map/layer/tile-sheet metadata, properties, all tile cells, tile types/sheets/index/blend, and animated frames/interval. Reads GameLocation.map backing field only; no lazy map load or cache mutation.
 - Match vanilla global-inventory filtering with Inventory.HasAny and ToArray while leaving the live FarmerTeam dictionary unchanged.
 - Fail closed on untrusted runtime types found in known polymorphic slots, including FTM-owned objects.
-- Recursively audit NetFields.fields / NetField.Value and NetRef, NetList, NetDictionary and serialized dictionary entries with shared cycle detection, depth 64 and node limit 100,000. Missing NetFields storage, unknown assemblies and getter/enumerator failures reject capture.
-- Explicitly inspect location animals and HoeDirt crops, farmhouse fridge/floor/wallPaper/cellar warps, building chests, chest wallet inventories/last input item, storage furniture, farmer stats/lost items/quest log, FarmerTeam leaderboard/status members, special-order objectives and NPC schedule-path reference.
+- Recursively audit NetFields.fields / NetField.Value and NetRef, NetList, NetDictionary and serialized dictionary entries with shared cycle detection, depth 64 and node limit 100,000. Also recursively inspect all reached Stardew-owned public non-XmlIgnore fields and public writable/collection properties. Missing NetFields storage, unknown assemblies and getter/enumerator failures reject capture.
+- Scan roots include NetWorldState, FarmerTeam, Game1.options/splitscreenOptions/bannedUsers/CustomData/worldStateIDs/dishOfTheDay/weddingToday, MineShaft.permanentMineChanges, locations, farmers and farm shipping bin. Explicitly inspect location animals and HoeDirt crops, farmhouse fridge/floor/wallPaper/cellar warps, building chests, chest wallet inventories/last input item, storage furniture, farmer stats/lost items/quest log, FarmerTeam leaderboard/status members, special-order objectives and NPC schedule-path reference.
 - Verify `modDataForSerialization` on 11 vanilla owner types: it remains a non-ignored `ModDataDictionary` with string keys and values, backed by `NetStringDictionary<string, NetString>`.
 - Audit the full public `SaveGame` instance-field surface: 84 fields are assigned by both vanilla and adapter; four non-assigned legacy fields are explicit exclusions (`countdownToWedding`, `junimoChest`, `obsolete_mailbox`, `obsolete_stats`). No public read/write properties are currently reported for `SaveGame`.
 - Expose a thin staged-name SaveGame.Load entrypoint and runtime state reader for the host after normal SaveLoaded.
@@ -27,7 +27,8 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Evidence
 
-- CI [52136791689](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136791689): success; 32 World Save core tests passed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
+- CI [52138130579](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52138130579): success; 32 World Save core tests passed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
+- Isolated runtime probe package: [workflow run](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52138136415); artifact `WorldSaveRuntimeProbe_TEST_ONLY`, SHA-256 `1a5f39a50ada3878f5f5dfed1a2ad4ed5658f3d181ee3074b0d6d0acd42299b6`.
 - Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
 - Additional exact-runtime IL coverage probe asserts the active audit method still visits Farmer.stats, FarmerTeam leaderboard/status/shop-stock members, GameLocation.objects, FarmHouse decoration/cellar warps, HoeDirt.crop, NPC.DirectionsToNewLocation, chest/storage inventories, MovieInvitation references and SpecialOrder objectives/rewards.
 - Probe confirms Game1.locations source, Building.indoors NetRef<GameLocation> (not XmlIgnore), vanilla global inventory HasAny predicate, and snapshot-only filtering.
@@ -35,8 +36,8 @@ Status: separate compile-tested adapter; not wired into QuickSave runtime.
 
 ## Known blockers
 
-- Exact IL source provenance is checked for all 84 assignments, but automated per-field live runtime value equivalence is not yet proven.
-- Recursive NetFields graph traversal and known object-bearing serialized collections are implemented. The 31-type public-member inventory still needs a complete reviewed allowlist/coverage closure. Remaining: prove semantic source-value equivalence for all 84 assignments and validate capture/load on Android.
+- Exact IL source provenance is checked for all 84 assignments, and recursive public serialized-member traversal now covers reached Stardew-owned objects. Automated per-field live runtime value equivalence is not yet proven.
+- The separate runtime probe tests in-memory capture and self-preflight only. Remaining: execute it on Android with a clean vanilla test save, prove semantic source-value equivalence for all 84 assignments, and validate host-driven vanilla load/restore.
 - Fingerprint excludes raw texture pixel bytes; Content Patcher texture-only edits and maps unloaded at capture are not content-verified.
 - FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
-- No Android runtime round-trip has been performed.
+- No Android runtime capture or restore round-trip has been performed. The isolated test mod does not subscribe to lifecycle events and does not write/load save files.
