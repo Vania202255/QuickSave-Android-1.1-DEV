@@ -32,7 +32,7 @@ try
         Check(missing.Active is null && missing.Previous is null && missing.Staging is null &&
             missing.Retired is null && missing.Journal is null && !Directory.Exists(Path.Combine(inspectRoot, "missing_slot")),
             "Inspect on an absent slot must not create filesystem state");
-        Console.WriteLine("PASS absent-slot inspection is read-only");
+        Console.WriteLine("PASS absent-slot inspection is read-only"); // No implicit slot creation.
     }
 
     string storeRoot = Path.Combine(root, "store");
