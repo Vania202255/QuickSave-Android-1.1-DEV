@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - fix/transaction-quarantine-fd-leak
     paths:
       - 'QuickSave.csproj'
       - 'global.json'
