@@ -1,0 +1,24 @@
+name: Transaction Engine POSIX capability probe
+on:
+  push:
+    branches: [feat/dungeon-entity-stable-identity]
+    paths:
+      - 'modules/TransactionEngine/**'
+      - 'tests/TransactionEngine.Posix.Tests/**'
+      - '.github/workflows/transaction-engine-posix-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: transaction-posix-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-posix-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Run POSIX capability probe
+        run: dotnet run --project tests/TransactionEngine.Posix.Tests/QuickSave.TransactionEngine.Posix.Tests.csproj --configuration Release
