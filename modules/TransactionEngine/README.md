@@ -35,7 +35,7 @@ Committed loadable areas are only `active` and `previous`. `staging` is unpublis
 - Generation moves are atomic no-replace operations.
 - Damaged generations are moved into quarantine without rewriting their contents.
 - Retired cleanup preserves `manifest.json` and `READY` until all payload files have been removed. The seal is unlinked and directory-synced before the manifest; an empty retired directory left by interruption is recognized and removed during committed recovery.
-- The store rejects symbolic links and unsafe relative paths at every descriptor-relative traversal boundary.
+- The store rejects symbolic links and unsafe relative paths at every descriptor-relative traversal boundary. Inspecting a missing slot is read-only and does not create a directory.
 
 ## Test coverage
 
