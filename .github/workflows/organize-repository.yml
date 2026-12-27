@@ -2,6 +2,7 @@ name: Audit repository artifacts (read-only)
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
@@ -16,6 +17,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+
+      - name: Verify organizer safety contract
+        shell: bash
+        run: bash tests/tools/test_organize_artifacts.sh
 
       - name: Run read-only artifact inventory
         shell: bash
