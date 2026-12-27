@@ -1,6 +1,6 @@
 # World Save — SaveGame field and source-context probe
 
-Date: 2026-12-26
+Date: 2026-12-27
 
 ## Purpose
 
@@ -14,6 +14,8 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 4. Compare field-name sets; CI fails if a vanilla-assigned field is missing or the adapter writes an unreviewed extra field.
 5. Emit instruction windows around every vanilla and adapter assignment as \`WORLD_SAVE_FIELD_IL_VANILLA\`, \`WORLD_SAVE_FIELD_IL_ADAPTER\`, and \`WORLD_SAVE_FIELD_IL_ADAPTER_TUTORIAL\` for source mapping review.
 6. Probe exact field types and relevant lambdas, including global-inventory cleanup and NetRef unwrapping.
+7. Validate RHS source anchors for all 84 assigned fields, including special handling for weddingsToday and the three TutorialManager assignments.
+8. Validate Capture's mutation boundary: only saveTime/gameVersion/gameVersionLabel are temporarily written to Farmer, and the writes are restored through finally.
 
 ## Exact CI result
 
@@ -22,12 +24,12 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 - Adapter assigned fields: 84
 - Missing fields: 0
 - Extra fields: 0
-- Offline tests: 174 passed, 0 failed
-- .NET 9 build: 0 errors; 6 existing nullable warnings in \`DungeonMonsterNetFieldsCodec.cs\`
-- Stardew adapter build: 0 warnings, 0 errors
-- CI run: [51972426394](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/51972426394)
-- Exact source commit: \`fcdb7880d27b9a2e952e71e5924bfb8e119df3d0\`
-- TEST_ONLY artifact ID: \`17919829649\`; digest \`sha256:382029c7d2a37e8c15554f22a02ec060886259fcefa336ec26b36e5bd0e34397\`
+- World Save core tests: 32 passed, 0 failed
+- Exact vanilla SaveGame assignments: 84; adapter assignments: 84; missing: 0; extra: 0
+- RHS provenance: 84/84 fields validated against exact Stardew 1.6.15.3 IL
+- Capture mutation boundary: three temporary Farmer metadata fields restored in finally; no direct FarmerTeam/GameLocation field writes
+- CI run: [52136791689](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136791689)
+- Exact source commit: \`2b38236c275eb75ff5861e069fbd18407879e725\`
 
 ## Additional semantic probes
 
@@ -37,9 +39,10 @@ Prevent silent omission or accidental extra writes in the Stardew World Save ada
 - \`SaveGame.broadcastedMail\` is \`HashSet<string>\`; \`locations\` and \`farmhands\` are \`List<GameLocation>\` and \`List<Farmer>\`; \`weddingsToday\` is \`List<long>\`; \`raccoonBundles\` is \`bool[]\`; \`farmerFriendships\` is a SaveablePair array.
 - Adapter fails closed for null \`weddingsToday\` and null friendship refs rather than silently substituting or dropping data.
 - Map fingerprint Game API probe detects static tile index and animated frame interval changes without loading a GameLocation map.
+- Restore manifest comparison allows a map that was unloaded at capture to be loaded by normal startup; maps fingerprinted at capture must remain loaded and match their fingerprint.
 - NetFields shape probe confirms `NetFields.fields` is enumerable, NetRef/NetList wrappers enumerate their values, and `NetLongDictionary<Inventory>` enumerates `SerializableDictionary<long,Inventory>` / `KeyValuePair<long,Inventory>`.
 - Adapter recursively traverses NetFields fields and values with reference-cycle detection, depth limit 64 and node limit 100,000. Unknown assemblies, inaccessible NetFields storage and getter/enumerator failures reject the snapshot.
 
 ## Limits
 
-The assignment count and emitted IL windows do not by themselves prove runtime value equivalence for every field. Manual source-context review and additional adapter-specific probes reduce risk, but an automated per-field semantic comparison and a live game-state fixture remain pending. Remaining public non-NetFields member coverage, automated semantic source/value equivalence, texture-only/unloaded-map compatibility, and Android XML capture/load round-trip are separate acceptance gates. Linux CI is not Android acceptance.
+The 84 assignment/source anchors do not by themselves prove runtime value equivalence for every field. Manual source review and adapter-specific probes reduce risk, but a live game-state fixture remains pending. The 31-type public non-NetFields member inventory still needs a complete reviewed coverage closure. Texture-only map changes and maps unloaded at capture are not content-fingerprinted. Android XML capture and host-driven vanilla SaveGame.Load round-trip remain separate acceptance gates; Linux CI is not Android acceptance.
