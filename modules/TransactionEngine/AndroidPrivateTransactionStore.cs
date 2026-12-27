@@ -563,9 +563,17 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
         {
             while (true)
             {
+                // readdir returns null both at end-of-directory and on error. Clear errno
+                // before each call so an I/O/descriptor failure cannot look like a clean EOF.
+                Marshal.SetLastPInvokeError(0);
                 IntPtr entry = Native.readdir(stream);
                 if (entry == IntPtr.Zero)
+                {
+                    int error = Marshal.GetLastPInvokeError();
+                    if (error != 0)
+                        throw NativeException("enumerate transaction directory", error);
                     break;
+                }
                 // On the supported 64-bit Linux/Bionic ABI, d_name begins after ino64_t,
                 // off64_t, reclen and type (8 + 8 + 2 + 1 bytes).
                 string? name = Marshal.PtrToStringUTF8(IntPtr.Add(entry, 19));
