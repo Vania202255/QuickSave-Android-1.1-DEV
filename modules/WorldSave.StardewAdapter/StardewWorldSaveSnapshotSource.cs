@@ -650,13 +650,13 @@ internal static class WorldSaveRuntimeCoverageAudit
                 CheckOrderContents(findings, order, "team.availableSpecialOrders", netFieldsContext);
             }
 
-            // completedSpecialOrders is serialized independently from the active/available
-            // lists. Audit its object graph explicitly instead of assuming FarmerTeam.NetFields
-            // always exposes every serialized reference.
-            foreach (SpecialOrder order in team.completedSpecialOrders)
+            // completedSpecialOrders is a serialized list of order-type identifiers
+            // (strings), not SpecialOrder instances. Validate entries without treating them
+            // as object graphs or silently accepting null identifiers.
+            foreach (string? completedOrderType in team.completedSpecialOrders)
             {
-                Check(findings, "team.completedSpecialOrders", order, netFieldsContext);
-                CheckOrderContents(findings, order, "team.completedSpecialOrders", netFieldsContext);
+                if (completedOrderType == null)
+                    findings.Add("team.completedSpecialOrders contains a null order-type identifier");
             }
 
             // SaveGame.farmerFriendships is built from this dictionary. Audit the exact values
