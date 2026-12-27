@@ -600,14 +600,22 @@ public sealed class AndroidPrivateTransactionStore : ITransactionStore, IDisposa
 
     private static byte[]? TryReadFileAt(int directoryFd, string name)
     {
-        int fd;
-        try
+        int fd = Native.openat(directoryFd, name, ORdonly | OCloexec | ONofollow | ONonblock);
+        if (fd < 0)
         {
-            fd = OpenPayloadFileAt(directoryFd, name);
+            int error = Marshal.GetLastPInvokeError();
+            if (error == ENoent)
+                return null;
+            throw NativeException("open file without following links or blocking on special files", error);
         }
-        catch (IOException) when (Marshal.GetLastPInvokeError() == ENoent)
+
+        if (Native.lseek(fd, 0, 1) < 0)
         {
-            return null;
+            int error = Marshal.GetLastPInvokeError();
+            Native.close(fd);
+            if (error == ESpipe)
+                throw new IOException("Transaction payload is not a regular seekable file.");
+            throw NativeException("validate seekable transaction payload", error);
         }
 
         using var handle = new SafeFileHandle((IntPtr)fd, ownsHandle: true);
