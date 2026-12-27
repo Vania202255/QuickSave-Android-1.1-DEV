@@ -15,6 +15,7 @@ var tests = new (string Name, Action Run)[]
     ("insufficient storage durability is rejected before mutation", DurabilityGate),
     ("busy writer is rejected", BusyWriter),
     ("unsafe slot and candidate paths are rejected", UnsafeInput),
+    ("duplicate active/previous identity is rejected", DuplicateGenerationIdentity),
     ("rollback preserves invalid original generations", RollbackRestoresInvalidEvidence)
 };
 
@@ -205,6 +206,17 @@ static void UnsafeInput()
     var unsafeCandidate = Candidate("g1", "../escape");
     Check(Engine(store).Commit("farm_1", "tx1", unsafeCandidate).Outcome == TransactionOutcome.Rejected, "unsafe payload path");
     Check(store.MutationCount == 0, "invalid inputs must not mutate");
+}
+
+static void DuplicateGenerationIdentity()
+{
+    var store = WithTwoGenerations();
+    var state = store.Inspect("farm_1");
+    store.Set("farm_1", TransactionArea.Previous, state.Active);
+    store.ResetMutationCounter();
+    var result = Engine(store).Commit("farm_1", "tx3", Candidate("g3"));
+    Check(result.Outcome == TransactionOutcome.RecoveryRequired && store.MutationCount == 0,
+        "duplicate generation identity must block without mutation");
 }
 
 static void RollbackRestoresInvalidEvidence()

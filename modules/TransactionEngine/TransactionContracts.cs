@@ -107,9 +107,7 @@ public sealed record TransactionResult(
     TransactionOutcome Outcome,
     bool Committed,
     string Error,
-    IReadOnlyList<string> Findings,
-    string ActiveGenerationId,
-    string PreviousGenerationId);
+    IReadOnlyList<string> Findings);
 
 /// <summary>
 /// Storage boundary for the transaction kernel. Implementations must keep all areas on one
@@ -122,6 +120,11 @@ public interface ITransactionStore
 
     IDisposable? TryAcquireExclusiveLock(string slot, string transactionId);
 
+    /// <summary>
+    /// Returns evidence for every existing generation directory, including damaged/unreadable
+    /// directories (IsValid=false). A null area value means that directory is definitely absent.
+    /// If the backend cannot establish presence or identity safely, it must throw and block work.
+    /// </summary>
     TransactionStoreState Inspect(string slot);
 
     void StageCandidate(string slot, string transactionId, TransactionCandidate candidate);

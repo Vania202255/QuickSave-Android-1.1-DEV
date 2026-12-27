@@ -26,7 +26,12 @@ public sealed class TransactionEngine
             return Result(TransactionOutcome.Rejected, false, "invalid slot or transaction identifier");
         if (!this.store.Capabilities.IsSufficient)
             return Result(TransactionOutcome.Rejected, false, "storage backend does not prove atomic same-volume moves, durable file and directory writes, exclusive locking, and no-follow path resolution");
-        if (!ValidateCandidate(candidate, out string candidateError))
+        if (candidate is null)
+            return Result(TransactionOutcome.Rejected, false, "candidate is missing");
+        TransactionCandidate stableCandidate;
+        try { stableCandidate = Clone(candidate); }
+        catch (Exception ex) { return Result(TransactionOutcome.Rejected, false, "candidate could not be copied safely: " + ex.Message); }
+        if (!ValidateCandidate(stableCandidate, out string candidateError))
             return Result(TransactionOutcome.Rejected, false, candidateError);
 
         using IDisposable? lease = this.store.TryAcquireExclusiveLock(slot, transactionId);
@@ -68,6 +73,9 @@ public sealed class TransactionEngine
             }
             if (initial.Staging is not null || initial.Retired is not null)
                 return Result(TransactionOutcome.RecoveryRequired, false, "orphan transaction data could not be quarantined");
+            if (initial.Active is not null && initial.Previous is not null &&
+                initial.Active.GenerationId == initial.Previous.GenerationId)
+                return Result(TransactionOutcome.RecoveryRequired, false, "active and previous contain a duplicate generation identity");
         }
         catch (OperationCanceledException)
         {
@@ -78,7 +86,7 @@ public sealed class TransactionEngine
             return Result(TransactionOutcome.RecoveryRequired, false, "cannot inspect or isolate stale transaction data: " + ex.Message);
         }
 
-        var expectedCandidate = new GenerationEvidence(candidate.GenerationId, candidate.ManifestSha256, true, true);
+        var expectedCandidate = new GenerationEvidence(stableCandidate.GenerationId, stableCandidate.ManifestSha256, true, true);
         var preparing = new TransactionJournal(
             TransactionContract.CurrentSchema,
             slot,
@@ -95,7 +103,7 @@ public sealed class TransactionEngine
         try
         {
             this.Persist(preparing);
-            this.store.StageCandidate(slot, transactionId, Clone(candidate));
+            this.store.StageCandidate(slot, transactionId, stableCandidate);
             TransactionStoreState stagedState = this.store.Inspect(slot);
             if (!Matches(stagedState.Staging, expectedCandidate, requireValid: true))
                 throw new InvalidOperationException("staged generation is missing, unsealed, invalid, or does not match the requested identity");
@@ -542,10 +550,6 @@ public sealed class TransactionEngine
 
     private void QuarantineExpected(string slot, string transactionId, TransactionArea area, string reason, GenerationEvidence expected)
     {
-        if (!IsUsable(expected) && !expected.IsValid)
-        {
-            // Invalid data is still preserved, but identity must be present and stable.
-        }
         TransactionStoreState state = this.store.Inspect(slot);
         GenerationEvidence? current = GetArea(state, area);
         if (current is null)
@@ -747,5 +751,5 @@ public sealed class TransactionEngine
             candidate.Files.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal));
 
     private static TransactionResult Result(TransactionOutcome outcome, bool committed, string error) =>
-        new(outcome, committed, error, string.IsNullOrEmpty(error) ? Array.Empty<string>() : new[] { error }, string.Empty, string.Empty);
+        new(outcome, committed, error, string.IsNullOrEmpty(error) ? Array.Empty<string>() : new[] { error });
 }
