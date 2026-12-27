@@ -245,7 +245,7 @@ static TransactionEngine Engine(MemoryTransactionStore store) => new(store);
 static TransactionCandidate Candidate(string id, string path = "payload.bin") =>
     new(id, Hash(id), new Dictionary<string, byte[]> { [path] = System.Text.Encoding.UTF8.GetBytes(id) });
 
-static GenerationEvidence Evidence(string id, bool valid = true) => new(id, Hash(id), true, valid, valid ? string.Empty : "fixture damaged");
+static GenerationEvidence Evidence(string id, bool valid = true) => TestEvidence.Create(id, valid);
 
 static string Hash(string value) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
 static string Id(GenerationEvidence? evidence) => evidence?.GenerationId ?? string.Empty;
@@ -295,7 +295,7 @@ sealed class MemoryTransactionStore : ITransactionStore
         Slot s = this.Get(slot);
         if (s.Staging is not null)
             throw new IOException("staging already exists");
-        s.Staging = Evidence(candidate.GenerationId);
+        s.Staging = TestEvidence.Create(candidate.GenerationId);
         this.Tick();
     }
 
@@ -342,7 +342,7 @@ sealed class MemoryTransactionStore : ITransactionStore
         string key = QKey(slot, transactionId, originalArea, reason, expectedGenerationId);
         if (!this.quarantine.Contains(key) || Get(s, originalArea) is not null)
             throw new IOException("restore quarantine precondition failed");
-        Set(s, originalArea, Evidence(expectedGenerationId, valid: false));
+        Set(s, originalArea, TestEvidence.Create(expectedGenerationId, valid: false));
         this.quarantine.Remove(key);
         this.Tick();
     }
@@ -429,5 +429,15 @@ sealed class MemoryTransactionStore : ITransactionStore
     {
         private Action? releaseAction = release;
         public void Dispose() => Interlocked.Exchange(ref this.releaseAction, null)?.Invoke();
+    }
+}
+
+static class TestEvidence
+{
+    public static GenerationEvidence Create(string id, bool valid = true)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(id);
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        return new GenerationEvidence(id, hash, true, valid, valid ? string.Empty : "fixture damaged");
     }
 }
