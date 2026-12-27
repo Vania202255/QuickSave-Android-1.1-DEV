@@ -648,7 +648,15 @@ static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
         "World Save load adapter API must remain StartVanillaLoad(string) -> void.");
 
     var instructions = DecodeInstructions(start);
-    int loadIndex = instructions.FindIndex(item => item.Text.Contains("StardewValley.SaveGame.Load", StringComparison.Ordinal));
+    var refs = PrintMethodReferences(start);
+    MethodInfo vanillaLoad = typeof(SaveGame).GetMethod("Load", flags, binder: null,
+        types: new[] { typeof(string), typeof(bool), typeof(bool) }, modifiers: null)
+        ?? throw new MissingMethodException(typeof(SaveGame).FullName, "Load(String, Boolean, Boolean)");
+    Require(vanillaLoad.IsStatic && vanillaLoad.ReturnType == typeof(void)
+        && HasCall(refs.Calls, "StardewValley.SaveGame", "Load"),
+        "World Save load adapter must call the exact vanilla SaveGame.Load(String, Boolean, Boolean) method.");
+    int loadIndex = instructions.FindIndex(item => item.Text.Contains(
+        "Void Load(System.String, Boolean, Boolean)", StringComparison.Ordinal));
     Require(loadIndex >= 2
         && instructions[loadIndex - 1].Opcode == OpCodes.Ldc_I4_0
         && instructions[loadIndex - 2].Opcode == OpCodes.Ldc_I4_0,
@@ -659,7 +667,6 @@ static void ProbeWorldSaveVanillaLoadAdapter(Assembly worldSaveAdapter)
         && instructions.Any(item => item.Text.Contains("IsProcessing", StringComparison.Ordinal)),
         "World Save load adapter must validate a single safe path segment and reject a busy vanilla loader.");
 
-    var refs = PrintMethodReferences(start);
     Require(!refs.Calls.Any(call => call.Contains("System.IO.File", StringComparison.Ordinal)
         || call.Contains("System.IO.Directory", StringComparison.Ordinal)),
         "World Save load adapter must not stage or mutate files; staging remains host-owned.");
