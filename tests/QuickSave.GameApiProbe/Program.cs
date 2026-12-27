@@ -620,7 +620,7 @@ static void ProbeWorldSaveCaptureMutationBoundary(Assembly worldSaveAdapter)
     foreach (string field in new[] { "saveTime", "gameVersion", "gameVersionLabel" })
     {
         string target = "StardewValley.Farmer." + field;
-        int reads = instructions.Count(item => item.Opcode == OpCodes.Ldfld && item.Text.Contains(target, StringComparison.Ordinal));
+        int reads = instructions.Count(item => item.Opcode == OpCodes.Ldfld && item.Text.EndsWith(target, StringComparison.Ordinal));
         int writes = instructions.Count(item => item.Opcode == OpCodes.Stfld && item.Text.Contains(target, StringComparison.Ordinal));
         Require(reads >= 1 && writes == 2,
             "World Save Capture must save, temporarily replace, and finally restore Farmer." + field
