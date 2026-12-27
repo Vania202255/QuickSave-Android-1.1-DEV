@@ -12,9 +12,9 @@ Exact game assembly: Stardew Valley 1.6.15.3.
 - Adapter \`BuildSaveGame\` + \`CopyTutorialState\`: 84 assignments.
 - Missing fields: 0.
 - Extra fields: 0.
-- CI [52139398719](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52139398719): SUCCESS; 171 offline tests passed, 0 failed; adapter build, Android assembly extractor, whitespace and Game API probe passed.
+- CI [52140419467](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52140419467): SUCCESS; 171 offline tests passed, 0 failed; adapter build, Android assembly extractor, whitespace and Game API probe passed.
 
-The exact-patch Game API probe now checks the RHS source anchors for all 84 vanilla/adapter assignments, including the three TutorialManager fields and the null-guarded weddingsToday copy. It verifies the capture method's temporary Farmer metadata writes are restored in a finally block, and that StartVanillaLoad validates its staged name and calls the exact vanilla SaveGame.Load(name, false, false) overload without file operations. It also verifies the exact farmhandData.Values serialization source is audited. This is IL/source provenance evidence; it is not a live world-state value comparison.
+The exact-patch Game API probe now checks the RHS source anchors for all 84 vanilla/adapter assignments, including the three TutorialManager fields and the null-guarded weddingsToday copy. It verifies the capture method's temporary Farmer metadata writes are restored in a finally block, that StartVanillaLoad rejects empty/dot-only/traversal names and calls the exact vanilla SaveGame.Load(name, false, false) overload without file operations, and that the post-load state reader sources identity, metadata and location manifest from the live game. It also verifies the exact farmhandData.Values serialization source is audited. This is IL/source provenance evidence; it is not a live world-state value comparison.
 
 ## Reviewed source rules
 
