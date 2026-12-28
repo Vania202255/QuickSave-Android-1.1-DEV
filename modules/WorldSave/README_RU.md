@@ -78,6 +78,7 @@ worldsave_probe_capture
 
 - read-only каталог существующих `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`;
 - полный xTile tBIN map payload и отдельное сохранение `Map.ElapsedTime`;
+- fingerprint текущего SMAPI и загруженных модов/content packs; он входит в fingerprint этажа, а restore preflight и map overlay отказываются работать при несовпадении манифеста;
 - ограниченный по памяти потоковый SHA-256 pixel hash для каждой загруженной текстуры;
 - повторная загрузка текстур временной картой и проверка совпадения asset manifest;
 - tBIN decode/re-encode проверка;
