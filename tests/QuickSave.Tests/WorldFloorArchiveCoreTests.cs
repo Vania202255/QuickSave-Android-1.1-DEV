@@ -138,6 +138,26 @@ internal static class WorldFloorArchiveCoreTests
         Assert(result.Success && result.Document!.Floors[0].SemanticSha256==old.SemanticSha256,"partial replaced captured snapshot");
     }
 
+    private static void RepeatedPartialPreservesLastGood()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveDocument original=Doc(Full());
+        WorldFloorSnapshot first=Full(revision:2); first.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        first.CaptureWarnings=new[]{"CLR_AUDIT_PENDING"}; first.SealIntegrity();
+        WorldFloorArchiveResult firstMerge=engine.Merge(original,123456789,"TestFarm_123456789","1.6.15.3",new[]{first},638000000000000002L);
+        Assert(firstMerge.Success,"first partial merge failed: "+firstMerge.Message);
+        WorldFloorSnapshot second=Full(revision:3); second.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        second.EntityPayload=Array.Empty<byte>(); second.NetFieldsPayload=Array.Empty<byte>();
+        second.ClrStatePayload=Array.Empty<byte>(); second.RandomStatePayload=Array.Empty<byte>();
+        second.AssetManifestPayload=Array.Empty<byte>(); second.CaptureWarnings=new[]{"TEXTURE_ASSET_UNAVAILABLE"};
+        second.SealIntegrity();
+        WorldFloorArchiveResult secondMerge=engine.Merge(firstMerge.Document,123456789,"TestFarm_123456789","1.6.15.3",new[]{second},638000000000000003L);
+        Assert(secondMerge.Success,"second partial merge failed: "+secondMerge.Message);
+        WorldFloorSnapshot retained=secondMerge.Document!.Floors[0];
+        Assert(retained.SemanticSha256==original.Floors[0].SemanticSha256,"repeated partial capture erased last-good payload");
+        Assert(retained.CaptureWarnings.Contains("TEXTURE_ASSET_UNAVAILABLE"),"latest partial diagnostic was not updated");
+    }
+
     private static void MergeStoresNewPartialFloor()
     {
         WorldFloorSnapshot partial=Full(); partial.CaptureStatus=WorldFloorCaptureStatus.Partial;
