@@ -110,6 +110,10 @@ jobs:
           OUT="$RUNNER_TEMP/runtime-inspection"
           ILSPY="$RUNNER_TEMP/ilspy/ilspycmd"
 
+          # Keep a searchable exact-runtime type index for dungeon side-effect audits.
+          "$ILSPY" --list c "$DLL" > "$OUT/StardewTypeIndex.txt"
+          grep -E 'MineInfo|NetWorldState|MineShaft|VolcanoDungeon' "$OUT/StardewTypeIndex.txt" > "$OUT/DungeonSideEffectTypeIndex.txt" || true
+
           # Exact target-build floor factories and monster inheritance/callback code.
           "$ILSPY" --referencepath lib --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.cs"
@@ -209,6 +213,7 @@ jobs:
               "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
               "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" "$OUT/NetPosition.il" \
               "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" "$OUT/SystemRandom.cs" \
+              "$OUT/StardewTypeIndex.txt" "$OUT/DungeonSideEffectTypeIndex.txt" \
               "$OUT/BreakableContainer.cs" "$OUT/BreakableContainer.il" \
               "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/SaveGame.cs" "$OUT/SaveGame.il" "$OUT/Game1.cs" \
               "$OUT/xTileTypeIndex.txt" "$OUT/TileSheet.cs" "$OUT/TileSheet.il" "$OUT/Texture2D.cs" "$OUT/Texture2D.il" \
@@ -249,6 +254,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/SystemRandomRuntimeReport.txt
             ${{ runner.temp }}/runtime-inspection/SystemRandomMetadata.txt
             ${{ runner.temp }}/runtime-inspection/SystemRandom.cs
+            ${{ runner.temp }}/runtime-inspection/StardewTypeIndex.txt
+            ${{ runner.temp }}/runtime-inspection/DungeonSideEffectTypeIndex.txt
             ${{ runner.temp }}/runtime-inspection/MineShaft.il
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.il
             ${{ runner.temp }}/runtime-inspection/BreakableContainer.cs
