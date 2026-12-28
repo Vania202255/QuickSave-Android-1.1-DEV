@@ -26,6 +26,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
         run("World Floor Archive semantic verification detects missing floors", SemanticDetectsMissingFloor);
+        run("World Floor Archive semantic verification includes xTile animation clock", SemanticDetectsMapClockChange);
         run("World Floor Archive restore plan owns defensive payload copies", PlanDefensiveCopies);
     }
 
@@ -187,6 +188,15 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
         WorldFloorArchiveResult result=engine.CompleteRestore(plan,Array.Empty<WorldFloorSnapshot>());
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"missing floor passed semantic check");
+    }
+
+    private static void SemanticDetectsMapClockChange()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
+        WorldFloorSnapshot changed=Full(); changed.MapElapsedTime++;
+        WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"changed map animation clock passed semantic check");
     }
 
     private static void PlanDefensiveCopies()
