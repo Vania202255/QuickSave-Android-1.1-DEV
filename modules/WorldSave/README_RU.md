@@ -61,3 +61,21 @@ worldsave_probe_capture
 4. Проверить стабильность texture metadata после реального restore.
 5. Pixel identity ванильных XNB остаётся ограничением до появления безопасного CPU-side источника.
 6. FTM-owned объекты остаются fail-closed до отдельного этапа интеграции с FTM sidecars.
+
+
+## Stage 3 — World Floor Archive (в разработке)
+
+В изолированном модуле добавлены:
+
+- versioned `WorldFloorArchiveDocument` и `WorldFloorSnapshot`;
+- строгий JSON codec: ограничение размера, запрет неизвестных и дублирующихся свойств;
+- merge каталога, сохраняющий ранее заархивированные этажи, даже если они отсутствуют в текущих runtime-кэшах;
+- fail-closed preflight: `RECIPE_ONLY` и `PARTIAL` не считаются пригодными для точного восстановления;
+- semantic verifier, сравнивающий map/entity/NetFields/CLR/RNG/asset payloads после restore;
+- 16 офлайн-регрессионных тестов.
+
+В `WorldSave.StardewAdapter` добавлен read-only каталог существующих `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`. Он фиксирует map fingerprint, NetFields/XML размеры и локальный RNG state; дополнительно проверяет, что чтение не изменило Game1.locations, кэши этажей, ссылки на уже загруженные карты и Game1.random.
+
+**Текущий статус runtime catalog — только `PARTIAL`.** Полный сериализуемый xTile map payload, asset rebinding и transactional apply/restore ещё не реализованы. Поэтому этот код пока не выдаёт runtime-наблюдение за полноценный снимок и не может подтвердить восстановление этажа.
+
+Никаких ссылок на DungeonEngine, QuickSaveCore, FTM или gameplay lifecycle не добавлено. Модуль остаётся автономным.
