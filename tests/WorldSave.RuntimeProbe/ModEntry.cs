@@ -1,18 +1,24 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using QuickSave.WorldSave;
 using QuickSave.WorldSave.StardewAdapter;
 using StardewModdingAPI;
+using StardewValley;
 
 namespace QuickSave.WorldSave.RuntimeProbe;
 
 public sealed class ModEntry : Mod
 {
+    private static readonly FieldInfo MapField = typeof(GameLocation).GetField(
+        "map", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        ?? throw new MissingFieldException(typeof(GameLocation).FullName, "map");
+
     public override void Entry(IModHelper helper)
     {
         helper.ConsoleCommands.Add(
             "worldsave_probe_capture",
-            "Run an isolated in-memory World Save capture and preflight. Does not write or load save files.",
+            "Run an isolated in-memory World Save capture, preflight and live semantic self-comparison. Does not write or load save files.",
             this.RunCapture);
         this.Monitor.Log(
             "World Save Runtime Probe loaded. It has no lifecycle subscriptions and does not touch save files. Run worldsave_probe_capture only after loading a disposable test world.",
@@ -24,14 +30,36 @@ public sealed class ModEntry : Mod
         try
         {
             var source = new StardewWorldSaveSnapshotSource();
+            (string beforeMapStates, int beforeLoadedMaps, int beforeLocations) = ReadMapLoadState();
             WorldSaveRawSnapshot raw = source.Capture();
+            (string afterCaptureMapStates, int afterCaptureLoadedMaps, int afterCaptureLocations) = ReadMapLoadState();
+
+            bool captureDidNotLoadMaps = string.Equals(beforeMapStates, afterCaptureMapStates, StringComparison.Ordinal);
+            if (!captureDidNotLoadMaps)
+            {
+                this.Monitor.Log(
+                    "FAIL: map loaded-state changed during snapshot capture; before=" + beforeLoadedMaps
+                    + "/" + beforeLocations + ", after=" + afterCaptureLoadedMaps + "/" + afterCaptureLocations,
+                    LogLevel.Error);
+                return;
+            }
+
             byte[] saveGameXml = raw.SaveGameXml;
             byte[] farmerXml = raw.FarmerXml;
+            int loadedMapFingerprints = raw.Locations.Count(location => location.MapLoaded);
+            int completeTextureMetadataMaps = raw.Locations.Count(location =>
+                location.MapLoaded
+                && location.MapFingerprint.StartsWith("WSMF2:", StringComparison.Ordinal)
+                && location.MapFingerprint.Split(':').Length == 4
+                && location.MapFingerprint.Split(':')[2] == "1");
 
             this.Monitor.Log(
                 "World Save raw capture: coverageComplete=" + raw.CoverageComplete
                 + ", locations=" + raw.Locations.Count
-                + ", loadedMapFingerprints=" + raw.Locations.Count(location => location.MapLoaded)
+                + ", loadedMapFingerprints=" + loadedMapFingerprints
+                + ", completeTextureMetadataMaps=" + completeTextureMetadataMaps
+                + ", incompleteTextureMetadataMaps=" + (loadedMapFingerprints - completeTextureMetadataMaps)
+                + ", mapLoadStateStable=true"
                 + ", SaveGameBytes=" + saveGameXml.Length
                 + ", FarmerBytes=" + farmerXml.Length
                 + ", unsupportedFindings=" + raw.UnsupportedFindings.Count,
@@ -61,19 +89,52 @@ public sealed class ModEntry : Mod
                 return;
             }
 
+            WorldSaveRuntimeState currentState = StardewWorldSaveRuntimeStateReader.ReadCurrent();
+            (string afterReadMapStates, int afterReadLoadedMaps, int afterReadLocations) = ReadMapLoadState();
+            bool readDidNotLoadMaps = string.Equals(beforeMapStates, afterReadMapStates, StringComparison.Ordinal);
+            if (!readDidNotLoadMaps)
+            {
+                this.Monitor.Log(
+                    "FAIL: live-state comparison changed map loaded-state; before=" + beforeLoadedMaps
+                    + "/" + beforeLocations + ", after=" + afterReadLoadedMaps + "/" + afterReadLocations,
+                    LogLevel.Error);
+                return;
+            }
+
+            WorldSaveRestoreResult selfCompare = engine.CompleteRestore(preflight.Plan, currentState);
+            if (!selfCompare.Success)
+            {
+                this.Monitor.Log(
+                    "World Save live semantic self-comparison rejected: " + selfCompare.ErrorCode + " — " + selfCompare.Message,
+                    LogLevel.Error);
+                return;
+            }
+
             this.Monitor.Log(
-                "PASS: World Save in-memory capture and self-preflight succeeded. Schema="
+                "PASS: World Save in-memory capture, preflight and live semantic self-comparison succeeded. Schema="
                 + capture.Document.SchemaVersion
                 + ", locations=" + capture.Document.Locations.Count
                 + ", SaveGameSHA256=" + capture.Document.SaveGameSha256
                 + ", FarmerSHA256=" + capture.Document.FarmerSha256
-                + ". No save files were written or loaded.",
+                + ", mapLoadStateStable=true"
+                + (string.IsNullOrEmpty(selfCompare.Message) ? string.Empty : ", validationNote=" + selfCompare.Message)
+                + ". No save files were written or loaded and no restore was applied.",
                 LogLevel.Info);
         }
         catch (Exception ex)
         {
             this.Monitor.Log("World Save runtime probe threw: " + ex, LogLevel.Error);
         }
+    }
+
+    private static (string Signature, int LoadedMaps, int LocationCount) ReadMapLoadState()
+    {
+        var states = Game1.locations
+            .Select(location => (Name: location.NameOrUniqueName ?? string.Empty, Loaded: MapField.GetValue(location) != null))
+            .OrderBy(item => item.Name, StringComparer.Ordinal)
+            .ToArray();
+        string signature = string.Join("\n", states.Select(item => item.Name + "=" + (item.Loaded ? "1" : "0")));
+        return (signature, states.Count(item => item.Loaded), states.Length);
     }
 
     private sealed class FixedSnapshotSource : IWorldSaveSnapshotSource
