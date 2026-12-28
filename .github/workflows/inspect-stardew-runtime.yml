@@ -124,6 +124,15 @@ jobs:
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.GreenSlime "$DLL" > "$OUT/GreenSlime.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.RockCrab "$DLL" > "$OUT/RockCrab.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.ShadowBrute "$DLL" > "$OUT/ShadowBrute.cs"
+
+          # Exact constructor and initialization bodies for every vanilla Monster subtype
+          # discovered by the runtime probe. These are evidence for the closed typed factory.
+          MONSTER_TYPES=(AngryRoger Bat BigSlime BlueSquid Bug DinoMonster Duggy DustSpirit DwarvishSentry Fly Ghost GreenSlime Grub HotHead LavaLurk Leaper MetalHead Mummy RockCrab RockGolem Serpent ShadowBrute ShadowGirl ShadowGuy ShadowShaman Shooter Skeleton Spiker SquidKid)
+          for monster_type in "${MONSTER_TYPES[@]}"; do
+            "$ILSPY" --referencepath lib --type "StardewValley.Monsters.$monster_type" "$DLL" > "$OUT/Monster_$monster_type.cs"
+            "$ILSPY" --referencepath lib --ilcode --type "StardewValley.Monsters.$monster_type" "$DLL" > "$OUT/Monster_$monster_type.il"
+          done
+
           "$ILSPY" --referencepath lib --type StardewValley.NPC "$DLL" > "$OUT/NPC.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Network.NetLocationRef "$DLL" > "$OUT/NetLocationRef.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Network.NetPosition "$DLL" > "$OUT/NetPosition.cs"
@@ -212,6 +221,7 @@ jobs:
             echo "Decompiled type files:"
             wc -l "$OUT/MineShaft.cs" "$OUT/VolcanoDungeon.cs" "$OUT/Character.cs" "$OUT/Monster.cs" \
               "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" "$OUT/NetPosition.cs" \
+              "$OUT"/Monster_*.cs "$OUT"/Monster_*.il \
               "$OUT/MineInfo.cs" "$OUT/NetWorldState.cs" \
               "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
               "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" "$OUT/NetPosition.il" \
@@ -247,6 +257,8 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/GreenSlime.cs
             ${{ runner.temp }}/runtime-inspection/RockCrab.cs
             ${{ runner.temp }}/runtime-inspection/ShadowBrute.cs
+            ${{ runner.temp }}/runtime-inspection/Monster_*.cs
+            ${{ runner.temp }}/runtime-inspection/Monster_*.il
             ${{ runner.temp }}/runtime-inspection/NPC.cs
             ${{ runner.temp }}/runtime-inspection/NetLocationRef.cs
             ${{ runner.temp }}/runtime-inspection/NetPosition.cs
