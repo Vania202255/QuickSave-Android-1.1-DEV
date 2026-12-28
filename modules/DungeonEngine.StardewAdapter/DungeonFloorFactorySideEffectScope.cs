@@ -24,7 +24,7 @@ internal static class DungeonFloorFactorySideEffectScope
         string originalMusicTrack = Game1.getMusicTrackName();
         int[] originalMushroomLevels = MineShaft.mushroomLevelsGeneratedToday.ToArray();
         Rectangle[] originalSetPieceAreas = VolcanoDungeon.setPieceAreas.ToArray();
-        Dictionary<int, MineInfo> originalPermanentMineChanges = CapturePermanentMineChanges();
+        Dictionary<int, MineInfoSnapshot> originalPermanentMineChanges = CapturePermanentMineChanges();
         int originalLowestMineLevel = Game1.netWorldState.Value.LowestMineLevel;
         int originalLowestMineLevelForOrder = Game1.netWorldState.Value.LowestMineLevelForOrder;
         var originalBugLevelLoop = MineShaft.bugLevelLoop;
@@ -101,40 +101,60 @@ internal static class DungeonFloorFactorySideEffectScope
         return result;
     }
 
-    private static Dictionary<int, MineInfo> CapturePermanentMineChanges()
+    private static Dictionary<int, MineInfoSnapshot> CapturePermanentMineChanges()
     {
-        var snapshot = new Dictionary<int, MineInfo>();
+        var snapshot = new Dictionary<int, MineInfoSnapshot>();
         foreach (KeyValuePair<int, MineInfo> pair in MineShaft.permanentMineChanges)
         {
             if (pair.Value == null)
                 throw new InvalidOperationException("MineShaft.permanentMineChanges contains a null MineInfo entry.");
-            snapshot.Add(pair.Key, CloneMineInfo(pair.Value));
+            snapshot.Add(pair.Key, new MineInfoSnapshot(pair.Value));
         }
         return snapshot;
     }
 
-    private static void RestorePermanentMineChanges(Dictionary<int, MineInfo> snapshot)
+    private static void RestorePermanentMineChanges(Dictionary<int, MineInfoSnapshot> snapshot)
     {
         if (snapshot == null)
             throw new ArgumentNullException(nameof(snapshot));
 
         MineShaft.permanentMineChanges.Clear();
-        foreach (KeyValuePair<int, MineInfo> pair in snapshot)
-            MineShaft.permanentMineChanges.Add(pair.Key, CloneMineInfo(pair.Value));
+        foreach (KeyValuePair<int, MineInfoSnapshot> pair in snapshot)
+        {
+            pair.Value.RestoreOriginal();
+            MineShaft.permanentMineChanges.Add(pair.Key, pair.Value.Original);
+        }
     }
 
-    private static MineInfo CloneMineInfo(MineInfo source)
+    /// <summary>
+    /// MineInfo contains only four integer counters in the audited runtime. Retain each
+    /// original object reference and restore its values so external holders don't see
+    /// replacement instances after the factory rollback.
+    /// </summary>
+    private readonly struct MineInfoSnapshot
     {
-        if (source == null)
-            throw new ArgumentNullException(nameof(source));
+        public MineInfo Original { get; }
+        private readonly int _platformContainersLeft;
+        private readonly int _chestsLeft;
+        private readonly int _coalCartsLeft;
+        private readonly int _elevator;
 
-        return new MineInfo
+        public MineInfoSnapshot(MineInfo original)
         {
-            platformContainersLeft = source.platformContainersLeft,
-            chestsLeft = source.chestsLeft,
-            coalCartsLeft = source.coalCartsLeft,
-            elevator = source.elevator
-        };
+            Original = original ?? throw new ArgumentNullException(nameof(original));
+            _platformContainersLeft = original.platformContainersLeft;
+            _chestsLeft = original.chestsLeft;
+            _coalCartsLeft = original.coalCartsLeft;
+            _elevator = original.elevator;
+        }
+
+        public void RestoreOriginal()
+        {
+            Original.platformContainersLeft = _platformContainersLeft;
+            Original.chestsLeft = _chestsLeft;
+            Original.coalCartsLeft = _coalCartsLeft;
+            Original.elevator = _elevator;
+        }
     }
 
     private static void TryRestore(Action restore, List<Exception> errors)
