@@ -74,9 +74,18 @@ worldsave_probe_capture
 - semantic verifier, сравнивающий map/entity/NetFields/CLR/RNG/asset payloads после restore;
 - 16 офлайн-регрессионных тестов.
 
-В `WorldSave.StardewAdapter` добавлен read-only каталог существующих `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`. Он фиксирует map fingerprint, NetFields/XML размеры и локальный RNG state; дополнительно проверяет, что чтение не изменило Game1.locations, кэши этажей, ссылки на уже загруженные карты и Game1.random.
+В `WorldSave.StardewAdapter` добавлены:
 
-**Текущий статус runtime catalog — только `PARTIAL`.** Полный сериализуемый xTile map payload, asset rebinding и transactional apply/restore ещё не реализованы. Поэтому этот код пока не выдаёт runtime-наблюдение за полноценный снимок и не может подтвердить восстановление этажа.
+- read-only каталог существующих `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`;
+- полный xTile tBIN map payload и отдельное сохранение `Map.ElapsedTime`;
+- ограниченный по памяти потоковый SHA-256 pixel hash для каждой загруженной текстуры;
+- повторная загрузка текстур временной картой и проверка совпадения asset manifest;
+- tBIN decode/re-encode проверка;
+- map-only overlay transaction с rollback, проверкой map path, location identity и texture pixel hashes.
+
+Runtime probe дополнительно проверяет неизменность `Game1.locations`, кэшей этажей, ссылок на уже загруженные карты и `Game1.random`. Команда map overlay немедленно откатывает временную подмену ссылки на карту.
+
+**Текущий статус runtime snapshot — `PARTIAL`.** Полный аудит всех публичных CLR-членов и транзакционное восстановление сущностей, NetFields, CLR и RNG ещё не завершены. `RestoreSupported=false`, а restore preflight намеренно отказывает. Map-only overlay нельзя считать полным восстановлением этажа.
 
 Никаких ссылок на DungeonEngine, QuickSaveCore, FTM или gameplay lifecycle не добавлено. Модуль остаётся автономным.
 
