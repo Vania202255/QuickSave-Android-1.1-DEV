@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using QuickSave.WorldSave;
 
@@ -165,7 +166,7 @@ internal static class WorldFloorArchiveCoreTests
         partial.RestoreSupported=false; partial.CaptureWarnings=new[]{"MISSING_CLR_AUDIT"}; partial.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().Merge(null,123456789,"TestFarm_123456789","1.6.15.3",new[]{partial},638000000000000003L);
         Assert(result.Success && result.Document!.Floors.Count==1,"new partial floor observation was dropped");
-        Assert(result.Document.Floors[0].CaptureStatus==WorldFloorCaptureStatus.Partial,"new floor observation was incorrectly promoted to complete");
+        Assert(result.Document!.Floors[0].CaptureStatus==WorldFloorCaptureStatus.Partial,"new floor observation was incorrectly promoted to complete");
     }
 
     private static void WrongSaveIdentity()
