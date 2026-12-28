@@ -36,6 +36,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive store reads legacy uncompressed JSON", StoreReadsLegacyJson);
         run("World Floor Archive sidecar path is scoped inside the save folder", StoreSidecarPathIsSaveScoped);
         run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
+        run("World Floor Archive restore preflight rejects a different mod manifest", PreflightRejectsRuntimeManifestMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
         run("World Floor Archive semantic verification detects missing floors", SemanticDetectsMissingFloor);
@@ -216,6 +217,15 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false; floor.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
+    }
+
+    private static void PreflightRejectsRuntimeManifestMismatch()
+    {
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(
+            Doc(Full()),123456789,"TestFarm_123456789","1.6.15.3","mods-def");
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial
+            && result.Message.Contains("manifest",StringComparison.Ordinal),
+            "different loaded mod/content manifest was accepted");
     }
 
     private static void FullCaptureCanCarryRestoreWarnings()
