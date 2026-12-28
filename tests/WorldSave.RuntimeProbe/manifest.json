@@ -2,7 +2,7 @@
   "Name": "World Save Runtime Probe (TEST-ONLY)",
   "Author": "QuickSave Android contributors",
   "Version": "0.1.0-test.1",
-  "Description": "Isolated manual World Save capture probe. It performs manual in-memory World Save capture and read-only generated-floor catalog diagnostics only; it does not save, load, stage, restore, or modify vanilla save files.",
+  "Description": "Isolated manual World Save capture probe. It performs manual in-memory World Save capture, generated-floor catalog diagnostics, and a map-only overlay/rollback probe. It does not read or write vanilla save files or restore full floor state.",
   "UniqueID": "QuickSave.WorldSaveRuntimeProbe",
   "EntryDll": "WorldSaveRuntimeProbe.dll",
   "MinimumApiVersion": "4.3.0",
