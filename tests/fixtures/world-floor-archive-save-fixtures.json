@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "source": "Anonymized aggregate metadata derived from the user-supplied private SaveGame archive; no raw save data or save identifiers are included.",
+  "gameVersion": "1.6.15.3",
+  "slots": [
+    {
+      "fixtureId": "modded-world-a",
+      "locationCount": 217,
+      "customLocationCount": 130,
+      "fixedMineLocationPresent": true,
+      "generatedMineFloorCount": 0,
+      "generatedVolcanoFloorCount": 0
+    },
+    {
+      "fixtureId": "modded-world-b",
+      "locationCount": 210,
+      "customLocationCount": 130,
+      "fixedMineLocationPresent": true,
+      "generatedMineFloorCount": 0,
+      "generatedVolcanoFloorCount": 0
+    }
+  ]
+}
