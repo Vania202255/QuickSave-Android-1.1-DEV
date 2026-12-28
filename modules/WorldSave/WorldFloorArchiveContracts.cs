@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -52,6 +53,11 @@ public sealed class WorldFloorSnapshot
 
     public string SemanticSha256 => ComputeSemanticSha256(this);
 
+    public static string CreateFloorKey(string kind, string locationName, int level) =>
+        Uri.EscapeDataString(kind ?? string.Empty) + "|"
+        + Uri.EscapeDataString(locationName ?? string.Empty) + "|"
+        + level.ToString(CultureInfo.InvariantCulture);
+
     public void SealIntegrity() => IntegritySha256 = ComputeSemanticSha256(this);
 
     public void Validate()
@@ -60,8 +66,10 @@ public sealed class WorldFloorSnapshot
             || string.IsNullOrWhiteSpace(LocationName) || string.IsNullOrWhiteSpace(RuntimeType)
             || string.IsNullOrWhiteSpace(MapPath) || string.IsNullOrWhiteSpace(GenerationFingerprint))
             throw new InvalidDataException("World floor identity or generation provenance is incomplete.");
-        if (Level < 0 || CapturedAtUtcTicks < 0 || Revision < 0)
-            throw new InvalidDataException("World floor level, timestamp, or revision is invalid.");
+        if (Level < 0 || CapturedAtUtcTicks < 0 || Revision < 0 || MapElapsedTime < 0)
+            throw new InvalidDataException("World floor level, timestamp, revision, or map clock is invalid.");
+        if (!string.Equals(FloorKey, CreateFloorKey(Kind, LocationName, Level), StringComparison.Ordinal))
+            throw new InvalidDataException("World floor key is not the canonical stable identity for kind, location and level.");
         if (!Enum.IsDefined(CaptureStatus))
             throw new InvalidDataException("World floor capture status is unknown.");
         ValidatePayload(MapPayload, nameof(MapPayload));
