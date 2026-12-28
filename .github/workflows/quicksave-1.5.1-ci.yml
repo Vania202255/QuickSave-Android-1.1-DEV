@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - feat/world-floor-archive
     paths:
       - 'QuickSave.csproj'
       - 'global.json'
