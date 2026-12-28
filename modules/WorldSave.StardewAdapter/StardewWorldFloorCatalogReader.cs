@@ -233,7 +233,8 @@ public static class StardewWorldFloorCatalogReader
             NetFieldsPayload = netFields,
             ClrStatePayload = Array.Empty<byte>(),
             RandomStatePayload = randomPayload,
-            AssetManifestPayload = mapPayload?.AssetManifestBytes ?? Array.Empty<byte>()
+            AssetManifestPayload = mapPayload?.AssetManifestBytes ?? Array.Empty<byte>(),
+            CaptureWarnings = missing.ToArray()
         };
         snapshot.SealIntegrity();
 
