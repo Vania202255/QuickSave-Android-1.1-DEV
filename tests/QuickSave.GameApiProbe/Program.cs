@@ -1520,7 +1520,7 @@ static void ProbeDirectMineFactoryContract(Assembly quickSave)
         && !string.Join(" || ", volcanoInventory.Fields).Contains("StardewValley.Game1.random", StringComparison.Ordinal),
         "Unsupported Volcano adapter must fail closed without invoking GenerateLevel or Game1.random.");
 
-    Console.WriteLine("PASS: direct MineShaft factory bypasses vanilla population and keeps restore off Game1.random");
+    Console.WriteLine("PASS: direct MineShaft factory bypasses vanilla population and delegates global RNG preservation to the side-effect scope");
 }
 
 static void ProbeDungeonEngineStandaloneAdapter()
