@@ -34,10 +34,14 @@ public sealed class WorldFloorRuntimeObservation
     public int MapPayloadBytes { get; init; }
     public bool MapRoundTripVerified { get; init; }
     public bool TextureAssetsRoundTripVerified { get; init; }
+    public bool StateXmlRoundTripVerified { get; init; }
+    public bool NetFieldsRoundTripVerified { get; init; }
     public string MapPayloadSha256 { get; init; } = string.Empty;
     public long MapElapsedTime { get; init; }
     public int AssetManifestBytes { get; init; }
     public string AssetManifestSha256 { get; init; } = string.Empty;
+    public string StateXmlRoundTripSha256 { get; init; } = string.Empty;
+    public string NetFieldsRoundTripSha256 { get; init; } = string.Empty;
     public int ClrPublicMemberCount { get; init; }
     public int ClrUnverifiedMemberCount { get; init; }
     public int ClrAuditBytes { get; init; }
@@ -203,6 +207,21 @@ public static class StardewWorldFloorCatalogReader
         catch (Exception ex) { captureWarnings.Add("NETFIELDS_CAPTURE:" + ex.GetType().Name); }
         try { serialized = StardewWorldSaveSnapshotSource.Serialize(location); }
         catch (Exception ex) { captureWarnings.Add("SERIALIZED_STATE_CAPTURE:" + ex.GetType().Name); }
+        WorldFloorStateXmlRoundTripResult? stateRoundTrip = null;
+        if (serialized.Length > 0 && netFields.Length > 0)
+        {
+            try
+            {
+                stateRoundTrip = StardewWorldFloorStateXmlCodec.VerifyRoundTrip(location, serialized, netFields);
+                if (!stateRoundTrip.XmlRoundTripVerified) captureWarnings.Add("FLOOR_XML_ROUNDTRIP_MISMATCH");
+                if (!stateRoundTrip.NetFieldsRoundTripVerified) captureWarnings.Add("FLOOR_NETFIELDS_ROUNDTRIP_MISMATCH");
+            }
+            catch (Exception ex) { captureWarnings.Add("FLOOR_STATE_XML_ROUNDTRIP:" + ex.GetType().Name); }
+        }
+        else
+        {
+            captureWarnings.Add("FLOOR_STATE_XML_ROUNDTRIP_INPUT_MISSING");
+        }
         if (random != null)
         {
             try { randomPayload = CaptureRandomState(random, out randomAlgorithm); }
@@ -234,6 +253,7 @@ public static class StardewWorldFloorCatalogReader
         }
         bool captureComplete = mapPayload != null && mapRoundTripVerified && textureAssetsRoundTripVerified
             && netFields.Length > 0 && serialized.Length > 0 && randomPayload.Length > 0
+            && stateRoundTrip?.XmlRoundTripVerified == true && stateRoundTrip.NetFieldsRoundTripVerified
             && textureComplete && clrAudit != null && clrAudit.UnverifiedMemberCount == 0 && captureWarnings.Count == 0;
         var missing = restoreWarnings.Concat(captureWarnings).Distinct(StringComparer.Ordinal).ToList();
         var snapshot = new WorldFloorSnapshot
@@ -281,10 +301,14 @@ public static class StardewWorldFloorCatalogReader
             MapPayloadBytes = mapPayload?.TbinBytes.Length ?? 0,
             MapRoundTripVerified = mapRoundTripVerified,
             TextureAssetsRoundTripVerified = textureAssetsRoundTripVerified,
+            StateXmlRoundTripVerified = stateRoundTrip?.XmlRoundTripVerified ?? false,
+            NetFieldsRoundTripVerified = stateRoundTrip?.NetFieldsRoundTripVerified ?? false,
             MapPayloadSha256 = mapPayload?.TbinSha256 ?? string.Empty,
             MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
             AssetManifestBytes = mapPayload?.AssetManifestBytes.Length ?? 0,
             AssetManifestSha256 = mapPayload?.AssetManifestSha256 ?? string.Empty,
+            StateXmlRoundTripSha256 = stateRoundTrip?.RestoredXmlSha256 ?? string.Empty,
+            NetFieldsRoundTripSha256 = stateRoundTrip?.RestoredNetFieldsSha256 ?? string.Empty,
             ClrPublicMemberCount = clrAudit?.PublicMemberCount ?? 0,
             ClrUnverifiedMemberCount = clrAudit?.UnverifiedMemberCount ?? 0,
             ClrAuditBytes = clrAudit?.Payload.Length ?? 0,
