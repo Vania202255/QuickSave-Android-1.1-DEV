@@ -149,7 +149,7 @@ public sealed class WorldFloorArchiveRestorePlan
         SaveUniqueId = saveUniqueId; SaveName = saveName; GameVersion = gameVersion;
         this.floors = floors.Select(Clone).ToArray();
     }
-    public long SaveUniqueId { get; }
+    public ulong SaveUniqueId { get; }
     public string SaveName { get; }
     public string GameVersion { get; }
     public IReadOnlyList<WorldFloorSnapshot> Floors => Array.AsReadOnly(floors.Select(Clone).ToArray());
