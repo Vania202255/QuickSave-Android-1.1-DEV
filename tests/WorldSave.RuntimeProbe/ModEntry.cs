@@ -143,13 +143,31 @@ public sealed class ModEntry : Mod
         try
         {
             IReadOnlyList<WorldFloorRuntimeObservation> floors = StardewWorldFloorCatalogReader.ReadActiveFloors();
+            List<WorldFloorSnapshot> snapshots = floors.Select(floor => floor.Snapshot).ToList();
+            var diagnosticArchive = new WorldFloorArchiveDocument
+            {
+                SaveUniqueId = Game1.uniqueIDForThisGame,
+                SaveName = Game1.player.Name + "_" + Game1.uniqueIDForThisGame,
+                GameVersion = Game1.version,
+                ArchiveRevision = 1,
+                UpdatedAtUtcTicks = DateTime.UtcNow.Ticks,
+                Floors = snapshots
+            };
+            byte[] archiveBytes = WorldFloorArchiveCodec.Serialize(diagnosticArchive);
+            WorldFloorArchiveResult restorePreflight = new WorldFloorArchiveEngine().PrepareRestore(
+                diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName);
+            int completeCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.WorldCaptured);
+            int partialCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.Partial);
             int mines = floors.Count(floor => floor.Kind == "mine");
             int volcanoes = floors.Count(floor => floor.Kind == "volcano");
             this.Monitor.Log(
                 "World Floor Archive runtime catalog: total=" + floors.Count
                 + ", MineShaft=" + mines
                 + ", VolcanoDungeon=" + volcanoes
-                + ", allStatuses=PARTIAL"
+                + ", fullCapture=" + completeCaptures
+                + ", partialCapture=" + partialCaptures
+                + ", inMemoryArchiveBytes=" + archiveBytes.Length
+                + ", restorePreflight=" + restorePreflight.Status
                 + ", restoreReady=0"
                 + ". The catalog reads existing runtime caches only; it does not call GetMine/GetLevel or load missing maps.",
                 LogLevel.Info);
@@ -176,7 +194,7 @@ public sealed class ModEntry : Mod
             }
 
             this.Monitor.Log(
-                "PASS: generated-floor cache enumeration completed without generating floors, changing cache membership, or changing already-loaded map references. These observations include a full tBIN map payload but remain diagnostic-only and are not restorable snapshots until transactional map apply and entity/CLR restore are implemented.",
+                "PASS: generated-floor cache enumeration completed without generating floors, changing cache membership, or changing already-loaded map references. The probe serializes an in-memory archive document but never writes it to disk. Capture remains PARTIAL until the full floor CLR audit is complete; restore preflight must reject it.",
                 LogLevel.Info);
         }
         catch (Exception ex)
