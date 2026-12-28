@@ -230,6 +230,8 @@ public sealed class ModEntry : Mod
                     + ", tbinMapBytes=" + floor.MapPayloadBytes
                     + ", tbinRoundTrip=" + floor.MapRoundTripVerified
                     + ", textureAssetsRoundTrip=" + floor.TextureAssetsRoundTripVerified
+                    + ", stateXmlRoundTrip=" + floor.StateXmlRoundTripVerified
+                    + ", netFieldsRoundTrip=" + floor.NetFieldsRoundTripVerified
                     + ", tbinMapSha256=" + (string.IsNullOrEmpty(floor.MapPayloadSha256) ? "<unavailable>" : floor.MapPayloadSha256)
                     + ", mapElapsedTime=" + floor.MapElapsedTime
                     + ", assetManifestBytes=" + floor.AssetManifestBytes
@@ -237,6 +239,8 @@ public sealed class ModEntry : Mod
                     + ", clrPublicMembers=" + floor.ClrPublicMemberCount
                     + ", clrUnverified=" + floor.ClrUnverifiedMemberCount
                     + ", clrAuditBytes=" + floor.ClrAuditBytes
+                    + ", stateXmlRoundTripSha256=" + (string.IsNullOrEmpty(floor.StateXmlRoundTripSha256) ? "<unavailable>" : floor.StateXmlRoundTripSha256)
+                    + ", netFieldsRoundTripSha256=" + (string.IsNullOrEmpty(floor.NetFieldsRoundTripSha256) ? "<unavailable>" : floor.NetFieldsRoundTripSha256)
                     + ", NetFieldsBytes=" + floor.NetFieldsPayloadBytes
                     + ", stateXmlBytes=" + floor.SerializedStateBytes
                     + ", rng=" + floor.RandomAlgorithm
