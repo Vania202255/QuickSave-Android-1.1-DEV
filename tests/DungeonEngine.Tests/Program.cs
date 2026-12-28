@@ -28,6 +28,7 @@ internal static class Program
         Run("snapshot rejects duplicate and unknown JSON properties", RejectsAmbiguousSnapshotJson);
         Run("snapshot rejects malformed local RNG state", RejectsInvalidRandomState);
         Run("snapshot validates floor-specific factory inputs", ValidatesFloorSpecificInputs);
+        Run("factory request isolates mutable RNG payload arrays", FactoryRequestOwnsRandomState);
 
         Console.WriteLine("Dungeon Engine tests: PASSED=" + passed + " FAILED=" + failed);
         return failed == 0 ? 0 : 1;
@@ -220,6 +221,28 @@ internal static class Program
         mine.Floor = new DungeonFloorDescriptor(
             "UndergroundMine_45", "mine", 45, "Maps\\Mines\\46");
         Expect<InvalidDataException>(() => mine.Validate());
+    }
+
+    private static void FactoryRequestOwnsRandomState()
+    {
+        DungeonRandomStateDto source = ValidRandomState();
+        int expected = source.SeedArray[17];
+        var request = new DungeonFloorFactoryRequest(
+            Mine(), 45, null, null, 100, 100, source);
+
+        source.SeedArray[17] = expected + 1;
+        Assert(request.RandomState.SeedArray[17] == expected,
+            "Mutating the caller's original RNG array changed the validated factory request.");
+
+        DungeonRandomStateDto exposed = request.RandomState;
+        exposed.SeedArray[17] = expected + 2;
+        Assert(request.RandomState.SeedArray[17] == expected,
+            "Mutating a returned RNG DTO changed the validated factory request.");
+
+        DungeonRandomStateDto clone = request.RandomState.DeepClone();
+        clone.SeedArray[17] = expected + 3;
+        Assert(request.RandomState.SeedArray[17] == expected,
+            "DeepClone returned an array shared with the factory request.");
     }
 
     private static void RejectsInvalidDescriptors()
