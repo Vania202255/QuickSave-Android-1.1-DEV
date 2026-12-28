@@ -87,6 +87,8 @@ internal static class DungeonFloorFactorySideEffectScope
                 Game1.changeMusicTrack(originalMusicTrack);
         }, restoreErrors);
 
+        TryRestore(() => MineShaft.bugLevelLoop = originalBugLevelLoop, restoreErrors);
+
         if (actionError != null && restoreErrors.Count > 0)
             throw new AggregateException("Dungeon floor factory failed and side-effect rollback was incomplete.",
                 new[] { actionError }.Concat(restoreErrors));
@@ -94,11 +96,6 @@ internal static class DungeonFloorFactorySideEffectScope
             ExceptionDispatchInfo.Capture(actionError).Throw();
         if (restoreErrors.Count > 0)
             throw new AggregateException("Dungeon floor factory completed but side-effect rollback was incomplete.",
-                restoreErrors);
-
-        TryRestore(() => MineShaft.bugLevelLoop = originalBugLevelLoop, restoreErrors);
-        if (restoreErrors.Count > 0)
-            throw new AggregateException("Dungeon floor factory completed but audio rollback was incomplete.",
                 restoreErrors);
 
         return result;
