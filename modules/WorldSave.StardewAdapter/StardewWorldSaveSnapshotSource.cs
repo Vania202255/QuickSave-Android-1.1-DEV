@@ -360,7 +360,8 @@ internal static class StardewWorldSaveLocationManifest
 
 /// <summary>
 /// Fingerprints only an xTile.Map already held in GameLocation.map. It never calls the lazy
-/// GameLocation.Map getter, requests content assets, or mutates map/cache state.
+/// GameLocation.Map getter, loads assets, calls Texture2D.GetData, or mutates map/cache state.
+/// It reads only metadata from textures already present in the xTile display-device cache.
 /// </summary>
 internal static class StardewWorldSaveMapFingerprint
 {
@@ -396,9 +397,7 @@ internal static class StardewWorldSaveMapFingerprint
             text.Append('|');
             AppendSize(text, sheet.Sheet.TileSize);
             text.Append('|').Append(sheet.Sheet.MarginWidth)
-                .Append('|').Append(sheet.Sheet.MarginHeight)
-                .Append('|').Append(sheet.Sheet.SpacingWidth)
-                .Append('|').Append(sheet.Sheet.SpacingHeight).Append('\n');
+                .Append('|').Append(sheet.Sheet.SpacingWidth).Append('\n');
             object? properties = ReadOptional(sheet.Sheet, "Properties");
             if (properties != null)
                 AppendProperties(text, "sheet:" + sheet.Id, properties);
@@ -483,6 +482,8 @@ internal static class StardewWorldSaveMapFingerprint
 
             text.Append("TEXTURE|").Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
                 .Append('|').Append(texture.Width).Append('|').Append(texture.Height)
+                .Append('|').Append(entry.Sheet.MarginWidth).Append('|').Append(entry.Sheet.MarginHeight)
+                .Append('|').Append(entry.Sheet.SpacingWidth).Append('|').Append(entry.Sheet.SpacingHeight)
                 .Append('|').Append(texture.GetType().FullName).Append('\n');
         }
 
