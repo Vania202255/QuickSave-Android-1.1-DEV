@@ -1846,6 +1846,82 @@ static void ProbeMonsterConstructorInventory()
     Console.WriteLine("PASS: exact target vanilla Monster subtype/constructor inventory completed");
 }
 
+static void ProbeMonsterNetFieldsRoundTrip(Assembly quickSave)
+{
+    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+    Type codec = quickSave.GetType("QuickSave.Core.DungeonMonsterNetFieldsCodec", throwOnError: true)!;
+    Type snapshotType = quickSave.GetType("QuickSave.Core.DungeonNetFieldsSnapshot", throwOnError: true)!;
+    MethodInfo capture = codec.GetMethod("Capture", flags)
+        ?? throw new MissingMethodException(codec.FullName, "Capture");
+    MethodInfo restore = codec.GetMethod("Restore", flags)
+        ?? throw new MissingMethodException(codec.FullName, "Restore");
+
+    Type adapterAssemblyType = typeof(DungeonFloorRuntimeFactory).Assembly.GetType(
+        "QuickSave.DungeonEngine.StardewAdapter.DungeonRandomStateAdapter", throwOnError: true)!;
+    MethodInfo captureRandom = adapterAssemblyType.GetMethod("Capture", flags)
+        ?? throw new MissingMethodException(adapterAssemblyType.FullName, "Capture");
+    MethodInfo restoreRandom = adapterAssemblyType.GetMethod("Restore", flags)
+        ?? throw new MissingMethodException(adapterAssemblyType.FullName, "Restore");
+
+    FieldInfo globalRandomField = typeof(Game1).GetField("random",
+        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new MissingFieldException(typeof(Game1).FullName, "random");
+    Random globalRandom = (Random)(globalRandomField.GetValue(null)
+        ?? throw new InvalidOperationException("Game1.random is unavailable."));
+
+    static object CreateWithoutGlobalRandom(Type type, Random random, MethodInfo captureState, MethodInfo restoreState)
+    {
+        object state = captureState.Invoke(null, new object[] { random })
+            ?? throw new InvalidOperationException("Could not capture Game1.random before Monster construction.");
+        try
+        {
+            return Activator.CreateInstance(type)
+                ?? throw new InvalidOperationException("Monster parameterless constructor returned null: " + type.FullName);
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException != null)
+        {
+            throw new InvalidOperationException("Monster parameterless constructor failed: " + type.FullName,
+                ex.InnerException);
+        }
+        finally
+        {
+            restoreState.Invoke(null, new[] { random, state });
+        }
+    }
+
+    IEnumerable<Type> monsterTypes = typeof(Monster).Assembly.GetTypes()
+        .Where(type => type != typeof(Monster) && typeof(Monster).IsAssignableFrom(type)
+            && !type.IsAbstract && type.Namespace == "StardewValley.Monsters")
+        .OrderBy(type => type.FullName, StringComparer.Ordinal);
+    int passed = 0;
+    foreach (Type type in monsterTypes)
+    {
+        Monster source = (Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
+        object snapshot = capture.Invoke(null, new object[] { source })
+            ?? throw new InvalidOperationException("Monster NetFields capture returned null: " + type.FullName);
+        Monster target = (Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
+        restore.Invoke(null, new[] { target, snapshot });
+        object restored = capture.Invoke(null, new object[] { target })
+            ?? throw new InvalidOperationException("Monster NetFields recapture returned null: " + type.FullName);
+
+        string beforeSchema = (string)snapshotType.GetProperty("Schema")!.GetValue(snapshot)!;
+        string afterSchema = (string)snapshotType.GetProperty("Schema")!.GetValue(restored)!;
+        string beforePayload = (string)snapshotType.GetProperty("Payload")!.GetValue(snapshot)!;
+        string afterPayload = (string)snapshotType.GetProperty("Payload")!.GetValue(restored)!;
+        string beforeHash = (string)snapshotType.GetProperty("Sha256")!.GetValue(snapshot)!;
+        string afterHash = (string)snapshotType.GetProperty("Sha256")!.GetValue(restored)!;
+        Require(string.Equals(beforeSchema, afterSchema, StringComparison.Ordinal)
+            && string.Equals(beforePayload, afterPayload, StringComparison.Ordinal)
+            && string.Equals(beforeHash, afterHash, StringComparison.Ordinal),
+            "Monster NetFields round-trip changed the exact payload for " + type.FullName + ".");
+
+        passed++;
+    }
+
+    Require(passed == 29, "Expected 29 exact vanilla Monster types; tested " + passed.ToString(CultureInfo.InvariantCulture) + ".");
+    Console.WriteLine("PASS: parameterless construction and exact NetFields capture/restore round-trip for all 29 vanilla Monster types");
+}
+
 static void ProbeFloorRandomContracts()
 {
     FieldInfo mineRandom = typeof(MineShaft).GetField("mineRandom", BindingFlags.Instance | BindingFlags.Public)
@@ -2178,6 +2254,7 @@ ProbeDungeonCurrentFloorCaptureContract();
 ProbeDungeonFactorySideEffectRollbackContract();
 ProbeDungeonRandomStateAdapter();
 ProbeMonsterConstructorInventory();
+ProbeMonsterNetFieldsRoundTrip(quickSave);
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
 ProbeDebrisCaptureFailsClosed(quickSave);
