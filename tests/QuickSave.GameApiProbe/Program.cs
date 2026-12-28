@@ -1589,8 +1589,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
 
     MethodInfo overrideApplySetPieces = safeVolcanoType.GetMethod("ApplySetPieces", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "ApplySetPieces");
-    Require(overrideApplySetPieces.DeclaringType == safeVolcanoType
-        ,
+    Require(overrideApplySetPieces.DeclaringType == safeVolcanoType,
         "Factory volcano must override virtual ApplySetPieces.");
     var safeSetPieceInventory = PrintMethodReferences(overrideApplySetPieces);
     string safeSetPieceCalls = string.Join(" || ", safeSetPieceInventory.Calls);
