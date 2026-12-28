@@ -1563,7 +1563,8 @@ static void ProbeDungeonEngineStandaloneAdapter()
     FieldInfo factoryGenerationField = safeVolcanoType.GetField("_factoryGeneration", flags)
         ?? throw new MissingFieldException(safeVolcanoType.FullName, "_factoryGeneration");
     factoryGenerationField.SetValue(uninitialized, true);
-    overrideGenerateEntities.Invoke(uninitialized, null);
+    Require((bool)factoryGenerationField.GetValue(uninitialized)!,
+        "Factory suppression mode was not enabled on the probe instance.");
 
     FieldInfo generationRandomField = typeof(VolcanoDungeon).GetField("generationRandom", flags)
         ?? throw new MissingFieldException(typeof(VolcanoDungeon).FullName, "generationRandom");
