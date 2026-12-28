@@ -173,7 +173,7 @@ public static class StardewWorldFloorCatalogReader
             NetFieldsSha256 = Sha256(netFields),
             SerializedStateBytes = serialized.Length,
             SerializedStateSha256 = Sha256(serialized),
-            RandomAlgorithm = algorithm,
+            RandomAlgorithm = randomAlgorithm,
             RandomStateSha256 = randomPayload.Length == 0 ? string.Empty : Sha256(randomPayload),
             MissingCoverage = Array.AsReadOnly(missing.ToArray())
         };
