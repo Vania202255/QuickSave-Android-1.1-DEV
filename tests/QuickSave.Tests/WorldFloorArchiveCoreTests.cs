@@ -33,6 +33,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive store rejects cross-save overwrite", StoreRejectsWrongSaveIdentity);
         run("World Floor Archive store checks game version and can fall back", StoreFallsBackOnGameVersionMismatch);
         run("World Floor Archive store reads legacy uncompressed JSON", StoreReadsLegacyJson);
+        run("World Floor Archive sidecar path is scoped inside the save folder", StoreSidecarPathIsSaveScoped);
         run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
@@ -326,6 +327,14 @@ internal static class WorldFloorArchiveCoreTests
             Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Previous,"game-version mismatch did not select compatible previous archive");
         }
         finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreSidecarPathIsSaveScoped()
+    {
+        string saveDirectory=Path.Combine(Path.GetTempPath(),"Saves","Farm_123456789");
+        string path=WorldFloorArchiveStore.GetSaveSidecarPath(saveDirectory);
+        Assert(path==Path.Combine(Path.GetFullPath(saveDirectory),"WorldSaveEngine","WorldFloorArchive.wfa"),
+            "sidecar path is not inside the save's dedicated WorldSaveEngine folder");
     }
 
     private static void StoreReadsLegacyJson()
