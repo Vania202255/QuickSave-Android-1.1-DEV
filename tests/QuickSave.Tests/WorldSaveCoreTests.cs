@@ -291,8 +291,22 @@ internal static class WorldSaveCoreTests
 
     private static void CompleteRestoreAcceptsVersionChange()
     {
-        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(), RuntimeState("1.6.15.4"));
-        Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored, "matching world state should pass across game-version provenance change");
+        byte[] capturedSave = System.Text.Encoding.UTF8.GetBytes(
+            "<SaveGame><day>12</day><gameVersion>1.6.15.3</gameVersion><gameVersionLabel>old</gameVersionLabel></SaveGame>");
+        byte[] capturedFarmer = System.Text.Encoding.UTF8.GetBytes(
+            "<Farmer><name>Test</name><gameVersion>1.6.15.3</gameVersion><gameVersionLabel>old</gameVersionLabel></Farmer>");
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(
+            new Source(Raw(save: capturedSave, farmer: capturedFarmer)));
+        Assert(capture.Success && capture.Document != null, "version provenance snapshot capture failed");
+
+        byte[] liveSave = System.Text.Encoding.UTF8.GetBytes(
+            "<SaveGame><day>12</day><gameVersion>1.6.15.4</gameVersion><gameVersionLabel>new</gameVersionLabel></SaveGame>");
+        byte[] liveFarmer = System.Text.Encoding.UTF8.GetBytes(
+            "<Farmer><name>Test</name><gameVersion>1.6.15.4</gameVersion><gameVersionLabel>new</gameVersionLabel></Farmer>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(
+            PreparePlan(capture.Document), RuntimeState("1.6.15.4", saveGameXml: liveSave, farmerXml: liveFarmer));
+        Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored,
+            "game-version provenance fields may change without hiding other world-state differences");
     }
 
     private static void CompleteRestoreRejectsIdentityMismatch()
@@ -445,6 +459,11 @@ internal static class WorldSaveCoreTests
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
             && result.Message.Contains("post-load SaveGame semantic payload is invalid", StringComparison.Ordinal),
             "malformed post-load payload must fail closed");
+
+        WorldSaveRestoreResult missing = new WorldSaveEngine().CompleteRestore(PreparePlan(),
+            RuntimeState(saveGameXml: Array.Empty<byte>()));
+        Assert(!missing.Success && missing.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch,
+            "missing post-load semantic payload must fail closed");
     }
 
     private static void CompleteRestoreReportsLoadFailure()

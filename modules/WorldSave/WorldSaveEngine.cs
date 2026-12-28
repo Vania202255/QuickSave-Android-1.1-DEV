@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
@@ -139,11 +140,19 @@ public sealed class WorldSaveEngine
         // while repeated entries within a field retain their original order.
         var semanticMismatches = new List<string>();
         string saveGameError;
-        semanticMismatches.AddRange(FindSemanticMismatches(
-            plan.SaveGameXml, actualState.SaveGameXml, WorldSaveContract.SaveGameRoot, out saveGameError));
         string farmerError;
+        // Game version labels are provenance, not world state. Ignore only these fields
+        // when the runtime version itself changed; all other serialized values remain strict.
+        IReadOnlyCollection<string> ignoredProvenanceFields =
+            string.Equals(plan.Metadata.CaptureGameVersion, actualState.Metadata.CaptureGameVersion, StringComparison.Ordinal)
+                ? Array.Empty<string>()
+                : new[] { "gameVersion", "gameVersionLabel" };
         semanticMismatches.AddRange(FindSemanticMismatches(
-            plan.FarmerXml, actualState.FarmerXml, WorldSaveContract.FarmerRoot, out farmerError));
+            plan.SaveGameXml, actualState.SaveGameXml, WorldSaveContract.SaveGameRoot,
+            ignoredProvenanceFields, out saveGameError));
+        semanticMismatches.AddRange(FindSemanticMismatches(
+            plan.FarmerXml, actualState.FarmerXml, WorldSaveContract.FarmerRoot,
+            ignoredProvenanceFields, out farmerError));
         if (semanticMismatches.Count > 0)
         {
             var details = new List<string>();
@@ -213,7 +222,8 @@ public sealed class WorldSaveEngine
     }
 
     private static IReadOnlyList<string> FindSemanticMismatches(
-        byte[] expectedXml, byte[] actualXml, string expectedRoot, out string error)
+        byte[] expectedXml, byte[] actualXml, string expectedRoot,
+        IReadOnlyCollection<string> ignoredFields, out string error)
     {
         error = string.Empty;
         if (!TryGetXmlFieldHashes(expectedXml, expectedRoot, out Dictionary<string, string> expected, out string expectedError))
@@ -232,13 +242,13 @@ public sealed class WorldSaveEngine
         var mismatches = new List<string>();
         foreach (string key in keys.OrderBy(value => value, StringComparer.Ordinal))
         {
+            string field = key == "$root" ? "<root>" : key.Substring(key.IndexOf('}') + 1);
+            if (ignoredFields.Contains(field))
+                continue;
             if (!expected.TryGetValue(key, out string? expectedHash)
                 || !actual.TryGetValue(key, out string? actualHash)
                 || !FixedTimeEquals(expectedHash, actualHash))
-            {
-                string field = key == "$root" ? "<root>" : key.Substring(key.IndexOf('}') + 1);
                 mismatches.Add(expectedRoot + "." + field);
-            }
         }
         return mismatches;
     }
@@ -262,7 +272,7 @@ public sealed class WorldSaveEngine
                 XmlResolver = null,
                 IgnoreComments = true,
                 IgnoreProcessingInstructions = true,
-                IgnoreWhitespace = true,
+                IgnoreWhitespace = false,
                 CloseInput = true,
                 MaxCharactersInDocument = bytes.LongLength,
             };
@@ -330,6 +340,12 @@ public sealed class WorldSaveEngine
                 }
             }
 
+            if (reader.NodeType != XmlNodeType.None
+                && reader.NodeType != XmlNodeType.Whitespace
+                && reader.NodeType != XmlNodeType.SignificantWhitespace
+                && reader.NodeType != XmlNodeType.Comment
+                && reader.NodeType != XmlNodeType.ProcessingInstruction)
+                throw new InvalidDataException("unexpected content after the root element");
             while (reader.Read())
             {
                 if (reader.NodeType != XmlNodeType.Whitespace
@@ -366,7 +382,7 @@ public sealed class WorldSaveEngine
                 XmlResolver = null,
                 IgnoreComments = true,
                 IgnoreProcessingInstructions = true,
-                IgnoreWhitespace = true,
+                IgnoreWhitespace = false,
                 CloseInput = true,
                 MaxCharactersInDocument = bytes.LongLength,
             };
