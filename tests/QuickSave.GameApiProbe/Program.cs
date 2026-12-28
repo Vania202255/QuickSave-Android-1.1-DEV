@@ -1729,14 +1729,16 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
 {
     Type scopeType = typeof(DungeonFloorRuntimeFactory).Assembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.DungeonFloorFactorySideEffectScope", throwOnError: true)!;
-    const BindingFlags scopeFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+    const BindingFlags scopeFlags = BindingFlags.Public | BindingFlags.NonPublic
+        | BindingFlags.Static | BindingFlags.Instance;
     MethodInfo execute = scopeType.GetMethod("Execute", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "Execute");
     MethodInfo capturePermanent = scopeType.GetMethod("CapturePermanentMineChanges", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "CapturePermanentMineChanges");
     MethodInfo restorePermanent = scopeType.GetMethod("RestorePermanentMineChanges", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "RestorePermanentMineChanges");
-    MethodInfo[] executeClosures = scopeType.GetMethods(scopeFlags)
+    MethodInfo[] executeClosures = scopeType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+        .SelectMany(nested => nested.GetMethods(scopeFlags))
         .Where(method => method.Name.StartsWith("<Execute>b__", StringComparison.Ordinal))
         .ToArray();
     var inventories = new[]
