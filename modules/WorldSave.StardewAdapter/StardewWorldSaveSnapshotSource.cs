@@ -256,6 +256,15 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         return field?.GetValue(netField);
     }
 
+    internal static T Deserialize<T>(byte[] xml) where T : class
+    {
+        if (xml == null || xml.Length == 0)
+            throw new InvalidDataException("Serialized Stardew state XML is empty.");
+        using var stream = new MemoryStream(xml, writable: false);
+        return SaveSerializer.Deserialize<T>(stream)
+            ?? throw new InvalidDataException("Stardew SaveSerializer returned a null object.");
+    }
+
     internal static byte[] Serialize<T>(T value)
     {
         using var stream = new MemoryStream(65536);
