@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="QuickSaveCoreContractTests.cs" />
     <Compile Include="WorldSaveCoreTests.cs" />
+    <Compile Include="WorldFloorArchiveCoreTests.cs" />
     <ProjectReference Include="../../modules/WorldSave/QuickSave.WorldSave.csproj" />
     <ProjectReference Include="../../modules/WorldSave.StardewAdapter/QuickSave.WorldSave.StardewAdapter.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="../../src/Core/QuickSaveCoreContracts.cs" Link="Core/QuickSaveCoreContracts.cs" />
