@@ -44,7 +44,7 @@ public sealed class WorldFloorArchiveEngine
                 ArchiveRevision=(previous?.ArchiveRevision??0)+1, UpdatedAtUtcTicks=nowUtcTicks,
                 Floors=merged.Values.OrderBy(f=>f.FloorKey,StringComparer.Ordinal).ToList()
             };
-            document.Validate(); return WorldFloorArchiveResult.Ok(document);
+            document.SealIntegrity(); document.Validate(); return WorldFloorArchiveResult.Ok(document);
         }
         catch(Exception ex) when(ex is InvalidDataException || ex is NotSupportedException || ex is ArgumentException)
         { return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,ex.Message); }
@@ -93,12 +93,15 @@ public sealed class WorldFloorArchiveEngine
                 if(!string.Equals(expected.SemanticSha256,restored.SemanticSha256,StringComparison.Ordinal))
                     return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"restored floor semantic payload mismatch: "+expected.FloorKey);
             }
-            return WorldFloorArchiveResult.Ok(new WorldFloorArchiveDocument
+            var verifiedDocument = new WorldFloorArchiveDocument
             {
                 SaveUniqueId=plan.SaveUniqueId, SaveName=plan.SaveName, GameVersion=plan.GameVersion,
                 ArchiveRevision=1, UpdatedAtUtcTicks=DateTime.UtcNow.Ticks,
                 Floors=actual.Values.Select(WorldFloorArchiveRestorePlan.Clone).OrderBy(f=>f.FloorKey,StringComparer.Ordinal).ToList()
-            });
+            };
+            verifiedDocument.SealIntegrity();
+            verifiedDocument.Validate();
+            return WorldFloorArchiveResult.Ok(verifiedDocument);
         }
         catch(Exception ex) when(ex is InvalidDataException || ex is NotSupportedException || ex is ArgumentException)
         { return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,ex.Message); }
