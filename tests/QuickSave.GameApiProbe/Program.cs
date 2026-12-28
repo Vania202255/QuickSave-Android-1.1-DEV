@@ -722,9 +722,12 @@ static void ProbeWorldSaveRuntimeStateReader(Assembly worldSaveAdapter)
     var currentRefs = PrintMethodReferences(current);
     Require(HasCall(currentRefs.Calls, readerType.FullName!, "ReadIdentity")
         && HasCall(currentRefs.Calls, readerType.FullName!, "ReadMetadata")
-        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveLocationManifest", "Capture"),
-        "World Save post-load state reader must rebuild identity, metadata and location manifest from the loaded game.");
-    Console.WriteLine("PASS: World Save post-load runtime reader sources identity, metadata and location manifest from the live game");
+        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveLocationManifest", "Capture")
+        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", "Scan")
+        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", "BuildSaveGame")
+        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", "Serialize"),
+        "World Save post-load state reader must audit the live graph and rebuild vanilla SaveGame/Farmer XML payloads for semantic comparison.");
+    Console.WriteLine("PASS: World Save post-load runtime reader reserializes live SaveGame and Farmer values after vanilla load");
 }
 
 

@@ -52,6 +52,11 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation accepts a map loaded after an unloaded snapshot", CompleteRestoreAcceptsMapLoadedAfterCapture);
         run("World Save post-load validation rejects an unavailable map fingerprint captured as loaded", CompleteRestoreRejectsCapturedLoadedMapNowUnloaded);
         run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
+        run("World Save post-load validation compares serialized SaveGame field values", CompleteRestoreRejectsSaveGameFieldMismatch);
+        run("World Save post-load validation compares the serialized Farmer graph", CompleteRestoreRejectsFarmerFieldMismatch);
+        run("World Save semantic comparison ignores top-level field ordering", CompleteRestoreAcceptsTopLevelFieldOrderChange);
+        run("World Save semantic comparison preserves repeated field order", CompleteRestoreRejectsRepeatedFieldOrderChange);
+        run("World Save semantic comparison rejects missing or malformed live payloads", CompleteRestoreRejectsInvalidLivePayload);
         run("World Save post-load validation reports vanilla load failure", CompleteRestoreReportsLoadFailure);
         run("World Save post-load validation reports missing runtime state", CompleteRestoreReportsMissingState);
         run("World Save post-load validation rejects a missing restore plan", CompleteRestoreRejectsMissingPlan);
@@ -62,8 +67,10 @@ internal static class WorldSaveCoreTests
     private static WorldSaveLocationDescriptor[] Locations(string mapPath = "Maps/TestFarm", string name = "TestFarm", string runtimeType = "StardewValley.Locations.Farm") =>
         new[] { new WorldSaveLocationDescriptor(name, runtimeType, mapPath) };
 
-    private static WorldSaveRuntimeState RuntimeState(string version = "1.6.15.3", IEnumerable<WorldSaveLocationDescriptor>? locations = null) =>
-        new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(12, "summer", 3, version), locations ?? Locations());
+    private static WorldSaveRuntimeState RuntimeState(string version = "1.6.15.3",
+        IEnumerable<WorldSaveLocationDescriptor>? locations = null, byte[]? saveGameXml = null, byte[]? farmerXml = null) =>
+        new WorldSaveRuntimeState(Identity(), new WorldSaveMetadata(12, "summer", 3, version),
+            locations ?? Locations(), saveGameXml ?? SaveXml, farmerXml ?? FarmerXml);
 
     private static WorldSaveRawSnapshot Raw(byte[]? save = null, byte[]? farmer = null, bool coverage = true, IEnumerable<string>? findings = null, IEnumerable<WorldSaveLocationDescriptor>? locations = null) =>
         new WorldSaveRawSnapshot(Identity(), Metadata(), save ?? SaveXml, farmer ?? FarmerXml, coverage, locations ?? Locations(), findings);
@@ -116,6 +123,8 @@ internal static class WorldSaveCoreTests
         Assert((int)WorldSaveErrorCode.PostLoadLocationManifestMismatch == 20, "new post-load location error must be appended");
         Assert((int)WorldSaveRestoreStatus.Restored == 5, "existing restore status numeric values must remain stable");
         Assert((int)WorldSaveRestoreStatus.PostLoadLocationMismatch == 6, "new restore status must be appended");
+        Assert((int)WorldSaveErrorCode.PostLoadSemanticMismatch == 21, "semantic mismatch error must be appended");
+        Assert((int)WorldSaveRestoreStatus.PostLoadSemanticMismatch == 7, "semantic mismatch status must be appended");
     }
 
     private static void CaptureRejectsInvalidMetadata()
@@ -330,7 +339,7 @@ internal static class WorldSaveCoreTests
             new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm",
                 "Maps/TestFarm", true, "Maps/TestFarm", new string('c', 64)),
         };
-        WorldSaveRuntimeState state = new WorldSaveRuntimeState(Identity(), Metadata(), loadedAfterRestore);
+        WorldSaveRuntimeState state = new WorldSaveRuntimeState(Identity(), Metadata(), loadedAfterRestore, SaveXml, FarmerXml);
         WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan, state);
         Assert(result.Success && result.Status == WorldSaveRestoreStatus.Restored,
             "a map that was unloaded at capture may be loaded during normal startup without a false mismatch");
@@ -381,6 +390,61 @@ internal static class WorldSaveCoreTests
         Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch
             && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
             "changed loaded map content fingerprint must fail post-load validation");
+    }
+
+    private static void CompleteRestoreRejectsSaveGameFieldMismatch()
+    {
+        byte[] changed = System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><SaveGame><day>13</day></SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(),
+            RuntimeState(saveGameXml: changed));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
+            && result.ErrorCode == WorldSaveErrorCode.PostLoadSemanticMismatch
+            && result.Message.Contains("SaveGame.day", StringComparison.Ordinal),
+            "changed live SaveGame field value must be reported by field name");
+    }
+
+    private static void CompleteRestoreRejectsFarmerFieldMismatch()
+    {
+        byte[] changed = System.Text.Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><Farmer><name>Changed</name></Farmer>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(),
+            RuntimeState(farmerXml: changed));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
+            && result.Message.Contains("Farmer.name", StringComparison.Ordinal),
+            "changed live Farmer field value must be reported by field name");
+    }
+
+    private static void CompleteRestoreAcceptsTopLevelFieldOrderChange()
+    {
+        byte[] expected = System.Text.Encoding.UTF8.GetBytes("<SaveGame><day>12</day><season>summer</season></SaveGame>");
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(Raw(save: expected)));
+        Assert(capture.Success && capture.Document != null, "semantic test snapshot capture failed");
+        byte[] actual = System.Text.Encoding.UTF8.GetBytes("<SaveGame><season>summer</season><day>12</day></SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(capture.Document),
+            RuntimeState(saveGameXml: actual));
+        Assert(result.Success, "XML field ordering alone must not produce a semantic mismatch");
+    }
+
+    private static void CompleteRestoreRejectsRepeatedFieldOrderChange()
+    {
+        byte[] expected = System.Text.Encoding.UTF8.GetBytes("<SaveGame><entry>first</entry><entry>second</entry></SaveGame>");
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(Raw(save: expected)));
+        Assert(capture.Success && capture.Document != null, "repeated-field test snapshot capture failed");
+        byte[] actual = System.Text.Encoding.UTF8.GetBytes("<SaveGame><entry>second</entry><entry>first</entry></SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(capture.Document),
+            RuntimeState(saveGameXml: actual));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
+            && result.Message.Contains("SaveGame.entry", StringComparison.Ordinal),
+            "reordering repeated values inside one serialized field must be detected");
+    }
+
+    private static void CompleteRestoreRejectsInvalidLivePayload()
+    {
+        byte[] malformed = System.Text.Encoding.UTF8.GetBytes("<SaveGame><day>12</SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(),
+            RuntimeState(saveGameXml: malformed));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
+            && result.Message.Contains("post-load SaveGame semantic payload is invalid", StringComparison.Ordinal),
+            "malformed post-load payload must fail closed");
     }
 
     private static void CompleteRestoreReportsLoadFailure()

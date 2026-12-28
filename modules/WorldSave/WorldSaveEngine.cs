@@ -134,6 +134,30 @@ public sealed class WorldSaveEngine
             return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadLocationMismatch, WorldSaveErrorCode.PostLoadLocationManifestMismatch,
                 "location identity, runtime type, or map asset path changed after vanilla load");
 
+        // Compare the actual live world after vanilla load, not only identity/date/map metadata.
+        // Each direct serialized field is hashed independently; field ordering is irrelevant,
+        // while repeated entries within a field retain their original order.
+        var semanticMismatches = new List<string>();
+        string saveGameError;
+        semanticMismatches.AddRange(FindSemanticMismatches(
+            plan.SaveGameXml, actualState.SaveGameXml, WorldSaveContract.SaveGameRoot, out saveGameError));
+        string farmerError;
+        semanticMismatches.AddRange(FindSemanticMismatches(
+            plan.FarmerXml, actualState.FarmerXml, WorldSaveContract.FarmerRoot, out farmerError));
+        if (semanticMismatches.Count > 0)
+        {
+            var details = new List<string>();
+            if (!string.IsNullOrWhiteSpace(saveGameError))
+                details.Add(saveGameError);
+            if (!string.IsNullOrWhiteSpace(farmerError))
+                details.Add(farmerError);
+            string detail = details.Count == 0 ? string.Empty : " (" + string.Join("; ", details) + ")";
+            return new WorldSaveRestoreResult(WorldSaveRestoreStatus.PostLoadSemanticMismatch,
+                WorldSaveErrorCode.PostLoadSemanticMismatch,
+                "live SaveGame/Farmer serialized values differ from the captured snapshot: "
+                + string.Join(", ", semanticMismatches.Take(24)) + detail);
+        }
+
         return new WorldSaveRestoreResult(WorldSaveRestoreStatus.Restored, WorldSaveErrorCode.None, string.Empty);
     }
 
@@ -186,6 +210,142 @@ public sealed class WorldSaveEngine
                 return false;
         }
         return true;
+    }
+
+    private static IReadOnlyList<string> FindSemanticMismatches(
+        byte[] expectedXml, byte[] actualXml, string expectedRoot, out string error)
+    {
+        error = string.Empty;
+        if (!TryGetXmlFieldHashes(expectedXml, expectedRoot, out Dictionary<string, string> expected, out string expectedError))
+        {
+            error = "captured " + expectedRoot + " semantic payload is invalid: " + expectedError;
+            return new[] { expectedRoot + ".<captured-xml-invalid>" };
+        }
+        if (!TryGetXmlFieldHashes(actualXml, expectedRoot, out Dictionary<string, string> actual, out string actualError))
+        {
+            error = "post-load " + expectedRoot + " semantic payload is invalid: " + actualError;
+            return new[] { expectedRoot + ".<post-load-xml-invalid>" };
+        }
+
+        var keys = new HashSet<string>(expected.Keys, StringComparer.Ordinal);
+        keys.UnionWith(actual.Keys);
+        var mismatches = new List<string>();
+        foreach (string key in keys.OrderBy(value => value, StringComparer.Ordinal))
+        {
+            if (!expected.TryGetValue(key, out string? expectedHash)
+                || !actual.TryGetValue(key, out string? actualHash)
+                || !FixedTimeEquals(expectedHash, actualHash))
+            {
+                string field = key == "$root" ? "<root>" : key.Substring(key.IndexOf('}') + 1);
+                mismatches.Add(expectedRoot + "." + field);
+            }
+        }
+        return mismatches;
+    }
+
+    private static bool TryGetXmlFieldHashes(byte[] bytes, string expectedRoot,
+        out Dictionary<string, string> hashes, out string message)
+    {
+        hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        message = string.Empty;
+        if (bytes == null || bytes.Length == 0)
+        {
+            message = "payload is empty";
+            return false;
+        }
+
+        try
+        {
+            var settings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                IgnoreComments = true,
+                IgnoreProcessingInstructions = true,
+                IgnoreWhitespace = true,
+                CloseInput = true,
+                MaxCharactersInDocument = bytes.LongLength,
+            };
+            using var stream = new MemoryStream(bytes, writable: false);
+            using XmlReader reader = XmlReader.Create(stream, settings);
+            reader.MoveToContent();
+            if (reader.NodeType != XmlNodeType.Element
+                || !string.Equals(reader.LocalName, expectedRoot, StringComparison.Ordinal))
+                throw new InvalidDataException("expected root '" + expectedRoot + "'");
+
+            string rootDescriptor = "{" + reader.NamespaceURI + "}" + reader.LocalName;
+            var rootAttributes = new List<string>();
+            if (reader.HasAttributes)
+            {
+                while (reader.MoveToNextAttribute())
+                    rootAttributes.Add("{" + reader.NamespaceURI + "}" + reader.LocalName + "=" + reader.Value);
+                reader.MoveToElement();
+            }
+            rootAttributes.Sort(StringComparer.Ordinal);
+            hashes["$root"] = Sha256(Encoding.UTF8.GetBytes(rootDescriptor + "|" + string.Join("|", rootAttributes)));
+
+            if (reader.IsEmptyElement)
+            {
+                reader.Read();
+            }
+            else
+            {
+                reader.ReadStartElement();
+                var grouped = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                while (!reader.EOF && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == 0))
+                {
+                    if (reader.NodeType == XmlNodeType.Element && reader.Depth == 1)
+                    {
+                        string key = "{" + reader.NamespaceURI + "}" + reader.LocalName;
+                        string fragment = reader.ReadOuterXml();
+                        string digest = Sha256(Encoding.UTF8.GetBytes(fragment));
+                        if (!grouped.TryGetValue(key, out List<string>? values))
+                        {
+                            values = new List<string>();
+                            grouped.Add(key, values);
+                        }
+                        values.Add(digest);
+                        continue;
+                    }
+
+                    if (reader.NodeType == XmlNodeType.Text && reader.Depth == 1
+                        && !string.IsNullOrWhiteSpace(reader.Value))
+                        throw new InvalidDataException("unexpected text outside a serialized field");
+
+                    if (!reader.Read())
+                        break;
+                }
+
+                if (reader.NodeType != XmlNodeType.EndElement || reader.Depth != 0)
+                    throw new InvalidDataException("root element was not closed correctly");
+                reader.ReadEndElement();
+
+                foreach (var pair in grouped.OrderBy(value => value.Key, StringComparer.Ordinal))
+                {
+                    var combined = new StringBuilder();
+                    combined.Append(pair.Value.Count).Append('|');
+                    foreach (string digest in pair.Value)
+                        combined.Append(digest.Length).Append(':').Append(digest).Append('|');
+                    hashes[pair.Key] = Sha256(Encoding.UTF8.GetBytes(combined.ToString()));
+                }
+            }
+
+            while (reader.Read())
+            {
+                if (reader.NodeType != XmlNodeType.Whitespace
+                    && reader.NodeType != XmlNodeType.SignificantWhitespace
+                    && reader.NodeType != XmlNodeType.Comment
+                    && reader.NodeType != XmlNodeType.ProcessingInstruction)
+                    throw new InvalidDataException("unexpected content after the root element");
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            hashes.Clear();
+            message = ex.GetType().Name + ": " + ex.Message;
+            return false;
+        }
     }
 
     private static WorldSaveErrorCode ValidateXml(byte[] bytes, string expectedRoot,

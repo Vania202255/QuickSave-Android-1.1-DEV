@@ -119,15 +119,29 @@ public sealed class WorldSaveMetadata
 public sealed class WorldSaveRuntimeState
 {
     private readonly WorldSaveLocationDescriptor[] locations;
-    public WorldSaveRuntimeState(WorldSaveIdentity identity, WorldSaveMetadata metadata, IEnumerable<WorldSaveLocationDescriptor> locations)
+    private readonly byte[] saveGameXml;
+    private readonly byte[] farmerXml;
+
+    public WorldSaveRuntimeState(WorldSaveIdentity identity, WorldSaveMetadata metadata,
+        IEnumerable<WorldSaveLocationDescriptor> locations, byte[]? saveGameXml = null, byte[]? farmerXml = null)
     {
         this.Identity = identity ?? throw new ArgumentNullException(nameof(identity));
         this.Metadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
         this.locations = locations == null ? Array.Empty<WorldSaveLocationDescriptor>() : locations.ToArray();
+        this.saveGameXml = saveGameXml == null ? Array.Empty<byte>() : (byte[])saveGameXml.Clone();
+        this.farmerXml = farmerXml == null ? Array.Empty<byte>() : (byte[])farmerXml.Clone();
     }
+
     public WorldSaveIdentity Identity { get; }
     public WorldSaveMetadata Metadata { get; }
     public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
+
+    /// <summary>
+    /// Fresh vanilla-format payloads serialized from the live world after SaveGame.Load.
+    /// These are compared field-by-field against the captured plan; they are not persisted.
+    /// </summary>
+    public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
+    public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
 }
 
 public sealed class WorldSaveRawSnapshot
@@ -206,6 +220,7 @@ public enum WorldSaveErrorCode
     AdapterFailure,
     InvalidLocationManifest,
     PostLoadLocationManifestMismatch,
+    PostLoadSemanticMismatch,
 }
 
 public sealed class WorldSaveCaptureResult
@@ -273,6 +288,7 @@ public enum WorldSaveRestoreStatus
     PostLoadWorldStateMismatch,
     Restored,
     PostLoadLocationMismatch,
+    PostLoadSemanticMismatch,
 }
 
 public sealed class WorldSaveRestoreResult

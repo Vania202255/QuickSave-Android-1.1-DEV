@@ -74,7 +74,7 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         }
     }
 
-    private static SaveGame BuildSaveGame(FarmerTeam team, List<GameLocation> serializedLocations)
+    internal static SaveGame BuildSaveGame(FarmerTeam team, List<GameLocation> serializedLocations)
     {
         Farm farm = Game1.getFarm() ?? throw new InvalidOperationException("the farm location is missing");
         var snapshot = new SaveGame
@@ -255,7 +255,7 @@ public sealed class StardewWorldSaveSnapshotSource : IWorldSaveSnapshotSource
         return field?.GetValue(netField);
     }
 
-    private static byte[] Serialize<T>(T value)
+    internal static byte[] Serialize<T>(T value)
     {
         using var stream = new MemoryStream(65536);
         var settings = new XmlWriterSettings { CloseOutput = false };
@@ -275,10 +275,24 @@ public static class StardewWorldSaveRuntimeStateReader
 {
     public static WorldSaveRuntimeState ReadCurrent()
     {
+        Farmer player = Game1.player ?? throw new InvalidOperationException("live player is missing");
+        FarmerTeam team = player.team ?? throw new InvalidOperationException("live farmer team is missing");
         List<GameLocation> vanillaLocations = WorldSaveRuntimeCoverageAudit.EnumerateVanillaLocations();
         List<GameLocation> serializedGraph = WorldSaveRuntimeCoverageAudit.EnumerateSerializedLocationGraph(vanillaLocations);
+
+        IReadOnlyList<string> findings = WorldSaveRuntimeCoverageAudit.Scan(serializedGraph);
+        if (findings.Count > 0)
+            throw new InvalidOperationException("post-load save graph coverage is incomplete: "
+                + string.Join("; ", findings.Take(20)));
+
+        // Rebuild the same vanilla SaveGame/Farmer payloads from the live, restored objects.
+        // The policy engine compares every serialized top-level field after vanilla SaveGame.Load.
+        SaveGame liveSnapshot = StardewWorldSaveSnapshotSource.BuildSaveGame(team, vanillaLocations);
+        byte[] saveGameXml = StardewWorldSaveSnapshotSource.Serialize(liveSnapshot);
+        byte[] farmerXml = StardewWorldSaveSnapshotSource.Serialize(player);
+
         return new WorldSaveRuntimeState(ReadIdentity(), ReadMetadata(),
-            StardewWorldSaveLocationManifest.Capture(serializedGraph));
+            StardewWorldSaveLocationManifest.Capture(serializedGraph), saveGameXml, farmerXml);
     }
 
     internal static WorldSaveIdentity ReadIdentity()
