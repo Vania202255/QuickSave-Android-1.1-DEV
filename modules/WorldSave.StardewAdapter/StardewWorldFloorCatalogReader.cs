@@ -40,6 +40,7 @@ public sealed class WorldFloorRuntimeObservation
     public long MapElapsedTime { get; init; }
     public int AssetManifestBytes { get; init; }
     public string AssetManifestSha256 { get; init; } = string.Empty;
+    public string StateXmlRoundTripRuntimeType { get; init; } = string.Empty;
     public string StateXmlRoundTripSha256 { get; init; } = string.Empty;
     public string NetFieldsRoundTripSha256 { get; init; } = string.Empty;
     public int ClrPublicMemberCount { get; init; }
@@ -308,6 +309,7 @@ public static class StardewWorldFloorCatalogReader
             MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
             AssetManifestBytes = mapPayload?.AssetManifestBytes.Length ?? 0,
             AssetManifestSha256 = mapPayload?.AssetManifestSha256 ?? string.Empty,
+            StateXmlRoundTripRuntimeType = stateRoundTrip?.RestoredRuntimeType ?? string.Empty,
             StateXmlRoundTripSha256 = stateRoundTrip?.RestoredXmlSha256 ?? string.Empty,
             NetFieldsRoundTripSha256 = stateRoundTrip?.RestoredNetFieldsSha256 ?? string.Empty,
             ClrPublicMemberCount = clrAudit?.PublicMemberCount ?? 0,
