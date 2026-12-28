@@ -79,3 +79,6 @@ worldsave_probe_capture
 **Текущий статус runtime catalog — только `PARTIAL`.** Полный сериализуемый xTile map payload, asset rebinding и transactional apply/restore ещё не реализованы. Поэтому этот код пока не выдаёт runtime-наблюдение за полноценный снимок и не может подтвердить восстановление этажа.
 
 Никаких ссылок на DungeonEngine, QuickSaveCore, FTM или gameplay lifecycle не добавлено. Модуль остаётся автономным.
+
+
+Runtime evidence: `inspect-stardew-runtime.yml` теперь дополнительно извлекает точные типы xTile `FormatManager`, `TbinFormat`, `Layer`, `Tile`, `StaticTile`, `AnimatedTile`, `TileArray`, `PropertyCollection` и `PropertyValue` из pinned `lib/xTile.dll`.
