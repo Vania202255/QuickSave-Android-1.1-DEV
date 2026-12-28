@@ -231,6 +231,7 @@ public sealed class ModEntry : Mod
                     + ", tbinRoundTrip=" + floor.MapRoundTripVerified
                     + ", textureAssetsRoundTrip=" + floor.TextureAssetsRoundTripVerified
                     + ", stateXmlRoundTrip=" + floor.StateXmlRoundTripVerified
+                    + ", stateXmlRestoredType=" + (string.IsNullOrEmpty(floor.StateXmlRoundTripRuntimeType) ? "<unavailable>" : floor.StateXmlRoundTripRuntimeType)
                     + ", netFieldsRoundTrip=" + floor.NetFieldsRoundTripVerified
                     + ", tbinMapSha256=" + (string.IsNullOrEmpty(floor.MapPayloadSha256) ? "<unavailable>" : floor.MapPayloadSha256)
                     + ", mapElapsedTime=" + floor.MapElapsedTime
