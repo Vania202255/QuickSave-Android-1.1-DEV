@@ -214,6 +214,7 @@ public sealed class ModEntry : Mod
                 + ", partialCapture=" + partialCaptures
                 + ", inMemoryArchiveBytes=" + archiveBytes.Length
                 + ", restorePreflight=" + restorePreflight.Status
+                + ", restorePreflightMessage=" + restorePreflight.Message
                 + ", restoreReady=0"
                 + ". The catalog reads existing runtime caches only; it does not call GetMine/GetLevel or load missing maps.",
                 LogLevel.Info);
