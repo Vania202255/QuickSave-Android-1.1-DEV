@@ -236,6 +236,7 @@ public sealed class ModEntry : Mod
                 this.Monitor.Log(
                     "World Floor observation: key=" + floor.FloorKey
                     + ", level=" + floor.Level
+                    + ", runtimeManifestFingerprint=" + floor.RuntimeManifestFingerprint
                     + ", mapLoaded=" + floor.MapLoaded
                     + ", textureMetadataComplete=" + floor.TextureMetadataComplete
                     + ", mapFingerprint=" + (string.IsNullOrEmpty(floor.MapFingerprint) ? "<unavailable>" : floor.MapFingerprint)
