@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - feat/world-floor-archive
     paths:
       - '.github/workflows/inspect-stardew-runtime.yml'
       - 'tools/extract_android_runtime_assembly.py'
@@ -170,6 +171,15 @@ jobs:
           "$ILSPY" --referencepath lib --ilcode --type xTile.Display.XnaDisplayDevice "$XTILE" > "$OUT/XnaDisplayDevice.il"
           "$ILSPY" --referencepath lib --type xTile.Map "$XTILE" > "$OUT/xTileMap.cs"
           "$ILSPY" --referencepath lib --ilcode --type xTile.Map "$XTILE" > "$OUT/xTileMap.il"
+          "$ILSPY" --referencepath lib --type xTile.Format.FormatManager "$XTILE" > "$OUT/FormatManager.cs"
+          "$ILSPY" --referencepath lib --type xTile.Format.TbinFormat "$XTILE" > "$OUT/TbinFormat.cs"
+          "$ILSPY" --referencepath lib --type xTile.Layers.Layer "$XTILE" > "$OUT/Layer.cs"
+          "$ILSPY" --referencepath lib --type xTile.Tiles.Tile "$XTILE" > "$OUT/Tile.cs"
+          "$ILSPY" --referencepath lib --type xTile.Tiles.StaticTile "$XTILE" > "$OUT/StaticTile.cs"
+          "$ILSPY" --referencepath lib --type xTile.Tiles.AnimatedTile "$XTILE" > "$OUT/AnimatedTile.cs"
+          "$ILSPY" --referencepath lib --type xTile.Tiles.TileArray "$XTILE" > "$OUT/TileArray.cs"
+          "$ILSPY" --referencepath lib --type xTile.ObjectModel.PropertyCollection "$XTILE" > "$OUT/PropertyCollection.cs"
+          "$ILSPY" --referencepath lib --type xTile.ObjectModel.PropertyValue "$XTILE" > "$OUT/PropertyValue.cs"
           "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ContentManagers.BaseContentManager "$SMAPI" > "$OUT/BaseContentManager.cs"
           "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ContentManagers.GameContentManager "$SMAPI" > "$OUT/GameContentManager.cs"
           "$ILSPY" --referencepath lib --ilcode --type StardewModdingAPI.Framework.ContentManagers.GameContentManager "$SMAPI" > "$OUT/GameContentManager.il"
