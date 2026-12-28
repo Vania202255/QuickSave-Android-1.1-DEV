@@ -51,6 +51,8 @@ public static class StardewWorldFloorCatalogReader
     {
         MineShaft[] minesBefore = MineShaft.activeMines.ToArray();
         VolcanoDungeon[] volcanoBefore = VolcanoDungeon.activeLevels.ToArray();
+        GameLocation[] worldLocationsBefore = Game1.locations.ToArray();
+        byte[] globalRandomBefore = Game1.random == null ? Array.Empty<byte>() : CaptureRandomState(Game1.random, out _);
         var locations = new List<GameLocation>();
         var seen = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
         foreach (MineShaft mine in minesBefore)
@@ -88,11 +90,15 @@ public static class StardewWorldFloorCatalogReader
         }
 
         if (!SameReferences(minesBefore, MineShaft.activeMines.ToArray())
-            || !SameReferences(volcanoBefore, VolcanoDungeon.activeLevels.ToArray()))
+            || !SameReferences(volcanoBefore, VolcanoDungeon.activeLevels.ToArray())
+            || !SameReferences(worldLocationsBefore, Game1.locations.ToArray()))
             throw new InvalidOperationException("Generated floor cache membership changed during read-only catalog capture.");
         foreach (GameLocation location in locations)
             if (!ReferenceEquals(mapReferencesBefore[location], location.map))
                 throw new InvalidOperationException("Map loaded-state changed during read-only floor catalog capture: " + location.NameOrUniqueName);
+        byte[] globalRandomAfter = Game1.random == null ? Array.Empty<byte>() : CaptureRandomState(Game1.random, out _);
+        if (!globalRandomBefore.SequenceEqual(globalRandomAfter))
+            throw new InvalidOperationException("Game1.random changed during read-only floor catalog capture.");
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (WorldFloorRuntimeObservation observation in result)
@@ -200,12 +206,17 @@ public static class StardewWorldFloorCatalogReader
         if (implType.FullName == "System.Random+XoshiroImpl")
         {
             algorithm = "dotnet-xoshiro256**-v1";
-            foreach (string name in new[] { "_s0", "_s1", "_s2", "_s3" })
+            ulong[] state = new[] { "_s0", "_s1", "_s2", "_s3" }.Select(name =>
             {
                 FieldInfo field = implType.GetField(name, InstanceFlags)
                     ?? throw new MissingFieldException(implType.FullName, name);
-                values[name] = field.GetValue(impl);
-            }
+                if (field.FieldType != typeof(ulong))
+                    throw new NotSupportedException("Unexpected Xoshiro state field type: " + name);
+                return (ulong)(field.GetValue(impl) ?? 0UL);
+            }).ToArray();
+            if (state.All(value => value == 0))
+                throw new NotSupportedException("Xoshiro state is all-zero and cannot be restored.");
+            for (int i = 0; i < state.Length; i++) values["_s" + i] = state[i];
         }
         else if (implType.FullName == "System.Random+Net5CompatSeedImpl")
         {
@@ -215,12 +226,21 @@ public static class StardewWorldFloorCatalogReader
             object prng = prngField.GetValue(impl)
                 ?? throw new NotSupportedException("Net5CompatSeedImpl has no CompatPrng state.");
             Type prngType = prng.GetType();
-            foreach (string name in new[] { "_seedArray", "_inext", "_inextp" })
-            {
-                FieldInfo field = prngType.GetField(name, InstanceFlags)
-                    ?? throw new MissingFieldException(prngType.FullName, name);
-                values[name] = field.GetValue(prng);
-            }
+            FieldInfo seedField = prngType.GetField("_seedArray", InstanceFlags)
+                ?? throw new MissingFieldException(prngType.FullName, "_seedArray");
+            FieldInfo inextField = prngType.GetField("_inext", InstanceFlags)
+                ?? throw new MissingFieldException(prngType.FullName, "_inext");
+            FieldInfo inextpField = prngType.GetField("_inextp", InstanceFlags)
+                ?? throw new MissingFieldException(prngType.FullName, "_inextp");
+            if (seedField.GetValue(prng) is not int[] seedArray || seedArray.Length != 56)
+                throw new NotSupportedException("CompatPrng seed array is not initialized with 56 entries.");
+            int inext = Convert.ToInt32(inextField.GetValue(prng), System.Globalization.CultureInfo.InvariantCulture);
+            int inextp = Convert.ToInt32(inextpField.GetValue(prng), System.Globalization.CultureInfo.InvariantCulture);
+            if (inext < 0 || inext >= 56 || inextp < 0 || inextp >= 56)
+                throw new NotSupportedException("CompatPrng indices are outside the supported range.");
+            values["_seedArray"] = seedArray.ToArray();
+            values["_inext"] = inext;
+            values["_inextp"] = inextp;
         }
         else
         {
