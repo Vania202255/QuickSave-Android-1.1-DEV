@@ -8,7 +8,7 @@ namespace QuickSave.WorldSave;
 /// <summary>Pure policy layer; no Stardew, SMAPI, DungeonEngine, QuickSaveCore, filesystem or lifecycle dependency.</summary>
 public sealed class WorldFloorArchiveEngine
 {
-    public WorldFloorArchiveResult Merge(WorldFloorArchiveDocument? previous,long saveUniqueId,string saveName,
+    public WorldFloorArchiveResult Merge(WorldFloorArchiveDocument? previous,ulong saveUniqueId,string saveName,
         string gameVersion,IEnumerable<WorldFloorSnapshot> capturedFloors,long nowUtcTicks)
     {
         if(capturedFloors==null) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"captured floor list is null");
