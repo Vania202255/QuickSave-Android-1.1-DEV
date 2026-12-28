@@ -1712,10 +1712,10 @@ static void ProbeDungeonCurrentFloorCaptureContract()
     };
     string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
     string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
-    Require(calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
-        && calls.Contains("DungeonFloorSnapshot.Validate", StringComparison.Ordinal)
-        && calls.Contains("MineShaft.IsGeneratedLevel", StringComparison.Ordinal)
-        && calls.Contains("VolcanoDungeon.IsGeneratedLevel", StringComparison.Ordinal),
+    Require(calls.Contains("DungeonRandomStateAdapter.QuickSave.DungeonEngine.DungeonRandomStateDto Capture(", StringComparison.Ordinal)
+        && calls.Contains("QuickSave.DungeonEngine.DungeonFloorSnapshot.Void Validate()", StringComparison.Ordinal)
+        && calls.Contains("StardewValley.Locations.MineShaft.Boolean IsGeneratedLevel(", StringComparison.Ordinal)
+        && calls.Contains("StardewValley.Locations.VolcanoDungeon.Boolean IsGeneratedLevel(", StringComparison.Ordinal),
         "Current-floor capture must validate the generated-floor classifier and complete local RNG state.");
     Require(!fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
         && !fields.Contains("Game1.locations", StringComparison.Ordinal)
