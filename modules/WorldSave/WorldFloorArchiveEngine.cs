@@ -50,7 +50,7 @@ public sealed class WorldFloorArchiveEngine
         { return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,ex.Message); }
     }
 
-    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName)
+    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName,string? expectedGameVersion = null)
     {
         if(document==null) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive document is missing");
         try
@@ -58,6 +58,9 @@ public sealed class WorldFloorArchiveEngine
             document.Validate();
             if(document.SaveUniqueId!=expectedSaveUniqueId || !string.Equals(document.SaveName,expectedSaveName,StringComparison.Ordinal))
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive belongs to a different save identity");
+            if(!string.IsNullOrWhiteSpace(expectedGameVersion)
+                && !string.Equals(document.GameVersion,expectedGameVersion,StringComparison.Ordinal))
+                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive game version does not match the active runtime");
             WorldFloorSnapshot[] restorable=document.Floors.Where(f=>f.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured).ToArray();
             if(restorable.Length!=document.Floors.Count)
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive contains recipe-only or partial floors; exact restore is incomplete");
