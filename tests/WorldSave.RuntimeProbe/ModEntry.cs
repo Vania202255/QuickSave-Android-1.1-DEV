@@ -41,7 +41,7 @@ public sealed class ModEntry : Mod
                 this.Monitor.Log(
                     "FAIL: map loaded-state changed during snapshot capture; before=" + beforeLoadedMaps
                     + "/" + beforeLocations + " (top-level=" + beforeTopLevelLocations + "), after="
-                    + afterCaptureLoadedMaps + "/" + afterCaptureLocations + " (top-level=" + afterCaptureTopLevelLocations + "),
+                    + afterCaptureLoadedMaps + "/" + afterCaptureLocations + " (top-level=" + afterCaptureTopLevelLocations + ")",
                     LogLevel.Error);
                 return;
             }
@@ -103,7 +103,7 @@ public sealed class ModEntry : Mod
                 this.Monitor.Log(
                     "FAIL: live-state comparison changed map loaded-state; before=" + beforeLoadedMaps
                     + "/" + beforeLocations + " (top-level=" + beforeTopLevelLocations + "), after="
-                    + afterReadLoadedMaps + "/" + afterReadLocations + " (top-level=" + afterReadTopLevelLocations + "),
+                    + afterReadLoadedMaps + "/" + afterReadLocations + " (top-level=" + afterReadTopLevelLocations + ")",
                     LogLevel.Error);
                 return;
             }
