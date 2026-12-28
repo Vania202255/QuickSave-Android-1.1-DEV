@@ -72,12 +72,8 @@ internal static class DungeonFloorFactorySideEffectScope
         TryRestore(() => festivalDepthField.SetValue(null, originalFestivalDepth), restoreErrors);
         TryRestore(() => Game1.player.team.calicoEggSkullCavernRating.Value = originalCalicoRating,
             restoreErrors);
-        TryRestore(() => RestorePermanentMineChanges(originalPermanentMineChanges), restoreErrors);
-        TryRestore(() =>
-        {
-            Game1.netWorldState.Value.LowestMineLevel = originalLowestMineLevel;
-            Game1.netWorldState.Value.LowestMineLevelForOrder = originalLowestMineLevelForOrder;
-        }, restoreErrors);
+        TryRestorePermanentMineChanges(originalPermanentMineChanges, restoreErrors);
+        TryRestoreMineDepth(originalLowestMineLevel, originalLowestMineLevelForOrder, restoreErrors);
 
         TryRestore(() =>
         {
@@ -87,7 +83,7 @@ internal static class DungeonFloorFactorySideEffectScope
                 Game1.changeMusicTrack(originalMusicTrack);
         }, restoreErrors);
 
-        TryRestore(() => MineShaft.bugLevelLoop = originalBugLevelLoop, restoreErrors);
+        TryRestoreBugLevelLoop(originalBugLevelLoop, restoreErrors);
 
         if (actionError != null && restoreErrors.Count > 0)
             throw new AggregateException("Dungeon floor factory failed and side-effect rollback was incomplete.",
@@ -124,6 +120,31 @@ internal static class DungeonFloorFactorySideEffectScope
             pair.Value.RestoreOriginal();
             MineShaft.permanentMineChanges.Add(pair.Key, pair.Value.Original);
         }
+    }
+
+    private static void TryRestorePermanentMineChanges(
+        Dictionary<int, MineInfoSnapshot> snapshot, List<Exception> errors)
+    {
+        try { RestorePermanentMineChanges(snapshot); }
+        catch (Exception ex) { errors.Add(ex); }
+    }
+
+    private static void TryRestoreMineDepth(int lowestMineLevel, int lowestMineLevelForOrder,
+        List<Exception> errors)
+    {
+        try
+        {
+            Game1.netWorldState.Value.LowestMineLevel = lowestMineLevel;
+            Game1.netWorldState.Value.LowestMineLevelForOrder = lowestMineLevelForOrder;
+        }
+        catch (Exception ex) { errors.Add(ex); }
+    }
+
+    private static void TryRestoreBugLevelLoop(StardewValley.ICue originalBugLevelLoop,
+        List<Exception> errors)
+    {
+        try { MineShaft.bugLevelLoop = originalBugLevelLoop; }
+        catch (Exception ex) { errors.Add(ex); }
     }
 
     /// <summary>
