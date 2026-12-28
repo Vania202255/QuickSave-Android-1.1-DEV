@@ -1737,18 +1737,21 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         ?? throw new MissingMethodException(scopeType.FullName, "CapturePermanentMineChanges");
     MethodInfo restorePermanent = scopeType.GetMethod("RestorePermanentMineChanges", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "RestorePermanentMineChanges");
-    MethodInfo[] executeClosures = scopeType.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
-        .SelectMany(nested => nested.GetMethods(scopeFlags))
-        .Where(method => method.Name.StartsWith("<Execute>b__", StringComparison.Ordinal))
-        .ToArray();
+    MethodInfo tryRestorePermanent = scopeType.GetMethod("TryRestorePermanentMineChanges", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "TryRestorePermanentMineChanges");
+    MethodInfo tryRestoreMineDepth = scopeType.GetMethod("TryRestoreMineDepth", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "TryRestoreMineDepth");
+    MethodInfo tryRestoreBugLevelLoop = scopeType.GetMethod("TryRestoreBugLevelLoop", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "TryRestoreBugLevelLoop");
     var inventories = new[]
-        {
-            PrintMethodReferences(execute),
-            PrintMethodReferences(capturePermanent),
-            PrintMethodReferences(restorePermanent)
-        }
-        .Concat(executeClosures.Select(PrintMethodReferences))
-        .ToArray();
+    {
+        PrintMethodReferences(execute),
+        PrintMethodReferences(capturePermanent),
+        PrintMethodReferences(restorePermanent),
+        PrintMethodReferences(tryRestorePermanent),
+        PrintMethodReferences(tryRestoreMineDepth),
+        PrintMethodReferences(tryRestoreBugLevelLoop)
+    };
     string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
     string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
     Console.WriteLine("TRACE: MineShaft scope calls=" + calls);
