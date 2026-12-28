@@ -405,6 +405,15 @@ internal static class WorldFloorArchiveCoreTests
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"map change passed semantic check");
     }
 
+    private static void SemanticDetectsRuntimeManifestChange()
+    {
+        WorldFloorSnapshot floor=Full();
+        string before=floor.SemanticSha256;
+        floor.RuntimeManifestFingerprint="mods-new";
+        floor.SealIntegrity();
+        Assert(before!=floor.SemanticSha256,"semantic identity ignored the loaded mod/content manifest");
+    }
+
     private static void SemanticDetectsEntityChange()
     {
         var engine=new WorldFloorArchiveEngine();
