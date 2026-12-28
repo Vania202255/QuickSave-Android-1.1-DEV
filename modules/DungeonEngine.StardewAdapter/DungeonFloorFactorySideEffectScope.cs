@@ -24,6 +24,10 @@ internal static class DungeonFloorFactorySideEffectScope
         string originalMusicTrack = Game1.getMusicTrackName();
         int[] originalMushroomLevels = MineShaft.mushroomLevelsGeneratedToday.ToArray();
         Rectangle[] originalSetPieceAreas = VolcanoDungeon.setPieceAreas.ToArray();
+        Dictionary<int, MineInfo> originalPermanentMineChanges = CapturePermanentMineChanges();
+        int originalLowestMineLevel = Game1.netWorldState.Value.LowestMineLevel;
+        int originalLowestMineLevelForOrder = Game1.netWorldState.Value.LowestMineLevelForOrder;
+        var originalBugLevelLoop = MineShaft.bugLevelLoop;
 
         FieldInfo festivalDepthField = typeof(MineShaft).GetField(
             "deepestLevelOnCurrentDesertFestivalRun",
@@ -36,6 +40,10 @@ internal static class DungeonFloorFactorySideEffectScope
         if (Game1.player == null || Game1.player.team == null)
             throw new InvalidOperationException("The active farmer team is unavailable during dungeon factory execution.");
         int originalCalicoRating = Game1.player.team.calicoEggSkullCavernRating.Value;
+
+        // chooseLevelType stops this static cue when non-null. Keep the live game's
+        // existing loop untouched while building an unregistered floor.
+        MineShaft.bugLevelLoop = null;
 
         T result = default!;
         Exception? actionError = null;
@@ -64,6 +72,12 @@ internal static class DungeonFloorFactorySideEffectScope
         TryRestore(() => festivalDepthField.SetValue(null, originalFestivalDepth), restoreErrors);
         TryRestore(() => Game1.player.team.calicoEggSkullCavernRating.Value = originalCalicoRating,
             restoreErrors);
+        TryRestore(() => RestorePermanentMineChanges(originalPermanentMineChanges), restoreErrors);
+        TryRestore(() =>
+        {
+            Game1.netWorldState.Value.LowestMineLevel = originalLowestMineLevel;
+            Game1.netWorldState.Value.LowestMineLevelForOrder = originalLowestMineLevelForOrder;
+        }, restoreErrors);
 
         TryRestore(() =>
         {
@@ -82,7 +96,48 @@ internal static class DungeonFloorFactorySideEffectScope
             throw new AggregateException("Dungeon floor factory completed but side-effect rollback was incomplete.",
                 restoreErrors);
 
+        TryRestore(() => MineShaft.bugLevelLoop = originalBugLevelLoop, restoreErrors);
+        if (restoreErrors.Count > 0)
+            throw new AggregateException("Dungeon floor factory completed but audio rollback was incomplete.",
+                restoreErrors);
+
         return result;
+    }
+
+    private static Dictionary<int, MineInfo> CapturePermanentMineChanges()
+    {
+        var snapshot = new Dictionary<int, MineInfo>();
+        foreach (KeyValuePair<int, MineInfo> pair in MineShaft.permanentMineChanges)
+        {
+            if (pair.Value == null)
+                throw new InvalidOperationException("MineShaft.permanentMineChanges contains a null MineInfo entry.");
+            snapshot.Add(pair.Key, CloneMineInfo(pair.Value));
+        }
+        return snapshot;
+    }
+
+    private static void RestorePermanentMineChanges(Dictionary<int, MineInfo> snapshot)
+    {
+        if (snapshot == null)
+            throw new ArgumentNullException(nameof(snapshot));
+
+        MineShaft.permanentMineChanges.Clear();
+        foreach (KeyValuePair<int, MineInfo> pair in snapshot)
+            MineShaft.permanentMineChanges.Add(pair.Key, CloneMineInfo(pair.Value));
+    }
+
+    private static MineInfo CloneMineInfo(MineInfo source)
+    {
+        if (source == null)
+            throw new ArgumentNullException(nameof(source));
+
+        return new MineInfo
+        {
+            platformContainersLeft = source.platformContainersLeft,
+            chestsLeft = source.chestsLeft,
+            coalCartsLeft = source.coalCartsLeft,
+            elevator = source.elevator
+        };
     }
 
     private static void TryRestore(Action restore, List<Exception> errors)
