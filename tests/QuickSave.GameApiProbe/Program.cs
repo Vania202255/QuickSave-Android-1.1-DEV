@@ -1555,7 +1555,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
     string generateEntityCalls = string.Join(" || ", PrintMethodReferences(overrideGenerateEntities).Calls);
     string generateEntityFields = string.Join(" || ", PrintMethodReferences(overrideGenerateEntities).Fields);
     Require(overrideGenerateEntities.DeclaringType == safeVolcanoType
-        && generateEntityCalls.Contains("StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal)
+        && generateEntityCalls.Contains("StardewValley.Locations.VolcanoDungeon.Void GenerateEntities()", StringComparison.Ordinal)
         && generateEntityFields.Contains("_factoryGeneration", StringComparison.Ordinal),
         "Factory Volcano GenerateEntities must suppress only during factory generation and delegate to vanilla afterward.");
     Console.WriteLine("TRACE: Volcano GenerateEntities IL validated");
@@ -1566,7 +1566,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
     string spawnChestFields = string.Join(" || ", PrintMethodReferences(overrideSpawnChest).Fields);
     Console.WriteLine("TRACE: SpawnChest IL decoded");
     Require(overrideSpawnChest.DeclaringType == safeVolcanoType
-        && spawnChestCalls.Contains("StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal)
+        && spawnChestCalls.Contains("StardewValley.Locations.VolcanoDungeon.Void SpawnChest(", StringComparison.Ordinal)
         && spawnChestCalls.Contains("System.Random.Int32 Next()", StringComparison.Ordinal)
         && spawnChestFields.Contains("_factoryGeneration", StringComparison.Ordinal)
         && !spawnChestFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
@@ -1599,7 +1599,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && !safeSetPieceCalls.Contains("BreakableContainer", StringComparison.Ordinal)
         && !safeSetPieceCalls.Contains("StardewValley.Object", StringComparison.Ordinal)
         && safeSetPieceFields.Contains("_factoryGeneration", StringComparison.Ordinal)
-        && safeSetPieceCalls.Contains("StardewValley.Locations.VolcanoDungeon.ApplySetPieces", StringComparison.Ordinal),
+        && safeSetPieceCalls.Contains("StardewValley.Locations.VolcanoDungeon.Void ApplySetPieces()", StringComparison.Ordinal),
         "Factory ApplySetPieces must use its no-global-RNG branch only during construction and restore vanilla behavior afterward.");
 
     MethodInfo completeFactoryGeneration = safeVolcanoType.GetMethod("CompleteFactoryGeneration", flags)
