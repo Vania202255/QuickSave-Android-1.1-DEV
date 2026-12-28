@@ -2,7 +2,7 @@ name: Eight Kernel Diagnostics Pack
 on:
   push:
     branches:
-      - feat/eight-independent-kernel-diagnostics
+      - feat/eight-independent-kernel-diagnostics-current
     paths:
       - 'diagnostics/**'
       - '.github/workflows/kernel-diagnostics-pack.yml'
