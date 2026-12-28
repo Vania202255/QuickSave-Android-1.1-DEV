@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using StardewValley;
+using StardewValley.Locations;
+
+namespace QuickSave.WorldSave.StardewAdapter;
+
+/// <summary>
+/// Read-only observation of one currently cached generated floor. It is deliberately
+/// not a restorable snapshot: the full tile-map payload/apply path is a separate stage.
+/// </summary>
+public sealed class WorldFloorRuntimeObservation
+{
+    public string FloorKey { get; init; } = string.Empty;
+    public string Kind { get; init; } = string.Empty;
+    public string LocationName { get; init; } = string.Empty;
+    public string RuntimeType { get; init; } = string.Empty;
+    public int Level { get; init; }
+    public string Variant { get; init; } = string.Empty;
+    public string MapPath { get; init; } = string.Empty;
+    public string GenerationFingerprint { get; init; } = string.Empty;
+    public string MapFingerprint { get; init; } = string.Empty;
+    public bool MapLoaded { get; init; }
+    public bool TextureMetadataComplete { get; init; }
+    public int NetFieldsPayloadBytes { get; init; }
+    public string NetFieldsSha256 { get; init; } = string.Empty;
+    public int SerializedStateBytes { get; init; }
+    public string SerializedStateSha256 { get; init; } = string.Empty;
+    public string RandomAlgorithm { get; init; } = string.Empty;
+    public string RandomStateSha256 { get; init; } = string.Empty;
+    public IReadOnlyList<string> MissingCoverage { get; init; } = Array.Empty<string>();
+}
+
+/// <summary>
+/// Enumerates existing MineShaft.activeMines and VolcanoDungeon.activeLevels without
+/// calling GetMine/GetLevel, touching Game1.random, forcing map loads, or changing caches.
+/// </summary>
+public static class StardewWorldFloorCatalogReader
+{
+    private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    public static IReadOnlyList<WorldFloorRuntimeObservation> ReadActiveFloors()
+    {
+        MineShaft[] minesBefore = MineShaft.activeMines.ToArray();
+        VolcanoDungeon[] volcanoBefore = VolcanoDungeon.activeLevels.ToArray();
+        var locations = new List<GameLocation>();
+        var seen = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        foreach (MineShaft mine in minesBefore)
+            if (mine != null && seen.Add(mine)) locations.Add(mine);
+        foreach (VolcanoDungeon floor in volcanoBefore)
+            if (floor != null && seen.Add(floor)) locations.Add(floor);
+
+        IReadOnlyList<WorldSaveLocationDescriptor> descriptors = StardewWorldSaveLocationManifest.Capture(locations);
+        var descriptorByLocation = new Dictionary<string, WorldSaveLocationDescriptor>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor descriptor in descriptors)
+        {
+            string key = descriptor.RuntimeType + "|" + descriptor.Name;
+            if (!descriptorByLocation.TryAdd(key, descriptor))
+                throw new InvalidOperationException("Generated floor location identity is ambiguous: " + key);
+        }
+
+        var result = new List<WorldFloorRuntimeObservation>(locations.Count);
+        foreach (GameLocation location in locations)
+        {
+            string runtimeType = location.GetType().FullName ?? location.GetType().Name;
+            string descriptorKey = runtimeType + "|" + location.NameOrUniqueName;
+            if (!descriptorByLocation.TryGetValue(descriptorKey, out WorldSaveLocationDescriptor? descriptor))
+                throw new InvalidOperationException("Generated floor map descriptor is missing: " + descriptorKey);
+
+            if (location is MineShaft mine)
+                result.Add(CaptureMine(mine, descriptor));
+            else if (location is VolcanoDungeon volcano)
+                result.Add(CaptureVolcano(volcano, descriptor));
+            else
+                throw new NotSupportedException("Unexpected generated floor runtime type: " + runtimeType);
+        }
+
+        if (!SameReferences(minesBefore, MineShaft.activeMines.ToArray())
+            || !SameReferences(volcanoBefore, VolcanoDungeon.activeLevels.ToArray()))
+            throw new InvalidOperationException("Generated floor cache membership changed during read-only catalog capture.");
+
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (WorldFloorRuntimeObservation observation in result)
+            if (!keys.Add(observation.FloorKey))
+                throw new InvalidOperationException("Generated floor logical key is ambiguous: " + observation.FloorKey);
+
+        return result.OrderBy(item => item.FloorKey, StringComparer.Ordinal).ToArray();
+    }
+
+    private static WorldFloorRuntimeObservation CaptureMine(MineShaft mine, WorldSaveLocationDescriptor descriptor)
+    {
+        if (!MineShaft.IsGeneratedLevel(mine, out int level, out int? forceLayout))
+            throw new InvalidOperationException("MineShaft cache contained a non-generated floor.");
+        string variant = "map=" + mine.loadedMapNumber.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + ";forceLayout=" + (forceLayout?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none");
+        string generation = "mine|" + mine.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|" + variant + "|" + (mine.mapPath?.Value ?? string.Empty);
+        return BuildObservation(mine, descriptor, "mine", level, variant, generation, mine.mineRandom);
+    }
+
+    private static WorldFloorRuntimeObservation CaptureVolcano(VolcanoDungeon floor, WorldSaveLocationDescriptor descriptor)
+    {
+        int level = floor.level.Value;
+        string variant = string.Empty;
+        string generation = "volcano|" + floor.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|seed=" + floor.generationSeed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|layout=" + floor.layoutIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|" + (floor.mapPath?.Value ?? string.Empty);
+        return BuildObservation(floor, descriptor, "volcano", level, variant, generation, floor.generationRandom);
+    }
+
+    private static WorldFloorRuntimeObservation BuildObservation(GameLocation location, WorldSaveLocationDescriptor descriptor,
+        string kind, int level, string variant, string generationContext, Random? random)
+    {
+        byte[] netFields = CaptureNetFields(location);
+        byte[] serialized = StardewWorldSaveSnapshotSource.Serialize(location);
+        byte[] randomPayload = random == null ? Array.Empty<byte>() : CaptureRandomState(random, out string randomAlgorithm);
+        string algorithm = random == null ? "UNAVAILABLE" : randomAlgorithm;
+        string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext));
+        string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|" + variant;
+        string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
+        string[] missing =
+        {
+            "FULL_XTILE_MAP_PAYLOAD_AND_APPLY_ADAPTER",
+            "COMPLETE_ASSET_MANIFEST_AND_REBINDING",
+            "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE"
+        };
+        if (randomPayload.Length == 0) missing = missing.Concat(new[] { "LOCAL_RANDOM_STATE" }).ToArray();
+        bool textureComplete = IsTextureMetadataComplete(mapFingerprint);
+
+        return new WorldFloorRuntimeObservation
+        {
+            FloorKey = floorKey,
+            Kind = kind,
+            LocationName = location.NameOrUniqueName,
+            RuntimeType = location.GetType().FullName ?? location.GetType().Name,
+            Level = level,
+            Variant = variant,
+            MapPath = location.mapPath?.Value ?? string.Empty,
+            GenerationFingerprint = generationFingerprint,
+            MapFingerprint = mapFingerprint,
+            MapLoaded = descriptor.MapLoaded,
+            TextureMetadataComplete = textureComplete,
+            NetFieldsPayloadBytes = netFields.Length,
+            NetFieldsSha256 = Sha256(netFields),
+            SerializedStateBytes = serialized.Length,
+            SerializedStateSha256 = Sha256(serialized),
+            RandomAlgorithm = algorithm,
+            RandomStateSha256 = randomPayload.Length == 0 ? string.Empty : Sha256(randomPayload),
+            MissingCoverage = Array.AsReadOnly(missing)
+        };
+    }
+
+    private static byte[] CaptureNetFields(GameLocation location)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true))
+            location.NetFields.WriteFull(writer);
+        return stream.ToArray();
+    }
+
+    private static byte[] CaptureRandomState(Random random, out string algorithm)
+    {
+        Type randomType = typeof(Random);
+        FieldInfo implField = randomType.GetField("_impl", InstanceFlags)
+            ?? throw new MissingFieldException(randomType.FullName, "_impl");
+        object impl = implField.GetValue(random)
+            ?? throw new NotSupportedException("System.Random has no initialized implementation state.");
+        Type implType = impl.GetType();
+        var values = new SortedDictionary<string, object?>(StringComparer.Ordinal);
+        if (implType.FullName == "System.Random+XoshiroImpl")
+        {
+            algorithm = "dotnet-xoshiro256**-v1";
+            foreach (string name in new[] { "_s0", "_s1", "_s2", "_s3" })
+            {
+                FieldInfo field = implType.GetField(name, InstanceFlags)
+                    ?? throw new MissingFieldException(implType.FullName, name);
+                values[name] = field.GetValue(impl);
+            }
+        }
+        else if (implType.FullName == "System.Random+Net5CompatSeedImpl")
+        {
+            algorithm = "dotnet-net5-compat-subtractive-v1";
+            FieldInfo prngField = implType.GetField("_prng", InstanceFlags)
+                ?? throw new MissingFieldException(implType.FullName, "_prng");
+            object prng = prngField.GetValue(impl)
+                ?? throw new NotSupportedException("Net5CompatSeedImpl has no CompatPrng state.");
+            Type prngType = prng.GetType();
+            foreach (string name in new[] { "_seedArray", "_inext", "_inextp" })
+            {
+                FieldInfo field = prngType.GetField(name, InstanceFlags)
+                    ?? throw new MissingFieldException(prngType.FullName, name);
+                values[name] = field.GetValue(prng);
+            }
+        }
+        else
+        {
+            algorithm = "UNSUPPORTED:" + implType.FullName;
+            throw new NotSupportedException("Unsupported per-floor System.Random implementation: " + implType.FullName);
+        }
+        return JsonSerializer.SerializeToUtf8Bytes(new { algorithm, state = values });
+    }
+
+    private static bool IsTextureMetadataComplete(string fingerprint)
+    {
+        if (string.IsNullOrEmpty(fingerprint) || !fingerprint.StartsWith("WSMF2:", StringComparison.Ordinal))
+            return false;
+        string[] fields = fingerprint.Split(':');
+        return fields.Length == 4 && fields[2] == "1" && fields[3].Length == 64;
+    }
+
+    private static string Sha256(byte[] bytes) =>
+        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static bool SameReferences<T>(IReadOnlyList<T> before, IReadOnlyList<T> after) where T : class
+    {
+        if (before.Count != after.Count) return false;
+        for (int i = 0; i < before.Count; i++)
+            if (!ReferenceEquals(before[i], after[i])) return false;
+        return true;
+    }
+}
