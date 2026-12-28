@@ -1725,6 +1725,27 @@ static void ProbeDungeonCurrentFloorCaptureContract()
     Console.WriteLine("PASS: autonomous current-floor capture is identity-gated, local-RNG-only, and cache-isolated");
 }
 
+static void ProbeDungeonFactorySideEffectRollbackContract()
+{
+    MethodInfo execute = typeof(DungeonFloorFactorySideEffectScope).GetMethod(
+        "Execute", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new MissingMethodException(typeof(DungeonFloorFactorySideEffectScope).FullName, "Execute");
+    var inventory = PrintMethodReferences(execute);
+    string calls = string.Join(" || ", inventory.Calls);
+    string fields = string.Join(" || ", inventory.Fields);
+
+    Require(fields.Contains("StardewValley.Locations.MineShaft.permanentMineChanges", StringComparison.Ordinal)
+        && calls.Contains("CapturePermanentMineChanges", StringComparison.Ordinal)
+        && calls.Contains("RestorePermanentMineChanges", StringComparison.Ordinal),
+        "MineShaft factory scope must snapshot and restore the permanentMineChanges dictionary mutated by prepareElevator.");
+
+    Require(calls.Contains("LowestMineLevel", StringComparison.Ordinal)
+        && calls.Contains("LowestMineLevelForOrder", StringComparison.Ordinal),
+        "MineShaft factory scope must restore both world-state mine-depth counters changed by loadLevel.");
+
+    Console.WriteLine("PASS: MineShaft factory scope restores permanent mine progression and world-depth side effects");
+}
+
 static void ProbeDungeonRandomStateAdapter()
 {
     static void CompareNextSequence(Random expected, Random actual, string label)
@@ -2127,6 +2148,7 @@ ProbeGeneratedFloorFactoryMethods();
 ProbeDirectMineFactoryContract(quickSave);
 ProbeDungeonEngineStandaloneAdapter();
 ProbeDungeonCurrentFloorCaptureContract();
+ProbeDungeonFactorySideEffectRollbackContract();
 ProbeDungeonRandomStateAdapter();
 ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
