@@ -1727,9 +1727,11 @@ static void ProbeDungeonCurrentFloorCaptureContract()
 
 static void ProbeDungeonFactorySideEffectRollbackContract()
 {
-    MethodInfo execute = typeof(DungeonFloorFactorySideEffectScope).GetMethod(
+    Type scopeType = typeof(DungeonFloorRuntimeFactory).Assembly.GetType(
+        "QuickSave.DungeonEngine.StardewAdapter.DungeonFloorFactorySideEffectScope", throwOnError: true)!;
+    MethodInfo execute = scopeType.GetMethod(
         "Execute", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-        ?? throw new MissingMethodException(typeof(DungeonFloorFactorySideEffectScope).FullName, "Execute");
+        ?? throw new MissingMethodException(scopeType.FullName, "Execute");
     var inventory = PrintMethodReferences(execute);
     string calls = string.Join(" || ", inventory.Calls);
     string fields = string.Join(" || ", inventory.Fields);
