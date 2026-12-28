@@ -9,13 +9,15 @@ namespace QuickSave.DungeonEngine;
 /// </summary>
 public sealed class DungeonFloorFactoryRequest
 {
+    private readonly DungeonRandomStateDto _randomState;
+
     public DungeonFloorDescriptor Floor { get; }
     public int? LoadedMapNumber { get; }
     public int? GenerationSeed { get; }
     public int? LayoutIndex { get; }
     public int MapWidth { get; }
     public int MapHeight { get; }
-    public DungeonRandomStateDto RandomState { get; }
+    public DungeonRandomStateDto RandomState => _randomState.DeepClone();
 
     public DungeonFloorFactoryRequest(DungeonFloorSnapshot snapshot)
         : this(
@@ -40,11 +42,12 @@ public sealed class DungeonFloorFactoryRequest
         DungeonRandomStateDto randomState)
     {
         Floor = floor ?? throw new ArgumentNullException(nameof(floor));
-        RandomState = randomState ?? throw new ArgumentNullException(nameof(randomState));
+        if (randomState == null) throw new ArgumentNullException(nameof(randomState));
         if (mapWidth <= 0 || mapHeight <= 0)
             throw new InvalidDataException("Saved dungeon map dimensions must be positive.");
 
         randomState.Validate();
+        _randomState = randomState.DeepClone();
 
         if (string.Equals(floor.Kind, "mine", StringComparison.Ordinal))
         {
