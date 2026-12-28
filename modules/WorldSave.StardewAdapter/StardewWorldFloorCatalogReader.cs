@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using QuickSave.WorldSave;
 using StardewValley;
+using Microsoft.Xna.Framework.Graphics;
 using StardewValley.Locations;
 
 namespace QuickSave.WorldSave.StardewAdapter;
@@ -78,6 +79,7 @@ public static class StardewWorldFloorCatalogReader
         foreach (GameLocation location in locations)
             mapReferencesBefore[location] = location.map;
 
+        var textureHashCache = new Dictionary<Texture2D, string>(ReferenceEqualityComparer.Instance);
         var result = new List<WorldFloorRuntimeObservation>(locations.Count);
         foreach (GameLocation location in locations)
         {
@@ -87,9 +89,9 @@ public static class StardewWorldFloorCatalogReader
                 throw new InvalidOperationException("Generated floor map descriptor is missing: " + descriptorKey);
 
             if (location is MineShaft mine)
-                result.Add(CaptureMine(mine, descriptor));
+                result.Add(CaptureMine(mine, descriptor, textureHashCache));
             else if (location is VolcanoDungeon volcano)
-                result.Add(CaptureVolcano(volcano, descriptor));
+                result.Add(CaptureVolcano(volcano, descriptor, textureHashCache));
             else
                 throw new NotSupportedException("Unexpected generated floor runtime type: " + runtimeType);
         }
@@ -113,7 +115,7 @@ public static class StardewWorldFloorCatalogReader
         return result.OrderBy(item => item.FloorKey, StringComparer.Ordinal).ToArray();
     }
 
-    private static WorldFloorRuntimeObservation CaptureMine(MineShaft mine, WorldSaveLocationDescriptor descriptor)
+    private static WorldFloorRuntimeObservation CaptureMine(MineShaft mine, WorldSaveLocationDescriptor descriptor, IDictionary<Texture2D, string> textureHashCache)
     {
         if (!MineShaft.IsGeneratedLevel(mine, out int level, out int? forceLayout))
             throw new InvalidOperationException("MineShaft cache contained a non-generated floor.");
@@ -121,10 +123,10 @@ public static class StardewWorldFloorCatalogReader
             + ";forceLayout=" + (forceLayout?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none");
         string generation = "mine|" + mine.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + variant + "|" + (mine.mapPath?.Value ?? string.Empty);
-        return BuildObservation(mine, descriptor, "mine", level, variant, generation, mine.mineRandom);
+        return BuildObservation(mine, descriptor, "mine", level, variant, generation, mine.mineRandom, textureHashCache);
     }
 
-    private static WorldFloorRuntimeObservation CaptureVolcano(VolcanoDungeon floor, WorldSaveLocationDescriptor descriptor)
+    private static WorldFloorRuntimeObservation CaptureVolcano(VolcanoDungeon floor, WorldSaveLocationDescriptor descriptor, IDictionary<Texture2D, string> textureHashCache)
     {
         int level = floor.level.Value;
         string variant = string.Empty;
@@ -132,16 +134,15 @@ public static class StardewWorldFloorCatalogReader
             + "|seed=" + floor.generationSeed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|layout=" + floor.layoutIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + (floor.mapPath?.Value ?? string.Empty);
-        return BuildObservation(floor, descriptor, "volcano", level, variant, generation, floor.generationRandom);
+        return BuildObservation(floor, descriptor, "volcano", level, variant, generation, floor.generationRandom, textureHashCache);
     }
 
     private static WorldFloorRuntimeObservation BuildObservation(GameLocation location, WorldSaveLocationDescriptor descriptor,
-        string kind, int level, string variant, string generationContext, Random? random)
+        string kind, int level, string variant, string generationContext, Random? random, IDictionary<Texture2D, string> textureHashCache)
     {
         var missing = new List<string>
         {
             "TILEMAP_APPLY_AND_TEXTURE_REBINDING",
-            "TEXTURE_PIXEL_BYTES_NOT_CAPTURED",
             "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE"
         };
         WorldFloorMapPayload? mapPayload = null;
@@ -152,7 +153,7 @@ public static class StardewWorldFloorCatalogReader
         try
         {
             if (location.map == null) throw new InvalidOperationException("map is not loaded");
-            mapPayload = StardewWorldFloorMapCodec.Capture(location, descriptor.MapFingerprint);
+            mapPayload = StardewWorldFloorMapCodec.Capture(location, descriptor.MapFingerprint, textureHashCache);
         }
         catch (Exception ex) { missing.Add("XTILE_TBIN_CAPTURE:" + ex.GetType().Name); }
         try { netFields = CaptureNetFields(location); }
@@ -172,7 +173,7 @@ public static class StardewWorldFloorCatalogReader
         string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + variant;
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
-        bool textureComplete = IsTextureMetadataComplete(mapFingerprint);
+        bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0;
 
         return new WorldFloorRuntimeObservation
         {
