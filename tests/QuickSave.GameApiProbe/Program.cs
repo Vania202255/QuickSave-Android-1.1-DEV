@@ -1744,6 +1744,8 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
     };
     string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
     string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
+    Console.WriteLine("TRACE: MineShaft scope calls=" + calls);
+    Console.WriteLine("TRACE: MineShaft scope fields=" + fields);
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.permanentMineChanges", StringComparison.Ordinal)
         && calls.Contains("CapturePermanentMineChanges", StringComparison.Ordinal)
