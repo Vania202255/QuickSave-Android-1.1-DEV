@@ -201,7 +201,7 @@ public sealed class ModEntry : Mod
             };
             byte[] archiveBytes = WorldFloorArchiveCodec.Serialize(diagnosticArchive);
             WorldFloorArchiveResult restorePreflight = new WorldFloorArchiveEngine().PrepareRestore(
-                diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName);
+                diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName, Game1.version);
             int completeCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.WorldCaptured);
             int partialCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.Partial);
             int mines = floors.Count(floor => floor.Kind == "mine");
