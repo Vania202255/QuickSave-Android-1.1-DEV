@@ -190,15 +190,11 @@ public sealed class ModEntry : Mod
         {
             IReadOnlyList<WorldFloorRuntimeObservation> floors = StardewWorldFloorCatalogReader.ReadActiveFloors();
             List<WorldFloorSnapshot> snapshots = floors.Select(floor => floor.Snapshot).ToList();
-            var diagnosticArchive = new WorldFloorArchiveDocument
-            {
-                SaveUniqueId = Game1.uniqueIDForThisGame,
-                SaveName = Game1.player.Name + "_" + Game1.uniqueIDForThisGame,
-                GameVersion = Game1.version,
-                ArchiveRevision = 1,
-                UpdatedAtUtcTicks = DateTime.UtcNow.Ticks,
-                Floors = snapshots
-            };
+            WorldFloorArchiveResult archiveBuild = StardewWorldFloorArchiveCaptureService.MergeCapturedSnapshots(
+                null, Game1.uniqueIDForThisGame, Game1.player.Name + "_" + Game1.uniqueIDForThisGame, Game1.version, snapshots);
+            if (!archiveBuild.Success || archiveBuild.Document == null)
+                throw new InvalidOperationException("In-memory floor archive merge failed: " + archiveBuild.Message);
+            WorldFloorArchiveDocument diagnosticArchive = archiveBuild.Document;
             byte[] archiveBytes = WorldFloorArchiveCodec.Serialize(diagnosticArchive);
             WorldFloorArchiveResult restorePreflight = new WorldFloorArchiveEngine().PrepareRestore(
                 diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName, Game1.version);
