@@ -27,6 +27,11 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive restore preflight accepts complete floors with an apply adapter", PreflightAcceptsComplete);
         run("World Floor Archive restore preflight rejects missing apply adapter", PreflightRejectsUnsupportedAdapter);
         run("World Floor Archive accepts complete capture with restore blockers", FullCaptureCanCarryRestoreWarnings);
+        run("World Floor Archive store writes and loads active generation", StoreWritesAndLoadsActive);
+        run("World Floor Archive store rotates verified previous generation", StoreRotatesPrevious);
+        run("World Floor Archive store falls back to previous after active corruption", StoreFallsBackToPrevious);
+        run("World Floor Archive store rejects cross-save overwrite", StoreRejectsWrongSaveIdentity);
+        run("World Floor Archive store checks game version and can fall back", StoreFallsBackOnGameVersionMismatch);
         run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
@@ -233,6 +238,99 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorSnapshot floor=Full();
         floor.MapPayload[0]^=0x01;
         Expect<InvalidDataException>(()=>floor.Validate());
+    }
+
+    private static void StoreWritesAndLoadsActive()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            WorldFloorArchiveDocument document=Doc(Full());
+            WorldFloorArchiveStore.SaveAtomic(path,document);
+            WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Active,"active archive was not loaded");
+            Assert(loaded.Document!.ArchiveIntegritySha256==document.ArchiveIntegritySha256,"archive integrity changed on disk");
+            Assert(!File.Exists(path+".staging") && !File.Exists(path+".previous.staging"),"staging files remained after commit");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreRotatesPrevious()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            WorldFloorArchiveDocument first=Doc(Full());
+            WorldFloorArchiveDocument second=Doc(Full(revision:2));
+            second.ArchiveRevision=2; second.UpdatedAtUtcTicks++; second.SealIntegrity();
+            WorldFloorArchiveStore.SaveAtomic(path,first);
+            WorldFloorArchiveStore.SaveAtomic(path,second);
+            WorldFloorArchiveDocument previous=WorldFloorArchiveCodec.Deserialize(File.ReadAllBytes(WorldFloorArchiveStore.GetPreviousPath(path)));
+            WorldFloorArchiveLoadResult active=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(previous.Floors[0].Revision==1,"previous generation was not preserved");
+            Assert(active.Success && active.Source==WorldFloorArchiveSource.Active && active.Document!.Floors[0].Revision==2,
+                "new active generation was not committed");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreFallsBackToPrevious()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            WorldFloorArchiveStore.SaveAtomic(path,Doc(Full()));
+            WorldFloorArchiveDocument second=Doc(Full(revision:2));
+            second.ArchiveRevision=2; second.UpdatedAtUtcTicks++; second.SealIntegrity();
+            WorldFloorArchiveStore.SaveAtomic(path,second);
+            File.WriteAllText(path,"{corrupt");
+            WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Previous,"corrupt active did not fall back to previous");
+            Assert(loaded.Document!.Floors[0].Revision==1 && loaded.Warnings.Count>0,"fallback result lost previous generation or warning");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreRejectsWrongSaveIdentity()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            WorldFloorArchiveStore.SaveAtomic(path,Doc(Full()));
+            WorldFloorArchiveDocument wrong=Doc(Full());
+            wrong.SaveUniqueId=999; wrong.SaveName="OtherFarm_999"; wrong.SealIntegrity();
+            Expect<InvalidDataException>(()=>WorldFloorArchiveStore.SaveAtomic(path,wrong));
+            WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Active,"wrong identity attempt damaged existing archive");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreFallsBackOnGameVersionMismatch()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            WorldFloorArchiveStore.SaveAtomic(path,Doc(Full()));
+            WorldFloorArchiveDocument newer=Doc(Full(revision:2));
+            newer.GameVersion="1.6.15.4"; newer.ArchiveRevision=2; newer.UpdatedAtUtcTicks++; newer.SealIntegrity();
+            WorldFloorArchiveStore.SaveAtomic(path,newer);
+            WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Previous,"game-version mismatch did not select compatible previous archive");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static string CreateTempDirectory()
+    {
+        string directory=Path.Combine(Path.GetTempPath(),"world-floor-archive-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return directory;
     }
 
     private static void ArchiveIntegrityRejectsMetadataTampering()
