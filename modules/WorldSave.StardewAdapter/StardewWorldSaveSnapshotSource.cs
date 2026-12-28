@@ -11,8 +11,6 @@ using System.Xml;
 using System.Xml.Serialization;
 using Netcode;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using xTile.Display;
 using xTile.Tiles;
 using StardewValley;
 using StardewValley.Buildings;
@@ -367,10 +365,6 @@ internal static class StardewWorldSaveMapFingerprint
 {
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private const int MaximumCellsPerLayer = 1_000_000;
-    private static readonly FieldInfo TileSheetTexturesField =
-        typeof(XnaDisplayDevice).GetField("m_tileSheetTextures", Flags)
-        ?? throw new MissingFieldException(typeof(XnaDisplayDevice).FullName, "m_tileSheetTextures");
-
     public static string Compute(object map, object? displayDevice)
     {
         if (map == null)
@@ -451,10 +445,13 @@ internal static class StardewWorldSaveMapFingerprint
     {
         if (tileSheets.Count == 0)
             return (true, Convert.ToHexString(SHA256.HashData(Array.Empty<byte>())).ToLowerInvariant());
-        if (displayDevice is not XnaDisplayDevice)
+        if (displayDevice == null || !IsTypeOrBase(displayDevice.GetType(), "xTile.Display.XnaDisplayDevice"))
             return (false, string.Empty);
 
-        if (TileSheetTexturesField.GetValue(displayDevice) is not IDictionary cache)
+        Type displayDeviceType = displayDevice.GetType();
+        FieldInfo cacheField = displayDeviceType.GetField("m_tileSheetTextures", Flags)
+            ?? throw new MissingFieldException(displayDeviceType.FullName, "m_tileSheetTextures");
+        if (cacheField.GetValue(displayDevice) is not IDictionary cache)
             throw new InvalidOperationException("xTile display-device tile-sheet texture cache is unavailable");
 
         bool complete = true;
@@ -466,9 +463,13 @@ internal static class StardewWorldSaveMapFingerprint
                 complete = false;
                 continue;
             }
-            if (cache[entry.Sheet] is not Texture2D texture)
+            object? texture = cache[entry.Sheet];
+            if (texture == null || !IsTypeOrBase(texture.GetType(), "Microsoft.Xna.Framework.Graphics.Texture2D"))
                 throw new InvalidOperationException("xTile texture cache contains an invalid tile-sheet texture: " + entry.Id);
-            if (texture.IsDisposed || texture.Width <= 0 || texture.Height <= 0)
+            int textureWidth = ReadInt(texture, "Width");
+            int textureHeight = ReadInt(texture, "Height");
+            bool textureDisposed = Convert.ToBoolean(ReadRequired(texture, "IsDisposed"), CultureInfo.InvariantCulture);
+            if (textureDisposed || textureWidth <= 0 || textureHeight <= 0)
                 throw new InvalidOperationException("loaded tile-sheet texture is disposed or has invalid dimensions: " + entry.Id);
             if (entry.Sheet.TileCount <= 0)
                 throw new InvalidOperationException("loaded tile sheet has no tile cells: " + entry.Id);
@@ -481,7 +482,7 @@ internal static class StardewWorldSaveMapFingerprint
                 throw new InvalidOperationException("loaded tile-sheet texture is smaller than its xTile sheet bounds: " + entry.Id);
 
             text.Append("TEXTURE|").Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
-                .Append('|').Append(texture.Width).Append('|').Append(texture.Height)
+                .Append('|').Append(textureWidth).Append('|').Append(textureHeight)
                 .Append('|').Append(entry.Sheet.MarginWidth).Append('|').Append(entry.Sheet.MarginHeight)
                 .Append('|').Append(entry.Sheet.SpacingWidth).Append('|').Append(entry.Sheet.SpacingHeight)
                 .Append('|').Append(texture.GetType().FullName).Append('\n');
@@ -491,6 +492,14 @@ internal static class StardewWorldSaveMapFingerprint
             return (false, string.Empty);
         string fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()))).ToLowerInvariant();
         return (true, fingerprint);
+    }
+
+    private static bool IsTypeOrBase(Type type, string fullName)
+    {
+        for (Type? current = type; current != null; current = current.BaseType)
+            if (string.Equals(current.FullName, fullName, StringComparison.Ordinal))
+                return true;
+        return false;
     }
 
     private static void Flush(IncrementalHash hash, StringBuilder text)
