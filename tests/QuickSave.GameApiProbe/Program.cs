@@ -1745,6 +1745,10 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         && calls.Contains("LowestMineLevelForOrder", StringComparison.Ordinal),
         "MineShaft factory scope must restore both world-state mine-depth counters changed by loadLevel.");
 
+    Require(fields.Contains("StardewValley.Locations.MineShaft.bugLevelLoop", StringComparison.Ordinal)
+        && !calls.Contains("Stop(", StringComparison.Ordinal),
+        "MineShaft factory scope must preserve the existing mine audio cue without stopping it during chooseLevelType.");
+
     Console.WriteLine("PASS: MineShaft factory scope restores permanent mine progression and world-depth side effects");
 }
 
