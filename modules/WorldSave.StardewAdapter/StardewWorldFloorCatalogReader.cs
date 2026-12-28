@@ -66,6 +66,7 @@ public static class StardewWorldFloorCatalogReader
 
     public static IReadOnlyList<WorldFloorSnapshot> CaptureActiveSnapshots(WorldFloorArchiveDocument? previousArchive = null)
     {
+        previousArchive?.Validate();
         Dictionary<string, long> previousRevisions = previousArchive?.Floors
             .ToDictionary(floor => floor.FloorKey, floor => floor.Revision, StringComparer.Ordinal)
             ?? new Dictionary<string, long>(StringComparer.Ordinal);
