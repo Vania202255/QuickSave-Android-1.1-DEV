@@ -74,8 +74,8 @@ public static class StardewWorldFloorMapCodec
         bool loaded = false;
         try
         {
-            decoded.LoadTileSheets(displayDevice);
             loaded = true;
+            decoded.LoadTileSheets(displayDevice);
             byte[] actualManifest = CaptureAssetManifest(decoded, payload.MapFingerprint, textureHashCache);
             return actualManifest.SequenceEqual(payload.AssetManifestBytes);
         }
