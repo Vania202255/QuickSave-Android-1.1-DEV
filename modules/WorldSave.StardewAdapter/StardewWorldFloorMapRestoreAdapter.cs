@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using StardewValley;
+using QuickSave.WorldSave;
 using xTile;
 
 namespace QuickSave.WorldSave.StardewAdapter;
