@@ -56,4 +56,18 @@ public sealed class DungeonRandomStateDto
 
         throw new InvalidOperationException("Unsupported System.Random state algorithm: " + Algorithm);
     }
+    /// <summary>Returns an independent copy so callers cannot mutate a validated snapshot through shared arrays.</summary>
+    public DungeonRandomStateDto DeepClone()
+    {
+        Validate();
+        return new DungeonRandomStateDto
+        {
+            Algorithm = Algorithm,
+            Inext = Inext,
+            Inextp = Inextp,
+            SeedArray = SeedArray.ToArray(),
+            State64 = State64.ToArray(),
+            State32 = State32.ToArray()
+        };
+    }
 }
