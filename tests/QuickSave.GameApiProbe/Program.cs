@@ -1736,12 +1736,17 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         ?? throw new MissingMethodException(scopeType.FullName, "CapturePermanentMineChanges");
     MethodInfo restorePermanent = scopeType.GetMethod("RestorePermanentMineChanges", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "RestorePermanentMineChanges");
+    MethodInfo[] executeClosures = scopeType.GetMethods(scopeFlags)
+        .Where(method => method.Name.StartsWith("<Execute>b__", StringComparison.Ordinal))
+        .ToArray();
     var inventories = new[]
-    {
-        PrintMethodReferences(execute),
-        PrintMethodReferences(capturePermanent),
-        PrintMethodReferences(restorePermanent)
-    };
+        {
+            PrintMethodReferences(execute),
+            PrintMethodReferences(capturePermanent),
+            PrintMethodReferences(restorePermanent)
+        }
+        .Concat(executeClosures.Select(PrintMethodReferences))
+        .ToArray();
     string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
     string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
     Console.WriteLine("TRACE: MineShaft scope calls=" + calls);
