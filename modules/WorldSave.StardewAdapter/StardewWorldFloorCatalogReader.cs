@@ -208,8 +208,7 @@ public static class StardewWorldFloorCatalogReader
             missing.Add("LOCAL_RANDOM_STATE:UNAVAILABLE");
         }
         string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext));
-        string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + "|" + variant;
+        string floorKey = WorldFloorSnapshot.CreateFloorKey(kind, location.NameOrUniqueName, level);
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
         bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0 && textureAssetsRoundTripVerified;
         var snapshot = new WorldFloorSnapshot
