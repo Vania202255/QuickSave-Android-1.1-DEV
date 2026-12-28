@@ -17,19 +17,35 @@ namespace QuickSave.DungeonEngine.StardewAdapter;
 /// </summary>
 internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
 {
+    private bool _factoryGeneration = true;
+
     public FactoryVolcanoDungeon(int level)
         : base(level)
     {
     }
 
+    /// <summary>Re-enables vanilla behavior after the factory-only generation phase is complete.</summary>
+    public void CompleteFactoryGeneration()
+    {
+        _factoryGeneration = false;
+    }
+
     public override void GenerateEntities()
     {
-        // Entities, stones, monsters, debris and chests come from the saved payload.
-        // Vanilla GenerateEntities uses Game1.random through createStone and related helpers.
+        if (!_factoryGeneration)
+            base.GenerateEntities();
+        // During factory generation, entities come from the saved payload. Vanilla
+        // GenerateEntities uses Game1.random through createStone and related helpers.
     }
 
     public override void SpawnChest(int tile_x, int tile_y)
     {
+        if (!_factoryGeneration)
+        {
+            base.SpawnChest(tile_x, tile_y);
+            return;
+        }
+
         // Vanilla SpawnChest consumes exactly one generationRandom value to seed its
         // chest-local Random, then PopulateChest may consume Game1.random. Preserve
         // the per-floor stream position but let the saved chest payload supply contents.
@@ -40,6 +56,12 @@ internal sealed class FactoryVolcanoDungeon : VolcanoDungeon
 
     public override void ApplySetPieces()
     {
+        if (!_factoryGeneration)
+        {
+            base.ApplySetPieces();
+            return;
+        }
+
         // Exact Stardew 1.6.15.3 algorithm. The only change is replacing
         // GetBarrelForVolcanoDungeon, which consumes Game1.random, with direct construction.
         for (int i = 0; i < setPieceAreas.Count; i++)
