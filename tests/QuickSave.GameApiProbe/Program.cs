@@ -725,7 +725,10 @@ static void ProbeWorldSaveRuntimeStateReader(Assembly worldSaveAdapter)
         && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveLocationManifest", "Capture")
         && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.WorldSaveRuntimeCoverageAudit", "Scan")
         && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", "BuildSaveGame")
-        && HasCall(currentRefs.Calls, "QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource", "Serialize"),
+        && currentRefs.Calls.Any(call =>
+            call.StartsWith("QuickSave.WorldSave.StardewAdapter.StardewWorldSaveSnapshotSource.", StringComparison.Ordinal)
+            && (call.Contains(" Serialize[", StringComparison.Ordinal)
+                || call.Contains(" Serialize(", StringComparison.Ordinal))),
         "World Save post-load state reader must audit the live graph and rebuild vanilla SaveGame/Farmer XML payloads for semantic comparison.");
     Console.WriteLine("PASS: World Save post-load runtime reader reserializes live SaveGame and Farmer values after vanilla load");
 }
