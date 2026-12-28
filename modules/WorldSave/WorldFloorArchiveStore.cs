@@ -202,13 +202,6 @@ public static class WorldFloorArchiveStore
             throw new InvalidDataException("World Floor Archive path belongs to a different save identity.");
     }
 
-    private static void WriteDurable(string path, byte[] bytes)
-    {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None,
-            81920, FileOptions.WriteThrough);
-        stream.Write(bytes, 0, bytes.Length);
-        stream.Flush(flushToDisk: true);
-    }
 
     private static void CopyDurable(string sourcePath, string destinationPath)
     {
