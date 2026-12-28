@@ -1694,9 +1694,19 @@ static void ProbeDungeonCurrentFloorCaptureContract()
         && parameters[1].ParameterType == typeof(string),
         "Dungeon current-floor capture API must require both game and farmer location identity.");
 
-    var inventory = PrintMethodReferences(capture);
-    string calls = string.Join(" || ", inventory.Calls);
-    string fields = string.Join(" || ", inventory.Fields);
+    Type captureType = typeof(DungeonFloorSnapshotCapture);
+    MethodInfo captureMine = captureType.GetMethod("CaptureMine", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new MissingMethodException(captureType.FullName, "CaptureMine");
+    MethodInfo captureVolcano = captureType.GetMethod("CaptureVolcano", BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new MissingMethodException(captureType.FullName, "CaptureVolcano");
+    var inventories = new[]
+    {
+        PrintMethodReferences(capture),
+        PrintMethodReferences(captureMine),
+        PrintMethodReferences(captureVolcano)
+    };
+    string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
+    string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
     Require(calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
         && calls.Contains("DungeonFloorSnapshot.Validate", StringComparison.Ordinal)
         && calls.Contains("MineShaft.IsGeneratedLevel", StringComparison.Ordinal)
