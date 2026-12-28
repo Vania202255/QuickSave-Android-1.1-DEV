@@ -94,7 +94,13 @@ public sealed class WorldFloorArchiveEngine
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive game version does not match the active runtime");
             WorldFloorSnapshot[] restorable=document.Floors.Where(f=>f.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured).ToArray();
             if(restorable.Length!=document.Floors.Count)
-                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive contains recipe-only or partial floors; exact restore is incomplete");
+            {
+                string[] warnings=document.Floors.Where(f=>f.CaptureStatus!=WorldFloorCaptureStatus.WorldCaptured)
+                    .SelectMany(f=>f.CaptureWarnings).Distinct(StringComparer.Ordinal).ToArray();
+                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,
+                    "archive contains recipe-only or partial floors; exact restore is incomplete"
+                    + (warnings.Length==0 ? string.Empty : ": "+string.Join(", ",warnings)));
+            }
             if(restorable.Length==0) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive has no captured floors");
             if(restorable.Any(f=>!f.RestoreSupported))
             {
