@@ -30,6 +30,11 @@ public sealed class WorldFloorRuntimeObservation
     public bool MapLoaded { get; init; }
     public string CaptureStatus { get; init; } = "PARTIAL";
     public bool TextureMetadataComplete { get; init; }
+    public int MapPayloadBytes { get; init; }
+    public string MapPayloadSha256 { get; init; } = string.Empty;
+    public long MapElapsedTime { get; init; }
+    public int AssetManifestBytes { get; init; }
+    public string AssetManifestSha256 { get; init; } = string.Empty;
     public int NetFieldsPayloadBytes { get; init; }
     public string NetFieldsSha256 { get; init; } = string.Empty;
     public int SerializedStateBytes { get; init; }
@@ -135,14 +140,21 @@ public static class StardewWorldFloorCatalogReader
     {
         var missing = new List<string>
         {
-            "FULL_XTILE_MAP_PAYLOAD_AND_APPLY_ADAPTER",
-            "COMPLETE_ASSET_MANIFEST_AND_REBINDING",
+            "TILEMAP_APPLY_AND_TEXTURE_REBINDING",
+            "TEXTURE_PIXEL_BYTES_NOT_CAPTURED",
             "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE"
         };
+        WorldFloorMapPayload? mapPayload = null;
         byte[] netFields = Array.Empty<byte>();
         byte[] serialized = Array.Empty<byte>();
         byte[] randomPayload = Array.Empty<byte>();
         string randomAlgorithm = "UNAVAILABLE";
+        try
+        {
+            if (location.map == null) throw new InvalidOperationException("map is not loaded");
+            mapPayload = StardewWorldFloorMapCodec.Capture(location, descriptor.MapFingerprint);
+        }
+        catch (Exception ex) { missing.Add("XTILE_TBIN_CAPTURE:" + ex.GetType().Name); }
         try { netFields = CaptureNetFields(location); }
         catch (Exception ex) { missing.Add("NETFIELDS_CAPTURE:" + ex.GetType().Name); }
         try { serialized = StardewWorldSaveSnapshotSource.Serialize(location); }
@@ -176,6 +188,11 @@ public static class StardewWorldFloorCatalogReader
             MapLoaded = descriptor.MapLoaded,
             TextureMetadataComplete = textureComplete,
             CaptureStatus = "PARTIAL",
+            MapPayloadBytes = mapPayload?.TbinBytes.Length ?? 0,
+            MapPayloadSha256 = mapPayload?.TbinSha256 ?? string.Empty,
+            MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
+            AssetManifestBytes = mapPayload?.AssetManifestBytes.Length ?? 0,
+            AssetManifestSha256 = mapPayload?.AssetManifestSha256 ?? string.Empty,
             NetFieldsPayloadBytes = netFields.Length,
             NetFieldsSha256 = Sha256(netFields),
             SerializedStateBytes = serialized.Length,
