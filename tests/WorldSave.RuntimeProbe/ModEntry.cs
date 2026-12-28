@@ -17,13 +17,18 @@ public sealed class ModEntry : Mod
 
     public override void Entry(IModHelper helper)
     {
-        helper.ConsoleCommands.Add(
-            "worldsave_probe_capture",
-            "Run an isolated in-memory World Save capture, preflight and live semantic self-comparison. Does not write or load save files.",
-            this.RunCapture);
+        helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         this.Monitor.Log(
-            "World Save Runtime Probe loaded. It has no lifecycle subscriptions and does not touch save files. Run worldsave_probe_capture only after loading a disposable test world.",
+            "World Save Runtime Probe loaded. It will automatically run one passive in-memory diagnostic after each world finishes loading. It does not write or load save files.",
             LogLevel.Info);
+    }
+
+    private void OnSaveLoaded(object? sender, StardewModdingAPI.Events.SaveLoadedEventArgs e)
+    {
+        this.Monitor.Log(
+            "SaveLoaded received; starting the isolated World Save diagnostic automatically.",
+            LogLevel.Info);
+        this.RunCapture("worldsave_probe_auto", Array.Empty<string>());
     }
 
     private void RunCapture(string command, string[] args)
