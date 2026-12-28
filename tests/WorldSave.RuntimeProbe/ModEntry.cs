@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using QuickSave.WorldSave;
 using QuickSave.WorldSave.StardewAdapter;
 using StardewModdingAPI;
@@ -154,7 +156,8 @@ public sealed class ModEntry : Mod
                 return;
             }
 
-            IReadOnlyList<WorldFloorRuntimeObservation> observations = StardewWorldFloorCatalogReader.ReadActiveFloors();
+            string runtimeManifestFingerprint = this.GetRuntimeManifestFingerprint();
+            IReadOnlyList<WorldFloorRuntimeObservation> observations = StardewWorldFloorCatalogReader.ReadActiveFloors(runtimeManifestFingerprint);
             WorldFloorRuntimeObservation? observation = observations.FirstOrDefault(floor =>
                 string.Equals(floor.LocationName, location.NameOrUniqueName, StringComparison.Ordinal)
                 && string.Equals(floor.RuntimeType, location.GetType().FullName, StringComparison.Ordinal));
@@ -165,7 +168,7 @@ public sealed class ModEntry : Mod
             if (originalMap == null)
                 throw new InvalidOperationException("Current generated floor has no loaded map.");
 
-            using (StardewWorldFloorMapRestoreAdapter.BeginMapOverlay(location, observation.Snapshot))
+            using (StardewWorldFloorMapRestoreAdapter.BeginMapOverlay(location, observation.Snapshot, runtimeManifestFingerprint))
             {
                 if (ReferenceEquals(location.map, originalMap))
                     throw new InvalidOperationException("Map overlay did not replace the live map reference.");
@@ -184,11 +187,23 @@ public sealed class ModEntry : Mod
         }
     }
 
-    private void RunFloorCatalog(string command, string[] args)
+    private string GetRuntimeManifestFingerprint()
     {
+        string[] entries = this.Helper.ModRegistry.GetAll()
+            .Where(mod => !string.Equals(mod.Manifest.UniqueID, "QuickSave.WorldSaveRuntimeProbe", StringComparison.Ordinal))
+            .Select(mod => mod.Manifest.UniqueID + "@" + mod.Manifest.Version)
+            .Append("SMAPI@" + Constants.ApiVersion)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+        byte[] bytes = Encoding.UTF8.GetBytes(string.Join("\n", entries));
+        return Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+    }
+
+    private void RunFloorCatalog(string command, string[] args)    {
         try
         {
-            IReadOnlyList<WorldFloorRuntimeObservation> floors = StardewWorldFloorCatalogReader.ReadActiveFloors();
+            string runtimeManifestFingerprint = this.GetRuntimeManifestFingerprint();
+            IReadOnlyList<WorldFloorRuntimeObservation> floors = StardewWorldFloorCatalogReader.ReadActiveFloors(runtimeManifestFingerprint);
             List<WorldFloorSnapshot> snapshots = floors.Select(floor => floor.Snapshot).ToList();
             WorldFloorArchiveResult archiveBuild = StardewWorldFloorArchiveCaptureService.MergeCapturedSnapshots(
                 null, Game1.uniqueIDForThisGame, Game1.player.Name + "_" + Game1.uniqueIDForThisGame, Game1.version, snapshots);
@@ -197,7 +212,7 @@ public sealed class ModEntry : Mod
             WorldFloorArchiveDocument diagnosticArchive = archiveBuild.Document;
             byte[] archiveBytes = WorldFloorArchiveCodec.Serialize(diagnosticArchive);
             WorldFloorArchiveResult restorePreflight = new WorldFloorArchiveEngine().PrepareRestore(
-                diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName, Game1.version);
+                diagnosticArchive, diagnosticArchive.SaveUniqueId, diagnosticArchive.SaveName, Game1.version, runtimeManifestFingerprint);
             int completeCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.WorldCaptured);
             int partialCaptures = snapshots.Count(floor => floor.CaptureStatus == WorldFloorCaptureStatus.Partial);
             int mines = floors.Count(floor => floor.Kind == "mine");
@@ -211,6 +226,7 @@ public sealed class ModEntry : Mod
                 + ", inMemoryArchiveBytes=" + archiveBytes.Length
                 + ", restorePreflight=" + restorePreflight.Status
                 + ", restorePreflightMessage=" + restorePreflight.Message
+                + ", runtimeManifestFingerprint=" + runtimeManifestFingerprint
                 + ", restoreReady=0"
                 + ". The catalog reads existing runtime caches only; it does not call GetMine/GetLevel or load missing maps.",
                 LogLevel.Info);
