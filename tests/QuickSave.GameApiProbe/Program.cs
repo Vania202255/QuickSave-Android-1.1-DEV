@@ -1768,20 +1768,25 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         && calls.Contains("get_LowestMineLevelForOrder", StringComparison.Ordinal)
         && calls.Contains("set_LowestMineLevelForOrder", StringComparison.Ordinal),
         "MineShaft factory scope must restore both world-state mine-depth counters changed by loadLevel.");
+    Console.WriteLine("TRACE: MineShaft depth assertions passed");
 
     Require(fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
         && calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
         && calls.Contains("DungeonRandomStateAdapter.Restore", StringComparison.Ordinal)
         && calls.Contains("DungeonRandomStateAdapter.Verify", StringComparison.Ordinal),
         "Dungeon factory scope must preserve and verify the global Game1.random stream.");
+    Console.WriteLine("TRACE: global RNG assertions passed");
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.bugLevelLoop", StringComparison.Ordinal)
         && !calls.Contains("Stop(", StringComparison.Ordinal),
         "MineShaft factory scope must preserve the existing mine audio cue without stopping it during chooseLevelType.");
+    Console.WriteLine("TRACE: MineShaft audio assertions passed");
+    Console.WriteLine("TRACE: MineInfo reflection start");
 
     FieldInfo permanentChangesField = typeof(StardewValley.Locations.MineShaft).GetField(
         "permanentMineChanges", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
         ?? throw new MissingFieldException(typeof(StardewValley.Locations.MineShaft).FullName, "permanentMineChanges");
+    Console.WriteLine("TRACE: MineInfo dictionary field resolved");
     Type mineInfoType = permanentChangesField.FieldType.GetGenericArguments()[1];
     string[] expectedMineInfoFields =
     {
@@ -1789,6 +1794,7 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
     };
     FieldInfo[] actualMineInfoFields = mineInfoType.GetFields(
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+    Console.WriteLine("TRACE: MineInfo fields enumerated count=" + actualMineInfoFields.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
     Require(actualMineInfoFields.Length == expectedMineInfoFields.Length
         && actualMineInfoFields.All(field => field.FieldType == typeof(int))
         && actualMineInfoFields.Select(field => field.Name).OrderBy(name => name, StringComparer.Ordinal)
@@ -1797,18 +1803,23 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
 
     Type mineInfoSnapshotType = scopeType.GetNestedType("MineInfoSnapshot", BindingFlags.NonPublic)
         ?? throw new MissingMemberException(scopeType.FullName, "MineInfoSnapshot");
+    Console.WriteLine("TRACE: MineInfoSnapshot nested type resolved");
     ConstructorInfo mineInfoSnapshotConstructor = mineInfoSnapshotType.GetConstructor(
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
         new[] { mineInfoType }, null)
         ?? throw new MissingMethodException(mineInfoSnapshotType.FullName, ".ctor(MineInfo)");
+    Console.WriteLine("TRACE: MineInfoSnapshot constructor resolved");
     MethodInfo restoreMineInfo = mineInfoSnapshotType.GetMethod("RestoreOriginal", scopeFlags)
         ?? throw new MissingMethodException(mineInfoSnapshotType.FullName, "RestoreOriginal");
+    Console.WriteLine("TRACE: MineInfoSnapshot RestoreOriginal resolved");
+    Console.WriteLine("TRACE: MineInfo IL inspection start");
     var mineInfoStateInventories = new[]
     {
         PrintMethodReferences(mineInfoSnapshotConstructor),
         PrintMethodReferences(restoreMineInfo)
     };
     string mineInfoStateFields = string.Join(" || ", mineInfoStateInventories.SelectMany(item => item.Fields));
+    Console.WriteLine("TRACE: MineInfo IL inspection completed");
     foreach (string fieldName in expectedMineInfoFields)
         Require(mineInfoStateFields.Contains("StardewValley.Locations.MineInfo." + fieldName, StringComparison.Ordinal),
             "MineInfo snapshot does not capture and restore field " + fieldName + ".");
