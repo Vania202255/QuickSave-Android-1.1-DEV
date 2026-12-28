@@ -1770,9 +1770,9 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         "MineShaft factory scope must restore both world-state mine-depth counters changed by loadLevel.");
 
     Require(fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
-        && calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
-        && calls.Contains("DungeonRandomStateAdapter.Restore", StringComparison.Ordinal)
-        && calls.Contains("DungeonRandomStateAdapter.Verify", StringComparison.Ordinal),
+        && calls.Contains(" Capture(System.Random)", StringComparison.Ordinal)
+        && calls.Contains(" Restore(System.Random,", StringComparison.Ordinal)
+        && calls.Contains(" Verify(System.Random,", StringComparison.Ordinal),
         "Dungeon factory scope must preserve and verify the global Game1.random stream.");
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.bugLevelLoop", StringComparison.Ordinal)
