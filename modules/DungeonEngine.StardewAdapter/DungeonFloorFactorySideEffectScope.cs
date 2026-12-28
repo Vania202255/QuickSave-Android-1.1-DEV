@@ -140,7 +140,7 @@ internal static class DungeonFloorFactorySideEffectScope
         catch (Exception ex) { errors.Add(ex); }
     }
 
-    private static void TryRestoreBugLevelLoop(StardewValley.ICue originalBugLevelLoop,
+    private static void TryRestoreBugLevelLoop(Microsoft.Xna.Framework.Audio.ICue originalBugLevelLoop,
         List<Exception> errors)
     {
         try { MineShaft.bugLevelLoop = originalBugLevelLoop; }
