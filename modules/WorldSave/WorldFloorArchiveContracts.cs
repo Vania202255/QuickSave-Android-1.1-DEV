@@ -115,7 +115,7 @@ public sealed class WorldFloorSnapshot
 public sealed class WorldFloorArchiveDocument
 {
     public int SchemaVersion { get; set; } = WorldFloorArchiveContract.CurrentSchemaVersion;
-    public long SaveUniqueId { get; set; }
+    public ulong SaveUniqueId { get; set; }
     public string SaveName { get; set; } = string.Empty;
     public string GameVersion { get; set; } = string.Empty;
     public long ArchiveRevision { get; set; }
