@@ -28,6 +28,13 @@ public static class WorldFloorArchiveStore
     private const long MaximumStoredBytes = WorldFloorArchiveContract.MaximumArchiveBytes + 1_048_576L;
     public static string GetPreviousPath(string activePath) => activePath + ".previous";
 
+    public static string GetSaveSidecarPath(string saveDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(saveDirectory))
+            throw new ArgumentException("Save directory is required.", nameof(saveDirectory));
+        return Path.Combine(Path.GetFullPath(saveDirectory), "WorldSaveEngine", "WorldFloorArchive.wfa");
+    }
+
     /// <summary>
     /// Stores one independently versioned archive sidecar. The active file is replaced
     /// by same-directory rename only after staging and the previous generation are verified.
