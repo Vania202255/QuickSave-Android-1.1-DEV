@@ -144,7 +144,7 @@ public sealed class WorldFloorArchiveDocument
 public sealed class WorldFloorArchiveRestorePlan
 {
     private readonly WorldFloorSnapshot[] floors;
-    internal WorldFloorArchiveRestorePlan(long saveUniqueId, string saveName, string gameVersion, IEnumerable<WorldFloorSnapshot> floors)
+    internal WorldFloorArchiveRestorePlan(ulong saveUniqueId, string saveName, string gameVersion, IEnumerable<WorldFloorSnapshot> floors)
     {
         SaveUniqueId = saveUniqueId; SaveName = saveName; GameVersion = gameVersion;
         this.floors = floors.Select(Clone).ToArray();
