@@ -21,10 +21,10 @@ public static class StardewWorldFloorArchiveCaptureService
     }
 
     public static WorldFloorArchiveResult CaptureAndStore(string archivePath,
-        WorldFloorArchiveDocument? previousArchive, ulong saveUniqueId, string saveName, string gameVersion)
+        WorldFloorArchiveDocument? previousArchive, ulong saveUniqueId, string saveName, string gameVersion, string runtimeManifestFingerprint)
     {
         IReadOnlyList<WorldFloorSnapshot> snapshots =
-            StardewWorldFloorCatalogReader.CaptureActiveSnapshots(previousArchive);
+            StardewWorldFloorCatalogReader.CaptureActiveSnapshots(runtimeManifestFingerprint, previousArchive);
         WorldFloorArchiveResult result = MergeCapturedSnapshots(previousArchive, saveUniqueId,
             saveName, gameVersion, snapshots);
         if (!result.Success || result.Document == null)
