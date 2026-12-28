@@ -10,6 +10,14 @@ REQUIRED=(StardewModdingAPI.dll SMAPI.Toolkit.dll SMAPI.Toolkit.CoreInterfaces.d
 for f in "${REQUIRED[@]}"; do
   test -f "$REFS/$f" || { echo "MISSING reference assembly: $REFS/$f"; exit 2; }
 done
+VERSION_FILE="$REFS/REFERENCE_DLLS_VERSION.txt"
+HASH_FILE="$REFS/REFERENCE_DLL_SHA256SUMS.txt"
+test -f "$VERSION_FILE" || { echo "MISSING $VERSION_FILE"; exit 2; }
+test -f "$HASH_FILE" || { echo "MISSING $HASH_FILE"; exit 2; }
+grep -Fq "Stardew Valley Android 1.6.15.3 Build 26177" "$VERSION_FILE" || { echo "Wrong Stardew reference version"; exit 2; }
+grep -Fq "SMAPI Android 4.3.2.5" "$VERSION_FILE" || { echo "Wrong SMAPI reference version"; exit 2; }
+(cd "$REFS" && sha256sum -c REFERENCE_DLL_SHA256SUMS.txt)
+for f in "${REQUIRED[@]}"; do grep -Fq "  $f" "$HASH_FILE" || { echo "Checksum manifest missing $f"; exit 2; }; done
 rm -rf "$BUILD" "$PACKAGE" "$OBJ"
 mkdir -p "$BUILD" "$PACKAGE" "$OBJ"
 entries=(
