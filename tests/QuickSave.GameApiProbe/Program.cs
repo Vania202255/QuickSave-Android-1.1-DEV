@@ -1371,14 +1371,20 @@ static void ProbeWorldSaveMapFingerprint(Assembly worldSaveAdapter)
     var layer = new Layer("Back", map, new Size(2, 2), new Size(16, 16));
     map.AddLayer(layer);
     layer.Tiles[0, 0] = new StaticTile(layer, sheet, BlendMode.Alpha, 1);
-    string first = Convert.ToString(compute.Invoke(null, new object[] { map }),
+    Require(compute.GetParameters().Length == 2,
+        "xTile map fingerprint must accept the already-loaded display device without forcing asset loads.");
+    object?[] fingerprintArgs = { map, null };
+    string first = Convert.ToString(compute.Invoke(null, fingerprintArgs),
         System.Globalization.CultureInfo.InvariantCulture)!;
-    string stable = Convert.ToString(compute.Invoke(null, new object[] { map }),
+    string stable = Convert.ToString(compute.Invoke(null, fingerprintArgs),
         System.Globalization.CultureInfo.InvariantCulture)!;
-    Require(first.Length == 64 && first == stable,
-        "xTile map fingerprint must be deterministic SHA-256.");
+    string[] fingerprintParts = first.Split(':');
+    Require(fingerprintParts.Length == 4 && fingerprintParts[0] == "WSMF2"
+        && fingerprintParts[1].Length == 64 && fingerprintParts[2] == "0"
+        && fingerprintParts[3].Length == 0 && first == stable,
+        "xTile map fingerprint must preserve a deterministic structural hash and mark texture metadata unavailable when no display cache is supplied.");
     layer.Tiles[0, 0] = new StaticTile(layer, sheet, BlendMode.Alpha, 2);
-    string changedTile = Convert.ToString(compute.Invoke(null, new object[] { map }),
+    string changedTile = Convert.ToString(compute.Invoke(null, fingerprintArgs),
         System.Globalization.CultureInfo.InvariantCulture)!;
     Require(first != changedTile, "xTile map fingerprint did not detect a changed tile index.");
 
@@ -1388,10 +1394,10 @@ static void ProbeWorldSaveMapFingerprint(Assembly worldSaveAdapter)
         new StaticTile(layer, sheet, BlendMode.Alpha, 4)
     };
     layer.Tiles[1, 1] = new AnimatedTile(layer, animatedFrames, 100L);
-    string animated = Convert.ToString(compute.Invoke(null, new object[] { map }),
+    string animated = Convert.ToString(compute.Invoke(null, fingerprintArgs),
         System.Globalization.CultureInfo.InvariantCulture)!;
     layer.Tiles[1, 1] = new AnimatedTile(layer, animatedFrames, 200L);
-    string changedInterval = Convert.ToString(compute.Invoke(null, new object[] { map }),
+    string changedInterval = Convert.ToString(compute.Invoke(null, fingerprintArgs),
         System.Globalization.CultureInfo.InvariantCulture)!;
     Require(animated != changedInterval, "xTile map fingerprint did not detect an animated tile frame-interval change.");
     Console.WriteLine("PASS: deterministic xTile map content fingerprint detects static tile and animated frame-interval mutations without loading a GameLocation map");
