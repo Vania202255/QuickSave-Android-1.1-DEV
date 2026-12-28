@@ -51,6 +51,16 @@ public static class StardewWorldFloorMapCodec
         };
     }
 
+    public static bool VerifyRoundTrip(WorldFloorMapPayload payload)
+    {
+        if (payload == null) throw new ArgumentNullException(nameof(payload));
+        Map decoded = Decode(payload.TbinBytes, payload.ElapsedTime);
+        using var stream = new MemoryStream();
+        FormatManager.Instance.BinaryFormat.Store(decoded, stream);
+        return decoded.ElapsedTime == payload.ElapsedTime
+            && stream.ToArray().SequenceEqual(payload.TbinBytes);
+    }
+
     public static Map Decode(byte[] tbinBytes, long elapsedTime)
     {
         if (tbinBytes == null || tbinBytes.Length == 0)
