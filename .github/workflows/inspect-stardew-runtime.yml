@@ -162,6 +162,7 @@ jobs:
 
           # Fail closed if the exact Android .NET runtime no longer exposes the state
           # layouts audited by DungeonRandomStateAdapter.
+          grep -q 'private readonly ImplBase _impl;' "$OUT/SystemRandom.cs"
           grep -q 'class Net5CompatSeedImpl' "$OUT/SystemRandom.cs"
           grep -q 'private CompatPrng _prng' "$OUT/SystemRandom.cs"
           grep -q 'private int\[\] _seedArray' "$OUT/SystemRandom.cs"
