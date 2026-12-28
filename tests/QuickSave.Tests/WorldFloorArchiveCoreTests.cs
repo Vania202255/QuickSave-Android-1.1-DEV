@@ -32,6 +32,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive store falls back to previous after active corruption", StoreFallsBackToPrevious);
         run("World Floor Archive store rejects cross-save overwrite", StoreRejectsWrongSaveIdentity);
         run("World Floor Archive store checks game version and can fall back", StoreFallsBackOnGameVersionMismatch);
+        run("World Floor Archive store reads legacy uncompressed JSON", StoreReadsLegacyJson);
         run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
@@ -323,6 +324,19 @@ internal static class WorldFloorArchiveCoreTests
             WorldFloorArchiveStore.SaveAtomic(path,newer);
             WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
             Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Previous,"game-version mismatch did not select compatible previous archive");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreReadsLegacyJson()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.json");
+            File.WriteAllBytes(path,WorldFloorArchiveCodec.Serialize(Doc(Full())));
+            WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Active,"legacy JSON sidecar was not loaded");
         }
         finally { Directory.Delete(directory,true); }
     }
