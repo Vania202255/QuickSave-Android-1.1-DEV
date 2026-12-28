@@ -48,6 +48,7 @@ public sealed class WorldFloorArchiveEngine
                         stale.CapturedAtUtcTicks=incoming.CapturedAtUtcTicks;
                         stale.Revision=incoming.Revision;
                         stale.CaptureWarnings=(string[])incoming.CaptureWarnings.Clone();
+                        stale.RestoreWarnings=(string[])incoming.RestoreWarnings.Clone();
                         stale.IntegritySha256=string.Empty;
                         stale.SealIntegrity();
                         merged[incoming.FloorKey]=stale;
@@ -96,7 +97,13 @@ public sealed class WorldFloorArchiveEngine
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive contains recipe-only or partial floors; exact restore is incomplete");
             if(restorable.Length==0) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive has no captured floors");
             if(restorable.Any(f=>!f.RestoreSupported))
-                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"one or more floors have no verified restore adapter");
+            {
+                string[] warnings=restorable.Where(f=>!f.RestoreSupported)
+                    .SelectMany(f=>f.RestoreWarnings).Distinct(StringComparer.Ordinal).ToArray();
+                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,
+                    "one or more floors have no verified restore adapter"
+                    + (warnings.Length==0 ? string.Empty : ": "+string.Join(", ",warnings)));
+            }
             return WorldFloorArchiveResult.PlanReady(new WorldFloorArchiveRestorePlan(document.SaveUniqueId,document.SaveName,document.GameVersion,restorable));
         }
         catch(Exception ex) when(ex is InvalidDataException || ex is NotSupportedException || ex is ArgumentException)
