@@ -2019,11 +2019,35 @@ static void ProbeWorldSaveTextureRuntimeSurface()
         || value.Name!.Contains("Xna", StringComparison.OrdinalIgnoreCase)))
         Console.WriteLine("WORLD_SAVE_XTILE_GRAPHICS_REFERENCE " + reference.FullName);
 
+    string[] monoGameCandidates =
+    {
+        Path.Combine(Environment.CurrentDirectory, "lib", "MonoGame.Framework.dll"),
+        Path.Combine(AppContext.BaseDirectory, "MonoGame.Framework.dll"),
+    };
+    string? monoGamePath = monoGameCandidates.FirstOrDefault(File.Exists);
+    Assembly? monoGameAssembly = null;
+    if (monoGamePath != null)
+    {
+        Console.WriteLine("WORLD_SAVE_MONOGAME_FILE " + monoGamePath);
+        Console.WriteLine("WORLD_SAVE_MONOGAME_FILE_IDENTITY " + AssemblyName.GetAssemblyName(monoGamePath).FullName);
+        try { monoGameAssembly = Assembly.LoadFrom(monoGamePath); }
+        catch (Exception ex) { Console.WriteLine("WORLD_SAVE_MONOGAME_LOAD_FAILURE " + ex.GetType().Name + ": " + ex.Message); }
+    }
+    else
+    {
+        Console.WriteLine("WORLD_SAVE_MONOGAME_FILE <not-found>");
+    }
+
     Console.WriteLine("WORLD_SAVE_TILESHEET_MEMBERS_BEGIN");
     foreach (PropertyInfo property in tileSheetType.GetProperties(flags).OrderBy(value => value.Name))
         Console.WriteLine("WORLD_SAVE_TILESHEET_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
     foreach (FieldInfo field in tileSheetType.GetFields(flags).OrderBy(value => value.Name))
-        Console.WriteLine("WORLD_SAVE_TILESHEET_FIELD " + field.Name + ":" + field.FieldType.FullName);
+    {
+        string fieldType;
+        try { fieldType = field.FieldType.FullName ?? "<unknown>"; }
+        catch (Exception ex) { fieldType = "<unresolved:" + ex.GetType().Name + ">"; }
+        Console.WriteLine("WORLD_SAVE_TILESHEET_FIELD " + field.Name + ":" + fieldType);
+    }
 
     foreach (Type type in xTileAssembly.GetExportedTypes().Where(value =>
         value.Name.Contains("Display", StringComparison.OrdinalIgnoreCase)
@@ -2042,13 +2066,18 @@ static void ProbeWorldSaveTextureRuntimeSurface()
         || value.Name.Contains("texture", StringComparison.OrdinalIgnoreCase)))
         Console.WriteLine("WORLD_SAVE_GAME_RENDER_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
 
-    Type textureType = typeof(Microsoft.Xna.Framework.Graphics.Texture2D);
-    Console.WriteLine("WORLD_SAVE_MONOGAME_ASSEMBLY " + textureType.Assembly.GetName().FullName);
+    Type? textureType = monoGameAssembly?.GetType("Microsoft.Xna.Framework.Graphics.Texture2D", throwOnError: false);
+    if (textureType == null)
+        Console.WriteLine("WORLD_SAVE_TEXTURE2D_TYPE <unavailable>");
+    else
+    {
+        Console.WriteLine("WORLD_SAVE_MONOGAME_ASSEMBLY " + textureType.Assembly.GetName().FullName);
     foreach (PropertyInfo property in textureType.GetProperties(flags).Where(value =>
         value.Name is "Width" or "Height" or "Format" or "LevelCount" or "IsDisposed" or "Name" or "GraphicsDevice"))
         Console.WriteLine("WORLD_SAVE_TEXTURE_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
-    foreach (MethodInfo methodInfo in textureType.GetMethods(flags).Where(value => value.Name == "GetData"))
-        Console.WriteLine("WORLD_SAVE_TEXTURE_GETDATA " + methodInfo);
+        foreach (MethodInfo methodInfo in textureType.GetMethods(flags).Where(value => value.Name == "GetData"))
+            Console.WriteLine("WORLD_SAVE_TEXTURE_GETDATA " + methodInfo);
+    }
 
     Assembly smapi = typeof(StardewModdingAPI.IRawTextureData).Assembly;
     Type rawTextureType = typeof(StardewModdingAPI.IRawTextureData);
