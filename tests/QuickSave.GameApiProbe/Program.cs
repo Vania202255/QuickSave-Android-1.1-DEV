@@ -1729,12 +1729,21 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
 {
     Type scopeType = typeof(DungeonFloorRuntimeFactory).Assembly.GetType(
         "QuickSave.DungeonEngine.StardewAdapter.DungeonFloorFactorySideEffectScope", throwOnError: true)!;
-    MethodInfo execute = scopeType.GetMethod(
-        "Execute", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+    const BindingFlags scopeFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+    MethodInfo execute = scopeType.GetMethod("Execute", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "Execute");
-    var inventory = PrintMethodReferences(execute);
-    string calls = string.Join(" || ", inventory.Calls);
-    string fields = string.Join(" || ", inventory.Fields);
+    MethodInfo capturePermanent = scopeType.GetMethod("CapturePermanentMineChanges", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "CapturePermanentMineChanges");
+    MethodInfo restorePermanent = scopeType.GetMethod("RestorePermanentMineChanges", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "RestorePermanentMineChanges");
+    var inventories = new[]
+    {
+        PrintMethodReferences(execute),
+        PrintMethodReferences(capturePermanent),
+        PrintMethodReferences(restorePermanent)
+    };
+    string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
+    string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.permanentMineChanges", StringComparison.Ordinal)
         && calls.Contains("CapturePermanentMineChanges", StringComparison.Ordinal)
