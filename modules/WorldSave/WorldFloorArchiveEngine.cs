@@ -38,7 +38,9 @@ public sealed class WorldFloorArchiveEngine
                         throw new InvalidDataException("incoming floor revision is not newer: "+incoming.FloorKey);
 
                     if(incoming.CaptureStatus==WorldFloorCaptureStatus.Partial
-                        && existing.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured)
+                        && (existing.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured
+                            || (existing.CaptureStatus==WorldFloorCaptureStatus.Partial
+                                && PayloadCoverageScore(existing)>PayloadCoverageScore(incoming))))
                     {
                         WorldFloorSnapshot stale=WorldFloorArchiveRestorePlan.Clone(existing);
                         stale.CaptureStatus=WorldFloorCaptureStatus.Partial;
@@ -64,6 +66,18 @@ public sealed class WorldFloorArchiveEngine
         }
         catch(Exception ex) when(ex is InvalidDataException || ex is NotSupportedException || ex is ArgumentException)
         { return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,ex.Message); }
+    }
+
+    private static int PayloadCoverageScore(WorldFloorSnapshot floor)
+    {
+        int score = 0;
+        if (floor.MapPayload.Length > 0) score++;
+        if (floor.EntityPayload.Length > 0) score++;
+        if (floor.NetFieldsPayload.Length > 0) score++;
+        if (floor.ClrStatePayload.Length > 0) score++;
+        if (floor.RandomStatePayload.Length > 0) score++;
+        if (floor.AssetManifestPayload.Length > 0) score++;
+        return score;
     }
 
     public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName,string? expectedGameVersion = null)
