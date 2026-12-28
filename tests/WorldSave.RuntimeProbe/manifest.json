@@ -1,8 +1,8 @@
 {
   "Name": "World Save Runtime Probe (TEST-ONLY)",
   "Author": "QuickSave Android contributors",
-  "Version": "0.1.0-test.1",
-  "Description": "Isolated manual World Save capture probe. It performs an in-memory capture and preflight only; it does not save, load, stage, or modify vanilla save files.",
+  "Version": "0.1.0-test.2",
+  "Description": "Isolated TEST-ONLY World Save diagnostic. It automatically runs an in-memory capture, preflight and live semantic self-comparison after SaveLoaded; it does not save, load, stage, or modify vanilla save files.",
   "UniqueID": "QuickSave.WorldSaveRuntimeProbe",
   "EntryDll": "WorldSaveRuntimeProbe.dll",
   "MinimumApiVersion": "4.3.0",
