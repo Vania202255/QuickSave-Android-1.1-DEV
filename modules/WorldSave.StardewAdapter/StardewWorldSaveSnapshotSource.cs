@@ -375,26 +375,31 @@ internal static class StardewWorldSaveMapFingerprint
         AppendProperties(text, "map", ReadRequired(map, "Properties"));
         Flush(hash, text);
 
+        // xTile IDs can collide in modded maps. Resolve references by map-owned object identity.
         var tileSheets = Enumerate(ReadRequired(map, "TileSheets"))
             .Where(value => value is TileSheet).Cast<TileSheet>()
-            .Select(sheet => (Sheet: sheet, Id: sheet.Id ?? string.Empty, ImageSource: sheet.ImageSource ?? string.Empty))
-            .OrderBy(item => item.Id, StringComparer.Ordinal)
+            .Select((sheet, index) => (Sheet: sheet, Ordinal: index,
+                Id: sheet.Id ?? string.Empty, ImageSource: sheet.ImageSource ?? string.Empty))
             .ToArray();
-        var knownSheets = new HashSet<string>(StringComparer.Ordinal);
+        var knownSheets = new Dictionary<TileSheet, string>(ReferenceEqualityComparer.Instance);
         foreach (var sheet in tileSheets)
         {
-            if (string.IsNullOrWhiteSpace(sheet.Id) || !knownSheets.Add(sheet.Id))
-                throw new InvalidOperationException("loaded xTile map has an empty or duplicate tile-sheet ID");
-            text.Append("SHEET|").Append(Escape(sheet.Id)).Append('|')
-                .Append(Escape(sheet.ImageSource)).Append('|');
+            if (knownSheets.ContainsKey(sheet.Sheet))
+                throw new InvalidOperationException("loaded xTile map contains the same tile-sheet object more than once");
+            string stableId = "sheet-" + sheet.Ordinal.ToString("D4", CultureInfo.InvariantCulture);
+            knownSheets.Add(sheet.Sheet, stableId);
+            text.Append("SHEET|").Append(stableId).Append("|")
+                .Append(Escape(sheet.Id)).Append("|").Append(Escape(sheet.ImageSource)).Append("|");
             AppendSize(text, sheet.Sheet.SheetSize);
-            text.Append('|');
+            text.Append("|");
             AppendSize(text, sheet.Sheet.TileSize);
-            text.Append('|').Append(sheet.Sheet.MarginWidth)
-                .Append('|').Append(sheet.Sheet.SpacingWidth).Append('\n');
+            text.Append("|").Append(sheet.Sheet.MarginWidth)
+                .Append("|").Append(sheet.Sheet.MarginHeight)
+                .Append("|").Append(sheet.Sheet.SpacingWidth)
+                .Append("|").Append(sheet.Sheet.SpacingHeight).Append('\n');
             object? properties = ReadOptional(sheet.Sheet, "Properties");
             if (properties != null)
-                AppendProperties(text, "sheet:" + sheet.Id, properties);
+                AppendProperties(text, "sheet:" + stableId, properties);
             Flush(hash, text);
         }
 
@@ -436,12 +441,13 @@ internal static class StardewWorldSaveMapFingerprint
         }
 
         string structuralFingerprint = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-        (bool textureComplete, string textureHash) = ComputeTextureFingerprint(tileSheets, displayDevice);
+        (bool textureComplete, string textureHash) = ComputeTextureFingerprint(tileSheets, knownSheets, displayDevice);
         return "WSMF2:" + structuralFingerprint + ":" + (textureComplete ? "1" : "0") + ":" + textureHash;
     }
 
     private static (bool Complete, string Hash) ComputeTextureFingerprint(
-        IReadOnlyList<(TileSheet Sheet, string Id, string ImageSource)> tileSheets, object? displayDevice)
+        IReadOnlyList<(TileSheet Sheet, int Ordinal, string Id, string ImageSource)> tileSheets,
+        IReadOnlyDictionary<TileSheet, string> stableSheetIds, object? displayDevice)
     {
         if (tileSheets.Count == 0)
             return (true, Convert.ToHexString(SHA256.HashData(Array.Empty<byte>())).ToLowerInvariant());
@@ -481,7 +487,8 @@ internal static class StardewWorldSaveMapFingerprint
             if (textureWidth < requiredWidth || textureHeight < requiredHeight)
                 throw new InvalidOperationException("loaded tile-sheet texture is smaller than its xTile sheet bounds: " + entry.Id);
 
-            text.Append("TEXTURE|").Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
+            text.Append("TEXTURE|").Append(stableSheetIds[entry.Sheet]).Append('|')
+                .Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
                 .Append('|').Append(textureWidth).Append('|').Append(textureHeight)
                 .Append('|').Append(entry.Sheet.MarginWidth).Append('|').Append(entry.Sheet.MarginHeight)
                 .Append('|').Append(entry.Sheet.SpacingWidth).Append('|').Append(entry.Sheet.SpacingHeight)
@@ -510,16 +517,16 @@ internal static class StardewWorldSaveMapFingerprint
         text.Clear();
     }
 
-    private static void AppendTile(StringBuilder text, object tile, HashSet<string> knownSheets,
+    private static void AppendTile(StringBuilder text, object tile, IReadOnlyDictionary<TileSheet, string> knownSheets,
         string layer, int x, int y)
     {
         string type = tile.GetType().FullName ?? tile.GetType().Name;
         object sheet = ReadRequired(tile, "TileSheet");
-        string sheetId = ReadText(sheet, "Id");
-        if (!knownSheets.Contains(sheetId))
-            throw new InvalidOperationException("tile references a sheet absent from its map: " + sheetId);
+        if (sheet is not TileSheet tileSheet || !knownSheets.TryGetValue(tileSheet, out string? stableSheetId))
+            throw new InvalidOperationException("tile references a sheet object absent from its map");
+        string sheetId = tileSheet.Id ?? string.Empty;
         text.Append("TILE|").Append(layer).Append('|').Append(x).Append('|').Append(y)
-            .Append('|').Append(Escape(type)).Append('|').Append(Escape(sheetId))
+            .Append('|').Append(Escape(type)).Append('|').Append(stableSheetId).Append('|').Append(Escape(sheetId))
             .Append('|').Append(ReadInt(tile, "TileIndex"))
             .Append('|').Append(Escape(ReadText(tile, "BlendMode"))).Append('\n');
         AppendProperties(text, "tile:" + layer + ":" + x + ":" + y, ReadRequired(tile, "Properties"));
@@ -544,14 +551,14 @@ internal static class StardewWorldSaveMapFingerprint
         }
     }
 
-    private static void AppendTileFrame(StringBuilder text, object tile, HashSet<string> knownSheets)
+    private static void AppendTileFrame(StringBuilder text, object tile, IReadOnlyDictionary<TileSheet, string> knownSheets)
     {
         string type = tile.GetType().FullName ?? tile.GetType().Name;
         object sheet = ReadRequired(tile, "TileSheet");
-        string sheetId = ReadText(sheet, "Id");
-        if (!knownSheets.Contains(sheetId))
-            throw new InvalidOperationException("animated tile frame references an unknown tile sheet");
-        text.Append("FRAME_TILE|").Append(Escape(type)).Append('|').Append(Escape(sheetId))
+        if (sheet is not TileSheet tileSheet || !knownSheets.TryGetValue(tileSheet, out string? stableSheetId))
+            throw new InvalidOperationException("animated tile frame references a sheet object absent from its map");
+        string sheetId = tileSheet.Id ?? string.Empty;
+        text.Append("FRAME_TILE|").Append(Escape(type)).Append('|').Append(stableSheetId).Append('|').Append(Escape(sheetId))
             .Append('|').Append(ReadInt(tile, "TileIndex"))
             .Append('|').Append(Escape(ReadText(tile, "BlendMode"))).Append('\n');
         AppendProperties(text, "frame", ReadRequired(tile, "Properties"));
