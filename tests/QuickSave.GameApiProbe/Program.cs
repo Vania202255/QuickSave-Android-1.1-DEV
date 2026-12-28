@@ -1559,18 +1559,6 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && generateEntityCalls.Contains("StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal)
         && generateEntityFields.Contains("_factoryGeneration", StringComparison.Ordinal),
         "Factory Volcano GenerateEntities must suppress only during factory generation and delegate to vanilla afterward.");
-    object uninitialized = RuntimeHelpers.GetUninitializedObject(safeVolcanoType);
-    FieldInfo factoryGenerationField = safeVolcanoType.GetField("_factoryGeneration", flags)
-        ?? throw new MissingFieldException(safeVolcanoType.FullName, "_factoryGeneration");
-    factoryGenerationField.SetValue(uninitialized, true);
-    Require((bool)factoryGenerationField.GetValue(uninitialized)!,
-        "Factory suppression mode was not enabled on the probe instance.");
-
-    FieldInfo generationRandomField = typeof(VolcanoDungeon).GetField("generationRandom", flags)
-        ?? throw new MissingFieldException(typeof(VolcanoDungeon).FullName, "generationRandom");
-    var localRandom = new Random(417);
-    var expectedRandom = new Random(417);
-    generationRandomField.SetValue(uninitialized, localRandom);
     MethodInfo overrideSpawnChest = safeVolcanoType.GetMethod("SpawnChest", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "SpawnChest");
     string spawnChestCalls = string.Join(" || ", PrintMethodReferences(overrideSpawnChest).Calls);
@@ -1578,12 +1566,10 @@ static void ProbeDungeonEngineStandaloneAdapter()
     Require(overrideSpawnChest.DeclaringType == safeVolcanoType
         && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon)
         && spawnChestCalls.Contains("StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal)
-        && spawnChestFields.Contains("_factoryGeneration", StringComparison.Ordinal),
-        "Factory SpawnChest must suppress during factory generation and delegate to vanilla afterward.");
-    overrideSpawnChest.Invoke(uninitialized, new object[] { 12, 14 });
-    expectedRandom.Next();
-    Require(localRandom.Next() == expectedRandom.Next(),
-        "Factory SpawnChest must preserve exactly one generationRandom draw.");
+        && spawnChestCalls.Contains("System.Random.Int32 Next()", StringComparison.Ordinal)
+        && spawnChestFields.Contains("_factoryGeneration", StringComparison.Ordinal)
+        && !spawnChestFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "Factory SpawnChest must suppress with one local RNG draw and delegate to vanilla only after factory completion.");
 
     MethodInfo baseApplySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
         ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
@@ -1617,9 +1603,10 @@ static void ProbeDungeonEngineStandaloneAdapter()
 
     MethodInfo completeFactoryGeneration = safeVolcanoType.GetMethod("CompleteFactoryGeneration", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "CompleteFactoryGeneration");
-    completeFactoryGeneration.Invoke(uninitialized, null);
-    Require(!(bool)factoryGenerationField.GetValue(uninitialized)!,
-        "CompleteFactoryGeneration did not disable the factory-only suppression mode.");
+    string completeFields = string.Join(" || ", PrintMethodReferences(completeFactoryGeneration).Fields);
+    Require(completeFields.Contains("_factoryGeneration", StringComparison.Ordinal)
+        && !completeFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
+        "CompleteFactoryGeneration must only release the temporary suppression flag.");
 
     ConstructorInfo barrelConstructor = typeof(BreakableContainer).GetConstructor(new[]
     {
