@@ -53,6 +53,9 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation rejects an unavailable map fingerprint captured as loaded", CompleteRestoreRejectsCapturedLoadedMapNowUnloaded);
         run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
         run("World Save post-load validation compares serialized SaveGame field values", CompleteRestoreRejectsSaveGameFieldMismatch);
+        run("World Save semantic comparison checks all 84 serialized field slots", CompleteRestoreDetectsMutationAmong84Fields);
+        run("World Save semantic comparison preserves whitespace-only field values", CompleteRestoreDetectsWhitespaceValueChange);
+        run("World Save semantic comparison remains strict for same-version provenance fields", CompleteRestoreRejectsSameVersionGameVersionMutation);
         run("World Save post-load validation compares the serialized Farmer graph", CompleteRestoreRejectsFarmerFieldMismatch);
         run("World Save semantic comparison ignores top-level field ordering", CompleteRestoreAcceptsTopLevelFieldOrderChange);
         run("World Save semantic comparison preserves repeated field order", CompleteRestoreRejectsRepeatedFieldOrderChange);
@@ -415,6 +418,56 @@ internal static class WorldSaveCoreTests
             && result.ErrorCode == WorldSaveErrorCode.PostLoadSemanticMismatch
             && result.Message.Contains("SaveGame.day", StringComparison.Ordinal),
             "changed live SaveGame field value must be reported by field name");
+    }
+
+    private static void CompleteRestoreDetectsMutationAmong84Fields()
+    {
+        var expected = new System.Text.StringBuilder("<SaveGame>");
+        var actual = new System.Text.StringBuilder("<SaveGame>");
+        for (int i = 0; i < 84; i++)
+        {
+            string field = "field" + i.ToString("D2");
+            expected.Append('<').Append(field).Append(">value").Append(i).Append("</").Append(field).Append('>');
+            actual.Append('<').Append(field).Append('>');
+            actual.Append(i == 83 ? "changed" : "value" + i);
+            actual.Append("</").Append(field).Append('>');
+        }
+        expected.Append("</SaveGame>");
+        actual.Append("</SaveGame>");
+
+        byte[] expectedXml = System.Text.Encoding.UTF8.GetBytes(expected.ToString());
+        byte[] actualXml = System.Text.Encoding.UTF8.GetBytes(actual.ToString());
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(Raw(save: expectedXml)));
+        Assert(capture.Success && capture.Document != null, "84-field semantic test capture failed");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(
+            PreparePlan(capture.Document), RuntimeState(saveGameXml: actualXml));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch
+            && result.Message.Contains("SaveGame.field83", StringComparison.Ordinal),
+            "mutation in the last of 84 serialized fields must be detected");
+    }
+
+    private static void CompleteRestoreDetectsWhitespaceValueChange()
+    {
+        byte[] expected = System.Text.Encoding.UTF8.GetBytes("<SaveGame><name> </name></SaveGame>");
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(Raw(save: expected)));
+        Assert(capture.Success && capture.Document != null, "whitespace semantic test capture failed");
+        byte[] actual = System.Text.Encoding.UTF8.GetBytes("<SaveGame><name></name></SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(
+            PreparePlan(capture.Document), RuntimeState(saveGameXml: actual));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch,
+            "whitespace-only serialized string values must not be normalized away");
+    }
+
+    private static void CompleteRestoreRejectsSameVersionGameVersionMutation()
+    {
+        byte[] expected = System.Text.Encoding.UTF8.GetBytes("<SaveGame><gameVersion>1.6.15.3</gameVersion></SaveGame>");
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(Raw(save: expected)));
+        Assert(capture.Success && capture.Document != null, "same-version provenance test capture failed");
+        byte[] actual = System.Text.Encoding.UTF8.GetBytes("<SaveGame><gameVersion>1.6.15.4</gameVersion></SaveGame>");
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(
+            PreparePlan(capture.Document), RuntimeState(saveGameXml: actual));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadSemanticMismatch,
+            "version provenance fields must remain strict when the runtime version is unchanged");
     }
 
     private static void CompleteRestoreRejectsFarmerFieldMismatch()
