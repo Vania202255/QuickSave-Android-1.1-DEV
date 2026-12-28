@@ -85,7 +85,7 @@ worldsave_probe_capture
 
 Runtime probe дополнительно проверяет неизменность `Game1.locations`, кэшей этажей, ссылок на уже загруженные карты и `Game1.random`. Команда map overlay немедленно откатывает временную подмену ссылки на карту.
 
-**Текущий статус runtime snapshot — `PARTIAL`.** Полный аудит всех публичных CLR-членов и транзакционное восстановление сущностей, NetFields, CLR и RNG ещё не завершены. `RestoreSupported=false`, а restore preflight намеренно отказывает. Map-only overlay нельзя считать полным восстановлением этажа.
+**Текущий статус runtime snapshot — `PARTIAL`.** Добавлен runtime-аудит публичных CLR-полей и свойств с классификацией маршрута покрытия (map, RNG, NetFields, scalar, XML или unsupported). Если остаются неохваченные публичные члены, снимок получает `PARTIAL` и конкретные `CaptureWarnings`. Даже при полном захвате `RestoreSupported=false`: транзакционное восстановление сущностей, NetFields, CLR и RNG ещё не реализовано, поэтому restore preflight намеренно отказывает. Map-only overlay нельзя считать полным восстановлением этажа.
 
 Никаких ссылок на DungeonEngine, QuickSaveCore, FTM или gameplay lifecycle не добавлено. Модуль остаётся автономным.
 
