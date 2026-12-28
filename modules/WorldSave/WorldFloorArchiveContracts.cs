@@ -286,6 +286,7 @@ public static class WorldFloorArchiveCodec
     public static byte[] Serialize(WorldFloorArchiveDocument document)
     {
         if (document == null) throw new ArgumentNullException(nameof(document));
+        if (string.IsNullOrWhiteSpace(document.ArchiveIntegritySha256)) document.SealIntegrity();
         document.Validate();
         byte[] bytes=JsonSerializer.SerializeToUtf8Bytes(document,Options);
         if (bytes.Length>WorldFloorArchiveContract.MaximumArchiveBytes)
