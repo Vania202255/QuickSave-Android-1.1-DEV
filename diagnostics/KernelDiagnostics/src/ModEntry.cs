@@ -104,7 +104,6 @@ public sealed class ModEntry : Mod
                     ["collectorScope"] = "SMAPI_HOST_EVENTS_ONLY",
                     ["gameAssemblyVersion"] = typeof(Game1).Assembly.GetName().Version?.ToString(),
                     ["smapiAssemblyVersion"] = typeof(Mod).Assembly.GetName().Version?.ToString(),
-                    ["smapiAndroidApiVersion"] = Constants.ApiVersionForAndroid,
                     ["platform"] = Environment.OSVersion.Platform.ToString(),
                     ["utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)
                 });
