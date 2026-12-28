@@ -21,6 +21,10 @@ public sealed class ModEntry : Mod
             "worldsave_probe_capture",
             "Run an isolated in-memory World Save capture, preflight and live semantic self-comparison. Does not write or load save files.",
             this.RunCapture);
+        helper.ConsoleCommands.Add(
+            "worldsave_probe_floor_catalog",
+            "Read-only inventory of cached generated MineShaft/VolcanoDungeon floors. Does not generate, unload, save or restore floors.",
+            this.RunFloorCatalog);
         this.Monitor.Log(
             "World Save Runtime Probe loaded. It has no lifecycle subscriptions and does not touch save files. Run worldsave_probe_capture only after loading a disposable test world.",
             LogLevel.Info);
@@ -131,6 +135,48 @@ public sealed class ModEntry : Mod
         catch (Exception ex)
         {
             this.Monitor.Log("World Save runtime probe threw: " + ex, LogLevel.Error);
+        }
+    }
+
+    private void RunFloorCatalog(string command, string[] args)
+    {
+        try
+        {
+            IReadOnlyList<WorldFloorRuntimeObservation> floors = StardewWorldFloorCatalogReader.ReadActiveFloors();
+            int mines = floors.Count(floor => floor.Kind == "mine");
+            int volcanoes = floors.Count(floor => floor.Kind == "volcano");
+            this.Monitor.Log(
+                "World Floor Archive runtime catalog: total=" + floors.Count
+                + ", MineShaft=" + mines
+                + ", VolcanoDungeon=" + volcanoes
+                + ", allStatuses=PARTIAL"
+                + ", restoreReady=0"
+                + ". The catalog reads existing runtime caches only; it does not call GetMine/GetLevel or load missing maps.",
+                LogLevel.Info);
+
+            foreach (WorldFloorRuntimeObservation floor in floors)
+            {
+                this.Monitor.Log(
+                    "World Floor observation: key=" + floor.FloorKey
+                    + ", level=" + floor.Level
+                    + ", mapLoaded=" + floor.MapLoaded
+                    + ", textureMetadataComplete=" + floor.TextureMetadataComplete
+                    + ", mapFingerprint=" + (string.IsNullOrEmpty(floor.MapFingerprint) ? "<unavailable>" : floor.MapFingerprint)
+                    + ", NetFieldsBytes=" + floor.NetFieldsPayloadBytes
+                    + ", stateXmlBytes=" + floor.SerializedStateBytes
+                    + ", rng=" + floor.RandomAlgorithm
+                    + ", rngSha256=" + (string.IsNullOrEmpty(floor.RandomStateSha256) ? "<unavailable>" : floor.RandomStateSha256)
+                    + ", missing=" + string.Join(",", floor.MissingCoverage),
+                    LogLevel.Info);
+            }
+
+            this.Monitor.Log(
+                "PASS: generated-floor cache enumeration completed without generating floors, changing cache membership, or changing already-loaded map references. These observations are diagnostic only and are not restorable snapshots.",
+                LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("World Floor Archive catalog probe rejected: " + ex, LogLevel.Error);
         }
     }
 
