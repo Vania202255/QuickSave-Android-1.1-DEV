@@ -1682,6 +1682,34 @@ static void ProbeDungeonEngineStandaloneAdapter()
     Console.WriteLine("PASS: standalone Dungeon Engine adapter; Volcano map-only generation; local RNG preservation; exact saved Random state; unregistered factory boundary");
 }
 
+static void ProbeDungeonCurrentFloorCaptureContract()
+{
+    MethodInfo capture = typeof(DungeonFloorSnapshotCapture).GetMethod(
+        "CaptureCurrentFloor", BindingFlags.Public | BindingFlags.Static)
+        ?? throw new MissingMethodException(typeof(DungeonFloorSnapshotCapture).FullName, "CaptureCurrentFloor");
+    ParameterInfo[] parameters = capture.GetParameters();
+    Require(capture.ReturnType == typeof(DungeonFloorSnapshot)
+        && parameters.Length == 2
+        && parameters[0].ParameterType == typeof(GameLocation)
+        && parameters[1].ParameterType == typeof(string),
+        "Dungeon current-floor capture API must require both game and farmer location identity.");
+
+    var inventory = PrintMethodReferences(capture);
+    string calls = string.Join(" || ", inventory.Calls);
+    string fields = string.Join(" || ", inventory.Fields);
+    Require(calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
+        && calls.Contains("DungeonFloorSnapshot.Validate", StringComparison.Ordinal)
+        && calls.Contains("MineShaft.IsGeneratedLevel", StringComparison.Ordinal)
+        && calls.Contains("VolcanoDungeon.IsGeneratedLevel", StringComparison.Ordinal),
+        "Current-floor capture must validate the generated-floor classifier and complete local RNG state.");
+    Require(!fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
+        && !fields.Contains("Game1.locations", StringComparison.Ordinal)
+        && !fields.Contains("MineShaft.activeMines", StringComparison.Ordinal)
+        && !fields.Contains("VolcanoDungeon.activeLevels", StringComparison.Ordinal),
+        "Current-floor capture must not touch global RNG or enumerate/register cached floors.");
+    Console.WriteLine("PASS: autonomous current-floor capture is identity-gated, local-RNG-only, and cache-isolated");
+}
+
 static void ProbeMonsterConstructorInventory()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -2042,6 +2070,7 @@ ProbeFloorRandomContracts();
 ProbeGeneratedFloorFactoryMethods();
 ProbeDirectMineFactoryContract(quickSave);
 ProbeDungeonEngineStandaloneAdapter();
+ProbeDungeonCurrentFloorCaptureContract();
 ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
