@@ -26,6 +26,7 @@ public sealed class WorldFloorArchiveEngine
             foreach(WorldFloorSnapshot incoming in capturedFloors)
             {
                 if(incoming==null) throw new InvalidDataException("capture contains a null floor record");
+                if (string.IsNullOrWhiteSpace(incoming.IntegritySha256)) incoming.SealIntegrity();
                 incoming.Validate();
                 if(!seen.Add(incoming.FloorKey)) throw new InvalidDataException("capture contains duplicate floor key: "+incoming.FloorKey);
                 if(incoming.CaptureStatus==WorldFloorCaptureStatus.Partial) continue;
