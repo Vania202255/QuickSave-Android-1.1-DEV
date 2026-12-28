@@ -53,6 +53,13 @@ public static class StardewWorldFloorMapCodec
         };
     }
 
+    public static byte[] CaptureAssetManifestForLoadedMap(Map map, string mapFingerprint)
+    {
+        if (map == null) throw new ArgumentNullException(nameof(map));
+        var cache = new Dictionary<Texture2D, string>(ReferenceEqualityComparer.Instance);
+        return CaptureAssetManifest(map, mapFingerprint, cache);
+    }
+
     public static bool VerifyRoundTrip(WorldFloorMapPayload payload)
     {
         if (payload == null) throw new ArgumentNullException(nameof(payload));
@@ -118,10 +125,9 @@ public static class StardewWorldFloorMapCodec
             writer.WriteStartArray("tileSheets");
             foreach (TileSheet sheet in map.TileSheets)
             {
-                if (!loadedTextures.TryGetValue(sheet, out Texture2D texture) || texture == null)
+                if (!loadedTextures.TryGetValue(sheet, out Texture2D? texture) || texture == null)
                     throw new InvalidDataException("Tile sheet texture is not loaded: " + sheet.Id + " (" + sheet.ImageSource + ")");
-                string pixelHash;
-                if (!textureHashCache.TryGetValue(texture, out pixelHash))
+                if (!textureHashCache.TryGetValue(texture, out string? pixelHash) || pixelHash == null)
                 {
                     pixelHash = HashTexturePixels(texture);
                     textureHashCache[texture] = pixelHash;
