@@ -31,13 +31,20 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive restore plan owns defensive payload copies", PlanDefensiveCopies);
     }
 
-    private static WorldFloorSnapshot Full(string key="mine|UndergroundMine5|5|map-3",long revision=1)
+    private static WorldFloorSnapshot Full(string key="mine|UndergroundMine5|5",long revision=1)
     {
+        bool volcano = key.StartsWith("volcano|", StringComparison.Ordinal);
+        string kind = volcano ? "volcano" : "mine";
+        string locationName = volcano ? "VolcanoDungeon2" : "UndergroundMine5";
+        string runtimeType = volcano ? "StardewValley.Locations.VolcanoDungeon" : "StardewValley.Locations.MineShaft";
+        int level = volcano ? 2 : 5;
+        string variant = volcano ? string.Empty : "map=3;forceLayout=none";
+        string mapPath = volcano ? "Maps\\Mines\\Volcano" : "Maps\\Mines\\3";
         var floor = new WorldFloorSnapshot
         {
-            FloorKey=key, Kind="mine", LocationName="UndergroundMine5",
-            RuntimeType="StardewValley.Locations.MineShaft", Level=5, Variant="map-3",
-            MapPath="Maps\\Mines\\3", GenerationFingerprint="gen-abc",
+            FloorKey=key, Kind=kind, LocationName=locationName,
+            RuntimeType=runtimeType, Level=level, Variant=variant,
+            MapPath=mapPath, GenerationFingerprint="gen-abc",
             MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
             CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
             CaptureStatus=WorldFloorCaptureStatus.WorldCaptured, RestoreSupported=true,
