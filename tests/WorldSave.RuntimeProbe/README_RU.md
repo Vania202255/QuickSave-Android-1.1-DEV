@@ -14,7 +14,7 @@ worldsave_probe_floor_catalog
 
 Команда читает только уже существующие `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`. Она не вызывает генераторы и не загружает отсутствующие карты. Для каждого активного этажа собираются полный xTile tBIN payload, map fingerprint, pixel SHA-256 загруженных текстур, NetFields, XML-граф и локальный RNG. tBIN проверяется через decode/re-encode, текстуры — через повторную привязку к временному Map с проверкой неизменности display-device cache. Затем создаётся и сериализуется диагностический архив только в памяти.
 
-**Результаты остаются PARTIAL:** полный CLR member audit и полный restore сущностей/NetFields/CLR/RNG ещё не завершены. Restore preflight должен отказать.
+**Capture status зависит от реального CLR-аудита:** команда перечисляет публичные поля/свойства, фиксирует их маршруты покрытия и показывает число неподдержанных членов. Если есть неподдержанные члены или не удалось захватить один из payloads, снимок будет `PARTIAL`. Даже при `WORLD_CAPTURED` restore preflight должен отказать, пока `RestoreSupported=false` и не готовы entity/NetFields/CLR/RNG apply adapters.
 
 ### Проверка map overlay и rollback
 
