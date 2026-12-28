@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO.Compression;
+using System.Text;
 using System.IO;
 using System.Linq;
 
@@ -22,6 +24,8 @@ public sealed class WorldFloorArchiveLoadResult
 
 public static class WorldFloorArchiveStore
 {
+    private static readonly byte[] StorageMagic = Encoding.ASCII.GetBytes("WFA1");
+    private const long MaximumStoredBytes = WorldFloorArchiveContract.MaximumArchiveBytes + 1_048_576L;
     public static string GetPreviousPath(string activePath) => activePath + ".previous";
 
     /// <summary>
@@ -45,6 +49,7 @@ public static class WorldFloorArchiveStore
         string rollbackPath = fullPath + ".rollback";
 
         byte[] payload = WorldFloorArchiveCodec.Serialize(document);
+        byte[] storedPayload = EncodeStoragePayload(payload);
         WorldFloorArchiveDocument verifiedInput = WorldFloorArchiveCodec.Deserialize(payload);
         EnsureSameSaveIdentity(document, verifiedInput);
 
@@ -59,7 +64,7 @@ public static class WorldFloorArchiveStore
             EnsureSameSaveIdentity(document, previous);
         }
 
-        WriteDurable(stagingPath, payload);
+        WriteDurable(stagingPath, storedPayload);
         EnsureSameSaveIdentity(document, ReadArchive(stagingPath));
 
         if (File.Exists(fullPath))
@@ -153,9 +158,40 @@ public static class WorldFloorArchiveStore
     {
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("World Floor Archive file is missing.", path);
-        if (info.Length <= 0 || info.Length > WorldFloorArchiveContract.MaximumArchiveBytes)
+        if (info.Length <= 0 || info.Length > MaximumStoredBytes)
             throw new InvalidDataException("World Floor Archive file size is outside the accepted range.");
-        return WorldFloorArchiveCodec.Deserialize(File.ReadAllBytes(path));
+        return WorldFloorArchiveCodec.Deserialize(DecodeStoragePayload(File.ReadAllBytes(path)));
+    }
+
+    private static byte[] EncodeStoragePayload(byte[] json)
+    {
+        using var output = new MemoryStream();
+        output.Write(StorageMagic, 0, StorageMagic.Length);
+        using (var gzip = new GZipStream(output, CompressionLevel.Optimal, leaveOpen: true))
+            gzip.Write(json, 0, json.Length);
+        byte[] result = output.ToArray();
+        if (result.Length > MaximumStoredBytes)
+            throw new InvalidDataException("Compressed World Floor Archive exceeds the storage limit.");
+        return result;
+    }
+
+    private static byte[] DecodeStoragePayload(byte[] stored)
+    {
+        if (stored.Length < StorageMagic.Length
+            || !stored.Take(StorageMagic.Length).SequenceEqual(StorageMagic))
+            return stored; // Legacy uncompressed JSON sidecar.
+        using var input = new MemoryStream(stored, StorageMagic.Length, stored.Length - StorageMagic.Length, writable: false);
+        using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (output.Length + read > WorldFloorArchiveContract.MaximumArchiveBytes)
+                throw new InvalidDataException("Decompressed World Floor Archive exceeds the maximum size.");
+            output.Write(buffer, 0, read);
+        }
+        return output.ToArray();
     }
 
     private static void EnsureSameSaveIdentity(WorldFloorArchiveDocument expected, WorldFloorArchiveDocument actual)
