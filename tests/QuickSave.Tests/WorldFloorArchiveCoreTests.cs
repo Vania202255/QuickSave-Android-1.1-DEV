@@ -25,6 +25,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive restore preflight rejects partial floors", PreflightRejectsPartial);
         run("World Floor Archive restore preflight accepts complete floors with an apply adapter", PreflightAcceptsComplete);
         run("World Floor Archive restore preflight rejects missing apply adapter", PreflightRejectsUnsupportedAdapter);
+        run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
         run("World Floor Archive semantic verification detects missing floors", SemanticDetectsMissingFloor);
@@ -176,6 +177,13 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false; floor.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
+    }
+
+    private static void PreflightRejectsGameVersionMismatch()
+    {
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(
+            Doc(Full()),123456789,"TestFarm_123456789","1.6.15.4");
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Failed,"different game version was accepted");
     }
 
     private static void IntegrityRejectsTampering()
