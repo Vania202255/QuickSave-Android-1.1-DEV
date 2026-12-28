@@ -77,7 +77,8 @@ public static class StardewWorldFloorMapCodec
         Map decoded = Decode(payload.TbinBytes, payload.ElapsedTime);
         IDisplayDevice displayDevice = Game1.mapDisplayDevice;
         IDictionary<TileSheet, Texture2D> loadedBefore = GetLoadedTextureCache();
-        var before = loadedBefore.ToDictionary(pair => pair.Key, pair => pair.Value, ReferenceEqualityComparer.Instance);
+        var before = new Dictionary<TileSheet, Texture2D>(ReferenceEqualityComparer.Instance);
+        foreach (KeyValuePair<TileSheet, Texture2D> pair in loadedBefore) before.Add(pair.Key, pair.Value);
         bool loaded = false;
         try
         {
