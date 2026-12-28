@@ -67,6 +67,7 @@ public static class StardewWorldFloorCatalogReader
         {
             observation.Snapshot.CapturedAtUtcTicks = capturedAt;
             observation.Snapshot.Revision = previousRevisions.TryGetValue(observation.FloorKey, out long revision) ? checked(revision + 1) : 1;
+            observation.Snapshot.SealIntegrity();
         }
         return observations.Select(observation => observation.Snapshot).ToArray();
     }
@@ -235,6 +236,7 @@ public static class StardewWorldFloorCatalogReader
             RandomStatePayload = randomPayload,
             AssetManifestPayload = mapPayload?.AssetManifestBytes ?? Array.Empty<byte>()
         };
+        snapshot.SealIntegrity();
 
         return new WorldFloorRuntimeObservation
         {
