@@ -56,7 +56,7 @@ internal static class WorldFloorArchiveCoreTests
         {
             FloorKey=key, Kind=kind, LocationName=locationName,
             RuntimeType=runtimeType, Level=level, Variant=variant,
-            MapPath=mapPath, GenerationFingerprint="gen-abc",
+            MapPath=mapPath, GenerationFingerprint="gen-abc", RuntimeManifestFingerprint="mods-abc",
             MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
             CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
             CaptureStatus=WorldFloorCaptureStatus.WorldCaptured, RestoreSupported=true,
