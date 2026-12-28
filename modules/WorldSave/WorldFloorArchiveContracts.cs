@@ -38,6 +38,7 @@ public sealed class WorldFloorSnapshot
     public bool RestoreSupported { get; set; }
     public string IntegritySha256 { get; set; } = string.Empty;
     public string[] CaptureWarnings { get; set; } = Array.Empty<string>();
+    public string[] RestoreWarnings { get; set; } = Array.Empty<string>();
     public WorldFloorCaptureStatus CaptureStatus { get; set; }
     public byte[] MapPayload { get; set; } = Array.Empty<byte>();
     public byte[] EntityPayload { get; set; } = Array.Empty<byte>();
@@ -73,6 +74,8 @@ public sealed class WorldFloorSnapshot
             writer.Write(snapshot.Revision);
             writer.Write(snapshot.CaptureWarnings.Length);
             foreach (string warning in snapshot.CaptureWarnings) WriteString(writer, warning);
+            writer.Write(snapshot.RestoreWarnings.Length);
+            foreach (string warning in snapshot.RestoreWarnings) WriteString(writer, warning);
         }
         return Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
     }
@@ -83,10 +86,10 @@ public sealed class WorldFloorSnapshot
             || string.IsNullOrWhiteSpace(LocationName) || string.IsNullOrWhiteSpace(RuntimeType)
             || string.IsNullOrWhiteSpace(MapPath) || string.IsNullOrWhiteSpace(GenerationFingerprint))
             throw new InvalidDataException("World floor identity or generation provenance is incomplete.");
-        if (Level < 0 || CapturedAtUtcTicks < 0 || Revision < 0 || MapElapsedTime < 0 || CaptureWarnings == null || CaptureWarnings.Length > 256)
+        if (Level < 0 || CapturedAtUtcTicks < 0 || Revision < 0 || MapElapsedTime < 0 || CaptureWarnings == null || CaptureWarnings.Length > 256 || RestoreWarnings == null || RestoreWarnings.Length > 256)
             throw new InvalidDataException("World floor level, timestamp, revision, map clock, or capture warning list is invalid.");
-        if (CaptureWarnings.Any(string.IsNullOrWhiteSpace))
-            throw new InvalidDataException("World floor capture warnings contain an empty entry.");
+        if (CaptureWarnings.Any(string.IsNullOrWhiteSpace) || RestoreWarnings.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException("World floor capture or restore warnings contain an empty entry.");
         if (!string.Equals(FloorKey, CreateFloorKey(Kind, LocationName, Level), StringComparison.Ordinal))
             throw new InvalidDataException("World floor key is not the canonical stable identity for kind, location and level.");
         if (!Enum.IsDefined(CaptureStatus))
@@ -247,7 +250,7 @@ public sealed class WorldFloorArchiveRestorePlan
         Level=s.Level, Variant=s.Variant, MapPath=s.MapPath, GenerationFingerprint=s.GenerationFingerprint,
         MapFingerprint=s.MapFingerprint, TextureManifestFingerprint=s.TextureManifestFingerprint,
         CapturedAtUtcTicks=s.CapturedAtUtcTicks, Revision=s.Revision, MapElapsedTime=s.MapElapsedTime,
-        RestoreSupported=s.RestoreSupported, IntegritySha256=s.IntegritySha256, CaptureWarnings=(string[])s.CaptureWarnings.Clone(), CaptureStatus=s.CaptureStatus,
+        RestoreSupported=s.RestoreSupported, IntegritySha256=s.IntegritySha256, CaptureWarnings=(string[])s.CaptureWarnings.Clone(), RestoreWarnings=(string[])s.RestoreWarnings.Clone(), CaptureStatus=s.CaptureStatus,
         MapPayload=(byte[])s.MapPayload.Clone(), EntityPayload=(byte[])s.EntityPayload.Clone(),
         NetFieldsPayload=(byte[])s.NetFieldsPayload.Clone(), ClrStatePayload=(byte[])s.ClrStatePayload.Clone(),
         RandomStatePayload=(byte[])s.RandomStatePayload.Clone(), AssetManifestPayload=(byte[])s.AssetManifestPayload.Clone()
