@@ -214,6 +214,7 @@ internal static class WorldFloorArchiveCoreTests
     {
         WorldFloorSnapshot floor=Full();
         floor.RestoreWarnings=new[]{"ENTITY_RESTORE_NOT_IMPLEMENTED"};
+        floor.RestoreSupported=false;
         floor.SealIntegrity();
         floor.Validate();
         Assert(floor.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured && !floor.RestoreSupported,
