@@ -160,6 +160,19 @@ jobs:
             printf 'ANDROID_RUNTIME_CORELIB_NOT_FOUND_IN_PACKAGE_PART\n' > "$OUT/SystemRandomMetadata.txt"
           fi
 
+          # Fail closed if the exact Android .NET runtime no longer exposes the state
+          # layouts audited by DungeonRandomStateAdapter.
+          grep -q 'class Net5CompatSeedImpl' "$OUT/SystemRandom.cs"
+          grep -q 'private CompatPrng _prng' "$OUT/SystemRandom.cs"
+          grep -q 'private int\[\] _seedArray' "$OUT/SystemRandom.cs"
+          grep -q 'private int _inext;' "$OUT/SystemRandom.cs"
+          grep -q 'private int _inextp;' "$OUT/SystemRandom.cs"
+          grep -q 'class XoshiroImpl' "$OUT/SystemRandom.cs"
+          grep -q 'private ulong _s0;' "$OUT/SystemRandom.cs"
+          grep -q 'private ulong _s1;' "$OUT/SystemRandom.cs"
+          grep -q 'private ulong _s2;' "$OUT/SystemRandom.cs"
+          grep -q 'private ulong _s3;' "$OUT/SystemRandom.cs"
+
           # Debris/Chunk and Netcode graph details: collection identity, callbacks and ReadFull/WriteFull.
           "$ILSPY" --referencepath lib --type StardewValley.Debris "$DLL" > "$OUT/Debris.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.cs"
