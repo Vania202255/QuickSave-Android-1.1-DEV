@@ -1889,18 +1889,18 @@ static void ProbeMonsterNetFieldsRoundTrip(Assembly quickSave)
         }
     }
 
-    IEnumerable<Type> monsterTypes = typeof(Monster).Assembly.GetTypes()
+    IEnumerable<Type> monsterTypes = typeof(StardewValley.Monsters.Monster).Assembly.GetTypes()
         .Where(type => type != typeof(Monster) && typeof(Monster).IsAssignableFrom(type)
             && !type.IsAbstract && type.Namespace == "StardewValley.Monsters")
         .OrderBy(type => type.FullName, StringComparer.Ordinal);
     int passed = 0;
     foreach (Type type in monsterTypes)
     {
-        Monster source = (Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
+        StardewValley.Monsters.Monster source = (StardewValley.Monsters.Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
         object snapshot = capture.Invoke(null, new object[] { source })
             ?? throw new InvalidOperationException("Monster NetFields capture returned null: " + type.FullName);
-        Monster target = (Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
-        restore.Invoke(null, new[] { target, snapshot });
+        StardewValley.Monsters.Monster target = (StardewValley.Monsters.Monster)CreateWithoutGlobalRandom(type, globalRandom, captureRandom, restoreRandom);
+        restore.Invoke(null, new object[] { target, snapshot });
         object restored = capture.Invoke(null, new object[] { target })
             ?? throw new InvalidOperationException("Monster NetFields recapture returned null: " + type.FullName);
 
@@ -1918,7 +1918,9 @@ static void ProbeMonsterNetFieldsRoundTrip(Assembly quickSave)
         passed++;
     }
 
-    Require(passed == 29, "Expected 29 exact vanilla Monster types; tested " + passed.ToString(CultureInfo.InvariantCulture) + ".");
+    if (passed != 29)
+        throw new InvalidOperationException("Expected 29 exact vanilla Monster types; tested "
+            + passed.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
     Console.WriteLine("PASS: parameterless construction and exact NetFields capture/restore round-trip for all 29 vanilla Monster types");
 }
 
