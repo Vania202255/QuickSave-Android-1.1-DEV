@@ -1890,7 +1890,7 @@ static void ProbeMonsterNetFieldsRoundTrip(Assembly quickSave)
     }
 
     IEnumerable<Type> monsterTypes = typeof(StardewValley.Monsters.Monster).Assembly.GetTypes()
-        .Where(type => type != typeof(Monster) && typeof(Monster).IsAssignableFrom(type)
+        .Where(type => type != typeof(StardewValley.Monsters.Monster) && typeof(StardewValley.Monsters.Monster).IsAssignableFrom(type)
             && !type.IsAbstract && type.Namespace == "StardewValley.Monsters")
         .OrderBy(type => type.FullName, StringComparer.Ordinal);
     int passed = 0;
