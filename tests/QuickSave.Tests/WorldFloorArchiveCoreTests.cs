@@ -30,6 +30,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive store writes and loads active generation", StoreWritesAndLoadsActive);
         run("World Floor Archive store rotates verified previous generation", StoreRotatesPrevious);
         run("World Floor Archive store falls back to previous after active corruption", StoreFallsBackToPrevious);
+        run("World Floor Archive store refuses overwrite when active is corrupt", StoreRefusesCorruptActiveOverwrite);
         run("World Floor Archive store rejects cross-save overwrite", StoreRejectsWrongSaveIdentity);
         run("World Floor Archive store checks game version and can fall back", StoreFallsBackOnGameVersionMismatch);
         run("World Floor Archive store reads legacy uncompressed JSON", StoreReadsLegacyJson);
@@ -293,6 +294,27 @@ internal static class WorldFloorArchiveCoreTests
             WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
             Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Previous,"corrupt active did not fall back to previous");
             Assert(loaded.Document!.Floors[0].Revision==1 && loaded.Warnings.Count>0,"fallback result lost previous generation or warning");
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+
+    private static void StoreRefusesCorruptActiveOverwrite()
+    {
+        string directory=CreateTempDirectory();
+        try
+        {
+            string path=Path.Combine(directory,"WorldFloorArchive.wfa");
+            WorldFloorArchiveStore.SaveAtomic(path,Doc(Full()));
+            WorldFloorArchiveDocument second=Doc(Full(revision:2));
+            second.ArchiveRevision=2; second.UpdatedAtUtcTicks++; second.SealIntegrity();
+            WorldFloorArchiveStore.SaveAtomic(path,second);
+            File.WriteAllText(path,"broken-active");
+            WorldFloorArchiveDocument third=Doc(Full(revision:3));
+            third.ArchiveRevision=3; third.UpdatedAtUtcTicks++; third.SealIntegrity();
+            Expect<InvalidDataException>(()=>WorldFloorArchiveStore.SaveAtomic(path,third));
+            WorldFloorArchiveLoadResult fallback=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
+            Assert(fallback.Success && fallback.Source==WorldFloorArchiveSource.Previous
+                && fallback.Document!.Floors[0].Revision==1,"corrupt active overwrite attempt damaged previous generation");
         }
         finally { Directory.Delete(directory,true); }
     }
