@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - fix/dungeon-engine-runtime-completion
     paths:
       - 'QuickSave.csproj'
       - 'global.json'
