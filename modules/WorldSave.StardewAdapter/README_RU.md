@@ -39,3 +39,20 @@ Pixel content не хешируется. Точная MonoGame Android реал�
 ## Runtime probe
 
 Отдельный проект `tests/WorldSave.RuntimeProbe` проверяет на Android live capture, preflight, live semantic self-comparison и неизменность набора загруженных карт. Команда: `worldsave_probe_capture`. Он не пишет и не загружает файлы сохранения, не применяет restore plan и не подписывается на lifecycle.
+
+
+## Generated Floor Archive runtime catalog (Stage 3)
+
+ 
+`StardewWorldFloorCatalogReader.ReadActiveFloors()` читает только существующие `MineShaft.activeMines` и `VolcanoDungeon.activeLevels`. Он не вызывает генераторы и не обращается к lazy `GameLocation.Map`.
+
+Проверяется неизменность:
+- состава и порядка `MineShaft.activeMines`;
+- состава и порядка `VolcanoDungeon.activeLevels`;
+- состава и порядка `Game1.locations`;
+- ссылок на уже загруженные `GameLocation.map`;
+- внутреннего состояния `Game1.random`.
+
+Собираются floor identity, generation fingerprint, map fingerprint, NetFields/XML byte counts и hash, локальный RNG algorithm/hash. Неизвестный RNG layout не считается сохранённым.
+
+**Важно:** observation всегда `PARTIAL`. Это не полный FloorSnapshot: полный сериализуемый xTile payload, asset rebinding и transactional restore пока отсутствуют.
