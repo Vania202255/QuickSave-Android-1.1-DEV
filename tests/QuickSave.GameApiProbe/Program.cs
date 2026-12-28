@@ -2013,7 +2013,6 @@ static void ProbeWorldSaveTextureRuntimeSurface()
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     Type tileSheetType = typeof(TileSheet);
     Assembly xTileAssembly = tileSheetType.Assembly;
-    Assembly gameAssembly = typeof(Game1).Assembly;
     Console.WriteLine("WORLD_SAVE_XTILE_ASSEMBLY " + xTileAssembly.GetName().Version);
     foreach (AssemblyName reference in xTileAssembly.GetReferencedAssemblies().Where(value =>
         value.Name!.Contains("MonoGame", StringComparison.OrdinalIgnoreCase)
@@ -2026,21 +2025,16 @@ static void ProbeWorldSaveTextureRuntimeSurface()
     foreach (FieldInfo field in tileSheetType.GetFields(flags).OrderBy(value => value.Name))
         Console.WriteLine("WORLD_SAVE_TILESHEET_FIELD " + field.Name + ":" + field.FieldType.FullName);
 
-    Type? displayDeviceType = xTileAssembly.GetType("xTile.Display.IDisplayDevice", throwOnError: false);
-    Type? xnaDisplayDeviceType = xTileAssembly.GetType("xTile.Display.XnaDisplayDevice", throwOnError: false);
-    Console.WriteLine("WORLD_SAVE_XTILE_DISPLAY_TYPE " + (displayDeviceType?.FullName ?? "<not-in-xTile-assembly>"));
-    Console.WriteLine("WORLD_SAVE_XNA_DISPLAY_TYPE " + (xnaDisplayDeviceType?.FullName ?? "<not-in-xTile-assembly>"));
-    if (displayDeviceType != null)
-        foreach (MethodInfo method in displayDeviceType.GetMethods(flags).Where(value => value.Name.Contains("TileSheet", StringComparison.Ordinal)))
-            Console.WriteLine("WORLD_SAVE_DISPLAY_DEVICE_METHOD " + method);
-    if (xnaDisplayDeviceType != null)
-        foreach (MethodInfo method in xnaDisplayDeviceType.GetMethods(flags).Where(value => value.Name.Contains("TileSheet", StringComparison.Ordinal)))
-            Console.WriteLine("WORLD_SAVE_XNA_DISPLAY_METHOD " + method);
+    foreach (Type type in xTileAssembly.GetExportedTypes().Where(value =>
+        value.Name.Contains("Display", StringComparison.OrdinalIgnoreCase)
+        || value.Name.Contains("Device", StringComparison.OrdinalIgnoreCase)
+        || value.Name.Contains("Texture", StringComparison.OrdinalIgnoreCase)))
+        Console.WriteLine("WORLD_SAVE_XTILE_DISPLAY_TYPE " + type.FullName);
 
-    foreach (FieldInfo field in typeof(Game1).GetFields(flags)
-        .Where(value => value.Name.Contains("content", StringComparison.OrdinalIgnoreCase)
-            || value.Name.Contains("display", StringComparison.OrdinalIgnoreCase)
-            || value.Name.Contains("texture", StringComparison.OrdinalIgnoreCase)))
+    foreach (FieldInfo field in typeof(Game1).GetFields(flags).Where(value =>
+        value.Name.Contains("content", StringComparison.OrdinalIgnoreCase)
+        || value.Name.Contains("display", StringComparison.OrdinalIgnoreCase)
+        || value.Name.Contains("texture", StringComparison.OrdinalIgnoreCase)))
         Console.WriteLine("WORLD_SAVE_GAME_RENDER_FIELD " + field.Name + ":" + field.FieldType.FullName);
     foreach (PropertyInfo property in typeof(Game1).GetProperties(flags).Where(value =>
         value.Name.Contains("content", StringComparison.OrdinalIgnoreCase)
@@ -2048,56 +2042,25 @@ static void ProbeWorldSaveTextureRuntimeSurface()
         || value.Name.Contains("texture", StringComparison.OrdinalIgnoreCase)))
         Console.WriteLine("WORLD_SAVE_GAME_RENDER_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
 
-    Type? textureType = null;
-    var assemblies = AppDomain.CurrentDomain.GetAssemblies().ToList();
-    foreach (AssemblyName reference in gameAssembly.GetReferencedAssemblies().Concat(xTileAssembly.GetReferencedAssemblies())
-        .Where(value => value.Name != null
-            && (value.Name.Contains("MonoGame", StringComparison.OrdinalIgnoreCase)
-                || value.Name.Contains("Xna", StringComparison.OrdinalIgnoreCase))))
-    {
-        if (assemblies.Any(value => string.Equals(value.GetName().Name, reference.Name, StringComparison.Ordinal)))
-            continue;
-        try { assemblies.Add(Assembly.Load(reference)); }
-        catch { }
-    }
-    foreach (Assembly assembly in assemblies)
-    {
-        textureType = assembly.GetType("Microsoft.Xna.Framework.Graphics.Texture2D", throwOnError: false);
-        if (textureType != null)
-            break;
-    }
-    if (textureType == null)
-    {
-        Console.WriteLine("WORLD_SAVE_TEXTURE2D_TYPE <unavailable>");
-    }
-    else
-    {
-        Console.WriteLine("WORLD_SAVE_MONOGAME_ASSEMBLY " + textureType.Assembly.GetName().FullName);
-        foreach (PropertyInfo property in textureType.GetProperties(flags).Where(value =>
-            value.Name is "Width" or "Height" or "Format" or "LevelCount" or "IsDisposed" or "Name" or "GraphicsDevice"))
-            Console.WriteLine("WORLD_SAVE_TEXTURE_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
-        foreach (MethodInfo methodInfo in textureType.GetMethods(flags).Where(value => value.Name == "GetData"))
-            Console.WriteLine("WORLD_SAVE_TEXTURE_GETDATA " + methodInfo);
-    }
+    Type textureType = typeof(Microsoft.Xna.Framework.Graphics.Texture2D);
+    Console.WriteLine("WORLD_SAVE_MONOGAME_ASSEMBLY " + textureType.Assembly.GetName().FullName);
+    foreach (PropertyInfo property in textureType.GetProperties(flags).Where(value =>
+        value.Name is "Width" or "Height" or "Format" or "LevelCount" or "IsDisposed" or "Name" or "GraphicsDevice"))
+        Console.WriteLine("WORLD_SAVE_TEXTURE_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
+    foreach (MethodInfo methodInfo in textureType.GetMethods(flags).Where(value => value.Name == "GetData"))
+        Console.WriteLine("WORLD_SAVE_TEXTURE_GETDATA " + methodInfo);
 
-    Assembly? smapi = assemblies.FirstOrDefault(value =>
-        string.Equals(value.GetName().Name, "StardewModdingAPI", StringComparison.Ordinal));
-    if (smapi == null)
-    {
-        try { smapi = Assembly.Load("StardewModdingAPI"); }
-        catch { }
-    }
-    Type? rawTextureType = smapi?.GetType("StardewModdingAPI.IRawTextureData", throwOnError: false);
-    Console.WriteLine("WORLD_SAVE_RAW_TEXTURE_INTERFACE " + (rawTextureType?.FullName ?? "<unavailable>"));
-    if (rawTextureType != null)
-        foreach (PropertyInfo property in rawTextureType.GetProperties(flags))
-            Console.WriteLine("WORLD_SAVE_RAW_TEXTURE_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
+    Assembly smapi = typeof(StardewModdingAPI.IRawTextureData).Assembly;
+    Type rawTextureType = typeof(StardewModdingAPI.IRawTextureData);
+    Console.WriteLine("WORLD_SAVE_RAW_TEXTURE_INTERFACE " + rawTextureType.FullName);
+    foreach (PropertyInfo property in rawTextureType.GetProperties(flags))
+        Console.WriteLine("WORLD_SAVE_RAW_TEXTURE_PROPERTY " + property.Name + ":" + property.PropertyType.FullName);
 
-    Type? contentHelperType = smapi?.GetType("StardewModdingAPI.IContentHelper", throwOnError: false);
+    Type? contentHelperType = smapi.GetType("StardewModdingAPI.IContentHelper", throwOnError: false);
     if (contentHelperType != null)
         foreach (MethodInfo methodInfo in contentHelperType.GetMethods(flags).Where(value => value.Name == "Load"))
             Console.WriteLine("WORLD_SAVE_SMAPI_CONTENT_LOAD " + methodInfo);
-    Type? contentSourceType = smapi?.GetType("StardewModdingAPI.ContentSource", throwOnError: false);
+    Type? contentSourceType = smapi.GetType("StardewModdingAPI.ContentSource", throwOnError: false);
     if (contentSourceType != null && contentSourceType.IsEnum)
         Console.WriteLine("WORLD_SAVE_SMAPI_CONTENT_SOURCES " + string.Join(",", Enum.GetNames(contentSourceType)));
 
