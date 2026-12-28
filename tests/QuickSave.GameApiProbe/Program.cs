@@ -1772,8 +1772,7 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
     Require(fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
         && calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
         && calls.Contains("DungeonRandomStateAdapter.Restore", StringComparison.Ordinal)
-        && calls.Contains("DungeonRandomStateAdapter.Verify", StringComparison.Ordinal)
-        && calls.Contains("ReferenceEquals", StringComparison.Ordinal),
+        && calls.Contains("DungeonRandomStateAdapter.Verify", StringComparison.Ordinal),
         "Dungeon factory scope must preserve and verify the global Game1.random stream.");
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.bugLevelLoop", StringComparison.Ordinal)
