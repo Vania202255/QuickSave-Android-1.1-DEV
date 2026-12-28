@@ -1736,6 +1736,47 @@ static void ProbeDungeonCurrentFloorCaptureContract()
     Console.WriteLine("PASS: autonomous current-floor capture is identity-gated, local-RNG-only, and cache-isolated");
 }
 
+static void ProbeDungeonRandomStateAdapter()
+{
+    static void CompareNextSequence(Random expected, Random actual, string label)
+    {
+        Require(expected.Next() == actual.Next(), label + ": Next() diverged after restore.");
+        Require(expected.Next(1, 1000000) == actual.Next(1, 1000000), label + ": Next(min,max) diverged after restore.");
+        Require(expected.NextDouble().Equals(actual.NextDouble()), label + ": NextDouble() diverged after restore.");
+        byte[] expectedBytes = new byte[37];
+        byte[] actualBytes = new byte[37];
+        expected.NextBytes(expectedBytes);
+        actual.NextBytes(actualBytes);
+        Require(expectedBytes.SequenceEqual(actualBytes), label + ": NextBytes() diverged after restore.");
+    }
+
+    var seeded = new Random(271828);
+    _ = seeded.Next();
+    _ = seeded.NextDouble();
+    DungeonRandomStateDto seededState = DungeonRandomStateAdapter.Capture(seeded);
+    Require(seededState.Algorithm == DungeonRandomStateDto.Net5CompatAlgorithm,
+        "Seeded .NET 9 System.Random must use the audited Net5Compat algorithm.");
+    var seededRestored = new Random(1);
+    DungeonRandomStateAdapter.Restore(seededRestored, seededState);
+    Require(DungeonRandomStateAdapter.Verify(seededRestored, seededState),
+        "Seeded System.Random state did not pass read-back verification.");
+    CompareNextSequence(seeded, seededRestored, "seeded Net5Compat");
+
+    var unseeded = new Random();
+    _ = unseeded.Next(17);
+    _ = unseeded.NextDouble();
+    DungeonRandomStateDto unseededState = DungeonRandomStateAdapter.Capture(unseeded);
+    Require(unseededState.Algorithm == DungeonRandomStateDto.Xoshiro256Algorithm,
+        "Parameterless .NET 9 System.Random must use the audited Xoshiro256 algorithm.");
+    var unseededRestored = new Random();
+    DungeonRandomStateAdapter.Restore(unseededRestored, unseededState);
+    Require(DungeonRandomStateAdapter.Verify(unseededRestored, unseededState),
+        "Parameterless System.Random state did not pass read-back verification.");
+    CompareNextSequence(unseeded, unseededRestored, "parameterless Xoshiro256");
+
+    Console.WriteLine("PASS: .NET 9 seeded Net5Compat and parameterless Xoshiro256 RNG capture/restore sequence equivalence");
+}
+
 static void ProbeMonsterConstructorInventory()
 {
     const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -2097,6 +2138,7 @@ ProbeGeneratedFloorFactoryMethods();
 ProbeDirectMineFactoryContract(quickSave);
 ProbeDungeonEngineStandaloneAdapter();
 ProbeDungeonCurrentFloorCaptureContract();
+ProbeDungeonRandomStateAdapter();
 ProbeMonsterConstructorInventory();
 ProbeLargeTerrainRuntimeShape();
 ProbeNpcRuntimeShape();
