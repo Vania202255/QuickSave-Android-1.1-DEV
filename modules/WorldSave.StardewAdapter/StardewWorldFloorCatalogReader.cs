@@ -27,6 +27,7 @@ public sealed class WorldFloorRuntimeObservation
     public string Variant { get; init; } = string.Empty;
     public string MapPath { get; init; } = string.Empty;
     public string GenerationFingerprint { get; init; } = string.Empty;
+    public string RuntimeManifestFingerprint { get; init; } = string.Empty;
     public string MapFingerprint { get; init; } = string.Empty;
     public bool MapLoaded { get; init; }
     public string CaptureStatus { get; init; } = "PARTIAL";
@@ -65,13 +66,14 @@ public static class StardewWorldFloorCatalogReader
 {
     private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    public static IReadOnlyList<WorldFloorSnapshot> CaptureActiveSnapshots(WorldFloorArchiveDocument? previousArchive = null)
+    public static IReadOnlyList<WorldFloorSnapshot> CaptureActiveSnapshots(string runtimeManifestFingerprint, WorldFloorArchiveDocument? previousArchive = null)
     {
         previousArchive?.Validate();
+        if (string.IsNullOrWhiteSpace(runtimeManifestFingerprint)) throw new ArgumentException("Runtime mod manifest fingerprint is required.", nameof(runtimeManifestFingerprint));
         Dictionary<string, long> previousRevisions = previousArchive?.Floors
             .ToDictionary(floor => floor.FloorKey, floor => floor.Revision, StringComparer.Ordinal)
             ?? new Dictionary<string, long>(StringComparer.Ordinal);
-        IReadOnlyList<WorldFloorRuntimeObservation> observations = ReadActiveFloors();
+        IReadOnlyList<WorldFloorRuntimeObservation> observations = ReadActiveFloors(runtimeManifestFingerprint);
         long capturedAt = DateTime.UtcNow.Ticks;
         foreach (WorldFloorRuntimeObservation observation in observations)
         {
@@ -82,8 +84,9 @@ public static class StardewWorldFloorCatalogReader
         return observations.Select(observation => observation.Snapshot).ToArray();
     }
 
-    public static IReadOnlyList<WorldFloorRuntimeObservation> ReadActiveFloors()
+    public static IReadOnlyList<WorldFloorRuntimeObservation> ReadActiveFloors(string runtimeManifestFingerprint)
     {
+        if (string.IsNullOrWhiteSpace(runtimeManifestFingerprint)) throw new ArgumentException("Runtime mod manifest fingerprint is required.", nameof(runtimeManifestFingerprint));
         MineShaft[] minesBefore = MineShaft.activeMines.ToArray();
         VolcanoDungeon[] volcanoBefore = VolcanoDungeon.activeLevels.ToArray();
         GameLocation[] worldLocationsBefore = Game1.locations.ToArray();
@@ -118,9 +121,9 @@ public static class StardewWorldFloorCatalogReader
                 throw new InvalidOperationException("Generated floor map descriptor is missing: " + descriptorKey);
 
             if (location is MineShaft mine)
-                result.Add(CaptureMine(mine, descriptor, textureHashCache));
+                result.Add(CaptureMine(mine, descriptor, runtimeManifestFingerprint, textureHashCache));
             else if (location is VolcanoDungeon volcano)
-                result.Add(CaptureVolcano(volcano, descriptor, textureHashCache));
+                result.Add(CaptureVolcano(volcano, descriptor, runtimeManifestFingerprint, textureHashCache));
             else
                 throw new NotSupportedException("Unexpected generated floor runtime type: " + runtimeType);
         }
@@ -144,7 +147,7 @@ public static class StardewWorldFloorCatalogReader
         return result.OrderBy(item => item.FloorKey, StringComparer.Ordinal).ToArray();
     }
 
-    private static WorldFloorRuntimeObservation CaptureMine(MineShaft mine, WorldSaveLocationDescriptor descriptor, IDictionary<Texture2D, string> textureHashCache)
+    private static WorldFloorRuntimeObservation CaptureMine(MineShaft mine, WorldSaveLocationDescriptor descriptor, string runtimeManifestFingerprint, IDictionary<Texture2D, string> textureHashCache)
     {
         if (!MineShaft.IsGeneratedLevel(mine, out int level, out int? forceLayout))
             throw new InvalidOperationException("MineShaft cache contained a non-generated floor.");
@@ -152,10 +155,10 @@ public static class StardewWorldFloorCatalogReader
             + ";forceLayout=" + (forceLayout?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none");
         string generation = "mine|" + mine.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + variant + "|" + (mine.mapPath?.Value ?? string.Empty);
-        return BuildObservation(mine, descriptor, "mine", level, variant, generation, mine.mineRandom, textureHashCache);
+        return BuildObservation(mine, descriptor, "mine", level, variant, generation, runtimeManifestFingerprint, mine.mineRandom, textureHashCache);
     }
 
-    private static WorldFloorRuntimeObservation CaptureVolcano(VolcanoDungeon floor, WorldSaveLocationDescriptor descriptor, IDictionary<Texture2D, string> textureHashCache)
+    private static WorldFloorRuntimeObservation CaptureVolcano(VolcanoDungeon floor, WorldSaveLocationDescriptor descriptor, string runtimeManifestFingerprint, IDictionary<Texture2D, string> textureHashCache)
     {
         int level = floor.level.Value;
         string variant = string.Empty;
@@ -163,11 +166,11 @@ public static class StardewWorldFloorCatalogReader
             + "|seed=" + floor.generationSeed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|layout=" + floor.layoutIndex.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + (floor.mapPath?.Value ?? string.Empty);
-        return BuildObservation(floor, descriptor, "volcano", level, variant, generation, floor.generationRandom, textureHashCache);
+        return BuildObservation(floor, descriptor, "volcano", level, variant, generation, runtimeManifestFingerprint, floor.generationRandom, textureHashCache);
     }
 
     private static WorldFloorRuntimeObservation BuildObservation(GameLocation location, WorldSaveLocationDescriptor descriptor,
-        string kind, int level, string variant, string generationContext, Random? random, IDictionary<Texture2D, string> textureHashCache)
+        string kind, int level, string variant, string generationContext, string runtimeManifestFingerprint, Random? random, IDictionary<Texture2D, string> textureHashCache)
     {
         var restoreWarnings = new List<string>
         {
@@ -233,7 +236,8 @@ public static class StardewWorldFloorCatalogReader
         {
             captureWarnings.Add("LOCAL_RANDOM_STATE:UNAVAILABLE");
         }
-        string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext));
+        if (string.IsNullOrWhiteSpace(runtimeManifestFingerprint)) captureWarnings.Add("RUNTIME_MOD_MANIFEST_MISSING");
+        string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext + "|runtime=" + runtimeManifestFingerprint));
         string floorKey = WorldFloorSnapshot.CreateFloorKey(kind, location.NameOrUniqueName, level);
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
         bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0 && textureAssetsRoundTripVerified;
@@ -268,6 +272,7 @@ public static class StardewWorldFloorCatalogReader
             Variant = variant,
             MapPath = location.mapPath?.Value ?? string.Empty,
             GenerationFingerprint = generationFingerprint,
+            RuntimeManifestFingerprint = runtimeManifestFingerprint,
             MapFingerprint = mapFingerprint,
             TextureManifestFingerprint = mapPayload?.AssetManifestSha256 ?? string.Empty,
             CapturedAtUtcTicks = DateTime.UtcNow.Ticks,
@@ -296,6 +301,7 @@ public static class StardewWorldFloorCatalogReader
             Variant = variant,
             MapPath = location.mapPath?.Value ?? string.Empty,
             GenerationFingerprint = generationFingerprint,
+            RuntimeManifestFingerprint = runtimeManifestFingerprint,
             MapFingerprint = mapFingerprint,
             MapLoaded = descriptor.MapLoaded,
             TextureMetadataComplete = textureComplete,
