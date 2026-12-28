@@ -33,6 +33,7 @@ public sealed class WorldFloorRuntimeObservation
     public bool TextureMetadataComplete { get; init; }
     public int MapPayloadBytes { get; init; }
     public bool MapRoundTripVerified { get; init; }
+    public bool TextureAssetsRoundTripVerified { get; init; }
     public string MapPayloadSha256 { get; init; } = string.Empty;
     public long MapElapsedTime { get; init; }
     public int AssetManifestBytes { get; init; }
@@ -176,6 +177,7 @@ public static class StardewWorldFloorCatalogReader
         }
         catch (Exception ex) { missing.Add("XTILE_TBIN_CAPTURE:" + ex.GetType().Name); }
         bool mapRoundTripVerified = false;
+        bool textureAssetsRoundTripVerified = false;
         if (mapPayload != null)
         {
             try
@@ -184,6 +186,12 @@ public static class StardewWorldFloorCatalogReader
                 if (!mapRoundTripVerified) missing.Add("XTILE_TBIN_ROUNDTRIP_MISMATCH");
             }
             catch (Exception ex) { missing.Add("XTILE_TBIN_ROUNDTRIP:" + ex.GetType().Name); }
+            try
+            {
+                textureAssetsRoundTripVerified = StardewWorldFloorMapCodec.VerifyRoundTripAndAssets(mapPayload, textureHashCache);
+                if (!textureAssetsRoundTripVerified) missing.Add("TEXTURE_ASSET_ROUNDTRIP_MISMATCH");
+            }
+            catch (Exception ex) { missing.Add("TEXTURE_ASSET_ROUNDTRIP:" + ex.GetType().Name); }
         }
         try { netFields = CaptureNetFields(location); }
         catch (Exception ex) { missing.Add("NETFIELDS_CAPTURE:" + ex.GetType().Name); }
@@ -202,7 +210,7 @@ public static class StardewWorldFloorCatalogReader
         string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "|" + variant;
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
-        bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0;
+        bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0 && textureAssetsRoundTripVerified;
         var snapshot = new WorldFloorSnapshot
         {
             FloorKey = floorKey,
@@ -244,6 +252,7 @@ public static class StardewWorldFloorCatalogReader
             CaptureStatus = snapshot.CaptureStatus.ToString().ToUpperInvariant(),
             MapPayloadBytes = mapPayload?.TbinBytes.Length ?? 0,
             MapRoundTripVerified = mapRoundTripVerified,
+            TextureAssetsRoundTripVerified = textureAssetsRoundTripVerified,
             MapPayloadSha256 = mapPayload?.TbinSha256 ?? string.Empty,
             MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
             AssetManifestBytes = mapPayload?.AssetManifestBytes.Length ?? 0,
