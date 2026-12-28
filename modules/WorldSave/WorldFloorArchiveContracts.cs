@@ -58,7 +58,21 @@ public sealed class WorldFloorSnapshot
         + Uri.EscapeDataString(locationName ?? string.Empty) + "|"
         + level.ToString(CultureInfo.InvariantCulture);
 
-    public void SealIntegrity() => IntegritySha256 = ComputeSemanticSha256(this);
+    public void SealIntegrity() => IntegritySha256 = ComputeIntegritySha256(this);
+
+    private static string ComputeIntegritySha256(WorldFloorSnapshot snapshot)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            WriteString(writer, ComputeSemanticSha256(snapshot));
+            writer.Write((int)snapshot.CaptureStatus);
+            writer.Write(snapshot.RestoreSupported);
+            writer.Write(snapshot.CapturedAtUtcTicks);
+            writer.Write(snapshot.Revision);
+        }
+        return Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
+    }
 
     public void Validate()
     {
@@ -83,7 +97,7 @@ public sealed class WorldFloorSnapshot
         if (CaptureStatus == WorldFloorCaptureStatus.WorldCaptured && string.IsNullOrWhiteSpace(IntegritySha256))
             throw new InvalidDataException("WORLD_CAPTURED requires a sealed SHA-256 integrity value.");
         if (!string.IsNullOrWhiteSpace(IntegritySha256)
-            && !string.Equals(IntegritySha256, ComputeSemanticSha256(this), StringComparison.Ordinal))
+            && !string.Equals(IntegritySha256, ComputeIntegritySha256(this), StringComparison.Ordinal))
             throw new InvalidDataException("World floor payload integrity SHA-256 mismatch.");
         if (CaptureStatus == WorldFloorCaptureStatus.RecipeOnly
             && (MapPayload.Length != 0 || EntityPayload.Length != 0 || NetFieldsPayload.Length != 0
@@ -137,6 +151,7 @@ public sealed class WorldFloorArchiveDocument
     public long ArchiveRevision { get; set; }
     public long UpdatedAtUtcTicks { get; set; }
     public List<WorldFloorSnapshot> Floors { get; set; } = new List<WorldFloorSnapshot>();
+    public string ArchiveIntegritySha256 { get; set; } = string.Empty;
 
     public void Validate()
     {
@@ -154,6 +169,54 @@ public sealed class WorldFloorArchiveDocument
             if (!keys.Add(floor.FloorKey))
                 throw new InvalidDataException("World Floor Archive contains duplicate floor key: " + floor.FloorKey);
         }
+        if (string.IsNullOrWhiteSpace(ArchiveIntegritySha256)
+            || !string.Equals(ArchiveIntegritySha256, ComputeArchiveIntegritySha256(this), StringComparison.Ordinal))
+            throw new InvalidDataException("World Floor Archive integrity SHA-256 mismatch.");
+    }
+
+    public void SealIntegrity()
+    {
+        if (Floors == null) throw new InvalidDataException("World Floor Archive floor list is null.");
+        foreach (WorldFloorSnapshot floor in Floors)
+        {
+            if (floor == null) throw new InvalidDataException("World Floor Archive contains a null floor record.");
+            if (string.IsNullOrWhiteSpace(floor.IntegritySha256)) floor.SealIntegrity();
+            floor.Validate();
+        }
+        ArchiveIntegritySha256 = ComputeArchiveIntegritySha256(this);
+    }
+
+    private static string ComputeArchiveIntegritySha256(WorldFloorArchiveDocument document)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(document.SchemaVersion);
+            writer.Write(document.SaveUniqueId);
+            WriteString(writer, document.SaveName);
+            WriteString(writer, document.GameVersion);
+            writer.Write(document.ArchiveRevision);
+            writer.Write(document.UpdatedAtUtcTicks);
+            WorldFloorSnapshot[] ordered = document.Floors.OrderBy(floor => floor.FloorKey, StringComparer.Ordinal).ToArray();
+            writer.Write(ordered.Length);
+            foreach (WorldFloorSnapshot floor in ordered)
+            {
+                WriteString(writer, floor.FloorKey);
+                WriteString(writer, floor.IntegritySha256);
+                writer.Write((int)floor.CaptureStatus);
+                writer.Write(floor.RestoreSupported);
+                writer.Write(floor.CapturedAtUtcTicks);
+                writer.Write(floor.Revision);
+            }
+        }
+        return Convert.ToHexString(SHA256.HashData(stream.ToArray())).ToLowerInvariant();
+    }
+
+    private static void WriteString(BinaryWriter writer, string? value)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(value ?? string.Empty);
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
     }
 }
 
