@@ -81,7 +81,7 @@ public sealed class WorldFloorArchiveEngine
         return score;
     }
 
-    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName,string? expectedGameVersion = null)
+    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName,string? expectedGameVersion = null,string? expectedRuntimeManifestFingerprint = null)
     {
         if(document==null) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive document is missing");
         try
@@ -92,6 +92,15 @@ public sealed class WorldFloorArchiveEngine
             if(!string.IsNullOrWhiteSpace(expectedGameVersion)
                 && !string.Equals(document.GameVersion,expectedGameVersion,StringComparison.Ordinal))
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive game version does not match the active runtime");
+            if(!string.IsNullOrWhiteSpace(expectedRuntimeManifestFingerprint))
+            {
+                string[] incompatible=document.Floors
+                    .Where(f=>!string.Equals(f.RuntimeManifestFingerprint,expectedRuntimeManifestFingerprint,StringComparison.Ordinal))
+                    .Select(f=>f.FloorKey).ToArray();
+                if(incompatible.Length>0)
+                    return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,
+                        "loaded mod/content manifest differs for floor(s): "+string.Join(", ",incompatible));
+            }
             WorldFloorSnapshot[] restorable=document.Floors.Where(f=>f.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured).ToArray();
             if(restorable.Length!=document.Floors.Count)
             {
