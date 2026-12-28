@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using QuickSave.WorldSave;
@@ -30,16 +31,17 @@ public sealed class ModEntry : Mod
         try
         {
             var source = new StardewWorldSaveSnapshotSource();
-            (string beforeMapStates, int beforeLoadedMaps, int beforeLocations) = ReadMapLoadState();
+            (string beforeMapStates, int beforeLoadedMaps, int beforeLocations, int beforeTopLevelLocations) = ReadMapLoadState();
             WorldSaveRawSnapshot raw = source.Capture();
-            (string afterCaptureMapStates, int afterCaptureLoadedMaps, int afterCaptureLocations) = ReadMapLoadState();
+            (string afterCaptureMapStates, int afterCaptureLoadedMaps, int afterCaptureLocations, int afterCaptureTopLevelLocations) = ReadMapLoadState();
 
             bool captureDidNotLoadMaps = string.Equals(beforeMapStates, afterCaptureMapStates, StringComparison.Ordinal);
             if (!captureDidNotLoadMaps)
             {
                 this.Monitor.Log(
                     "FAIL: map loaded-state changed during snapshot capture; before=" + beforeLoadedMaps
-                    + "/" + beforeLocations + ", after=" + afterCaptureLoadedMaps + "/" + afterCaptureLocations,
+                    + "/" + beforeLocations + " (top-level=" + beforeTopLevelLocations + "), after="
+                    + afterCaptureLoadedMaps + "/" + afterCaptureLocations + " (top-level=" + afterCaptureTopLevelLocations + "),
                     LogLevel.Error);
                 return;
             }
@@ -53,9 +55,13 @@ public sealed class ModEntry : Mod
                 && location.MapFingerprint.Split(':').Length == 4
                 && location.MapFingerprint.Split(':')[2] == "1");
 
+            int nestedLocationCount = Math.Max(0, beforeLocations - beforeTopLevelLocations);
             this.Monitor.Log(
                 "World Save raw capture: coverageComplete=" + raw.CoverageComplete
                 + ", locations=" + raw.Locations.Count
+                + ", serializedLocationGraph=" + beforeLocations
+                + ", topLevelLocations=" + beforeTopLevelLocations
+                + ", nestedBuildingInteriors=" + nestedLocationCount
                 + ", loadedMapFingerprints=" + loadedMapFingerprints
                 + ", completeTextureMetadataMaps=" + completeTextureMetadataMaps
                 + ", incompleteTextureMetadataMaps=" + (loadedMapFingerprints - completeTextureMetadataMaps)
@@ -90,13 +96,14 @@ public sealed class ModEntry : Mod
             }
 
             WorldSaveRuntimeState currentState = StardewWorldSaveRuntimeStateReader.ReadCurrent();
-            (string afterReadMapStates, int afterReadLoadedMaps, int afterReadLocations) = ReadMapLoadState();
+            (string afterReadMapStates, int afterReadLoadedMaps, int afterReadLocations, int afterReadTopLevelLocations) = ReadMapLoadState();
             bool readDidNotLoadMaps = string.Equals(beforeMapStates, afterReadMapStates, StringComparison.Ordinal);
             if (!readDidNotLoadMaps)
             {
                 this.Monitor.Log(
                     "FAIL: live-state comparison changed map loaded-state; before=" + beforeLoadedMaps
-                    + "/" + beforeLocations + ", after=" + afterReadLoadedMaps + "/" + afterReadLocations,
+                    + "/" + beforeLocations + " (top-level=" + beforeTopLevelLocations + "), after="
+                    + afterReadLoadedMaps + "/" + afterReadLocations + " (top-level=" + afterReadTopLevelLocations + "),
                     LogLevel.Error);
                 return;
             }
@@ -127,14 +134,34 @@ public sealed class ModEntry : Mod
         }
     }
 
-    private static (string Signature, int LoadedMaps, int LocationCount) ReadMapLoadState()
+    private static (string Signature, int LoadedMaps, int LocationCount, int TopLevelLocationCount) ReadMapLoadState()
     {
-        var states = Game1.locations
+        var locations = new List<GameLocation>();
+        var visited = new HashSet<GameLocation>(ReferenceEqualityComparer.Instance);
+        foreach (GameLocation location in Game1.locations)
+            AddSerializedLocation(location, locations, visited);
+
+        var states = locations
             .Select(location => (Name: location.NameOrUniqueName ?? string.Empty, Loaded: MapField.GetValue(location) != null))
             .OrderBy(item => item.Name, StringComparer.Ordinal)
             .ToArray();
         string signature = string.Join("\n", states.Select(item => item.Name + "=" + (item.Loaded ? "1" : "0")));
-        return (signature, states.Count(item => item.Loaded), states.Length);
+        return (signature, states.Count(item => item.Loaded), states.Length, Game1.locations.Count);
+    }
+
+    private static void AddSerializedLocation(GameLocation location, List<GameLocation> result, HashSet<GameLocation> visited)
+    {
+        if (location == null || !visited.Add(location))
+            return;
+        result.Add(location);
+        if (location.buildings == null)
+            return;
+        foreach (var building in location.buildings)
+        {
+            GameLocation? indoors = building.indoors?.Value;
+            if (indoors != null)
+                AddSerializedLocation(indoors, result, visited);
+        }
     }
 
     private sealed class FixedSnapshotSource : IWorldSaveSnapshotSource
