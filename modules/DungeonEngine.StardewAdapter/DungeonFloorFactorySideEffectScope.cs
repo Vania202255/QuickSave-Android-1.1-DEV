@@ -29,8 +29,9 @@ internal static class DungeonFloorFactorySideEffectScope
         int originalLowestMineLevel = Game1.netWorldState.Value.LowestMineLevel;
         int originalLowestMineLevelForOrder = Game1.netWorldState.Value.LowestMineLevelForOrder;
         var originalBugLevelLoop = MineShaft.bugLevelLoop;
-        DungeonRandomStateDto originalGlobalRandomState = DungeonRandomStateAdapter.Capture(
-            Game1.random ?? throw new InvalidOperationException("Game1.random is unavailable during dungeon factory creation."));
+        Random originalGlobalRandom = Game1.random
+            ?? throw new InvalidOperationException("Game1.random is unavailable during dungeon factory creation.");
+        DungeonRandomStateDto originalGlobalRandomState = DungeonRandomStateAdapter.Capture(originalGlobalRandom);
 
         FieldInfo festivalDepthField = typeof(MineShaft).GetField(
             "deepestLevelOnCurrentDesertFestivalRun",
@@ -87,7 +88,7 @@ internal static class DungeonFloorFactorySideEffectScope
         }, restoreErrors);
 
         TryRestoreBugLevelLoop(originalBugLevelLoop, restoreErrors);
-        TryRestoreGlobalRandom(originalGlobalRandomState, restoreErrors);
+        TryRestoreGlobalRandom(originalGlobalRandom, originalGlobalRandomState, restoreErrors);
 
         if (actionError != null && restoreErrors.Count > 0)
             throw new AggregateException("Dungeon floor factory failed and side-effect rollback was incomplete.",
@@ -151,12 +152,15 @@ internal static class DungeonFloorFactorySideEffectScope
         catch (Exception ex) { errors.Add(ex); }
     }
 
-    private static void TryRestoreGlobalRandom(DungeonRandomStateDto snapshot, List<Exception> errors)
+    private static void TryRestoreGlobalRandom(Random originalRandom, DungeonRandomStateDto snapshot,
+        List<Exception> errors)
     {
         try
         {
-            DungeonRandomStateAdapter.Restore(Game1.random, snapshot);
-            if (!DungeonRandomStateAdapter.Verify(Game1.random, snapshot))
+            if (!ReferenceEquals(Game1.random, originalRandom))
+                throw new InvalidOperationException("Game1.random instance changed during dungeon factory execution.");
+            DungeonRandomStateAdapter.Restore(originalRandom, snapshot);
+            if (!DungeonRandomStateAdapter.Verify(originalRandom, snapshot))
                 throw new InvalidOperationException("Game1.random state did not verify after dungeon factory rollback.");
         }
         catch (Exception ex) { errors.Add(ex); }
