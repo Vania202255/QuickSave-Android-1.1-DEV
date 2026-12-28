@@ -35,6 +35,7 @@ public sealed class WorldFloorSnapshot
     public long Revision { get; set; }
     public long MapElapsedTime { get; set; }
     public bool RestoreSupported { get; set; }
+    public string IntegritySha256 { get; set; } = string.Empty;
     public WorldFloorCaptureStatus CaptureStatus { get; set; }
     public byte[] MapPayload { get; set; } = Array.Empty<byte>();
     public byte[] EntityPayload { get; set; } = Array.Empty<byte>();
@@ -50,6 +51,8 @@ public sealed class WorldFloorSnapshot
         && !string.IsNullOrWhiteSpace(TextureManifestFingerprint);
 
     public string SemanticSha256 => ComputeSemanticSha256(this);
+
+    public void SealIntegrity() => IntegritySha256 = ComputeSemanticSha256(this);
 
     public void Validate()
     {
@@ -69,6 +72,11 @@ public sealed class WorldFloorSnapshot
         ValidatePayload(AssetManifestPayload, nameof(AssetManifestPayload));
         if (CaptureStatus == WorldFloorCaptureStatus.WorldCaptured && !HasCompletePayload)
             throw new InvalidDataException("WORLD_CAPTURED requires map, entity, NetFields, CLR, RNG and asset payloads.");
+        if (CaptureStatus == WorldFloorCaptureStatus.WorldCaptured && string.IsNullOrWhiteSpace(IntegritySha256))
+            throw new InvalidDataException("WORLD_CAPTURED requires a sealed SHA-256 integrity value.");
+        if (!string.IsNullOrWhiteSpace(IntegritySha256)
+            && !string.Equals(IntegritySha256, ComputeSemanticSha256(this), StringComparison.Ordinal))
+            throw new InvalidDataException("World floor payload integrity SHA-256 mismatch.");
         if (CaptureStatus == WorldFloorCaptureStatus.RecipeOnly
             && (MapPayload.Length != 0 || EntityPayload.Length != 0 || NetFieldsPayload.Length != 0
                 || ClrStatePayload.Length != 0 || RandomStatePayload.Length != 0))
@@ -161,7 +169,7 @@ public sealed class WorldFloorArchiveRestorePlan
         Level=s.Level, Variant=s.Variant, MapPath=s.MapPath, GenerationFingerprint=s.GenerationFingerprint,
         MapFingerprint=s.MapFingerprint, TextureManifestFingerprint=s.TextureManifestFingerprint,
         CapturedAtUtcTicks=s.CapturedAtUtcTicks, Revision=s.Revision, MapElapsedTime=s.MapElapsedTime,
-        RestoreSupported=s.RestoreSupported, CaptureStatus=s.CaptureStatus,
+        RestoreSupported=s.RestoreSupported, IntegritySha256=s.IntegritySha256, CaptureStatus=s.CaptureStatus,
         MapPayload=(byte[])s.MapPayload.Clone(), EntityPayload=(byte[])s.EntityPayload.Clone(),
         NetFieldsPayload=(byte[])s.NetFieldsPayload.Clone(), ClrStatePayload=(byte[])s.ClrStatePayload.Clone(),
         RandomStatePayload=(byte[])s.RandomStatePayload.Clone(), AssetManifestPayload=(byte[])s.AssetManifestPayload.Clone()
