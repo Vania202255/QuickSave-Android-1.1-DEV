@@ -49,7 +49,7 @@ public sealed class WorldFloorArchiveEngine
         { return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,ex.Message); }
     }
 
-    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,long expectedSaveUniqueId,string expectedSaveName)
+    public WorldFloorArchiveResult PrepareRestore(WorldFloorArchiveDocument? document,ulong expectedSaveUniqueId,string expectedSaveName)
     {
         if(document==null) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Failed,"archive document is missing");
         try
