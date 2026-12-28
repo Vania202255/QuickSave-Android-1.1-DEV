@@ -251,6 +251,7 @@ internal static class WorldFloorArchiveCoreTests
             WorldFloorArchiveLoadResult loaded=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
             Assert(loaded.Success && loaded.Source==WorldFloorArchiveSource.Active,"active archive was not loaded");
             Assert(loaded.Document!.ArchiveIntegritySha256==document.ArchiveIntegritySha256,"archive integrity changed on disk");
+            Assert(File.ReadAllBytes(path).Take(4).SequenceEqual(Encoding.ASCII.GetBytes("WFA1")),"sidecar storage compression header is missing");
             Assert(!File.Exists(path+".staging") && !File.Exists(path+".previous.staging"),"staging files remained after commit");
         }
         finally { Directory.Delete(directory,true); }
@@ -267,9 +268,9 @@ internal static class WorldFloorArchiveCoreTests
             second.ArchiveRevision=2; second.UpdatedAtUtcTicks++; second.SealIntegrity();
             WorldFloorArchiveStore.SaveAtomic(path,first);
             WorldFloorArchiveStore.SaveAtomic(path,second);
-            WorldFloorArchiveDocument previous=WorldFloorArchiveCodec.Deserialize(File.ReadAllBytes(WorldFloorArchiveStore.GetPreviousPath(path)));
+            WorldFloorArchiveLoadResult previous=WorldFloorArchiveStore.Load(WorldFloorArchiveStore.GetPreviousPath(path),123456789,"TestFarm_123456789","1.6.15.3");
             WorldFloorArchiveLoadResult active=WorldFloorArchiveStore.Load(path,123456789,"TestFarm_123456789","1.6.15.3");
-            Assert(previous.Floors[0].Revision==1,"previous generation was not preserved");
+            Assert(previous.Success && previous.Document!.Floors[0].Revision==1,"previous generation was not preserved");
             Assert(active.Success && active.Source==WorldFloorArchiveSource.Active && active.Document!.Floors[0].Revision==2,
                 "new active generation was not committed");
         }
