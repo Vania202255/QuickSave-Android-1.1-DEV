@@ -181,6 +181,7 @@ public sealed class ModEntry : Mod
                     + ", textureMetadataComplete=" + floor.TextureMetadataComplete
                     + ", mapFingerprint=" + (string.IsNullOrEmpty(floor.MapFingerprint) ? "<unavailable>" : floor.MapFingerprint)
                     + ", tbinMapBytes=" + floor.MapPayloadBytes
+                    + ", tbinRoundTrip=" + floor.MapRoundTripVerified
                     + ", tbinMapSha256=" + (string.IsNullOrEmpty(floor.MapPayloadSha256) ? "<unavailable>" : floor.MapPayloadSha256)
                     + ", mapElapsedTime=" + floor.MapElapsedTime
                     + ", assetManifestBytes=" + floor.AssetManifestBytes
