@@ -25,6 +25,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive restore preflight rejects partial floors", PreflightRejectsPartial);
         run("World Floor Archive restore preflight accepts complete floors with an apply adapter", PreflightAcceptsComplete);
         run("World Floor Archive restore preflight rejects missing apply adapter", PreflightRejectsUnsupportedAdapter);
+        run("World Floor Archive accepts complete capture with restore blockers", FullCaptureCanCarryRestoreWarnings);
         run("World Floor Archive restore preflight rejects a different game version", PreflightRejectsGameVersionMismatch);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
@@ -206,6 +207,16 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false; floor.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
+    }
+
+    private static void FullCaptureCanCarryRestoreWarnings()
+    {
+        WorldFloorSnapshot floor=Full();
+        floor.RestoreWarnings=new[]{"ENTITY_RESTORE_NOT_IMPLEMENTED"};
+        floor.SealIntegrity();
+        floor.Validate();
+        Assert(floor.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured && !floor.RestoreSupported,
+            "complete capture was conflated with restore readiness");
     }
 
     private static void PreflightRejectsGameVersionMismatch()
