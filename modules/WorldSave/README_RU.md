@@ -81,6 +81,8 @@ worldsave_probe_capture
 - ограниченный по памяти потоковый SHA-256 pixel hash для каждой загруженной текстуры;
 - повторная загрузка текстур временной картой и проверка совпадения asset manifest;
 - tBIN decode/re-encode проверка;
+- SaveSerializer XML deserialize/re-serialize проверка реального `GameLocation` с проверкой сохранения runtime-типа;
+- повторная запись NetFields после XML-десериализации и побайтовое сравнение с исходным payload;
 - map-only overlay transaction с rollback, проверкой map path, location identity и texture pixel hashes.
 
 Runtime probe дополнительно проверяет неизменность `Game1.locations`, кэшей этажей, ссылок на уже загруженные карты и `Game1.random`. Команда map overlay немедленно откатывает временную подмену ссылки на карту.
