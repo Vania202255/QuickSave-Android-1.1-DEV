@@ -478,7 +478,7 @@ internal static class StardewWorldSaveMapFingerprint
             xTile.Dimensions.Rectangle lastTile = entry.Sheet.GetTileImageBounds(entry.Sheet.TileCount - 1);
             int requiredWidth = lastTile.X + lastTile.Width;
             int requiredHeight = lastTile.Y + lastTile.Height;
-            if (texture.Width < requiredWidth || texture.Height < requiredHeight)
+            if (textureWidth < requiredWidth || textureHeight < requiredHeight)
                 throw new InvalidOperationException("loaded tile-sheet texture is smaller than its xTile sheet bounds: " + entry.Id);
 
             text.Append("TEXTURE|").Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
