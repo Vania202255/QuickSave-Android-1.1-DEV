@@ -216,6 +216,7 @@ public static class StardewWorldFloorCatalogReader
         string floorKey = WorldFloorSnapshot.CreateFloorKey(kind, location.NameOrUniqueName, level);
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
         bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0 && textureAssetsRoundTripVerified;
+        if (!textureComplete) captureWarnings.Add("TEXTURE_METADATA_OR_PIXEL_HASH_COVERAGE_INCOMPLETE");
         WorldFloorClrAuditResult? clrAudit = null;
         if (serialized.Length > 0 && netFields.Length > 0 && randomPayload.Length > 0)
         {
@@ -233,7 +234,7 @@ public static class StardewWorldFloorCatalogReader
         }
         bool captureComplete = mapPayload != null && mapRoundTripVerified && textureAssetsRoundTripVerified
             && netFields.Length > 0 && serialized.Length > 0 && randomPayload.Length > 0
-            && clrAudit != null && clrAudit.UnverifiedMemberCount == 0 && captureWarnings.Count == 0;
+            && textureComplete && clrAudit != null && clrAudit.UnverifiedMemberCount == 0 && captureWarnings.Count == 0;
         var missing = restoreWarnings.Concat(captureWarnings).Distinct(StringComparer.Ordinal).ToList();
         var snapshot = new WorldFloorSnapshot
         {
