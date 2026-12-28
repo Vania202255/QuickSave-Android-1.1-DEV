@@ -40,7 +40,7 @@ public static class StardewWorldFloorClrAudit
                 object? value = null;
                 try { value = field.GetValue(location); }
                 catch { members.Add(new { declaringType=type.FullName, name=field.Name, memberKind="field", memberType=field.FieldType.FullName, route="READ_FAILED" }); unverified++; continue; }
-                string route = Classify(field.FieldType, field.GetCustomAttribute<XmlIgnoreAttribute>() != null, value, out string? scalar);
+                string route = Classify(field.FieldType, field.GetCustomAttribute<XmlIgnoreAttribute>() != null, value, out string? scalar, !field.IsInitOnly);
                 if (route.StartsWith("UNVERIFIED", StringComparison.Ordinal)) unverified++;
                 members.Add(new
                 {
@@ -76,10 +76,15 @@ public static class StardewWorldFloorClrAudit
                 }
                 else if (IsScalarType(property.PropertyType))
                 {
-                    if (value != null || (type.GetField("<" + property.Name + ">k__BackingField", DeclaredInstance) != null))
+                    FieldInfo? backing = type.GetField("<" + property.Name + ">k__BackingField", DeclaredInstance);
+                    if (backing != null && backing.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false))
                     {
                         scalar = Convert.ToString(value, CultureInfo.InvariantCulture);
-                        route = "SCALAR";
+                        route = writable ? "SCALAR" : "READONLY_SCALAR";
+                    }
+                    else if (!writable)
+                    {
+                        route = "READONLY_DERIVED";
                     }
                     else if (!xmlIgnored)
                     {
@@ -89,6 +94,14 @@ public static class StardewWorldFloorClrAudit
                     {
                         route = "UNVERIFIED_XML_IGNORED";
                     }
+                }
+                else if (!writable && typeof(ICollection).IsAssignableFrom(property.PropertyType) && !xmlIgnored)
+                {
+                    route = "SERIALIZED_XML_COLLECTION";
+                }
+                else if (!writable && !xmlIgnored)
+                {
+                    route = "READONLY_DERIVED";
                 }
                 else if (!xmlIgnored)
                 {
@@ -126,15 +139,16 @@ public static class StardewWorldFloorClrAudit
         };
     }
 
-    private static string Classify(Type memberType, bool xmlIgnored, object? value, out string? scalar)
+    private static string Classify(Type memberType, bool xmlIgnored, object? value, out string? scalar, bool writable)
     {
         scalar = null;
         if (IsSpecialType(memberType, out string route)) return route;
         if (IsScalarType(memberType))
         {
             scalar = Convert.ToString(value, CultureInfo.InvariantCulture);
-            return "SCALAR";
+            return writable ? "SCALAR" : "READONLY_SCALAR";
         }
+        if (!writable) return "UNVERIFIED_READONLY_COMPLEX";
         return xmlIgnored ? "UNVERIFIED_XML_IGNORED" : "SERIALIZED_XML";
     }
 
