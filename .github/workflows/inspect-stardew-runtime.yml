@@ -224,6 +224,9 @@ jobs:
               "$OUT/xTileTypeIndex.txt" "$OUT/TileSheet.cs" "$OUT/TileSheet.il" "$OUT/Texture2D.cs" "$OUT/Texture2D.il" \
               "$OUT/SmapiTextureTypeIndex.txt" "$OUT/IRawTextureData.cs" "$OUT/LocalizedContentManager.cs" \
               "$OUT/XnaDisplayDevice.cs" "$OUT/XnaDisplayDevice.il" "$OUT/xTileMap.cs" "$OUT/xTileMap.il" \
+              "$OUT/FormatManager.cs" "$OUT/TbinFormat.cs" "$OUT/Layer.cs" "$OUT/Tile.cs" \
+              "$OUT/StaticTile.cs" "$OUT/AnimatedTile.cs" "$OUT/TileArray.cs" \
+              "$OUT/PropertyCollection.cs" "$OUT/PropertyValue.cs" \
               "$OUT/BaseContentManager.cs" "$OUT/GameContentManager.cs" "$OUT/GameContentManager.il" \
               "$OUT/ModContentManager.cs" "$OUT/ModContentManager.il" "$OUT/LocalizedContentManagerFacade.cs" \
               "$OUT/Debris.il" "$OUT/Chunk.il" \
@@ -283,6 +286,15 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/XnaDisplayDevice.il
             ${{ runner.temp }}/runtime-inspection/xTileMap.cs
             ${{ runner.temp }}/runtime-inspection/xTileMap.il
+            ${{ runner.temp }}/runtime-inspection/FormatManager.cs
+            ${{ runner.temp }}/runtime-inspection/TbinFormat.cs
+            ${{ runner.temp }}/runtime-inspection/Layer.cs
+            ${{ runner.temp }}/runtime-inspection/Tile.cs
+            ${{ runner.temp }}/runtime-inspection/StaticTile.cs
+            ${{ runner.temp }}/runtime-inspection/AnimatedTile.cs
+            ${{ runner.temp }}/runtime-inspection/TileArray.cs
+            ${{ runner.temp }}/runtime-inspection/PropertyCollection.cs
+            ${{ runner.temp }}/runtime-inspection/PropertyValue.cs
             ${{ runner.temp }}/runtime-inspection/BaseContentManager.cs
             ${{ runner.temp }}/runtime-inspection/GameContentManager.cs
             ${{ runner.temp }}/runtime-inspection/GameContentManager.il
