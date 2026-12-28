@@ -14,6 +14,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive rejects duplicate JSON properties", DuplicateJsonProperty);
         run("World Floor Archive rejects unknown JSON properties", UnknownJsonProperty);
         run("World Floor Archive rejects duplicate logical floor keys", DuplicateFloorKeys);
+        run("World Floor Archive detects payload tampering with SHA-256", IntegrityRejectsTampering);
         run("World Floor Archive merge preserves previously archived unloaded floors", MergePreservesOldFloor);
         run("World Floor Archive recipe cannot overwrite a captured floor", RecipeCannotOverwrite);
         run("World Floor Archive partial capture cannot overwrite a captured floor", PartialCannotOverwrite);
@@ -30,17 +31,22 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive restore plan owns defensive payload copies", PlanDefensiveCopies);
     }
 
-    private static WorldFloorSnapshot Full(string key="mine|UndergroundMine5|5|map-3",long revision=1) => new WorldFloorSnapshot
+    private static WorldFloorSnapshot Full(string key="mine|UndergroundMine5|5|map-3",long revision=1)
     {
-        FloorKey=key, Kind="mine", LocationName="UndergroundMine5",
-        RuntimeType="StardewValley.Locations.MineShaft", Level=5, Variant="map-3",
-        MapPath="Maps\\Mines\\3", GenerationFingerprint="gen-abc",
-        MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
-        CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
-        CaptureStatus=WorldFloorCaptureStatus.WorldCaptured, RestoreSupported=true,
-        MapPayload=Bytes("map"), EntityPayload=Bytes("entities"), NetFieldsPayload=Bytes("netfields"),
-        ClrStatePayload=Bytes("clr"), RandomStatePayload=Bytes("rng"), AssetManifestPayload=Bytes("assets")
-    };
+        var floor = new WorldFloorSnapshot
+        {
+            FloorKey=key, Kind="mine", LocationName="UndergroundMine5",
+            RuntimeType="StardewValley.Locations.MineShaft", Level=5, Variant="map-3",
+            MapPath="Maps\\Mines\\3", GenerationFingerprint="gen-abc",
+            MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
+            CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
+            CaptureStatus=WorldFloorCaptureStatus.WorldCaptured, RestoreSupported=true,
+            MapPayload=Bytes("map"), EntityPayload=Bytes("entities"), NetFieldsPayload=Bytes("netfields"),
+            ClrStatePayload=Bytes("clr"), RandomStatePayload=Bytes("rng"), AssetManifestPayload=Bytes("assets")
+        };
+        floor.SealIntegrity();
+        return floor;
+    }
 
     private static WorldFloorSnapshot Recipe(string key="volcano|VolcanoDungeon2|2") => new WorldFloorSnapshot
     {
@@ -117,7 +123,7 @@ internal static class WorldFloorArchiveCoreTests
         var engine=new WorldFloorArchiveEngine();
         WorldFloorSnapshot old=Full();
         WorldFloorSnapshot partial=Full(revision:2); partial.CaptureStatus=WorldFloorCaptureStatus.Partial;
-        partial.MapPayload=Array.Empty<byte>();
+        partial.MapPayload=Array.Empty<byte>(); partial.SealIntegrity();
         WorldFloorArchiveResult result=engine.Merge(Doc(old),123456789,"TestFarm_123456789","1.6.15.3",
             new[]{partial},638000000000000100L);
         Assert(result.Success && result.Document!.Floors[0].SemanticSha256==old.SemanticSha256,"partial replaced captured snapshot");
@@ -164,11 +170,18 @@ internal static class WorldFloorArchiveCoreTests
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
     }
 
+    private static void IntegrityRejectsTampering()
+    {
+        WorldFloorSnapshot floor=Full();
+        floor.MapPayload[0]^=0x01;
+        Expect<InvalidDataException>(()=>floor.Validate());
+    }
+
     private static void SemanticDetectsMapChange()
     {
         var engine=new WorldFloorArchiveEngine();
         WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
-        WorldFloorSnapshot changed=Full(); changed.MapPayload=Bytes("changed-map");
+        WorldFloorSnapshot changed=Full(); changed.MapPayload=Bytes("changed-map"); changed.SealIntegrity();
         WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"map change passed semantic check");
     }
@@ -177,7 +190,7 @@ internal static class WorldFloorArchiveCoreTests
     {
         var engine=new WorldFloorArchiveEngine();
         WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
-        WorldFloorSnapshot changed=Full(); changed.EntityPayload=Bytes("changed-entities");
+        WorldFloorSnapshot changed=Full(); changed.EntityPayload=Bytes("changed-entities"); changed.SealIntegrity();
         WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"entity change passed semantic check");
     }
@@ -194,7 +207,7 @@ internal static class WorldFloorArchiveCoreTests
     {
         var engine=new WorldFloorArchiveEngine();
         WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
-        WorldFloorSnapshot changed=Full(); changed.MapElapsedTime++;
+        WorldFloorSnapshot changed=Full(); changed.MapElapsedTime++; changed.SealIntegrity();
         WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"changed map animation clock passed semantic check");
     }
