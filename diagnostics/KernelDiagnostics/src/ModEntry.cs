@@ -22,6 +22,7 @@ public sealed class ModEntry : Mod
     private long sequence;
     private long lastHeartbeatTick;
     private bool finished;
+    private const long MaxLogBytes = 16L * 1024L * 1024L;
 
     public override void Entry(IModHelper helper)
     {
@@ -101,8 +102,9 @@ public sealed class ModEntry : Mod
                     ["kernelId"] = KernelInfo.Id,
                     ["displayName"] = KernelInfo.DisplayName,
                     ["collectorScope"] = "SMAPI_HOST_EVENTS_ONLY",
-                    ["gameVersion"] = Constants.GameVersion.ToString(),
-                    ["smapiVersion"] = Constants.ApiVersion.ToString(),
+                    ["gameAssemblyVersion"] = typeof(Game1).Assembly.GetName().Version?.ToString(),
+                    ["smapiAssemblyVersion"] = typeof(Mod).Assembly.GetName().Version?.ToString(),
+                    ["smapiAndroidApiVersion"] = Constants.ApiVersionForAndroid,
                     ["platform"] = Environment.OSVersion.Platform.ToString(),
                     ["utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)
                 });
@@ -169,7 +171,24 @@ public sealed class ModEntry : Mod
 
         try
         {
-            this.writer.WriteLine(JsonSerializer.Serialize(record));
+            string line = JsonSerializer.Serialize(record);
+            if (this.writer.BaseStream.Length + Encoding.UTF8.GetByteCount(line) + 1 > MaxLogBytes)
+            {
+                this.writer.WriteLine(JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["schema"] = 1, ["sessionId"] = this.sessionId, ["sequence"] = ++this.sequence,
+                    ["utc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                    ["kernelId"] = KernelInfo.Id, ["phase"] = "DIAGNOSTICS",
+                    ["event"] = "LogLimitReached", ["outcome"] = "TRUNCATED",
+                    ["details"] = new { maxBytes = MaxLogBytes }
+                }));
+                this.writer.Flush();
+                this.finished = true;
+                this.writer.Dispose();
+                this.writer = null;
+                return;
+            }
+            this.writer.WriteLine(line);
             this.writer.Flush();
         }
         catch (Exception ex)
