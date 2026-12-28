@@ -72,7 +72,7 @@ internal static class WorldFloorArchiveCoreTests
     {
         FloorKey=key, Kind="volcano", LocationName="VolcanoDungeon2",
         RuntimeType="StardewValley.Locations.VolcanoDungeon", Level=2,
-        MapPath="Maps\\Mines\\VolcanoTemplate", GenerationFingerprint="seed-12-layout-7",
+        MapPath="Maps\\Mines\\VolcanoTemplate", GenerationFingerprint="seed-12-layout-7", RuntimeManifestFingerprint="mods-abc",
         CapturedAtUtcTicks=638000000000000010L, Revision=1,
         CaptureStatus=WorldFloorCaptureStatus.RecipeOnly
     };
