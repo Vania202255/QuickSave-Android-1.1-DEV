@@ -20,6 +20,10 @@
       <HintPath>$(SdvRefsPath)/StardewModdingAPI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="SMAPI.Toolkit.CoreInterfaces">
+      <HintPath>$(SdvRefsPath)/SMAPI.Toolkit.CoreInterfaces.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="StardewValley">
       <HintPath>$(SdvRefsPath)/StardewValley.dll</HintPath>
       <Private>false</Private>
