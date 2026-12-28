@@ -29,12 +29,28 @@ public sealed class WorldFloorArchiveEngine
                 if (string.IsNullOrWhiteSpace(incoming.IntegritySha256)) incoming.SealIntegrity();
                 incoming.Validate();
                 if(!seen.Add(incoming.FloorKey)) throw new InvalidDataException("capture contains duplicate floor key: "+incoming.FloorKey);
-                if(incoming.CaptureStatus==WorldFloorCaptureStatus.Partial) continue;
                 if(merged.TryGetValue(incoming.FloorKey,out WorldFloorSnapshot? existing))
                 {
-                    if(incoming.CaptureStatus==WorldFloorCaptureStatus.RecipeOnly && existing.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured)
+                    if(incoming.CaptureStatus==WorldFloorCaptureStatus.RecipeOnly
+                        && existing.CaptureStatus!=WorldFloorCaptureStatus.RecipeOnly)
                         continue;
-                    if(incoming.Revision<=existing.Revision) throw new InvalidDataException("incoming floor revision is not newer: "+incoming.FloorKey);
+                    if(incoming.Revision<=existing.Revision)
+                        throw new InvalidDataException("incoming floor revision is not newer: "+incoming.FloorKey);
+
+                    if(incoming.CaptureStatus==WorldFloorCaptureStatus.Partial
+                        && existing.CaptureStatus==WorldFloorCaptureStatus.WorldCaptured)
+                    {
+                        WorldFloorSnapshot stale=WorldFloorArchiveRestorePlan.Clone(existing);
+                        stale.CaptureStatus=WorldFloorCaptureStatus.Partial;
+                        stale.RestoreSupported=false;
+                        stale.CapturedAtUtcTicks=incoming.CapturedAtUtcTicks;
+                        stale.Revision=incoming.Revision;
+                        stale.CaptureWarnings=(string[])incoming.CaptureWarnings.Clone();
+                        stale.IntegritySha256=string.Empty;
+                        stale.SealIntegrity();
+                        merged[incoming.FloorKey]=stale;
+                        continue;
+                    }
                 }
                 merged[incoming.FloorKey]=WorldFloorArchiveRestorePlan.Clone(incoming);
             }
