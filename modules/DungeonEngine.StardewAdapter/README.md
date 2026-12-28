@@ -50,3 +50,7 @@ Its System.Random(int) constructor selects Net5CompatSeedImpl with the CompatPrn
 subtractive state; parameterless System.Random selects XoshiroImpl with four mutable
 64-bit words. The adapter supports both layouts and rejects ThreadSafeRandom/Random.Shared
 and any unknown runtime type instead of serializing the global gameplay RNG.
+
+## Current-floor capture contract
+
+`DungeonFloorSnapshotCapture.CaptureCurrentFloor` is a read-only, autonomous capture entry point. The caller must supply both the game current location and the farmer current-location name; mismatched or missing identities fail closed. Ordinary locations return no dungeon snapshot. Generated MineShaft and VolcanoDungeon locations capture only their exact floor identity, factory selector fields, base-map dimensions, and the complete local per-floor System.Random state. The method does not enumerate cached floors, register locations, mutate map/entity collections, or read/rewind Game1.random. It does not claim to capture mutable map tiles or entity payloads; those remain separate contracts and full round-trip is still incomplete.
