@@ -30,6 +30,7 @@ public sealed class WorldFloorSnapshot
     public string Variant { get; set; } = string.Empty;
     public string MapPath { get; set; } = string.Empty;
     public string GenerationFingerprint { get; set; } = string.Empty;
+    public string RuntimeManifestFingerprint { get; set; } = string.Empty;
     public string MapFingerprint { get; set; } = string.Empty;
     public string TextureManifestFingerprint { get; set; } = string.Empty;
     public long CapturedAtUtcTicks { get; set; }
