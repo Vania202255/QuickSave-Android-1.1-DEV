@@ -1,4 +1,4 @@
-name: Inspect exact Stardew Android runtime types
+name: Inspect exact Stardew Android runtime and texture APIs
 
 on:
   workflow_dispatch:
@@ -102,7 +102,7 @@ jobs:
           dotnet tool install ilspycmd --tool-path "$RUNNER_TEMP/ilspy"
           "$RUNNER_TEMP/ilspy/ilspycmd" --version
 
-      - name: Decompile dungeon generation, monster callbacks, Debris and Chunk
+      - name: Decompile dungeon, SaveGame, xTile, MonoGame and SMAPI runtime APIs
         shell: bash
         run: |
           set -euo pipefail
@@ -165,6 +165,17 @@ jobs:
           "$ILSPY" --referencepath lib --ilcode --type Microsoft.Xna.Framework.Graphics.Texture2D "$MONOGAME" > "$OUT/Texture2D.il"
           "$ILSPY" --referencepath lib --list c "$SMAPI" | grep -E 'IRawTextureData|IContentHelper|ContentManager' > "$OUT/SmapiTextureTypeIndex.txt" || true
           "$ILSPY" --referencepath lib --type StardewModdingAPI.IRawTextureData "$SMAPI" > "$OUT/IRawTextureData.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.LocalizedContentManager "$DLL" > "$OUT/LocalizedContentManager.cs"
+          "$ILSPY" --referencepath lib --type xTile.Display.XnaDisplayDevice "$XTILE" > "$OUT/XnaDisplayDevice.cs"
+          "$ILSPY" --referencepath lib --ilcode --type xTile.Display.XnaDisplayDevice "$XTILE" > "$OUT/XnaDisplayDevice.il"
+          "$ILSPY" --referencepath lib --type xTile.Map "$XTILE" > "$OUT/xTileMap.cs"
+          "$ILSPY" --referencepath lib --ilcode --type xTile.Map "$XTILE" > "$OUT/xTileMap.il"
+          "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ContentManagers.BaseContentManager "$SMAPI" > "$OUT/BaseContentManager.cs"
+          "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ContentManagers.GameContentManager "$SMAPI" > "$OUT/GameContentManager.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewModdingAPI.Framework.ContentManagers.GameContentManager "$SMAPI" > "$OUT/GameContentManager.il"
+          "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ContentManagers.ModContentManager "$SMAPI" > "$OUT/ModContentManager.cs"
+          "$ILSPY" --referencepath lib --ilcode --type StardewModdingAPI.Framework.ContentManagers.ModContentManager "$SMAPI" > "$OUT/ModContentManager.il"
+          "$ILSPY" --referencepath lib --type StardewModdingAPI.Framework.ModLoading.Rewriters.StardewValley_1_6.LocalizedContentManagerFacade "$SMAPI" > "$OUT/LocalizedContentManagerFacade.cs"
 
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Debris "$DLL" > "$OUT/Debris.il"
           "$ILSPY" --referencepath lib --ilcode --type StardewValley.Chunk "$DLL" > "$OUT/Chunk.il"
@@ -201,7 +212,11 @@ jobs:
               "$OUT/BreakableContainer.cs" "$OUT/BreakableContainer.il" \
               "$OUT/Debris.cs" "$OUT/Chunk.cs" "$OUT/GameLocation.cs" "$OUT/SaveGame.cs" "$OUT/SaveGame.il" "$OUT/Game1.cs" \
               "$OUT/xTileTypeIndex.txt" "$OUT/TileSheet.cs" "$OUT/TileSheet.il" "$OUT/Texture2D.cs" "$OUT/Texture2D.il" \
-              "$OUT/SmapiTextureTypeIndex.txt" "$OUT/IRawTextureData.cs" "$OUT/Debris.il" "$OUT/Chunk.il" \
+              "$OUT/SmapiTextureTypeIndex.txt" "$OUT/IRawTextureData.cs" "$OUT/LocalizedContentManager.cs" \
+              "$OUT/XnaDisplayDevice.cs" "$OUT/XnaDisplayDevice.il" "$OUT/xTileMap.cs" "$OUT/xTileMap.il" \
+              "$OUT/BaseContentManager.cs" "$OUT/GameContentManager.cs" "$OUT/GameContentManager.il" \
+              "$OUT/ModContentManager.cs" "$OUT/ModContentManager.il" "$OUT/LocalizedContentManagerFacade.cs" \
+              "$OUT/Debris.il" "$OUT/Chunk.il" \
               "$OUT/NetObjectShrinkList.cs" "$OUT/NetFarmerRef.cs" "$OUT/NetRefBase.cs" \
               "$OUT/NetFieldBase.cs" "$OUT/NetFields.cs" "$OUT/NetArray.cs" "$OUT/NetRef.cs" \
               "$OUT/NetExtendableRef.cs" "$OUT/NetField.cs" "$OUT/NetObjectList.cs" \
@@ -213,7 +228,7 @@ jobs:
       - name: Upload decompiled type evidence
         uses: actions/upload-artifact@v4
         with:
-          name: stardew-runtime-debris-chunk-inspection
+          name: stardew-runtime-worldsave-texture-inspection
           path: |
             ${{ runner.temp }}/runtime-inspection/MineShaft.cs
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.cs
@@ -253,6 +268,17 @@ jobs:
             ${{ runner.temp }}/runtime-inspection/Texture2D.il
             ${{ runner.temp }}/runtime-inspection/SmapiTextureTypeIndex.txt
             ${{ runner.temp }}/runtime-inspection/IRawTextureData.cs
+            ${{ runner.temp }}/runtime-inspection/LocalizedContentManager.cs
+            ${{ runner.temp }}/runtime-inspection/XnaDisplayDevice.cs
+            ${{ runner.temp }}/runtime-inspection/XnaDisplayDevice.il
+            ${{ runner.temp }}/runtime-inspection/xTileMap.cs
+            ${{ runner.temp }}/runtime-inspection/xTileMap.il
+            ${{ runner.temp }}/runtime-inspection/BaseContentManager.cs
+            ${{ runner.temp }}/runtime-inspection/GameContentManager.cs
+            ${{ runner.temp }}/runtime-inspection/GameContentManager.il
+            ${{ runner.temp }}/runtime-inspection/ModContentManager.cs
+            ${{ runner.temp }}/runtime-inspection/ModContentManager.il
+            ${{ runner.temp }}/runtime-inspection/LocalizedContentManagerFacade.cs
             ${{ runner.temp }}/runtime-inspection/Debris.il
             ${{ runner.temp }}/runtime-inspection/Chunk.il
             ${{ runner.temp }}/runtime-inspection/NetObjectShrinkList.cs
