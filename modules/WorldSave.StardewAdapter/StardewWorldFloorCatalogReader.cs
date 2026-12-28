@@ -27,6 +27,7 @@ public sealed class WorldFloorRuntimeObservation
     public string GenerationFingerprint { get; init; } = string.Empty;
     public string MapFingerprint { get; init; } = string.Empty;
     public bool MapLoaded { get; init; }
+    public string CaptureStatus { get; init; } = "PARTIAL";
     public bool TextureMetadataComplete { get; init; }
     public int NetFieldsPayloadBytes { get; init; }
     public string NetFieldsSha256 { get; init; } = string.Empty;
@@ -65,6 +66,10 @@ public static class StardewWorldFloorCatalogReader
                 throw new InvalidOperationException("Generated floor location identity is ambiguous: " + key);
         }
 
+        var mapReferencesBefore = new Dictionary<GameLocation, object?>(ReferenceEqualityComparer.Instance);
+        foreach (GameLocation location in locations)
+            mapReferencesBefore[location] = location.map;
+
         var result = new List<WorldFloorRuntimeObservation>(locations.Count);
         foreach (GameLocation location in locations)
         {
@@ -84,6 +89,9 @@ public static class StardewWorldFloorCatalogReader
         if (!SameReferences(minesBefore, MineShaft.activeMines.ToArray())
             || !SameReferences(volcanoBefore, VolcanoDungeon.activeLevels.ToArray()))
             throw new InvalidOperationException("Generated floor cache membership changed during read-only catalog capture.");
+        foreach (GameLocation location in locations)
+            if (!ReferenceEquals(mapReferencesBefore[location], location.map))
+                throw new InvalidOperationException("Map loaded-state changed during read-only floor catalog capture: " + location.NameOrUniqueName);
 
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (WorldFloorRuntimeObservation observation in result)
@@ -118,21 +126,33 @@ public static class StardewWorldFloorCatalogReader
     private static WorldFloorRuntimeObservation BuildObservation(GameLocation location, WorldSaveLocationDescriptor descriptor,
         string kind, int level, string variant, string generationContext, Random? random)
     {
-        byte[] netFields = CaptureNetFields(location);
-        byte[] serialized = StardewWorldSaveSnapshotSource.Serialize(location);
-        byte[] randomPayload = random == null ? Array.Empty<byte>() : CaptureRandomState(random, out string randomAlgorithm);
-        string algorithm = random == null ? "UNAVAILABLE" : randomAlgorithm;
-        string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext));
-        string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            + "|" + variant;
-        string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
-        string[] missing =
+        var missing = new List<string>
         {
             "FULL_XTILE_MAP_PAYLOAD_AND_APPLY_ADAPTER",
             "COMPLETE_ASSET_MANIFEST_AND_REBINDING",
             "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE"
         };
-        if (randomPayload.Length == 0) missing = missing.Concat(new[] { "LOCAL_RANDOM_STATE" }).ToArray();
+        byte[] netFields = Array.Empty<byte>();
+        byte[] serialized = Array.Empty<byte>();
+        byte[] randomPayload = Array.Empty<byte>();
+        string randomAlgorithm = "UNAVAILABLE";
+        try { netFields = CaptureNetFields(location); }
+        catch (Exception ex) { missing.Add("NETFIELDS_CAPTURE:" + ex.GetType().Name); }
+        try { serialized = StardewWorldSaveSnapshotSource.Serialize(location); }
+        catch (Exception ex) { missing.Add("SERIALIZED_STATE_CAPTURE:" + ex.GetType().Name); }
+        if (random != null)
+        {
+            try { randomPayload = CaptureRandomState(random, out randomAlgorithm); }
+            catch (Exception ex) { randomAlgorithm = "UNSUPPORTED"; missing.Add("LOCAL_RANDOM_STATE:" + ex.GetType().Name); }
+        }
+        else
+        {
+            missing.Add("LOCAL_RANDOM_STATE:UNAVAILABLE");
+        }
+        string generationFingerprint = Sha256(Encoding.UTF8.GetBytes(generationContext));
+        string floorKey = kind + "|" + location.NameOrUniqueName + "|" + level.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "|" + variant;
+        string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
         bool textureComplete = IsTextureMetadataComplete(mapFingerprint);
 
         return new WorldFloorRuntimeObservation
@@ -148,13 +168,14 @@ public static class StardewWorldFloorCatalogReader
             MapFingerprint = mapFingerprint,
             MapLoaded = descriptor.MapLoaded,
             TextureMetadataComplete = textureComplete,
+            CaptureStatus = "PARTIAL",
             NetFieldsPayloadBytes = netFields.Length,
             NetFieldsSha256 = Sha256(netFields),
             SerializedStateBytes = serialized.Length,
             SerializedStateSha256 = Sha256(serialized),
             RandomAlgorithm = algorithm,
             RandomStateSha256 = randomPayload.Length == 0 ? string.Empty : Sha256(randomPayload),
-            MissingCoverage = Array.AsReadOnly(missing)
+            MissingCoverage = Array.AsReadOnly(missing.ToArray())
         };
     }
 
