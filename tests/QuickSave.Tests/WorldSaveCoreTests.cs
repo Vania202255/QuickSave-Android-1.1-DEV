@@ -54,6 +54,7 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
         run("World Save post-load validation compares serialized SaveGame field values", CompleteRestoreRejectsSaveGameFieldMismatch);
         run("World Save semantic comparison checks all 84 serialized field slots", CompleteRestoreDetectsMutationAmong84Fields);
+        run("World Save runtime semantic payloads are defensively copied", RuntimeStatePayloadsAreDefensiveCopies);
         run("World Save semantic comparison preserves whitespace-only field values", CompleteRestoreDetectsWhitespaceValueChange);
         run("World Save semantic comparison remains strict for same-version provenance fields", CompleteRestoreRejectsSameVersionGameVersionMutation);
         run("World Save post-load validation compares the serialized Farmer graph", CompleteRestoreRejectsFarmerFieldMismatch);
@@ -418,6 +419,23 @@ internal static class WorldSaveCoreTests
             && result.ErrorCode == WorldSaveErrorCode.PostLoadSemanticMismatch
             && result.Message.Contains("SaveGame.day", StringComparison.Ordinal),
             "changed live SaveGame field value must be reported by field name");
+    }
+
+    private static void RuntimeStatePayloadsAreDefensiveCopies()
+    {
+        byte[] saveInput = SaveXml;
+        byte[] farmerInput = FarmerXml;
+        WorldSaveRuntimeState state = RuntimeState(saveGameXml: saveInput, farmerXml: farmerInput);
+
+        saveInput[0] = 0;
+        farmerInput[0] = 0;
+        byte[] exposedSave = state.SaveGameXml;
+        byte[] exposedFarmer = state.FarmerXml;
+        exposedSave[0] = 0;
+        exposedFarmer[0] = 0;
+
+        Assert(state.SaveGameXml[0] == SaveXml[0] && state.FarmerXml[0] == FarmerXml[0],
+            "runtime semantic payloads must be immutable through both constructor inputs and public getters");
     }
 
     private static void CompleteRestoreDetectsMutationAmong84Fields()

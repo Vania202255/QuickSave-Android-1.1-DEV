@@ -142,6 +142,8 @@ public sealed class WorldSaveRuntimeState
     /// </summary>
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
+    internal byte[] SaveGameXmlUnsafe => this.saveGameXml;
+    internal byte[] FarmerXmlUnsafe => this.farmerXml;
 }
 
 public sealed class WorldSaveRawSnapshot
@@ -165,6 +167,8 @@ public sealed class WorldSaveRawSnapshot
     public bool CoverageComplete { get; }
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
+    internal byte[] SaveGameXmlUnsafe => this.saveGameXml;
+    internal byte[] FarmerXmlUnsafe => this.farmerXml;
     public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public IReadOnlyList<string> UnsupportedFindings => Array.AsReadOnly((string[])this.unsupportedFindings.Clone());
 }
@@ -191,6 +195,8 @@ public sealed class WorldSaveDocument
     public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
+    internal byte[] SaveGameXmlUnsafe => this.saveGameXml;
+    internal byte[] FarmerXmlUnsafe => this.farmerXml;
     public long SaveGameLength => this.saveGameXml.LongLength;
     public long FarmerLength => this.farmerXml.LongLength;
     public string SaveGameSha256 { get; }
@@ -250,8 +256,10 @@ public sealed class WorldSaveRestorePlan
         this.Identity = document.Identity;
         this.Metadata = document.Metadata;
         this.locations = document.Locations.ToArray();
-        this.saveGameXml = document.SaveGameXml;
-        this.farmerXml = document.FarmerXml;
+        // The document owns immutable backing arrays; the plan shares them internally
+        // and still exposes defensive copies through its public properties.
+        this.saveGameXml = document.SaveGameXmlUnsafe;
+        this.farmerXml = document.FarmerXmlUnsafe;
         this.SaveGameSha256 = document.SaveGameSha256;
         this.FarmerSha256 = document.FarmerSha256;
     }
@@ -260,6 +268,8 @@ public sealed class WorldSaveRestorePlan
     public IReadOnlyList<WorldSaveLocationDescriptor> Locations => Array.AsReadOnly((WorldSaveLocationDescriptor[])this.locations.Clone());
     public byte[] SaveGameXml => (byte[])this.saveGameXml.Clone();
     public byte[] FarmerXml => (byte[])this.farmerXml.Clone();
+    internal byte[] SaveGameXmlUnsafe => this.saveGameXml;
+    internal byte[] FarmerXmlUnsafe => this.farmerXml;
     public string SaveGameSha256 { get; }
     public string FarmerSha256 { get; }
 }

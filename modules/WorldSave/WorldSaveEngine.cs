@@ -44,8 +44,8 @@ public sealed class WorldSaveEngine
                 detail.Length == 0 ? "vanilla save graph coverage is incomplete" : "vanilla save graph coverage is incomplete: " + detail);
         }
 
-        byte[] saveGameXml = raw.SaveGameXml;
-        byte[] farmerXml = raw.FarmerXml;
+        byte[] saveGameXml = raw.SaveGameXmlUnsafe;
+        byte[] farmerXml = raw.FarmerXmlUnsafe;
         WorldSaveErrorCode validation = ValidateXml(saveGameXml, WorldSaveContract.SaveGameRoot,
             WorldSaveErrorCode.EmptySaveGamePayload, WorldSaveErrorCode.InvalidSaveGameXml,
             WorldSaveErrorCode.WrongSaveGameRoot, out string message);
@@ -79,8 +79,8 @@ public sealed class WorldSaveEngine
         if (!ValidateLocationManifest(document.Locations, out string locationMessage))
             return new WorldSavePreflightResult(null, WorldSaveErrorCode.InvalidLocationManifest, locationMessage);
 
-        byte[] saveGameXml = document.SaveGameXml;
-        byte[] farmerXml = document.FarmerXml;
+        byte[] saveGameXml = document.SaveGameXmlUnsafe;
+        byte[] farmerXml = document.FarmerXmlUnsafe;
         if (!FixedTimeEquals(Sha256(saveGameXml), document.SaveGameSha256))
             return new WorldSavePreflightResult(null, WorldSaveErrorCode.SaveGameHashMismatch, "SaveGame XML SHA-256 mismatch");
         if (!FixedTimeEquals(Sha256(farmerXml), document.FarmerSha256))
@@ -148,10 +148,10 @@ public sealed class WorldSaveEngine
                 ? Array.Empty<string>()
                 : new[] { "gameVersion", "gameVersionLabel" };
         semanticMismatches.AddRange(FindSemanticMismatches(
-            plan.SaveGameXml, actualState.SaveGameXml, WorldSaveContract.SaveGameRoot,
+            plan.SaveGameXmlUnsafe, actualState.SaveGameXmlUnsafe, WorldSaveContract.SaveGameRoot,
             ignoredProvenanceFields, out saveGameError));
         semanticMismatches.AddRange(FindSemanticMismatches(
-            plan.FarmerXml, actualState.FarmerXml, WorldSaveContract.FarmerRoot,
+            plan.FarmerXmlUnsafe, actualState.FarmerXmlUnsafe, WorldSaveContract.FarmerRoot,
             ignoredProvenanceFields, out farmerError));
         if (semanticMismatches.Count > 0)
         {
@@ -307,8 +307,7 @@ public sealed class WorldSaveEngine
                     if (reader.NodeType == XmlNodeType.Element && reader.Depth == 1)
                     {
                         string key = "{" + reader.NamespaceURI + "}" + reader.LocalName;
-                        string fragment = reader.ReadOuterXml();
-                        string digest = Sha256(Encoding.UTF8.GetBytes(fragment));
+                        string digest = HashCurrentElement(reader);
                         if (!grouped.TryGetValue(key, out List<string>? values))
                         {
                             values = new List<string>();
@@ -361,6 +360,61 @@ public sealed class WorldSaveEngine
             hashes.Clear();
             message = ex.GetType().Name + ": " + ex.Message;
             return false;
+        }
+    }
+
+    private static string HashCurrentElement(XmlReader reader)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var stream = new IncrementalHashWriteStream(hash);
+        var settings = new XmlWriterSettings
+        {
+            Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            OmitXmlDeclaration = true,
+            ConformanceLevel = ConformanceLevel.Fragment,
+            CloseOutput = false,
+            Indent = false,
+            NewLineHandling = NewLineHandling.None,
+        };
+        using (XmlWriter writer = XmlWriter.Create(stream, settings))
+        {
+            // WriteNode consumes the current element and leaves the reader at its next sibling.
+            writer.WriteNode(reader, defattr: false);
+            writer.Flush();
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    private sealed class IncrementalHashWriteStream : Stream
+    {
+        private readonly IncrementalHash hash;
+
+        public IncrementalHashWriteStream(IncrementalHash hash) =>
+            this.hash = hash ?? throw new ArgumentNullException(nameof(hash));
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override int Read(Span<byte> buffer) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => this.hash.AppendData(buffer, offset, count);
+        public override void Write(ReadOnlySpan<byte> buffer) => this.hash.AppendData(buffer);
+
+        public override void WriteByte(byte value)
+        {
+            Span<byte> one = stackalloc byte[1];
+            one[0] = value;
+            this.hash.AppendData(one);
         }
     }
 
