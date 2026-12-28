@@ -32,6 +32,7 @@ public sealed class WorldFloorRuntimeObservation
     public string CaptureStatus { get; init; } = "PARTIAL";
     public bool TextureMetadataComplete { get; init; }
     public int MapPayloadBytes { get; init; }
+    public bool MapRoundTripVerified { get; init; }
     public string MapPayloadSha256 { get; init; } = string.Empty;
     public long MapElapsedTime { get; init; }
     public int AssetManifestBytes { get; init; }
@@ -174,6 +175,16 @@ public static class StardewWorldFloorCatalogReader
             mapPayload = StardewWorldFloorMapCodec.Capture(location, descriptor.MapFingerprint, textureHashCache);
         }
         catch (Exception ex) { missing.Add("XTILE_TBIN_CAPTURE:" + ex.GetType().Name); }
+        bool mapRoundTripVerified = false;
+        if (mapPayload != null)
+        {
+            try
+            {
+                mapRoundTripVerified = StardewWorldFloorMapCodec.VerifyRoundTrip(mapPayload);
+                if (!mapRoundTripVerified) missing.Add("XTILE_TBIN_ROUNDTRIP_MISMATCH");
+            }
+            catch (Exception ex) { missing.Add("XTILE_TBIN_ROUNDTRIP:" + ex.GetType().Name); }
+        }
         try { netFields = CaptureNetFields(location); }
         catch (Exception ex) { missing.Add("NETFIELDS_CAPTURE:" + ex.GetType().Name); }
         try { serialized = StardewWorldSaveSnapshotSource.Serialize(location); }
@@ -232,6 +243,7 @@ public static class StardewWorldFloorCatalogReader
             TextureMetadataComplete = textureComplete,
             CaptureStatus = snapshot.CaptureStatus.ToString().ToUpperInvariant(),
             MapPayloadBytes = mapPayload?.TbinBytes.Length ?? 0,
+            MapRoundTripVerified = mapRoundTripVerified,
             MapPayloadSha256 = mapPayload?.TbinSha256 ?? string.Empty,
             MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
             AssetManifestBytes = mapPayload?.AssetManifestBytes.Length ?? 0,
