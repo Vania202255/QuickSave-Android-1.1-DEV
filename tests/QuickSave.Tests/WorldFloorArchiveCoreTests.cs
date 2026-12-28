@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using QuickSave.WorldSave;
+
+namespace QuickSave.Tests;
+
+internal static class WorldFloorArchiveCoreTests
+{
+    public static void Register(Action<string, Action> run)
+    {
+        run("World Floor Archive codec round-trips a complete floor", CodecRoundTrip);
+        run("World Floor Archive rejects duplicate JSON properties", DuplicateJsonProperty);
+        run("World Floor Archive rejects unknown JSON properties", UnknownJsonProperty);
+        run("World Floor Archive rejects duplicate logical floor keys", DuplicateFloorKeys);
+        run("World Floor Archive merge preserves previously archived unloaded floors", MergePreservesOldFloor);
+        run("World Floor Archive recipe cannot overwrite a captured floor", RecipeCannotOverwrite);
+        run("World Floor Archive partial capture cannot overwrite a captured floor", PartialCannotOverwrite);
+        run("World Floor Archive merge rejects a different save identity", WrongSaveIdentity);
+        run("World Floor Archive merge rejects stale revisions", StaleRevision);
+        run("World Floor Archive restore preflight rejects recipe-only floors", PreflightRejectsRecipe);
+        run("World Floor Archive restore preflight rejects partial floors", PreflightRejectsPartial);
+        run("World Floor Archive restore preflight accepts complete floors", PreflightAcceptsComplete);
+        run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
+        run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
+        run("World Floor Archive semantic verification detects missing floors", SemanticDetectsMissingFloor);
+        run("World Floor Archive restore plan owns defensive payload copies", PlanDefensiveCopies);
+    }
+
+    private static WorldFloorSnapshot Full(string key="mine|UndergroundMine5|5|map-3",long revision=1) => new WorldFloorSnapshot
+    {
+        FloorKey=key, Kind="mine", LocationName="UndergroundMine5",
+        RuntimeType="StardewValley.Locations.MineShaft", Level=5, Variant="map-3",
+        MapPath="Maps\\Mines\\3", GenerationFingerprint="gen-abc",
+        MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
+        CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
+        CaptureStatus=WorldFloorCaptureStatus.WorldCaptured,
+        MapPayload=Bytes("map"), EntityPayload=Bytes("entities"), NetFieldsPayload=Bytes("netfields"),
+        ClrStatePayload=Bytes("clr"), RandomStatePayload=Bytes("rng"), AssetManifestPayload=Bytes("assets")
+    };
+
+    private static WorldFloorSnapshot Recipe(string key="volcano|VolcanoDungeon2|2") => new WorldFloorSnapshot
+    {
+        FloorKey=key, Kind="volcano", LocationName="VolcanoDungeon2",
+        RuntimeType="StardewValley.Locations.VolcanoDungeon", Level=2,
+        MapPath="Maps\\Mines\\VolcanoTemplate", GenerationFingerprint="seed-12-layout-7",
+        CapturedAtUtcTicks=638000000000000010L, Revision=1,
+        CaptureStatus=WorldFloorCaptureStatus.RecipeOnly
+    };
+
+    private static byte[] Bytes(string value) => Encoding.UTF8.GetBytes(value);
+
+    private static WorldFloorArchiveDocument Doc(params WorldFloorSnapshot[] floors)
+    {
+        var doc=new WorldFloorArchiveDocument
+        {
+            SaveUniqueId=123456789, SaveName="TestFarm_123456789", GameVersion="1.6.15.3",
+            ArchiveRevision=1, UpdatedAtUtcTicks=638000000000000000L,
+            Floors=new List<WorldFloorSnapshot>(floors)
+        };
+        doc.Validate(); return doc;
+    }
+
+    private static void CodecRoundTrip()
+    {
+        WorldFloorArchiveDocument source=Doc(Full());
+        WorldFloorArchiveDocument copy=WorldFloorArchiveCodec.Deserialize(WorldFloorArchiveCodec.Serialize(source));
+        Assert(copy.Floors.Count==1 && copy.Floors[0].SemanticSha256==source.Floors[0].SemanticSha256,"floor payload changed");
+    }
+
+    private static void DuplicateJsonProperty()
+    {
+        Expect<InvalidDataException>(()=>WorldFloorArchiveCodec.Deserialize(Bytes("{\"SchemaVersion\":1,\"SchemaVersion\":1}")));
+    }
+
+    private static void UnknownJsonProperty()
+    {
+        string json=Encoding.UTF8.GetString(WorldFloorArchiveCodec.Serialize(Doc(Full())));
+        json=json.Replace("\"SchemaVersion\":1","\"SchemaVersion\":1,\"Unexpected\":true");
+        Expect<InvalidDataException>(()=>WorldFloorArchiveCodec.Deserialize(Bytes(json)));
+    }
+
+    private static void DuplicateFloorKeys()
+    {
+        var doc=new WorldFloorArchiveDocument
+        {
+            SaveUniqueId=123456789, SaveName="TestFarm_123456789", GameVersion="1.6.15.3",
+            ArchiveRevision=1, UpdatedAtUtcTicks=638000000000000000L,
+            Floors=new List<WorldFloorSnapshot>{Full(),Full()}
+        };
+        Expect<InvalidDataException>(()=>doc.Validate());
+    }
+
+    private static void MergePreservesOldFloor()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveResult result=engine.Merge(Doc(Full()),123456789,"TestFarm_123456789","1.6.15.3",
+            new[]{Full("volcano|VolcanoDungeon2|2",2)},638000000000000100L);
+        Assert(result.Success && result.Document!=null && result.Document.Floors.Count==2,"old unloaded floor was dropped");
+    }
+
+    private static void RecipeCannotOverwrite()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorSnapshot old=Full("volcano|VolcanoDungeon2|2");
+        WorldFloorArchiveResult result=engine.Merge(Doc(old),123456789,"TestFarm_123456789","1.6.15.3",
+            new[]{Recipe("volcano|VolcanoDungeon2|2")},638000000000000100L);
+        Assert(result.Success && result.Document!.Floors[0].CaptureStatus==WorldFloorCaptureStatus.WorldCaptured
+            && result.Document.Floors[0].SemanticSha256==old.SemanticSha256,"recipe replaced captured snapshot");
+    }
+
+    private static void PartialCannotOverwrite()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorSnapshot old=Full();
+        WorldFloorSnapshot partial=Full(revision:2); partial.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        partial.MapPayload=Array.Empty<byte>();
+        WorldFloorArchiveResult result=engine.Merge(Doc(old),123456789,"TestFarm_123456789","1.6.15.3",
+            new[]{partial},638000000000000100L);
+        Assert(result.Success && result.Document!.Floors[0].SemanticSha256==old.SemanticSha256,"partial replaced captured snapshot");
+    }
+
+    private static void WrongSaveIdentity()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveResult result=engine.Merge(Doc(Full()),999,"OtherSave","1.6.15.3",Array.Empty<WorldFloorSnapshot>(),638000000000000100L);
+        Assert(!result.Success,"different save identity accepted");
+    }
+
+    private static void StaleRevision()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveResult result=engine.Merge(Doc(Full(revision:4)),123456789,"TestFarm_123456789","1.6.15.3",
+            new[]{Full(revision:3)},638000000000000100L);
+        Assert(!result.Success,"stale floor revision accepted");
+    }
+
+    private static void PreflightRejectsRecipe()
+    {
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(Recipe()),123456789,"TestFarm_123456789");
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"recipe-only floor marked restorable");
+    }
+
+    private static void PreflightRejectsPartial()
+    {
+        WorldFloorSnapshot floor=Full(); floor.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"partial floor marked restorable");
+    }
+
+    private static void PreflightAcceptsComplete()
+    {
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789");
+        Assert(result.Success && result.Plan!=null,"complete floor rejected: "+result.Message);
+    }
+
+    private static void SemanticDetectsMapChange()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
+        WorldFloorSnapshot changed=Full(); changed.MapPayload=Bytes("changed-map");
+        WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"map change passed semantic check");
+    }
+
+    private static void SemanticDetectsEntityChange()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
+        WorldFloorSnapshot changed=Full(); changed.EntityPayload=Bytes("changed-entities");
+        WorldFloorArchiveResult result=engine.CompleteRestore(plan,new[]{changed});
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"entity change passed semantic check");
+    }
+
+    private static void SemanticDetectsMissingFloor()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
+        WorldFloorArchiveResult result=engine.CompleteRestore(plan,Array.Empty<WorldFloorSnapshot>());
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"missing floor passed semantic check");
+    }
+
+    private static void PlanDefensiveCopies()
+    {
+        var engine=new WorldFloorArchiveEngine();
+        WorldFloorArchiveRestorePlan plan=engine.PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789").Plan!;
+        WorldFloorSnapshot exposed=plan.Floors[0]; exposed.MapPayload[0]=0;
+        Assert(engine.CompleteRestore(plan,new[]{Full()}).Success,"mutating exposed plan payload changed internal plan");
+    }
+
+    private static void Assert(bool condition,string message)
+    {
+        if(!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Expect<T>(Action action) where T:Exception
+    {
+        try { action(); } catch(T) { return; }
+        throw new InvalidOperationException("Expected exception was not thrown: "+typeof(T).Name);
+    }
+}
