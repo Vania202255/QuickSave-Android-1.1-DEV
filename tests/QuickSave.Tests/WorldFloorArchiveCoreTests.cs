@@ -21,7 +21,8 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive merge rejects stale revisions", StaleRevision);
         run("World Floor Archive restore preflight rejects recipe-only floors", PreflightRejectsRecipe);
         run("World Floor Archive restore preflight rejects partial floors", PreflightRejectsPartial);
-        run("World Floor Archive restore preflight accepts complete floors", PreflightAcceptsComplete);
+        run("World Floor Archive restore preflight accepts complete floors with an apply adapter", PreflightAcceptsComplete);
+        run("World Floor Archive restore preflight rejects missing apply adapter", PreflightRejectsUnsupportedAdapter);
         run("World Floor Archive semantic verification detects map changes", SemanticDetectsMapChange);
         run("World Floor Archive semantic verification detects entity changes", SemanticDetectsEntityChange);
         run("World Floor Archive semantic verification detects missing floors", SemanticDetectsMissingFloor);
@@ -35,7 +36,7 @@ internal static class WorldFloorArchiveCoreTests
         MapPath="Maps\\Mines\\3", GenerationFingerprint="gen-abc",
         MapFingerprint="map-sha256", TextureManifestFingerprint="texture-sha256",
         CapturedAtUtcTicks=638000000000000000L+revision, Revision=revision,
-        CaptureStatus=WorldFloorCaptureStatus.WorldCaptured,
+        CaptureStatus=WorldFloorCaptureStatus.WorldCaptured, RestoreSupported=true,
         MapPayload=Bytes("map"), EntityPayload=Bytes("entities"), NetFieldsPayload=Bytes("netfields"),
         ClrStatePayload=Bytes("clr"), RandomStatePayload=Bytes("rng"), AssetManifestPayload=Bytes("assets")
     };
@@ -152,7 +153,14 @@ internal static class WorldFloorArchiveCoreTests
     private static void PreflightAcceptsComplete()
     {
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(Full()),123456789,"TestFarm_123456789");
-        Assert(result.Success && result.Plan!=null,"complete floor rejected: "+result.Message);
+        Assert(result.Success && result.Plan!=null,"complete floor with apply adapter rejected: "+result.Message);
+    }
+
+    private static void PreflightRejectsUnsupportedAdapter()
+    {
+        WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false;
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
+        Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
     }
 
     private static void SemanticDetectsMapChange()
