@@ -7,7 +7,7 @@
 - Целевая версия: Stardew Valley 1.6.15.3 build 26177, SMAPI 4.3.2.5.
 - Формат снимка: schema v3.
 - Ядро автономно: не подключено к QuickSaveCore, ModEntry, SaveService, другим ядрам или игровому lifecycle.
-- Последняя проверка: GitHub Actions CI #419 — SUCCESS, 184/184 теста.
+- Последняя проверка: GitHub Actions CI #422 — SUCCESS, 184/184 теста.
 
 ## Capture и restore
 
@@ -23,6 +23,7 @@ XML field hashes вычисляются потоково. Внутренние �
 
 ## Map Manifest и texture metadata
 
+- Ванильный список берётся из `Game1.locations`; затем сериализуемый граф рекурсивно расширяется через `Building.indoors.Value` с дедупликацией по reference identity. Генерируемые этажи шахт и вулкана остаются ответственностью Dungeon Engine.
 - Manifest читает backing field `GameLocation.map`, `mapPath` и `loadedMapPath` без обращения к lazy `GameLocation.Map` getter.
 - Fingerprint карты строится по уже загруженному `xTile.Map`; метод не загружает карты и content assets.
 - Формат fingerprint: `WSMF2:<structural-sha256>:<texture-complete-flag>:<texture-sha256-or-empty>`.
@@ -37,11 +38,12 @@ XML field hashes вычисляются потоково. Внутренние �
 - Публичные non-NetFields поля: 84/84 назначений подтверждены точным runtime IL; четыре legacy/obsolete поля явно исключены: `countdownToWedding`, `junimoChest`, `obsolete_mailbox`, `obsolete_stats`.
 - CI #419: 184 passed, 0 failed.
 - Exact runtime decompilation #53: SUCCESS.
+- Game API probe подтвердил точный список `Game1.locations`, отдельное включение вложенных `Building.indoors` и исключение generated mine/volcano floors.
 - TEST_ONLY Android runtime probe #16: SUCCESS (пакет собран).
 
 ## Android runtime probe
 
-Отдельный тестовый мод находится в `tests/WorldSave.RuntimeProbe`. После установки его папки `WorldSaveRuntimeProbe` в Mods команда:
+Отдельный тестовый мод находится в `tests/WorldSave.RuntimeProbe`; latest package build #19 — SUCCESS. После установки его папки `WorldSaveRuntimeProbe` в Mods команда:
 
 ```text
 worldsave_probe_capture

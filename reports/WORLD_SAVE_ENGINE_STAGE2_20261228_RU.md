@@ -7,7 +7,7 @@
 
 ## Итог
 
-Stage 2 перешёл от структурно корректного восстановления к проверке значений живого игрового мира после vanilla load. Ядро повторно сериализует фактический SaveGame/Farmer graph и сравнивает каждый прямой XML field с исходным снимком. CI #419 прошёл: 184 теста, 0 ошибок.
+Stage 2 перешёл от структурно корректного восстановления к проверке значений живого игрового мира после vanilla load. Ядро повторно сериализует фактический SaveGame/Farmer graph и сравнивает каждый прямой XML field с исходным снимком. CI #422 прошёл: 184 теста, 0 ошибок.
 
 Полный Android round-trip пока не подтверждён. Для следующего этапа собран отдельный TEST_ONLY runtime probe.
 
@@ -87,8 +87,8 @@ Legacy 64-char schema-v3 hashes поддерживаются; structural hash а
 
 ## Что остаётся
 
-1. Запустить TEST_ONLY probe на Android и изучить SMAPI log.
-2. Проверить unloaded и nested locations на реальном runtime.
+1. Запустить TEST_ONLY probe на Android и изучить SMAPI log, включая unloaded и nested locations.
+2. Проверить mod-added location owners, которые могут находиться вне vanilla Game1.locations/Building.indoors graph.
 3. Выполнить полный Android capture → vanilla load → live reserialization → semantic comparison на копии сохранения.
 4. Проверить стабильность texture metadata через реальный restore.
 5. Pixel identity vanilla XNB остаётся ограничением до обнаружения безопасного CPU-side источника.

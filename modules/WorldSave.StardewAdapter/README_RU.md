@@ -8,7 +8,8 @@
 
 - Читает текущие identity и metadata.
 - Рекурсивно обходит сериализуемый runtime-граф и NetFields.
-- Собирает Map Manifest из `Game1.locations`.
+- Собирает vanilla SaveGame location list из `Game1.locations`, затем рекурсивно добавляет nested interiors через `Building.indoors.Value` с reference-identity deduplication. Generated mine/volcano floors остаются за Dungeon Engine.
+- Собирает Map Manifest из этого точного сериализуемого location graph.
 - Читает backing field `GameLocation.map`, а не lazy property `GameLocation.Map`.
 - Строит structural fingerprint уже загруженного xTile.Map.
 - Читает уже существующий кэш `XnaDisplayDevice.m_tileSheetTextures` только через reflection и только если передан реальный display device.
@@ -31,9 +32,9 @@ Pixel content не хешируется. Точная MonoGame Android реал�
 
 - Exact runtime target: Stardew Valley 1.6.15.3 build 26177 / SMAPI 4.3.2.5.
 - Public non-NetFields assignment audit: 84/84; четыре явных legacy exclusions.
-- CI #419: 184/184 PASS.
+- CI #422: 184/184 PASS.
 - Exact runtime decompilation #53: SUCCESS.
-- TEST_ONLY runtime probe #16: SUCCESS (build/package only; Android execution pending).
+- TEST_ONLY runtime probe #19: SUCCESS (build/package only; Android execution pending).
 
 ## Runtime probe
 

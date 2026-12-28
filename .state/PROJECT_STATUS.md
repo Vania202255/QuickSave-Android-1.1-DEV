@@ -1,13 +1,13 @@
 ## World Save Engine — Stage 2 (2026-12-28)
 
 - Branch: `feat/dungeon-entity-stable-identity`; head `acd1316593312afd35c2ec6d7f0b08c7d9e3fdb3`.
-- Main CI #419: SUCCESS, 184/184 tests.
+- Main CI #422: SUCCESS, 184/184 tests.
 - Exact runtime decompilation #53: SUCCESS (Stardew 1.6.15.3, xTile, MonoGame, SMAPI 4.3.2.5).
 - Public non-NetFields assignment coverage: 84/84; four explicit legacy exclusions.
 - Implemented: post-load live SaveGame/Farmer reserialization, field-by-field semantic comparison, streaming XML hashes, immutable payload sharing, WSMF2 map/loaded-texture metadata fingerprint with legacy schema-v3 compatibility.
 - Texture audit is metadata-only; no Texture2D.GetData/GPU readback and no lazy asset loads.
-- TEST_ONLY Android runtime probe #16 builds successfully. It checks live self-comparison and that capture/read do not change loaded-map state. Actual Android execution and full round-trip remain pending.
-- Still pending: unloaded/nested map runtime coverage, Android capture→vanilla load→semantic round-trip, texture metadata stability after restore, FTM sidecar integration at final integration stage.
+- TEST_ONLY Android runtime probe #19 builds successfully. It checks live self-comparison and that capture/read do not change loaded-map state across Game1.locations plus nested Building.indoors. Actual Android execution and full round-trip remain pending.
+- Still pending: actual Android validation of unloaded/nested map behavior, capture→vanilla load→semantic round-trip, texture metadata stability after restore, and FTM sidecar integration at final integration stage.
 - No main/protected branch, PR, merge, release or lifecycle integration.
 
 ---
