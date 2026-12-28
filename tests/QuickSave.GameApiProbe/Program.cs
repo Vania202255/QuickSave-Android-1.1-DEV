@@ -1559,10 +1559,13 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && generateEntityCalls.Contains("StardewValley.Locations.VolcanoDungeon.GenerateEntities", StringComparison.Ordinal)
         && generateEntityFields.Contains("_factoryGeneration", StringComparison.Ordinal),
         "Factory Volcano GenerateEntities must suppress only during factory generation and delegate to vanilla afterward.");
+    Console.WriteLine("TRACE: Volcano GenerateEntities IL validated");
     MethodInfo overrideSpawnChest = safeVolcanoType.GetMethod("SpawnChest", flags)
         ?? throw new MissingMethodException(safeVolcanoType.FullName, "SpawnChest");
+    Console.WriteLine("TRACE: SpawnChest method resolved");
     string spawnChestCalls = string.Join(" || ", PrintMethodReferences(overrideSpawnChest).Calls);
     string spawnChestFields = string.Join(" || ", PrintMethodReferences(overrideSpawnChest).Fields);
+    Console.WriteLine("TRACE: SpawnChest IL decoded");
     Require(overrideSpawnChest.DeclaringType == safeVolcanoType
         && overrideSpawnChest.GetBaseDefinition().DeclaringType == typeof(VolcanoDungeon)
         && spawnChestCalls.Contains("StardewValley.Locations.VolcanoDungeon.SpawnChest", StringComparison.Ordinal)
@@ -1570,6 +1573,7 @@ static void ProbeDungeonEngineStandaloneAdapter()
         && spawnChestFields.Contains("_factoryGeneration", StringComparison.Ordinal)
         && !spawnChestFields.Contains("StardewValley.Game1.random", StringComparison.Ordinal),
         "Factory SpawnChest must suppress with one local RNG draw and delegate to vanilla only after factory completion.");
+    Console.WriteLine("TRACE: SpawnChest IL validated");
 
     MethodInfo baseApplySetPieces = typeof(VolcanoDungeon).GetMethod("ApplySetPieces", flags)
         ?? throw new MissingMethodException(typeof(VolcanoDungeon).FullName, "ApplySetPieces");
