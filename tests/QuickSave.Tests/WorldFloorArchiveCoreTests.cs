@@ -15,6 +15,7 @@ internal static class WorldFloorArchiveCoreTests
         run("World Floor Archive rejects unknown JSON properties", UnknownJsonProperty);
         run("World Floor Archive rejects duplicate logical floor keys", DuplicateFloorKeys);
         run("World Floor Archive detects payload tampering with SHA-256", IntegrityRejectsTampering);
+        run("World Floor Archive binds save identity and revision into archive integrity", ArchiveIntegrityRejectsMetadataTampering);
         run("World Floor Archive merge preserves previously archived unloaded floors", MergePreservesOldFloor);
         run("World Floor Archive recipe cannot overwrite a captured floor", RecipeCannotOverwrite);
         run("World Floor Archive partial capture cannot overwrite a captured floor", PartialCannotOverwrite);
@@ -74,7 +75,7 @@ internal static class WorldFloorArchiveCoreTests
             ArchiveRevision=1, UpdatedAtUtcTicks=638000000000000000L,
             Floors=new List<WorldFloorSnapshot>(floors)
         };
-        doc.Validate(); return doc;
+        doc.SealIntegrity(); doc.Validate(); return doc;
     }
 
     private static void CodecRoundTrip()
@@ -159,7 +160,7 @@ internal static class WorldFloorArchiveCoreTests
 
     private static void PreflightRejectsPartial()
     {
-        WorldFloorSnapshot floor=Full(); floor.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        WorldFloorSnapshot floor=Full(); floor.CaptureStatus=WorldFloorCaptureStatus.Partial; floor.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"partial floor marked restorable");
     }
@@ -172,7 +173,7 @@ internal static class WorldFloorArchiveCoreTests
 
     private static void PreflightRejectsUnsupportedAdapter()
     {
-        WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false;
+        WorldFloorSnapshot floor=Full(); floor.RestoreSupported=false; floor.SealIntegrity();
         WorldFloorArchiveResult result=new WorldFloorArchiveEngine().PrepareRestore(Doc(floor),123456789,"TestFarm_123456789");
         Assert(!result.Success && result.Status==WorldFloorRestoreStatus.Partial,"floor without an apply adapter was marked restorable");
     }
@@ -182,6 +183,13 @@ internal static class WorldFloorArchiveCoreTests
         WorldFloorSnapshot floor=Full();
         floor.MapPayload[0]^=0x01;
         Expect<InvalidDataException>(()=>floor.Validate());
+    }
+
+    private static void ArchiveIntegrityRejectsMetadataTampering()
+    {
+        WorldFloorArchiveDocument doc=Doc(Full());
+        doc.GameVersion="1.6.15.4";
+        Expect<InvalidDataException>(()=>doc.Validate());
     }
 
     private static void SemanticDetectsMapChange()
