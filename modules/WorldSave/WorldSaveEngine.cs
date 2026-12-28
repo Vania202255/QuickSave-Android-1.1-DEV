@@ -167,7 +167,12 @@ public sealed class WorldSaveEngine
                 + string.Join(", ", semanticMismatches.Take(24)) + detail);
         }
 
-        return new WorldSaveRestoreResult(WorldSaveRestoreStatus.Restored, WorldSaveErrorCode.None, string.Empty);
+        int incompleteTextureComparisons = CountIncompleteTextureComparisons(plan.Locations, actualState.Locations);
+        string textureMessage = incompleteTextureComparisons == 0
+            ? string.Empty
+            : "texture metadata comparison was incomplete for " + incompleteTextureComparisons.ToString(CultureInfo.InvariantCulture)
+                + " loaded map(s); no assets were loaded and no GPU pixel readback was performed";
+        return new WorldSaveRestoreResult(WorldSaveRestoreStatus.Restored, WorldSaveErrorCode.None, textureMessage);
     }
 
     private static bool ValidateLocationManifest(IReadOnlyList<WorldSaveLocationDescriptor> locations, out string message)
@@ -215,10 +220,31 @@ public sealed class WorldSaveEngine
             if (location.MapLoaded
                 && (!other.MapLoaded
                     || !string.Equals(location.LoadedMapPath, other.LoadedMapPath, StringComparison.Ordinal)
-                    || !string.Equals(location.MapFingerprint, other.MapFingerprint, StringComparison.Ordinal)))
+                    || !WorldSaveMapFingerprintCodec.Matches(location.MapFingerprint, other.MapFingerprint)))
                 return false;
         }
         return true;
+    }
+
+    private static int CountIncompleteTextureComparisons(
+        IReadOnlyList<WorldSaveLocationDescriptor> expected, IReadOnlyList<WorldSaveLocationDescriptor> actual)
+    {
+        var actualByName = new Dictionary<string, WorldSaveLocationDescriptor>(StringComparer.Ordinal);
+        foreach (WorldSaveLocationDescriptor location in actual)
+            actualByName[location.Name] = location;
+
+        int incomplete = 0;
+        foreach (WorldSaveLocationDescriptor location in expected)
+        {
+            if (!location.MapLoaded || !actualByName.TryGetValue(location.Name, out WorldSaveLocationDescriptor? other)
+                || !other.MapLoaded)
+                continue;
+            if (!WorldSaveMapFingerprintCodec.TryParse(location.MapFingerprint, out WorldSaveMapFingerprintParts left)
+                || !WorldSaveMapFingerprintCodec.TryParse(other.MapFingerprint, out WorldSaveMapFingerprintParts right)
+                || !left.IsComposite || !right.IsComposite || !left.TextureComplete || !right.TextureComplete)
+                incomplete++;
+        }
+        return incomplete;
     }
 
     private static IReadOnlyList<string> FindSemanticMismatches(

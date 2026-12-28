@@ -52,6 +52,10 @@ internal static class WorldSaveCoreTests
         run("World Save post-load validation accepts a map loaded after an unloaded snapshot", CompleteRestoreAcceptsMapLoadedAfterCapture);
         run("World Save post-load validation rejects an unavailable map fingerprint captured as loaded", CompleteRestoreRejectsCapturedLoadedMapNowUnloaded);
         run("World Save post-load validation rejects changed loaded map content", CompleteRestoreRejectsLoadedMapFingerprintMismatch);
+        run("World Save map fingerprint rejects changed loaded texture metadata", CompleteRestoreRejectsTextureMetadataMismatch);
+        run("World Save map fingerprint tolerates texture cache coverage differences", CompleteRestoreAcceptsTextureCacheCoverageDifference);
+        run("World Save map fingerprint supports legacy schema-v3 hashes", CompleteRestoreAcceptsLegacyMapFingerprintAgainstComposite);
+        run("World Save map fingerprint rejects malformed composite values", CompleteRestoreRejectsMalformedCompositeMapFingerprint);
         run("World Save post-load validation compares serialized SaveGame field values", CompleteRestoreRejectsSaveGameFieldMismatch);
         run("World Save semantic comparison checks all 84 serialized field slots", CompleteRestoreDetectsMutationAmong84Fields);
         run("World Save runtime semantic payloads are defensively copied", RuntimeStatePayloadsAreDefensiveCopies);
@@ -409,6 +413,93 @@ internal static class WorldSaveCoreTests
             && result.ErrorCode == WorldSaveErrorCode.PostLoadLocationManifestMismatch,
             "changed loaded map content fingerprint must fail post-load validation");
     }
+
+    private static void CompleteRestoreRejectsTextureMetadataMismatch()
+    {
+        string structure = new string('a', 64);
+        var capturedLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", CompositeMapFingerprint(structure, true, new string('b', 64))),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, capturedLocations);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(capture.Success && capture.Document != null, "texture metadata snapshot capture failed");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+
+        var restoredLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", CompositeMapFingerprint(structure, true, new string('c', 64))),
+        };
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan,
+            new WorldSaveRuntimeState(Identity(), Metadata(), restoredLocations, SaveXml, FarmerXml));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch,
+            "loaded texture metadata changes must fail when both texture caches are complete");
+    }
+
+    private static void CompleteRestoreAcceptsTextureCacheCoverageDifference()
+    {
+        string structure = new string('d', 64);
+        var capturedLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", CompositeMapFingerprint(structure, true, new string('e', 64))),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, capturedLocations);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(capture.Success && capture.Document != null, "partial texture snapshot capture failed");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+
+        var restoredLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", CompositeMapFingerprint(structure, false, string.Empty)),
+        };
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan,
+            new WorldSaveRuntimeState(Identity(), Metadata(), restoredLocations, SaveXml, FarmerXml));
+        Assert(result.Success && result.Message.Contains("texture metadata comparison was incomplete", StringComparison.Ordinal),
+            "incomplete texture-cache coverage must be reported without forcing lazy loads or false mismatches");
+    }
+
+    private static void CompleteRestoreAcceptsLegacyMapFingerprintAgainstComposite()
+    {
+        string structure = new string('f', 64);
+        var capturedLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", structure),
+        };
+        var raw = new WorldSaveRawSnapshot(Identity(), Metadata(), SaveXml, FarmerXml, true, capturedLocations);
+        WorldSaveCaptureResult capture = new WorldSaveEngine().Capture(new Source(raw));
+        Assert(capture.Success && capture.Document != null, "legacy map fingerprint snapshot capture failed");
+        WorldSaveRestorePlan plan = PreparePlan(capture.Document);
+
+        var restoredLocations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", CompositeMapFingerprint(structure, true, new string('1', 64))),
+        };
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(plan,
+            new WorldSaveRuntimeState(Identity(), Metadata(), restoredLocations, SaveXml, FarmerXml));
+        Assert(result.Success, "legacy schema-v3 map hashes must compare by structural hash against new composite fingerprints");
+    }
+
+    private static void CompleteRestoreRejectsMalformedCompositeMapFingerprint()
+    {
+        var locations = new[]
+        {
+            new WorldSaveLocationDescriptor("TestFarm", "StardewValley.Locations.Farm", "Maps/TestFarm",
+                true, "Maps/TestFarm", "WSMF2:not-a-hash:1:also-not-a-hash"),
+        };
+        WorldSaveRestoreResult result = new WorldSaveEngine().CompleteRestore(PreparePlan(),
+            new WorldSaveRuntimeState(Identity(), Metadata(), locations, SaveXml, FarmerXml));
+        Assert(!result.Success && result.Status == WorldSaveRestoreStatus.PostLoadLocationMismatch,
+            "malformed composite map fingerprints must fail closed");
+    }
+
+    private static string CompositeMapFingerprint(string structure, bool textureComplete, string textureHash) =>
+        "WSMF2:" + structure + ":" + (textureComplete ? "1" : "0") + ":" + textureHash;
 
     private static void CompleteRestoreRejectsSaveGameFieldMismatch()
     {

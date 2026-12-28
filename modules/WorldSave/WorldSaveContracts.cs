@@ -65,7 +65,7 @@ public sealed class WorldSaveLocationDescriptor : IEquatable<WorldSaveLocationDe
         && !string.IsNullOrWhiteSpace(this.RuntimeType)
         && !string.IsNullOrWhiteSpace(this.MapPath)
         && (this.MapLoaded
-            ? !string.IsNullOrWhiteSpace(this.LoadedMapPath) && IsSha256(this.MapFingerprint)
+            ? !string.IsNullOrWhiteSpace(this.LoadedMapPath) && WorldSaveMapFingerprintCodec.IsValid(this.MapFingerprint)
             : string.IsNullOrEmpty(this.MapFingerprint));
     public bool Equals(WorldSaveLocationDescriptor? other) => other != null
         && string.Equals(this.Name, other.Name, StringComparison.Ordinal)
@@ -77,6 +77,69 @@ public sealed class WorldSaveLocationDescriptor : IEquatable<WorldSaveLocationDe
     public override bool Equals(object? obj) => this.Equals(obj as WorldSaveLocationDescriptor);
     public override int GetHashCode() => HashCode.Combine(this.Name, this.RuntimeType, this.MapPath,
         this.MapLoaded, this.LoadedMapPath, this.MapFingerprint);
+
+}
+
+internal readonly struct WorldSaveMapFingerprintParts
+{
+    public WorldSaveMapFingerprintParts(string structuralHash, bool isComposite, bool textureComplete, string textureHash)
+    {
+        this.StructuralHash = structuralHash;
+        this.IsComposite = isComposite;
+        this.TextureComplete = textureComplete;
+        this.TextureHash = textureHash;
+    }
+
+    public string StructuralHash { get; }
+    public bool IsComposite { get; }
+    public bool TextureComplete { get; }
+    public string TextureHash { get; }
+}
+
+internal static class WorldSaveMapFingerprintCodec
+{
+    private const string Prefix = "WSMF2:";
+
+    public static bool IsValid(string value) => TryParse(value, out _);
+
+    public static bool TryParse(string value, out WorldSaveMapFingerprintParts parts)
+    {
+        parts = default;
+        if (IsSha256(value))
+        {
+            parts = new WorldSaveMapFingerprintParts(value, isComposite: false,
+                textureComplete: false, textureHash: string.Empty);
+            return true;
+        }
+        if (string.IsNullOrEmpty(value) || !value.StartsWith(Prefix, StringComparison.Ordinal))
+            return false;
+
+        string[] fields = value.Split(':');
+        if (fields.Length != 4
+            || !string.Equals(fields[0], "WSMF2", StringComparison.Ordinal)
+            || !IsSha256(fields[1])
+            || (fields[2] != "0" && fields[2] != "1"))
+            return false;
+
+        bool complete = fields[2] == "1";
+        if (complete ? !IsSha256(fields[3]) : fields[3].Length != 0)
+            return false;
+
+        parts = new WorldSaveMapFingerprintParts(fields[1], isComposite: true,
+            textureComplete: complete, textureHash: fields[3]);
+        return true;
+    }
+
+    public static bool Matches(string expected, string actual)
+    {
+        if (!TryParse(expected, out WorldSaveMapFingerprintParts left)
+            || !TryParse(actual, out WorldSaveMapFingerprintParts right)
+            || !string.Equals(left.StructuralHash, right.StructuralHash, StringComparison.Ordinal))
+            return false;
+
+        return !(left.IsComposite && right.IsComposite && left.TextureComplete && right.TextureComplete)
+            || string.Equals(left.TextureHash, right.TextureHash, StringComparison.Ordinal);
+    }
 
     private static bool IsSha256(string value)
     {

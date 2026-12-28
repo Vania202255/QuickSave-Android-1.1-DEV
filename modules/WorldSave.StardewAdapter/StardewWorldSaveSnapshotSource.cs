@@ -11,6 +11,9 @@ using System.Xml;
 using System.Xml.Serialization;
 using Netcode;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using xTile.Display;
+using xTile.Tiles;
 using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.Characters;
@@ -346,7 +349,9 @@ internal static class StardewWorldSaveLocationManifest
             object? loadedMap = MapField.GetValue(location);
             string loadedMapPath = Convert.ToString(LoadedMapPathField.GetValue(location), CultureInfo.InvariantCulture) ?? string.Empty;
             bool mapLoaded = loadedMap != null;
-            string fingerprint = mapLoaded ? StardewWorldSaveMapFingerprint.Compute(loadedMap!) : string.Empty;
+            string fingerprint = mapLoaded
+                ? StardewWorldSaveMapFingerprint.Compute(loadedMap!, Game1.mapDisplayDevice)
+                : string.Empty;
             result.Add(new WorldSaveLocationDescriptor(name, runtimeType, mapPath, mapLoaded, loadedMapPath, fingerprint));
         }
         return result.OrderBy(location => location.Name, StringComparer.Ordinal).ToArray();
@@ -361,8 +366,11 @@ internal static class StardewWorldSaveMapFingerprint
 {
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private const int MaximumCellsPerLayer = 1_000_000;
+    private static readonly FieldInfo TileSheetTexturesField =
+        typeof(XnaDisplayDevice).GetField("m_tileSheetTextures", Flags)
+        ?? throw new MissingFieldException(typeof(XnaDisplayDevice).FullName, "m_tileSheetTextures");
 
-    public static string Compute(object map)
+    public static string Compute(object map, object? displayDevice)
     {
         if (map == null)
             throw new ArgumentNullException(nameof(map));
@@ -373,12 +381,8 @@ internal static class StardewWorldSaveMapFingerprint
         Flush(hash, text);
 
         var tileSheets = Enumerate(ReadRequired(map, "TileSheets"))
-            .Where(value => value != null).Cast<object>()
-            .Select(sheet => new
-            {
-                Value = sheet,
-                Id = ReadText(sheet, "Id")
-            })
+            .Where(value => value is TileSheet).Cast<TileSheet>()
+            .Select(sheet => (Sheet: sheet, Id: sheet.Id ?? string.Empty, ImageSource: sheet.ImageSource ?? string.Empty))
             .OrderBy(item => item.Id, StringComparer.Ordinal)
             .ToArray();
         var knownSheets = new HashSet<string>(StringComparer.Ordinal);
@@ -387,13 +391,15 @@ internal static class StardewWorldSaveMapFingerprint
             if (string.IsNullOrWhiteSpace(sheet.Id) || !knownSheets.Add(sheet.Id))
                 throw new InvalidOperationException("loaded xTile map has an empty or duplicate tile-sheet ID");
             text.Append("SHEET|").Append(Escape(sheet.Id)).Append('|')
-                .Append(Escape(ReadText(sheet.Value, "ImageSource"))).Append('|');
-            AppendSize(text, ReadRequired(sheet.Value, "SheetSize"));
+                .Append(Escape(sheet.ImageSource)).Append('|');
+            AppendSize(text, sheet.Sheet.SheetSize);
             text.Append('|');
-            AppendSize(text, ReadRequired(sheet.Value, "TileSize"));
-            text.Append('|').Append(ReadInt(sheet.Value, "MarginWidth"))
-                .Append('|').Append(ReadInt(sheet.Value, "SpacingWidth")).Append('\n');
-            object? properties = ReadOptional(sheet.Value, "Properties");
+            AppendSize(text, sheet.Sheet.TileSize);
+            text.Append('|').Append(sheet.Sheet.MarginWidth)
+                .Append('|').Append(sheet.Sheet.MarginHeight)
+                .Append('|').Append(sheet.Sheet.SpacingWidth)
+                .Append('|').Append(sheet.Sheet.SpacingHeight).Append('\n');
+            object? properties = ReadOptional(sheet.Sheet, "Properties");
             if (properties != null)
                 AppendProperties(text, "sheet:" + sheet.Id, properties);
             Flush(hash, text);
@@ -436,7 +442,54 @@ internal static class StardewWorldSaveMapFingerprint
             Flush(hash, text);
         }
 
-        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        string structuralFingerprint = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        (bool textureComplete, string textureHash) = ComputeTextureFingerprint(tileSheets, displayDevice);
+        return "WSMF2:" + structuralFingerprint + ":" + (textureComplete ? "1" : "0") + ":" + textureHash;
+    }
+
+    private static (bool Complete, string Hash) ComputeTextureFingerprint(
+        IReadOnlyList<(TileSheet Sheet, string Id, string ImageSource)> tileSheets, object? displayDevice)
+    {
+        if (tileSheets.Count == 0)
+            return (true, Convert.ToHexString(SHA256.HashData(Array.Empty<byte>())).ToLowerInvariant());
+        if (displayDevice is not XnaDisplayDevice)
+            return (false, string.Empty);
+
+        if (TileSheetTexturesField.GetValue(displayDevice) is not IDictionary cache)
+            throw new InvalidOperationException("xTile display-device tile-sheet texture cache is unavailable");
+
+        bool complete = true;
+        var text = new StringBuilder();
+        foreach (var entry in tileSheets)
+        {
+            if (!cache.Contains(entry.Sheet))
+            {
+                complete = false;
+                continue;
+            }
+            if (cache[entry.Sheet] is not Texture2D texture)
+                throw new InvalidOperationException("xTile texture cache contains an invalid tile-sheet texture: " + entry.Id);
+            if (texture.IsDisposed || texture.Width <= 0 || texture.Height <= 0)
+                throw new InvalidOperationException("loaded tile-sheet texture is disposed or has invalid dimensions: " + entry.Id);
+            if (entry.Sheet.TileCount <= 0)
+                throw new InvalidOperationException("loaded tile sheet has no tile cells: " + entry.Id);
+
+            // Use the exact xTile rendering bounds; this does not read pixels or touch the GPU.
+            xTile.Dimensions.Rectangle lastTile = entry.Sheet.GetTileImageBounds(entry.Sheet.TileCount - 1);
+            int requiredWidth = lastTile.X + lastTile.Width;
+            int requiredHeight = lastTile.Y + lastTile.Height;
+            if (texture.Width < requiredWidth || texture.Height < requiredHeight)
+                throw new InvalidOperationException("loaded tile-sheet texture is smaller than its xTile sheet bounds: " + entry.Id);
+
+            text.Append("TEXTURE|").Append(Escape(entry.Id)).Append('|').Append(Escape(entry.ImageSource))
+                .Append('|').Append(texture.Width).Append('|').Append(texture.Height)
+                .Append('|').Append(texture.GetType().FullName).Append('\n');
+        }
+
+        if (!complete)
+            return (false, string.Empty);
+        string fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString()))).ToLowerInvariant();
+        return (true, fingerprint);
     }
 
     private static void Flush(IncrementalHash hash, StringBuilder text)
