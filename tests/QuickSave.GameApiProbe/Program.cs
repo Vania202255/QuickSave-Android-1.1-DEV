@@ -2026,14 +2026,18 @@ static void ProbeWorldSaveTextureRuntimeSurface()
     foreach (FieldInfo field in tileSheetType.GetFields(flags).OrderBy(value => value.Name))
         Console.WriteLine("WORLD_SAVE_TILESHEET_FIELD " + field.Name + ":" + field.FieldType.FullName);
 
-    foreach (Type type in xTileAssembly.GetTypes().Where(value =>
-        value.Name.Contains("Display", StringComparison.OrdinalIgnoreCase)
-        || value.Name.Contains("Device", StringComparison.OrdinalIgnoreCase)
-        || value.Name.Contains("Texture", StringComparison.OrdinalIgnoreCase)))
-        Console.WriteLine("WORLD_SAVE_XTILE_DISPLAY_TYPE " + type.FullName);
+    Type? displayDeviceType = xTileAssembly.GetType("xTile.Display.IDisplayDevice", throwOnError: false);
+    Type? xnaDisplayDeviceType = xTileAssembly.GetType("xTile.Display.XnaDisplayDevice", throwOnError: false);
+    Console.WriteLine("WORLD_SAVE_XTILE_DISPLAY_TYPE " + (displayDeviceType?.FullName ?? "<not-in-xTile-assembly>"));
+    Console.WriteLine("WORLD_SAVE_XNA_DISPLAY_TYPE " + (xnaDisplayDeviceType?.FullName ?? "<not-in-xTile-assembly>"));
+    if (displayDeviceType != null)
+        foreach (MethodInfo method in displayDeviceType.GetMethods(flags).Where(value => value.Name.Contains("TileSheet", StringComparison.Ordinal)))
+            Console.WriteLine("WORLD_SAVE_DISPLAY_DEVICE_METHOD " + method);
+    if (xnaDisplayDeviceType != null)
+        foreach (MethodInfo method in xnaDisplayDeviceType.GetMethods(flags).Where(value => value.Name.Contains("TileSheet", StringComparison.Ordinal)))
+            Console.WriteLine("WORLD_SAVE_XNA_DISPLAY_METHOD " + method);
 
-    foreach (FieldInfo field in gameAssembly.GetTypes().Where(value => value == typeof(Game1))
-        .SelectMany(value => value.GetFields(flags))
+    foreach (FieldInfo field in typeof(Game1).GetFields(flags)
         .Where(value => value.Name.Contains("content", StringComparison.OrdinalIgnoreCase)
             || value.Name.Contains("display", StringComparison.OrdinalIgnoreCase)
             || value.Name.Contains("texture", StringComparison.OrdinalIgnoreCase)))
@@ -2046,7 +2050,10 @@ static void ProbeWorldSaveTextureRuntimeSurface()
 
     Type? textureType = null;
     var assemblies = AppDomain.CurrentDomain.GetAssemblies().ToList();
-    foreach (AssemblyName reference in gameAssembly.GetReferencedAssemblies().Concat(xTileAssembly.GetReferencedAssemblies()))
+    foreach (AssemblyName reference in gameAssembly.GetReferencedAssemblies().Concat(xTileAssembly.GetReferencedAssemblies())
+        .Where(value => value.Name != null
+            && (value.Name.Contains("MonoGame", StringComparison.OrdinalIgnoreCase)
+                || value.Name.Contains("Xna", StringComparison.OrdinalIgnoreCase))))
     {
         if (assemblies.Any(value => string.Equals(value.GetName().Name, reference.Name, StringComparison.Ordinal)))
             continue;
