@@ -138,6 +138,15 @@ internal static class WorldFloorArchiveCoreTests
         Assert(result.Success && result.Document!.Floors[0].SemanticSha256==old.SemanticSha256,"partial replaced captured snapshot");
     }
 
+    private static void MergeStoresNewPartialFloor()
+    {
+        WorldFloorSnapshot partial=Full(); partial.CaptureStatus=WorldFloorCaptureStatus.Partial;
+        partial.RestoreSupported=false; partial.CaptureWarnings=new[]{"MISSING_CLR_AUDIT"}; partial.SealIntegrity();
+        WorldFloorArchiveResult result=new WorldFloorArchiveEngine().Merge(null,123456789,"TestFarm_123456789","1.6.15.3",new[]{partial},638000000000000003L);
+        Assert(result.Success && result.Document!.Floors.Count==1,"new partial floor observation was dropped");
+        Assert(result.Document.Floors[0].CaptureStatus==WorldFloorCaptureStatus.Partial,"new floor observation was incorrectly promoted to complete");
+    }
+
     private static void WrongSaveIdentity()
     {
         var engine=new WorldFloorArchiveEngine();
