@@ -61,6 +61,8 @@ public sealed class WorldFloorArchiveEngine
             if(restorable.Length!=document.Floors.Count)
                 return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive contains recipe-only or partial floors; exact restore is incomplete");
             if(restorable.Length==0) return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"archive has no captured floors");
+            if(restorable.Any(f=>!f.RestoreSupported))
+                return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"one or more floors have no verified restore adapter");
             return WorldFloorArchiveResult.PlanReady(new WorldFloorArchiveRestorePlan(document.SaveUniqueId,document.SaveName,document.GameVersion,restorable));
         }
         catch(Exception ex) when(ex is InvalidDataException || ex is NotSupportedException || ex is ArgumentException)
@@ -85,8 +87,8 @@ public sealed class WorldFloorArchiveEngine
             {
                 if(!actual.TryGetValue(expected.FloorKey,out WorldFloorSnapshot? restored))
                     return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"restored floor is missing: "+expected.FloorKey);
-                if(restored.CaptureStatus!=WorldFloorCaptureStatus.WorldCaptured)
-                    return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"restored floor capture coverage is incomplete: "+expected.FloorKey);
+                if(restored.CaptureStatus!=WorldFloorCaptureStatus.WorldCaptured || !restored.RestoreSupported)
+                    return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"restored floor capture or restore coverage is incomplete: "+expected.FloorKey);
                 if(!string.Equals(expected.SemanticSha256,restored.SemanticSha256,StringComparison.Ordinal))
                     return WorldFloorArchiveResult.Fail(WorldFloorRestoreStatus.Partial,"restored floor semantic payload mismatch: "+expected.FloorKey);
             }
