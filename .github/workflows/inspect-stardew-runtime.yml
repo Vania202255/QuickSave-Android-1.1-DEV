@@ -116,6 +116,8 @@ jobs:
 
           # Exact target-build floor factories and monster inheritance/callback code.
           "$ILSPY" --referencepath lib --type StardewValley.Locations.MineShaft "$DLL" > "$OUT/MineShaft.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Locations.MineInfo "$DLL" > "$OUT/MineInfo.cs"
+          "$ILSPY" --referencepath lib --type StardewValley.Network.NetWorldState "$DLL" > "$OUT/NetWorldState.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Locations.VolcanoDungeon "$DLL" > "$OUT/VolcanoDungeon.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Character "$DLL" > "$OUT/Character.cs"
           "$ILSPY" --referencepath lib --type StardewValley.Monsters.Monster "$DLL" > "$OUT/Monster.cs"
@@ -210,6 +212,7 @@ jobs:
             echo "Decompiled type files:"
             wc -l "$OUT/MineShaft.cs" "$OUT/VolcanoDungeon.cs" "$OUT/Character.cs" "$OUT/Monster.cs" \
               "$OUT/GreenSlime.cs" "$OUT/RockCrab.cs" "$OUT/ShadowBrute.cs" "$OUT/NPC.cs" "$OUT/NetLocationRef.cs" "$OUT/NetPosition.cs" \
+              "$OUT/MineInfo.cs" "$OUT/NetWorldState.cs" \
               "$OUT/MineShaft.il" "$OUT/VolcanoDungeon.il" "$OUT/Character.il" "$OUT/NPC.il" "$OUT/NetLocationRef.il" "$OUT/Monster.il" \
               "$OUT/GreenSlime.il" "$OUT/RockCrab.il" "$OUT/ShadowBrute.il" "$OUT/NetPosition.il" \
               "$OUT/SystemRandomRuntimeReport.txt" "$OUT/SystemRandomMetadata.txt" "$OUT/SystemRandom.cs" \
@@ -236,6 +239,8 @@ jobs:
           name: stardew-runtime-worldsave-texture-inspection
           path: |
             ${{ runner.temp }}/runtime-inspection/MineShaft.cs
+            ${{ runner.temp }}/runtime-inspection/MineInfo.cs
+            ${{ runner.temp }}/runtime-inspection/NetWorldState.cs
             ${{ runner.temp }}/runtime-inspection/VolcanoDungeon.cs
             ${{ runner.temp }}/runtime-inspection/Character.cs
             ${{ runner.temp }}/runtime-inspection/Monster.cs
