@@ -73,6 +73,10 @@ internal static class VolcanoDungeonFloorFactory
             if (!DungeonRandomStateAdapter.Verify(location.generationRandom, request.RandomState))
                 throw new InvalidOperationException("Volcano generationRandom state read-back failed: " + floor.Name);
 
+            // The subclass is a temporary generation guard only. Once the deterministic
+            // map is built and the saved RNG stream is restored, re-enable vanilla methods
+            // before the location can be returned to any later restore stage.
+            location.CompleteFactoryGeneration();
             return location;
         }
         catch
