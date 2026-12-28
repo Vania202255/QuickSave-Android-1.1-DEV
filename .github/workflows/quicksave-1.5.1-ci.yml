@@ -68,6 +68,9 @@ jobs:
       - name: Test vendored package tooling
         run: python3 -m unittest discover -s tools/github_tools/tests -v
 
+      - name: Validate anonymized real-save floor fixtures
+        run: python3 tools/github_tools/check_world_floor_archive_fixtures.py tests/fixtures/world-floor-archive-save-fixtures.json
+
       - name: Verify references, compile, run offline tests and Game API probe
         shell: bash
         run: bash tools/build_and_test.sh
