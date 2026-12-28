@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/dungeon-entity-stable-identity
+      - feat/world-floor-archive
     paths:
       - "tests/WorldSave.RuntimeProbe/**"
       - "modules/WorldSave/**"
