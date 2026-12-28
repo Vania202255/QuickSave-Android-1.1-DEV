@@ -23,6 +23,7 @@ public sealed class WorldFloorMapPayload
     public byte[] TbinBytes { get; init; } = Array.Empty<byte>();
     public byte[] AssetManifestBytes { get; init; } = Array.Empty<byte>();
     public long ElapsedTime { get; init; }
+    public string MapFingerprint { get; init; } = string.Empty;
     public string TbinSha256 { get; init; } = string.Empty;
     public string AssetManifestSha256 { get; init; } = string.Empty;
 }
@@ -46,6 +47,7 @@ public static class StardewWorldFloorMapCodec
             TbinBytes = tbin,
             AssetManifestBytes = manifest,
             ElapsedTime = map.ElapsedTime,
+            MapFingerprint = mapFingerprint ?? string.Empty,
             TbinSha256 = Sha256(tbin),
             AssetManifestSha256 = Sha256(manifest)
         };
@@ -59,6 +61,33 @@ public static class StardewWorldFloorMapCodec
         FormatManager.Instance.BinaryFormat.Store(decoded, stream);
         return decoded.ElapsedTime == payload.ElapsedTime
             && stream.ToArray().SequenceEqual(payload.TbinBytes);
+    }
+
+    public static bool VerifyRoundTripAndAssets(WorldFloorMapPayload payload, IDictionary<Texture2D, string> textureHashCache)
+    {
+        if (!VerifyRoundTrip(payload))
+            return false;
+        Map decoded = Decode(payload.TbinBytes, payload.ElapsedTime);
+        IDisplayDevice displayDevice = Game1.mapDisplayDevice;
+        IDictionary<TileSheet, Texture2D> loadedBefore = GetLoadedTextureCache();
+        var before = loadedBefore.ToDictionary(pair => pair.Key, pair => pair.Value, ReferenceEqualityComparer.Instance);
+        bool loaded = false;
+        try
+        {
+            decoded.LoadTileSheets(displayDevice);
+            loaded = true;
+            byte[] actualManifest = CaptureAssetManifest(decoded, payload.MapFingerprint, textureHashCache);
+            return actualManifest.SequenceEqual(payload.AssetManifestBytes);
+        }
+        finally
+        {
+            if (loaded)
+                decoded.DisposeTileSheets(displayDevice);
+            IDictionary<TileSheet, Texture2D> loadedAfter = GetLoadedTextureCache();
+            if (loadedAfter.Count != before.Count
+                || loadedAfter.Any(pair => !before.TryGetValue(pair.Key, out Texture2D? oldTexture) || !ReferenceEquals(oldTexture, pair.Value)))
+                throw new InvalidOperationException("Temporary xTile texture binding changed the live display-device cache.");
+        }
     }
 
     public static Map Decode(byte[] tbinBytes, long elapsedTime)
