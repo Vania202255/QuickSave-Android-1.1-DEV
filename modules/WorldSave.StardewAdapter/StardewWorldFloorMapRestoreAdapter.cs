@@ -20,6 +20,7 @@ public static class StardewWorldFloorMapRestoreAdapter
     {
         if (location == null) throw new ArgumentNullException(nameof(location));
         if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+        snapshot.Validate();
         if (snapshot.MapPayload.Length == 0 || snapshot.AssetManifestPayload.Length == 0)
             throw new InvalidDataException("Map-only overlay requires a captured xTile payload and asset manifest; it does not assert full floor completeness.");
         if (!string.Equals(location.NameOrUniqueName, snapshot.LocationName, StringComparison.Ordinal))
