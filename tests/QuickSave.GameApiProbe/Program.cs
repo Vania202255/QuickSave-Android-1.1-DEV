@@ -1743,6 +1743,8 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         ?? throw new MissingMethodException(scopeType.FullName, "TryRestoreMineDepth");
     MethodInfo tryRestoreBugLevelLoop = scopeType.GetMethod("TryRestoreBugLevelLoop", scopeFlags)
         ?? throw new MissingMethodException(scopeType.FullName, "TryRestoreBugLevelLoop");
+    MethodInfo tryRestoreGlobalRandom = scopeType.GetMethod("TryRestoreGlobalRandom", scopeFlags)
+        ?? throw new MissingMethodException(scopeType.FullName, "TryRestoreGlobalRandom");
     var inventories = new[]
     {
         PrintMethodReferences(execute),
@@ -1750,7 +1752,8 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         PrintMethodReferences(restorePermanent),
         PrintMethodReferences(tryRestorePermanent),
         PrintMethodReferences(tryRestoreMineDepth),
-        PrintMethodReferences(tryRestoreBugLevelLoop)
+        PrintMethodReferences(tryRestoreBugLevelLoop),
+        PrintMethodReferences(tryRestoreGlobalRandom)
     };
     string calls = string.Join(" || ", inventories.SelectMany(item => item.Calls));
     string fields = string.Join(" || ", inventories.SelectMany(item => item.Fields));
@@ -1760,15 +1763,57 @@ static void ProbeDungeonFactorySideEffectRollbackContract()
         && calls.Contains("RestorePermanentMineChanges", StringComparison.Ordinal),
         "MineShaft factory scope must snapshot and restore the permanentMineChanges dictionary mutated by prepareElevator.");
 
-    Require(calls.Contains("LowestMineLevel", StringComparison.Ordinal)
-        && calls.Contains("LowestMineLevelForOrder", StringComparison.Ordinal),
+    Require(calls.Contains("get_LowestMineLevel", StringComparison.Ordinal)
+        && calls.Contains("set_LowestMineLevel", StringComparison.Ordinal)
+        && calls.Contains("get_LowestMineLevelForOrder", StringComparison.Ordinal)
+        && calls.Contains("set_LowestMineLevelForOrder", StringComparison.Ordinal),
         "MineShaft factory scope must restore both world-state mine-depth counters changed by loadLevel.");
+
+    Require(fields.Contains("StardewValley.Game1.random", StringComparison.Ordinal)
+        && calls.Contains("DungeonRandomStateAdapter.Capture", StringComparison.Ordinal)
+        && calls.Contains("DungeonRandomStateAdapter.Restore", StringComparison.Ordinal)
+        && calls.Contains("DungeonRandomStateAdapter.Verify", StringComparison.Ordinal),
+        "Dungeon factory scope must preserve and verify the global Game1.random stream.");
 
     Require(fields.Contains("StardewValley.Locations.MineShaft.bugLevelLoop", StringComparison.Ordinal)
         && !calls.Contains("Stop(", StringComparison.Ordinal),
         "MineShaft factory scope must preserve the existing mine audio cue without stopping it during chooseLevelType.");
 
-    Console.WriteLine("PASS: MineShaft factory scope restores permanent mine progression and world-depth side effects");
+    FieldInfo permanentChangesField = typeof(StardewValley.Locations.MineShaft).GetField(
+        "permanentMineChanges", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        ?? throw new MissingFieldException(typeof(StardewValley.Locations.MineShaft).FullName, "permanentMineChanges");
+    Type mineInfoType = permanentChangesField.FieldType.GetGenericArguments()[1];
+    string[] expectedMineInfoFields =
+    {
+        "platformContainersLeft", "chestsLeft", "coalCartsLeft", "elevator"
+    };
+    FieldInfo[] actualMineInfoFields = mineInfoType.GetFields(
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+    Require(actualMineInfoFields.Length == expectedMineInfoFields.Length
+        && actualMineInfoFields.All(field => field.FieldType == typeof(int))
+        && actualMineInfoFields.Select(field => field.Name).OrderBy(name => name, StringComparer.Ordinal)
+            .SequenceEqual(expectedMineInfoFields.OrderBy(name => name, StringComparer.Ordinal)),
+        "The exact runtime MineInfo layout changed; factory rollback must be re-audited.");
+
+    Type mineInfoSnapshotType = scopeType.GetNestedType("MineInfoSnapshot", BindingFlags.NonPublic)
+        ?? throw new MissingMemberException(scopeType.FullName, "MineInfoSnapshot");
+    ConstructorInfo mineInfoSnapshotConstructor = mineInfoSnapshotType.GetConstructor(
+        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+        new[] { mineInfoType }, null)
+        ?? throw new MissingMethodException(mineInfoSnapshotType.FullName, ".ctor(MineInfo)");
+    MethodInfo restoreMineInfo = mineInfoSnapshotType.GetMethod("RestoreOriginal", scopeFlags)
+        ?? throw new MissingMethodException(mineInfoSnapshotType.FullName, "RestoreOriginal");
+    var mineInfoStateInventories = new[]
+    {
+        PrintMethodReferences(mineInfoSnapshotConstructor),
+        PrintMethodReferences(restoreMineInfo)
+    };
+    string mineInfoStateFields = string.Join(" || ", mineInfoStateInventories.SelectMany(item => item.Fields));
+    foreach (string fieldName in expectedMineInfoFields)
+        Require(mineInfoStateFields.Contains("StardewValley.Locations.MineInfo." + fieldName, StringComparison.Ordinal),
+            "MineInfo snapshot does not capture and restore field " + fieldName + ".");
+
+    Console.WriteLine("PASS: MineShaft factory scope restores permanent mine progression, world depth, global RNG and audio side effects");
 }
 
 static void ProbeDungeonRandomStateAdapter()
