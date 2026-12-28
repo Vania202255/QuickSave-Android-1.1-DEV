@@ -253,7 +253,7 @@ public static class StardewWorldFloorCatalogReader
         }
         bool captureComplete = mapPayload != null && mapRoundTripVerified && textureAssetsRoundTripVerified
             && netFields.Length > 0 && serialized.Length > 0 && randomPayload.Length > 0
-            && stateRoundTrip?.XmlRoundTripVerified == true && stateRoundTrip.NetFieldsRoundTripVerified
+            && stateRoundTrip != null && stateRoundTrip.XmlRoundTripVerified && stateRoundTrip.NetFieldsRoundTripVerified
             && textureComplete && clrAudit != null && clrAudit.UnverifiedMemberCount == 0 && captureWarnings.Count == 0;
         var missing = restoreWarnings.Concat(captureWarnings).Distinct(StringComparer.Ordinal).ToList();
         var snapshot = new WorldFloorSnapshot
