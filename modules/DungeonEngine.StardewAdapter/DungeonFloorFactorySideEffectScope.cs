@@ -4,14 +4,15 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using Microsoft.Xna.Framework;
+using QuickSave.DungeonEngine;
 using StardewValley;
 using StardewValley.Locations;
 
 namespace QuickSave.DungeonEngine.StardewAdapter;
 
 /// <summary>
-/// Restores vanilla generation bookkeeping changed while a floor is reconstructed.
-/// It deliberately never reads, replaces, advances, or rewinds Game1.random.
+/// Restores vanilla generation bookkeeping and the exact global RNG stream changed
+/// while a floor is reconstructed. Game1.random itself is never replaced.
 /// </summary>
 internal static class DungeonFloorFactorySideEffectScope
 {
