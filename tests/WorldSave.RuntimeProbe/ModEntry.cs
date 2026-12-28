@@ -6,6 +6,7 @@ using QuickSave.WorldSave;
 using QuickSave.WorldSave.StardewAdapter;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Locations;
 
 namespace QuickSave.WorldSave.RuntimeProbe;
 
@@ -25,6 +26,10 @@ public sealed class ModEntry : Mod
             "worldsave_probe_floor_catalog",
             "Read-only inventory of cached generated MineShaft/VolcanoDungeon floors. Does not generate, unload, save or restore floors.",
             this.RunFloorCatalog);
+        helper.ConsoleCommands.Add(
+            "worldsave_probe_floor_map_overlay",
+            "Test xTile map overlay and immediate rollback on the current generated floor. Map-only test; no save writes.",
+            this.RunFloorMapOverlay);
         this.Monitor.Log(
             "World Save Runtime Probe loaded. It has no lifecycle subscriptions and does not touch save files. Run worldsave_probe_capture only after loading a disposable test world.",
             LogLevel.Info);
@@ -135,6 +140,47 @@ public sealed class ModEntry : Mod
         catch (Exception ex)
         {
             this.Monitor.Log("World Save runtime probe threw: " + ex, LogLevel.Error);
+        }
+    }
+
+    private void RunFloorMapOverlay(string command, string[] args)
+    {
+        try
+        {
+            GameLocation location = Game1.currentLocation;
+            if (location is not MineShaft && location is not VolcanoDungeon)
+            {
+                this.Monitor.Log("Map overlay probe requires the player to be on a generated mine or volcano floor.", LogLevel.Warn);
+                return;
+            }
+
+            IReadOnlyList<WorldFloorRuntimeObservation> observations = StardewWorldFloorCatalogReader.ReadActiveFloors();
+            WorldFloorRuntimeObservation? observation = observations.FirstOrDefault(floor =>
+                string.Equals(floor.LocationName, location.NameOrUniqueName, StringComparison.Ordinal)
+                && string.Equals(floor.RuntimeType, location.GetType().FullName, StringComparison.Ordinal));
+            if (observation == null)
+                throw new InvalidOperationException("Current generated floor was not found in the active runtime floor catalog.");
+
+            object? originalMap = location.map;
+            if (originalMap == null)
+                throw new InvalidOperationException("Current generated floor has no loaded map.");
+
+            using (StardewWorldFloorMapRestoreAdapter.BeginMapOverlay(location, observation.Snapshot))
+            {
+                if (ReferenceEquals(location.map, originalMap))
+                    throw new InvalidOperationException("Map overlay did not replace the live map reference.");
+            }
+
+            if (!ReferenceEquals(location.map, originalMap))
+                throw new InvalidOperationException("Map overlay rollback did not restore the original map reference.");
+
+            this.Monitor.Log(
+                "PASS: tBIN map overlay loaded and texture manifest/pixel hashes matched; disposing the map transaction restored the exact original map reference. This verifies map-only apply/rollback, not entities, NetFields, CLR, RNG or full-floor restore.",
+                LogLevel.Info);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("World Floor map overlay probe failed: " + ex, LogLevel.Error);
         }
     }
 
