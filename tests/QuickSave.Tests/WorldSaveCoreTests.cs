@@ -423,8 +423,8 @@ internal static class WorldSaveCoreTests
 
     private static void RuntimeStatePayloadsAreDefensiveCopies()
     {
-        byte[] saveInput = SaveXml;
-        byte[] farmerInput = FarmerXml;
+        byte[] saveInput = (byte[])SaveXml.Clone();
+        byte[] farmerInput = (byte[])FarmerXml.Clone();
         WorldSaveRuntimeState state = RuntimeState(saveGameXml: saveInput, farmerXml: farmerInput);
 
         saveInput[0] = 0;
