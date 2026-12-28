@@ -43,6 +43,7 @@ public sealed class WorldFloorRuntimeObservation
     public string RandomAlgorithm { get; init; } = string.Empty;
     public string RandomStateSha256 { get; init; } = string.Empty;
     public IReadOnlyList<string> MissingCoverage { get; init; } = Array.Empty<string>();
+    public WorldFloorSnapshot Snapshot { get; init; } = new WorldFloorSnapshot();
 }
 
 /// <summary>
@@ -52,6 +53,21 @@ public sealed class WorldFloorRuntimeObservation
 public static class StardewWorldFloorCatalogReader
 {
     private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    public static IReadOnlyList<WorldFloorSnapshot> CaptureActiveSnapshots(WorldFloorArchiveDocument? previousArchive = null)
+    {
+        Dictionary<string, long> previousRevisions = previousArchive?.Floors
+            .ToDictionary(floor => floor.FloorKey, floor => floor.Revision, StringComparer.Ordinal)
+            ?? new Dictionary<string, long>(StringComparer.Ordinal);
+        IReadOnlyList<WorldFloorRuntimeObservation> observations = ReadActiveFloors();
+        long capturedAt = DateTime.UtcNow.Ticks;
+        foreach (WorldFloorRuntimeObservation observation in observations)
+        {
+            observation.Snapshot.CapturedAtUtcTicks = capturedAt;
+            observation.Snapshot.Revision = previousRevisions.TryGetValue(observation.FloorKey, out long revision) ? checked(revision + 1) : 1;
+        }
+        return observations.Select(observation => observation.Snapshot).ToArray();
+    }
 
     public static IReadOnlyList<WorldFloorRuntimeObservation> ReadActiveFloors()
     {
@@ -143,7 +159,9 @@ public static class StardewWorldFloorCatalogReader
         var missing = new List<string>
         {
             "TILEMAP_APPLY_AND_TEXTURE_REBINDING",
-            "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE"
+            "SEMANTIC_ENTITY_IDENTITY_AND_MEMBERSHIP_RESTORE",
+            "FLOOR_PUBLIC_CLR_MEMBER_AUDIT_NOT_COMPLETE",
+            "RESTORE_TRANSACTION_NOT_IMPLEMENTED"
         };
         WorldFloorMapPayload? mapPayload = null;
         byte[] netFields = Array.Empty<byte>();
@@ -174,6 +192,30 @@ public static class StardewWorldFloorCatalogReader
             + "|" + variant;
         string mapFingerprint = descriptor.MapLoaded ? descriptor.MapFingerprint : string.Empty;
         bool textureComplete = IsTextureMetadataComplete(mapFingerprint) && mapPayload != null && mapPayload.AssetManifestBytes.Length > 0;
+        var snapshot = new WorldFloorSnapshot
+        {
+            FloorKey = floorKey,
+            Kind = kind,
+            LocationName = location.NameOrUniqueName,
+            RuntimeType = location.GetType().FullName ?? location.GetType().Name,
+            Level = level,
+            Variant = variant,
+            MapPath = location.mapPath?.Value ?? string.Empty,
+            GenerationFingerprint = generationFingerprint,
+            MapFingerprint = mapFingerprint,
+            TextureManifestFingerprint = mapPayload?.AssetManifestSha256 ?? string.Empty,
+            CapturedAtUtcTicks = DateTime.UtcNow.Ticks,
+            Revision = 1,
+            MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
+            RestoreSupported = false,
+            CaptureStatus = WorldFloorCaptureStatus.Partial,
+            MapPayload = mapPayload?.TbinBytes ?? Array.Empty<byte>(),
+            EntityPayload = serialized,
+            NetFieldsPayload = netFields,
+            ClrStatePayload = Array.Empty<byte>(),
+            RandomStatePayload = randomPayload,
+            AssetManifestPayload = mapPayload?.AssetManifestBytes ?? Array.Empty<byte>()
+        };
 
         return new WorldFloorRuntimeObservation
         {
@@ -188,7 +230,7 @@ public static class StardewWorldFloorCatalogReader
             MapFingerprint = mapFingerprint,
             MapLoaded = descriptor.MapLoaded,
             TextureMetadataComplete = textureComplete,
-            CaptureStatus = "PARTIAL",
+            CaptureStatus = snapshot.CaptureStatus.ToString().ToUpperInvariant(),
             MapPayloadBytes = mapPayload?.TbinBytes.Length ?? 0,
             MapPayloadSha256 = mapPayload?.TbinSha256 ?? string.Empty,
             MapElapsedTime = mapPayload?.ElapsedTime ?? 0,
@@ -200,7 +242,8 @@ public static class StardewWorldFloorCatalogReader
             SerializedStateSha256 = Sha256(serialized),
             RandomAlgorithm = randomAlgorithm,
             RandomStateSha256 = randomPayload.Length == 0 ? string.Empty : Sha256(randomPayload),
-            MissingCoverage = Array.AsReadOnly(missing.ToArray())
+            MissingCoverage = Array.AsReadOnly(missing.ToArray()),
+            Snapshot = snapshot
         };
     }
 
