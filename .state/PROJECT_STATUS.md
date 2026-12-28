@@ -1,3 +1,17 @@
+## World Save Engine — Stage 2 (2026-12-28)
+
+- Branch: `feat/dungeon-entity-stable-identity`; head `acd1316593312afd35c2ec6d7f0b08c7d9e3fdb3`.
+- Main CI #419: SUCCESS, 184/184 tests.
+- Exact runtime decompilation #53: SUCCESS (Stardew 1.6.15.3, xTile, MonoGame, SMAPI 4.3.2.5).
+- Public non-NetFields assignment coverage: 84/84; four explicit legacy exclusions.
+- Implemented: post-load live SaveGame/Farmer reserialization, field-by-field semantic comparison, streaming XML hashes, immutable payload sharing, WSMF2 map/loaded-texture metadata fingerprint with legacy schema-v3 compatibility.
+- Texture audit is metadata-only; no Texture2D.GetData/GPU readback and no lazy asset loads.
+- TEST_ONLY Android runtime probe #16 builds successfully. It checks live self-comparison and that capture/read do not change loaded-map state. Actual Android execution and full round-trip remain pending.
+- Still pending: unloaded/nested map runtime coverage, Android capture→vanilla load→semantic round-trip, texture metadata stability after restore, FTM sidecar integration at final integration stage.
+- No main/protected branch, PR, merge, release or lifecycle integration.
+
+---
+
 ## Этап 3 — FTM Integration (2026-12-27)
 
 **Статус: AUTONOMOUS MODULE + DEDICATED CI 13/13; ANDROID LIVE FTM ACCEPTANCE BLOCKED.** Source/test checkpoint `ed2f49e42bbba258f95372d5ad7eb95618e54d10`. Dedicated FTM workflow [run 52136187453](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52136187453) — SUCCESS, assembly build + 13/13 tests. Main CI [run 52135961868](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52135961868) — SUCCESS; FTM 13/13, offline 169/169, World Save 84-field probe, Dungeon 10/10, Diagnostics 19/19, Game API and whitespace checks PASS.

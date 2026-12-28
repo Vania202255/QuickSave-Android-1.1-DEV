@@ -1,43 +1,40 @@
-# World Save — Stardew runtime adapter
+# Stardew Valley World Save Adapter
 
-Status: separate compile-tested adapter; not wired into QuickSave runtime.
+## Назначение
 
-## Responsibilities
+Адаптер связывает автономное ядро `WorldSave` с точными runtime-классами Stardew Valley 1.6.15.3 build 26177 и SMAPI 4.3.2.5. Он не подключён к QuickSaveCore, ModEntry, SaveService или игровому lifecycle.
 
-- Capture vanilla SaveGame and Farmer XML through Stardew Valley's SaveSerializer.
-- Preserve the live player's saveTime/gameVersion/gameVersionLabel by restoring them in finally.
-- Build SaveGame.locations from exact vanilla Game1.locations list, filtering only generated MineShaft/Volcano floors reserved for Dungeon Engine.
-- Traverse nested Building.indoors locations separately for coverage and manifest; never append currentLocation or farm to SaveGame.locations.
-- Capture sorted location/map manifest: NameOrUniqueName, runtime type, mapPath.Value, loaded-map state/path, and SHA-256 fingerprint of already-loaded xTile maps.
-- Fingerprint map/layer/tile-sheet metadata, properties, all tile cells, tile types/sheets/index/blend, and animated frames/interval. Reads GameLocation.map backing field only; no lazy map load or cache mutation.
-- Match vanilla global-inventory filtering with Inventory.HasAny and ToArray while leaving the live FarmerTeam dictionary unchanged.
-- Fail closed on untrusted runtime types found in known polymorphic slots, including FTM-owned objects.
-- Recursively audit NetFields.fields / NetField.Value and NetRef, NetList, NetDictionary and serialized dictionary entries with shared cycle detection, depth 64 and node limit 100,000. Also recursively inspect all reached Stardew-owned public non-XmlIgnore fields and public writable/collection properties. Missing NetFields storage, unknown assemblies and getter/enumerator failures reject capture.
-- Scan roots include NetWorldState, FarmerTeam, Game1.options/splitscreenOptions/bannedUsers/CustomData/worldStateIDs/dishOfTheDay/weddingToday, MineShaft.permanentMineChanges, locations, farmers and farm shipping bin. Farmer graph audit explicitly includes NetWorldState.farmhandData.Values, the exact source for SaveGame.farmhands, including offline/disconnected farmhands. Explicitly inspect location animals and HoeDirt crops, farmhouse fridge/floor/wallPaper/cellar warps, building chests, chest wallet inventories/last input item, storage furniture, farmer stats/lost items/quest log, FarmerTeam leaderboard/status members, special-order objectives and NPC schedule-path reference.
-- Verify `modDataForSerialization` on 11 vanilla owner types: it remains a non-ignored `ModDataDictionary` with string keys and values, backed by `NetStringDictionary<string, NetString>`.
-- Audit the full public `SaveGame` instance-field surface: 84 fields are assigned by both vanilla and adapter; four non-assigned legacy fields are explicit exclusions (`countdownToWedding`, `junimoChest`, `obsolete_mailbox`, `obsolete_stats`). No public read/write properties are currently reported for `SaveGame`.
-- Expose a thin staged-name SaveGame.Load entrypoint and runtime state reader for the host after normal SaveLoaded.
+## Текущая реализация
 
-## Boundaries
+- Читает текущие identity и metadata.
+- Рекурсивно обходит сериализуемый runtime-граф и NetFields.
+- Собирает Map Manifest из `Game1.locations`.
+- Читает backing field `GameLocation.map`, а не lazy property `GameLocation.Map`.
+- Строит structural fingerprint уже загруженного xTile.Map.
+- Читает уже существующий кэш `XnaDisplayDevice.m_tileSheetTextures` только через reflection и только если передан реальный display device.
+- Проверяет загруженные Texture2D по disposal state и dimensions относительно xTile tile-image bounds; не загружает отсутствующие текстуры и не вызывает GPU readback.
+- После vanilla load повторно сериализует live SaveGame/Farmer graph для semantic comparison.
 
-- References only QuickSave.WorldSave and exact Stardew Valley 1.6.15.3 game assemblies.
-- No SMAPI, QuickSaveCore, ModEntry, SaveService, FTM engine, Dungeon engine or Transaction engine dependency.
-- No event subscription, scheduling, file staging, transaction, rollback, or mutation of vanilla save files.
-- Caller must prepare a staged save folder and invoke StartVanillaLoad on the game thread. The normal async lifecycle remains host-owned.
+## Texture fingerprint
 
-## Evidence
+Новый opaque формат MapFingerprint:
 
-- CI [52140419467](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52140419467): success; 171 offline tests passed, 0 failed; adapter build, Game API probe, Android assembly extractor and whitespace checks passed.
-- Isolated runtime probe package: [workflow run](https://github.com/Vania202255/QuickSave-Android-1.1-DEV/actions/runs/52139365434); artifact `WorldSaveRuntimeProbe_TEST_ONLY`, SHA-256 `f0f1d39c690ddf29eb714cab5f36870e170d0717ab20587ef662cc3e4d33143e4`.
-- Exact Stardew 1.6.15.3 IL probe: 84 vanilla SaveGame assignments / 84 adapter assignments / 0 missing / 0 extra; public field-surface probe reports 88 public instance fields, of which 84 are assigned and four are explicit vanilla exclusions.
-- Additional exact-runtime IL coverage probe asserts the active audit method still visits Farmer.stats, FarmerTeam leaderboard/status/shop-stock members, GameLocation.objects, FarmHouse decoration/cellar warps, HoeDirt.crop, NPC.DirectionsToNewLocation, chest/storage inventories, MovieInvitation references and SpecialOrder objectives/rewards.
-- Probe confirms Game1.locations source, Building.indoors NetRef<GameLocation> (not XmlIgnore), vanilla global inventory HasAny predicate, and snapshot-only filtering.
-- Map fingerprint regression probe detects static tile index and animated frame interval changes. Restore validation tolerates maps becoming loaded after capture when no capture-time fingerprint existed; maps fingerprinted at capture must remain loaded and match.
+```text
+WSMF2:<structural-sha256>:<texture-complete-flag>:<texture-sha256-or-empty>
+```
 
-## Known blockers
+Старые 64-char SHA-256 fingerprints остаются допустимыми. Сравнение texture metadata выполняется только если обе стороны имеют полный набор уже загруженных tilesheet textures. При неполном кэше проверка пропускается с диагностическим сообщением. Это предотвращает ложные отказы из-за lazy loading.
 
-- Exact IL source provenance is checked for all 84 assignments, and recursive public serialized-member traversal now covers reached Stardew-owned objects. Automated per-field live runtime value equivalence is not yet proven.
-- The separate runtime probe tests in-memory capture and self-preflight only. The Game API probe also verifies that the load adapter rejects unsafe names, uses the exact vanilla SaveGame.Load(name, false, false) call, and that post-load identity/metadata/location state is read from the live game. Staging/file operations remain host-owned. Remaining: execute it on Android with a clean vanilla test save, prove semantic source-value equivalence for all 84 assignments, and validate host-driven vanilla load/restore.
-- Fingerprint excludes raw texture pixel bytes; Content Patcher texture-only edits and maps unloaded at capture are not content-verified.
-- FTM objects intentionally fail closed until final integration coordinates temporary extraction with FTM sidecar capture.
-- No Android runtime capture or restore round-trip has been performed. The isolated test mod does not subscribe to lifecycle events and does not write/load save files.
+Pixel content не хешируется. Точная MonoGame Android реализация Texture2D.GetData использует OpenGL GL.ReadPixels, а SMAPI GameContentManager не предоставляет IRawTextureData для игровых XNB. GPU readback и принудительная загрузка ресурсов запрещены.
+
+## Runtime evidence
+
+- Exact runtime target: Stardew Valley 1.6.15.3 build 26177 / SMAPI 4.3.2.5.
+- Public non-NetFields assignment audit: 84/84; четыре явных legacy exclusions.
+- CI #419: 184/184 PASS.
+- Exact runtime decompilation #53: SUCCESS.
+- TEST_ONLY runtime probe #16: SUCCESS (build/package only; Android execution pending).
+
+## Runtime probe
+
+Отдельный проект `tests/WorldSave.RuntimeProbe` проверяет на Android live capture, preflight, live semantic self-comparison и неизменность набора загруженных карт. Команда: `worldsave_probe_capture`. Он не пишет и не загружает файлы сохранения, не применяет restore plan и не подписывается на lifecycle.

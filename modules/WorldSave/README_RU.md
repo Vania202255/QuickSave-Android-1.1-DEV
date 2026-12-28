@@ -1,37 +1,61 @@
-# World Save — автономное ядро v1
+# World Save Engine
 
-Статус: автономный pure policy engine и отдельный Stardew 1.6.15.3 adapter реализованы; Linux CI проходит. Этап 2 остаётся IN PROGRESS до semantic source-value equivalence, окончательного non-NetFields member audit, map compatibility и Android round-trip.
+## Stage 2 — состояние на 28.12.2026
 
-## Граница модуля
+**Статус:** семантическое сравнение реализовано; Android runtime self-test готов к проверке на устройстве. Полный Android round-trip ещё не подтверждён.
 
-- Только vanilla world snapshot: полный XML SaveGame и XML Farmer.
-- FTM sidecars, текущий generated dungeon floor, транзакции файлов, диагностика и lifecycle принадлежат другим ядрам.
-- Нет зависимостей от SMAPI, QuickSaveCore, SaveService, ModEntry и игрового цикла в policy project.
-- Нет файловых операций: staging/commit/rollback принадлежат Transaction Engine.
-- Не меняет vanilla save, saveWholeBackup или emergencyBackup.
+- Целевая версия: Stardew Valley 1.6.15.3 build 26177, SMAPI 4.3.2.5.
+- Формат снимка: schema v3.
+- Ядро автономно: не подключено к QuickSaveCore, ModEntry, SaveService, другим ядрам или игровому lifecycle.
+- Последняя проверка: GitHub Actions CI #419 — SUCCESS, 184/184 теста.
 
-## Контракт
+## Capture и restore
 
-IWorldSaveSnapshotSource поставляет два vanilla XML payloads, stable save identity, calendar metadata и явный coverage verdict. Неполный coverage, неизвестные типы, пустые payloads, неверные XML roots и невалидная identity отклоняются.
+1. Capture читает живой runtime-граф и сериализует ванильные `SaveGame` и `Farmer` XML.
+2. Coverage audit рекурсивно обходит NetFields и проверяет структурную поддержку.
+3. PrepareRestore валидирует документ, identity, metadata, Map Manifest и строит изолированный restore plan.
+4. После ванильной загрузки `StardewWorldSaveRuntimeStateReader.ReadCurrent()` повторно читает живой мир, строит новый `SaveGame` и сериализует фактические значения.
+5. `WorldSaveEngine.CompleteRestore` сравнивает каждый прямой XML field отдельно. Проверяются атрибуты корня, пустые значения, пропуски, значения и порядок повторяющихся элементов внутри одного поля.
+6. Порядок верхнеуровневых XML fields не считается различием. Исключаются только `gameVersion` и `gameVersionLabel`, если изменилась версия игры.
+7. Несовпадение или невозможность выполнить сравнение приводит к fail-closed результату `PostLoadSemanticMismatch`; в диагностике указываются имена полей, но не их значения.
 
-WorldSaveEngine.Capture проверяет XML как безопасный well-formed XML (DTD запрещён, resolver отключён), проверяет корни SaveGame/Farmer, вычисляет SHA-256 и создаёт immutable versioned document.
+XML field hashes вычисляются потоково. Внутренние неизменяемые массивы не копируются повторно между документом и restore plan; публичные getter по-прежнему возвращают defensive copies.
 
-PrepareRestore до любых runtime действий проверяет schema version, slot identity, оба SHA-256 и оба XML документа. Он возвращает immutable WorldSaveRestorePlan для Transaction Engine / runtime host. WorldSaveEngine не вызывает SaveGame.Load и не управляет SMAPI событиями: vanilla load асинхронен и запускается хостом в штатном порядке. После завершения vanilla load host передаёт runtime identity, calendar state и location/map manifest в CompleteRestore.
+## Map Manifest и texture metadata
 
-## Отдельный Stardew adapter
+- Manifest читает backing field `GameLocation.map`, `mapPath` и `loadedMapPath` без обращения к lazy `GameLocation.Map` getter.
+- Fingerprint карты строится по уже загруженному `xTile.Map`; метод не загружает карты и content assets.
+- Формат fingerprint: `WSMF2:<structural-sha256>:<texture-complete-flag>:<texture-sha256-or-empty>`.
+- Старые 64-символьные schema-v3 fingerprints поддерживаются; сравнение с новым форматом идёт по structural hash. Версия schema не менялась.
+- Для уже загруженных текстур читается кэш `xTile.Display.XnaDisplayDevice.m_tileSheetTextures`. Проверяются наличие, `IsDisposed`, ширина/высота относительно точных xTile tile-image bounds, ImageSource и metadata tilesheet.
+- Не вызываются `LoadTileSheet`, `ContentManager.Load` или `Texture2D.GetData`; незагруженные текстуры не загружаются специально.
+- Если кэш неполный, texture comparison пропускается и это отражается в сообщении успешной проверки.
+- Это metadata verification, не pixel hash. Точная MonoGame Android реализация `Texture2D.GetData` использует OpenGL `GL.ReadPixels`; такой GPU readback не применяется. SMAPI GameContentManager также не предоставляет `IRawTextureData` для игровых XNB.
 
-Проект modules/WorldSave.StardewAdapter ссылается только на WorldSave policy engine и Stardew 1.6.15.3 reference assemblies. Он реализует SaveGame/Farmer capture через vanilla SaveSerializer, exact Game1.locations list semantics с исключением generated MineShaft/Volcano floors, отдельный nested Building.indoors graph audit, vanilla-equivalent global-inventory HasAny filtering без live mutation, fail-closed checks известных polymorphic slots, recursive NetFields graph traversal (depth 64, node limit 100,000, reference-cycle guard), safe SaveGame.Load handoff и runtime-state reader после SaveLoaded.
+## Проверки
 
-World Save document schema v3 включает sorted location/interior manifest: NameOrUniqueName, runtime type, mapPath.Value, MapLoaded, loadedMapPath и SHA-256 fingerprint уже загруженной xTile map. Fingerprint читает только GameLocation.map backing field; lazy Map getter не вызывается, maps не загружаются и caches не мутируются. Хэш покрывает map/layer/tile-sheet metadata, properties, tile cells, static/animated tile state. Texture pixel bytes не хэшируются; unloaded maps не получают content fingerprint.
+- Публичные non-NetFields поля: 84/84 назначений подтверждены точным runtime IL; четыре legacy/obsolete поля явно исключены: `countdownToWedding`, `junimoChest`, `obsolete_mailbox`, `obsolete_stats`.
+- CI #419: 184 passed, 0 failed.
+- Exact runtime decompilation #53: SUCCESS.
+- TEST_ONLY Android runtime probe #16: SUCCESS (пакет собран).
 
-FTM objects пока fail-closed; их временное извлечение должно быть согласовано при финальной интеграции с FTM. Неизвестные assembly types и неполные коллекции не пропускаются молча.
+## Android runtime probe
 
-## Проверки и оставшиеся блокеры
+Отдельный тестовый мод находится в `tests/WorldSave.RuntimeProbe`. После установки его папки `WorldSaveRuntimeProbe` в Mods команда:
 
-- CI 51972426394: 174 passed, 0 failed; adapter build 0 warnings/0 errors; exact Stardew 1.6.15.3 SaveGame assignment coverage 84/84; NetFields/dictionary wrapper shape probe passed.
-- Game API probe подтверждает global inventory HasAny predicate, Game1.locations source и nested Building.indoors traversal.
-- Map fingerprint probe подтверждает детерминизм и обнаружение static tile index и animated frame interval changes.
-- Нужны automated semantic source-value equivalence for all 84 fields, финальный audit оставшихся public non-NetFields serialized members, texture-only/unloaded-map compatibility и Android capture/vanilla SaveGame.Load round-trip.
-- Интеграция с QuickSaveCore и другими ядрами запрещена до финального этапа.
+```text
+worldsave_probe_capture
+```
 
-Текущий SaveService и существующий vanilla save/load path не изменяются.
+выполняет in-memory capture, preflight, повторное чтение живого состояния и semantic self-comparison. До и после чтения проверяется, что набор уже загруженных карт не изменился. Мод не пишет/не загружает сохранения, не применяет restore plan, не создаёт staging-файлы и не подписывается на lifecycle-события.
+
+Это live runtime self-comparison, а не полный Android round-trip.
+
+## Оставшиеся задачи
+
+1. Выполнить TEST_ONLY probe на реальном Android и проверить SMAPI log.
+2. Завершить runtime-проверки unloaded и nested locations, не вызывая lazy loading.
+3. Провести Android capture → vanilla load → live reserialization → semantic comparison на копии сохранения.
+4. Проверить стабильность texture metadata после реального restore.
+5. Pixel identity ванильных XNB остаётся ограничением до появления безопасного CPU-side источника.
+6. FTM-owned объекты остаются fail-closed до отдельного этапа интеграции с FTM sidecars.
