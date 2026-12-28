@@ -1,10 +1,17 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
+using System.Buffers.Binary;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using StardewValley;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using xTile.Display;
+using xTile.Tiles;
 using xTile;
 using xTile.Format;
 
@@ -22,7 +29,7 @@ public sealed class WorldFloorMapPayload
 
 public static class StardewWorldFloorMapCodec
 {
-    public static WorldFloorMapPayload Capture(GameLocation location, string mapFingerprint)
+    public static WorldFloorMapPayload Capture(GameLocation location, string mapFingerprint, IDictionary<Texture2D, string> textureHashCache)
     {
         if (location == null) throw new ArgumentNullException(nameof(location));
         Map map = location.map ?? throw new InvalidOperationException("Generated floor has no already-loaded xTile map.");
@@ -33,7 +40,7 @@ public static class StardewWorldFloorMapCodec
         byte[] tbin = stream.ToArray();
         if (tbin.Length == 0) throw new InvalidDataException("xTile tBIN writer produced an empty map payload.");
 
-        byte[] manifest = CaptureAssetManifest(map, mapFingerprint);
+        byte[] manifest = CaptureAssetManifest(map, mapFingerprint, textureHashCache);
         return new WorldFloorMapPayload
         {
             TbinBytes = tbin,
@@ -58,7 +65,7 @@ public static class StardewWorldFloorMapCodec
         return map;
     }
 
-    private static byte[] CaptureAssetManifest(Map map, string mapFingerprint)
+    private static byte[] CaptureAssetManifest(Map map, string mapFingerprint, IDictionary<Texture2D, string> textureHashCache)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
@@ -68,9 +75,18 @@ public static class StardewWorldFloorMapCodec
             writer.WriteString("mapDescription", map.Description);
             writer.WriteString("mapFingerprint", mapFingerprint ?? string.Empty);
             writer.WriteNumber("elapsedTime", map.ElapsedTime);
+            IDictionary<TileSheet, Texture2D> loadedTextures = GetLoadedTextureCache();
             writer.WriteStartArray("tileSheets");
-            foreach (xTile.Tiles.TileSheet sheet in map.TileSheets)
+            foreach (TileSheet sheet in map.TileSheets)
             {
+                if (!loadedTextures.TryGetValue(sheet, out Texture2D texture) || texture == null)
+                    throw new InvalidDataException("Tile sheet texture is not loaded: " + sheet.Id + " (" + sheet.ImageSource + ")");
+                string pixelHash;
+                if (!textureHashCache.TryGetValue(texture, out pixelHash))
+                {
+                    pixelHash = HashTexturePixels(texture);
+                    textureHashCache[texture] = pixelHash;
+                }
                 writer.WriteStartObject();
                 writer.WriteString("id", sheet.Id);
                 writer.WriteString("imageSource", sheet.ImageSource);
@@ -82,6 +98,9 @@ public static class StardewWorldFloorMapCodec
                 writer.WriteNumber("marginHeight", sheet.MarginHeight);
                 writer.WriteNumber("spacingWidth", sheet.SpacingWidth);
                 writer.WriteNumber("spacingHeight", sheet.SpacingHeight);
+                writer.WriteNumber("textureWidth", texture.Width);
+                writer.WriteNumber("textureHeight", texture.Height);
+                writer.WriteString("texturePixelSha256", pixelHash);
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
@@ -101,6 +120,42 @@ public static class StardewWorldFloorMapCodec
             writer.WriteEndObject();
         }
         return stream.ToArray();
+    }
+
+
+    private static IDictionary<TileSheet, Texture2D> GetLoadedTextureCache()
+    {
+        if (Game1.mapDisplayDevice is not XnaDisplayDevice displayDevice)
+            throw new NotSupportedException("Game1.mapDisplayDevice is not the expected xTile XnaDisplayDevice.");
+        FieldInfo field = typeof(XnaDisplayDevice).GetField("m_tileSheetTextures",
+            BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(typeof(XnaDisplayDevice).FullName, "m_tileSheetTextures");
+        return field.GetValue(displayDevice) as IDictionary<TileSheet, Texture2D>
+            ?? throw new InvalidDataException("xTile display device has no loaded tile-sheet texture dictionary.");
+    }
+
+    private static string HashTexturePixels(Texture2D texture)
+    {
+        if (texture.Width <= 0 || texture.Height <= 0)
+            throw new InvalidDataException("Texture has invalid dimensions.");
+        long totalPixels = (long)texture.Width * texture.Height;
+        if (totalPixels > 100_000_000L)
+            throw new InvalidDataException("Texture exceeds the per-asset pixel hashing limit.");
+        const int maxChunkPixels = 65_536;
+        int rowsPerChunk = Math.Max(1, maxChunkPixels / texture.Width);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        Color[] pixels = new Color[texture.Width * Math.Min(rowsPerChunk, texture.Height)];
+        byte[] bytes = new byte[pixels.Length * 4];
+        for (int y = 0; y < texture.Height; y += rowsPerChunk)
+        {
+            int rows = Math.Min(rowsPerChunk, texture.Height - y);
+            int count = texture.Width * rows;
+            texture.GetData<Color>(0, new Rectangle(0, y, texture.Width, rows), pixels, 0, count);
+            for (int i = 0; i < count; i++)
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i * 4, 4), pixels[i].PackedValue);
+            hash.AppendData(bytes, 0, count * 4);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     private static string Sha256(byte[] bytes) =>
