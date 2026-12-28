@@ -162,6 +162,11 @@ public sealed class ModEntry : Mod
                     + ", mapLoaded=" + floor.MapLoaded
                     + ", textureMetadataComplete=" + floor.TextureMetadataComplete
                     + ", mapFingerprint=" + (string.IsNullOrEmpty(floor.MapFingerprint) ? "<unavailable>" : floor.MapFingerprint)
+                    + ", tbinMapBytes=" + floor.MapPayloadBytes
+                    + ", tbinMapSha256=" + (string.IsNullOrEmpty(floor.MapPayloadSha256) ? "<unavailable>" : floor.MapPayloadSha256)
+                    + ", mapElapsedTime=" + floor.MapElapsedTime
+                    + ", assetManifestBytes=" + floor.AssetManifestBytes
+                    + ", assetManifestSha256=" + (string.IsNullOrEmpty(floor.AssetManifestSha256) ? "<unavailable>" : floor.AssetManifestSha256)
                     + ", NetFieldsBytes=" + floor.NetFieldsPayloadBytes
                     + ", stateXmlBytes=" + floor.SerializedStateBytes
                     + ", rng=" + floor.RandomAlgorithm
@@ -171,7 +176,7 @@ public sealed class ModEntry : Mod
             }
 
             this.Monitor.Log(
-                "PASS: generated-floor cache enumeration completed without generating floors, changing cache membership, or changing already-loaded map references. These observations are diagnostic only and are not restorable snapshots.",
+                "PASS: generated-floor cache enumeration completed without generating floors, changing cache membership, or changing already-loaded map references. These observations include a full tBIN map payload but remain diagnostic-only and are not restorable snapshots until transactional map apply and entity/CLR restore are implemented.",
                 LogLevel.Info);
         }
         catch (Exception ex)
