@@ -233,6 +233,9 @@ public sealed class ModEntry : Mod
                     + ", mapElapsedTime=" + floor.MapElapsedTime
                     + ", assetManifestBytes=" + floor.AssetManifestBytes
                     + ", assetManifestSha256=" + (string.IsNullOrEmpty(floor.AssetManifestSha256) ? "<unavailable>" : floor.AssetManifestSha256)
+                    + ", clrPublicMembers=" + floor.ClrPublicMemberCount
+                    + ", clrUnverified=" + floor.ClrUnverifiedMemberCount
+                    + ", clrAuditBytes=" + floor.ClrAuditBytes
                     + ", NetFieldsBytes=" + floor.NetFieldsPayloadBytes
                     + ", stateXmlBytes=" + floor.SerializedStateBytes
                     + ", rng=" + floor.RandomAlgorithm
