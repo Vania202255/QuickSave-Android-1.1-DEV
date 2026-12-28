@@ -33,6 +33,8 @@ public sealed class WorldFloorSnapshot
     public string TextureManifestFingerprint { get; set; } = string.Empty;
     public long CapturedAtUtcTicks { get; set; }
     public long Revision { get; set; }
+    public long MapElapsedTime { get; set; }
+    public bool RestoreSupported { get; set; }
     public WorldFloorCaptureStatus CaptureStatus { get; set; }
     public byte[] MapPayload { get; set; } = Array.Empty<byte>();
     public byte[] EntityPayload { get; set; } = Array.Empty<byte>();
@@ -90,6 +92,7 @@ public sealed class WorldFloorSnapshot
             writer.Write(snapshot.Level); WriteString(writer, snapshot.Variant);
             WriteString(writer, snapshot.MapPath); WriteString(writer, snapshot.GenerationFingerprint);
             WriteString(writer, snapshot.MapFingerprint); WriteString(writer, snapshot.TextureManifestFingerprint);
+            writer.Write(snapshot.MapElapsedTime);
             WritePayload(writer, snapshot.MapPayload); WritePayload(writer, snapshot.EntityPayload);
             WritePayload(writer, snapshot.NetFieldsPayload); WritePayload(writer, snapshot.ClrStatePayload);
             WritePayload(writer, snapshot.RandomStatePayload); WritePayload(writer, snapshot.AssetManifestPayload);
@@ -157,7 +160,8 @@ public sealed class WorldFloorArchiveRestorePlan
         FloorKey=s.FloorKey, Kind=s.Kind, LocationName=s.LocationName, RuntimeType=s.RuntimeType,
         Level=s.Level, Variant=s.Variant, MapPath=s.MapPath, GenerationFingerprint=s.GenerationFingerprint,
         MapFingerprint=s.MapFingerprint, TextureManifestFingerprint=s.TextureManifestFingerprint,
-        CapturedAtUtcTicks=s.CapturedAtUtcTicks, Revision=s.Revision, CaptureStatus=s.CaptureStatus,
+        CapturedAtUtcTicks=s.CapturedAtUtcTicks, Revision=s.Revision, MapElapsedTime=s.MapElapsedTime,
+        RestoreSupported=s.RestoreSupported, CaptureStatus=s.CaptureStatus,
         MapPayload=(byte[])s.MapPayload.Clone(), EntityPayload=(byte[])s.EntityPayload.Clone(),
         NetFieldsPayload=(byte[])s.NetFieldsPayload.Clone(), ClrStatePayload=(byte[])s.ClrStatePayload.Clone(),
         RandomStatePayload=(byte[])s.RandomStatePayload.Clone(), AssetManifestPayload=(byte[])s.AssetManifestPayload.Clone()
